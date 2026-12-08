@@ -86,6 +86,8 @@ PCB 设计完成后，"这块板对不对"完全依赖 DRC。但 DRC 的输出**
 
 ## 命令
 
+> 逐条用法、参数、退出码、常见坑：[**docs/usage.md**](docs/usage.md)。
+
 ```
 ✔ import      离线读工程导出包（.epro2）生成 IR          （已实现）
 ✔ ir          导出规范化 IR（图元 / 网络 / 叠层 / 规则）  （已实现）
@@ -363,7 +365,7 @@ test/                    node:test 单元测试（零测试框架依赖）
 test/fixtures/           合成 .epro2 夹具（1 KB，端到端覆盖离线通道）
 test/review-2026-12.test.js  外部评审 15 项缺陷的**反向**回归（改回去就红）
 tools/                   夹具生成器、字数校验、事实表生成（facts.mjs）、受控评测（bench.mjs）
-docs/                    findings（实证 F1–F39）/ design / acceptance / roadmap / submission / facts（生成）
+docs/                    usage（操作手册）/ findings（实证 F1–F39）/ design / acceptance / roadmap / submission / facts（生成）
 cases/                   四个可运行案例
 bench/                   受控标注集（labels-controlled.jsonl + 评测口径）
 ```
