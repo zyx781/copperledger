@@ -8,13 +8,12 @@
 |---|---|---|
 | 工具版本 | **v0.1.0** | `node bin/copperledger.js --version` |
 | 命令数（已实现 / 计划中） | **13 / 0** | `node bin/copperledger.js --help` |
-| 单元测试（通过 / 失败） | **161 / 0** | `node --test` |
+| 单元测试（注册数 / 文件数） | **161 / 16** | `node --test`（通过与否由 CI 该步骤保证） |
 | 自检（通过 / 总数） | **22 / 22** | `node bin/copperledger.js selftest` |
 | 案例（通过 / 总数） | **5 / 5** | `node bin/copperledger.js cases` |
 | 案例断言（通过 / 总数） | **88 / 88** | `node bin/copperledger.js cases -v` |
 | DRC 基准单位（推断 / 期望） | **0.254000365 / 0.254 mm** | `node bin/copperledger.js units --check` |
 | 单位自检最大相对误差 | **0.000001437** | 同上 |
-| Node 版本（生成本表时） | **v24.21.0** | `node --version` |
 
 ## 重新生成 / 校验
 
@@ -25,7 +24,9 @@ node tools/facts.mjs --check   # 只比对，不一致退出 1（CI 用这个）
 
 ## 这些数字的口径
 
-- **单元测试**取 `node --test` 的 `pass`/`fail` 计数；断言数按测试文件里的 `✔` 行统计。
+- **单元测试**报的是**注册数**（静态统计 `test/*.test.js` 里的 `test(` 调用），不报"通过/失败"：
+  一是不同 Node 版本的 reporter 文本不同，写进表里 CI 会天天漂移；二是"到底通过没有"由 CI 的
+  `node --test` 步骤单独保证——一处判据只放在一处，避免两套口径互相打脸。
 - **案例断言**取 `cases --json` 里每条 `checks` 的条数之和；`mustNotReport` 现在是**真的去查输出**（R15），
   不再是"声明即通过"。
 - **单位自检**只比对四组硬编码实测样本（1 oz=0.40157、1.5 oz=0.59843、1.0=0.254 mm、1.9685=0.5 mm），

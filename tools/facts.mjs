@@ -15,7 +15,7 @@
  */
 
 import { spawnSync } from 'node:child_process';
-import { readFileSync, writeFileSync, existsSync } from 'node:fs';
+import { readFileSync, writeFileSync, existsSync, readdirSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -37,17 +37,19 @@ function pkg() {
   return JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8'));
 }
 
-/** 单元测试「通过/总数」 */
+/** 单元测试「注册数」（静态统计，跨 Node 版本稳定） */
 function testFacts() {
-  const r = run(['--test']);
-  const m = /ℹ pass (\d+)[\s\S]*?ℹ fail (\d+)/.exec(r.out);
-  const files = (r.out.match(/✔ /g) ?? []).length;
-  return {
-    pass: m ? Number(m[1]) : null,
-    fail: m ? Number(m[2]) : null,
-    ok: m ? Number(m[2]) === 0 : false,
-    assertions: files,
-  };
+  // 这里**不跑** node --test：一是为了让本表在 Node 20/22/24 上给出同一个结果
+  // （不同版本的 reporter 文本不同），二是 CI 里本来就有一个 `node --test` 步骤
+  // 负责"到底有没有通过"。本表只报"有多少个测试对象"，不冒充通过结论。
+  const dir = join(ROOT, 'test');
+  const files = readdirSync(dir).filter((f) => f.endsWith('.test.js')).sort();
+  let total = 0;
+  for (const f of files) {
+    const src = readFileSync(join(dir, f), 'utf8');
+    total += (src.match(/^test\(/gm) ?? []).length;
+  }
+  return { files: files.length, total, ok: total > 0 };
 }
 
 /** 自检通过数 */
@@ -108,7 +110,6 @@ export function collectFacts() {
   const p = pkg();
   return {
     version: p.version,
-    node: process.version,
     commands: commandFacts(),
     tests: testFacts(),
     selftest: selftestFacts(),
@@ -122,13 +123,12 @@ function factsMarkdown(f) {
   const rows = [
     ['工具版本', `v${f.version}`, '`node bin/copperledger.js --version`'],
     ['命令数（已实现 / 计划中）', `${f.commands.ready} / ${f.commands.planned}`, '`node bin/copperledger.js --help`'],
-    ['单元测试（通过 / 失败）', `${f.tests.pass} / ${f.tests.fail}`, '`node --test`'],
+    ['单元测试（注册数 / 文件数）', `${f.tests.total} / ${f.tests.files}`, '`node --test`（通过与否由 CI 该步骤保证）'],
     ['自检（通过 / 总数）', `${f.selftest.total - f.selftest.failed} / ${f.selftest.total}`, '`node bin/copperledger.js selftest`'],
     ['案例（通过 / 总数）', `${f.cases.cases} / ${f.cases.cases}`, '`node bin/copperledger.js cases`'],
     ['案例断言（通过 / 总数）', `${f.cases.passed} / ${f.cases.checks}`, '`node bin/copperledger.js cases -v`'],
     ['DRC 基准单位（推断 / 期望）', `${f.units.baseMm} / ${f.units.expectedMm} mm`, '`node bin/copperledger.js units --check`'],
     ['单位自检最大相对误差', String(f.units.maxRelError), '同上'],
-    ['Node 版本（生成本表时）', f.node, '`node --version`'],
   ];
   const pad = (s) => String(s);
   return [
@@ -151,7 +151,9 @@ function factsMarkdown(f) {
     '',
     '## 这些数字的口径',
     '',
-    '- **单元测试**取 `node --test` 的 `pass`/`fail` 计数；断言数按测试文件里的 `✔` 行统计。',
+    '- **单元测试**报的是**注册数**（静态统计 `test/*.test.js` 里的 `test(` 调用），不报"通过/失败"：',
+    '  一是不同 Node 版本的 reporter 文本不同，写进表里 CI 会天天漂移；二是"到底通过没有"由 CI 的',
+    '  `node --test` 步骤单独保证——一处判据只放在一处，避免两套口径互相打脸。',
     '- **案例断言**取 `cases --json` 里每条 `checks` 的条数之和；`mustNotReport` 现在是**真的去查输出**（R15），',
     '  不再是"声明即通过"。',
     '- **单位自检**只比对四组硬编码实测样本（1 oz=0.40157、1.5 oz=0.59843、1.0=0.254 mm、1.9685=0.5 mm），',
@@ -166,9 +168,9 @@ function factBlock(f) {
   return [
     START,
     `<!-- 本块由 tools/facts.mjs 生成，请勿手改 -->`,
-    `- 版本 v${f.version}（Node ${f.node}）`,
+    `- 版本 v${f.version}`,
     `- 命令 ${f.commands.ready}/${f.commands.total} 已实现`,
-    `- 单元测试 **${f.tests.pass}** 项通过（失败 ${f.tests.fail}）`,
+    `- 单元测试 **${f.tests.total}** 项（${f.tests.files} 个文件；通过与否由 CI 的 node --test 保证）`,
     `- 自检 **${f.selftest.total - f.selftest.failed}/${f.selftest.total}** 通过`,
     `- 案例 **${f.cases.cases}** 个、断言 **${f.cases.passed}/${f.cases.checks}** 通过`,
     `- DRC 基准单位 ${f.units.baseMm} mm（残差 ${f.units.maxRelError}）`,
@@ -218,7 +220,7 @@ function main(argv) {
       console.error('跑 `node tools/facts.mjs --write` 重新生成。');
       return 1;
     }
-    console.log(`事实表一致：测试 ${facts.tests.pass} 项、自检 ${facts.selftest.total} 项、案例断言 ${facts.cases.passed}/${facts.cases.checks}`);
+    console.log(`事实表一致：测试 ${facts.tests.total} 项（${facts.tests.files} 个文件）、自检 ${facts.selftest.total} 项、案例断言 ${facts.cases.passed}/${facts.cases.checks}`);
     return 0;
   }
 
@@ -230,9 +232,9 @@ function main(argv) {
       console.log(`  ${f}: ${r.reason}`);
     }
     console.log(`写出 ${factsPath}`);
-    console.log(`  测试 ${facts.tests.pass} 项（失败 ${facts.tests.fail}）、自检 ${facts.selftest.total - facts.selftest.failed}/${facts.selftest.total}、` +
+    console.log(`  测试 ${facts.tests.total} 项（${facts.tests.files} 个文件）、自检 ${facts.selftest.total - facts.selftest.failed}/${facts.selftest.total}、` +
       `案例 ${facts.cases.cases} 个 / 断言 ${facts.cases.passed}/${facts.cases.checks}`);
-    return facts.tests.fail === 0 && facts.selftest.ok && facts.cases.ok ? 0 : 1;
+    return facts.tests.ok && facts.selftest.ok && facts.cases.ok ? 0 : 1;
   }
   return 0;
 }
