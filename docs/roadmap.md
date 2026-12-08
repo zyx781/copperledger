@@ -62,16 +62,30 @@ pour  引擎 1   → IR 1
 
 ---
 
-## W3 · 判词归因 + 门禁 `[未开始]`
+## W3 · 判词归因 + 门禁 `[已完成核心]`
 
-- [ ] 引擎违规 ↔ 几何证据的匹配（坐标邻域 + 规则名约束）
-- [ ] 四分类判定（real-short / real-clearance / same-net-contact / engine-noise）
-- [ ] 每条判词附证据字段
-- [ ] waiver 基线文件格式
-- [ ] `verdict --fail-on real` 退出码语义
-- [ ] `bench/labels-200.jsonl` 人工标注集 v1
+- [x] `drc` 命令：只采集判词与规则表，不做解释（判词可离线复算）
+- [x] 引擎违规 ↔ 几何证据的匹配（坐标邻域 + 层 + 类型约束）
+- [x] 分类：real-short / real-clearance / same-net-contact / engine-noise
+      + 两个非几何类：connectivity / netlist-mismatch
+      + **unexplained**（找不到可解释图元对时不做断言）
+- [x] 每条判词附证据字段（实测间距、要求值、两侧图元与网络）
+- [x] `verdict --fail-on real` 退出码语义
+- [ ] `bench/labels-200.jsonl` 人工标注集 v1（W4 随受控实验一起做）
+- [ ] 142 条「覆铜-走线」噪声的实测复现（需已布通的那一版工程，当前 lab 板布通率不足）
 
-**交付验收**：Case 1 输出「真实 35 / 可豁免 255」，M3 ≥95%。
+**交付验收（已达成）**：植入的 6 组间距实验全部归因正确 ——
+gap 0 → real-short，0.05/0.09 → real-clearance（实测值与植入值逐位吻合），
+0.15 与同网两组引擎不报、工具也不臆造；另外把一例「覆铜边上的异网焊盘」
+从 439 条未连接里揪出来定成 real-short。
+
+## W4 · 受控实验 `[部分完成]`
+
+- [x] 植入器 `seed.entry.js`：自动找空白区、植入已知间距的走线矩阵
+- [x] 植入器 `seed2.entry.js`：覆铜 × 走线交互实验
+- [x] 检出率 / 误报率首次量化（6/6 归因正确，0 误报）
+- [ ] 扩到 12 类错误（断路、跨域直连、载流不足等）
+- [ ] 第三方自建案例的标准格式（`cases/*/case.json` + 校验）
 
 ---
 

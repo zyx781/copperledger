@@ -24,7 +24,11 @@ export function parsePolySrc(src, opts = {}) {
   const k = opts.scale ?? 1;
   if (!Array.isArray(src) || src.length === 0) return null;
 
-  // 形态 2：矩形简写
+  // 形态 2：矩形简写  ['R', x, y, w, h, rotation, radius]
+  //
+  // ⚠️ y 是矩形**上边沿**，高度沿 −y 方向延伸（实测：板框 ['R',2295,-185,3118.4,2984.3,0]
+  // 对应 y ∈ [−3169, −185] mil，与焊盘坐标带（−3040…−330 mil）吻合）。
+  // 若按 +y 展开，整块板框会翻到焊盘上方去——这正是本项目踩过的坑之一（findings F12）。
   if (src[0] === 'R') {
     const [, x, y, w, h, rot, r] = src;
     if (![x, y, w, h].every((v) => typeof v === 'number')) return null;
@@ -33,19 +37,23 @@ export function parsePolySrc(src, opts = {}) {
     const x0 = x;
     const y0 = y;
     const x1 = x + w;
-    const y1 = y + h;
+    const y1 = y - h;
     /** @type {{x:number,y:number}[]} */
     const pts = [];
+    const minXv = Math.min(x0, x1);
+    const maxXv = Math.max(x0, x1);
+    const minYv = Math.min(y0, y1);
+    const maxYv = Math.max(y0, y1);
     if (rr <= 0) {
-      pts.push({ x: x0, y: y0 }, { x: x1, y: y0 }, { x: x1, y: y1 }, { x: x0, y: y1 });
+      pts.push({ x: minXv, y: minYv }, { x: maxXv, y: minYv }, { x: maxXv, y: maxYv }, { x: minXv, y: maxYv });
     } else {
       // 每角 12 段折线：r=5 mm 时弦高误差约 0.011 mm，小于 0.1 mm 级判定的 1/8
       const arc = 12;
       const corners = [
-        { cx: x1 - rr, cy: y0 + rr, a0: -Math.PI / 2 },
-        { cx: x1 - rr, cy: y1 - rr, a0: 0 },
-        { cx: x0 + rr, cy: y1 - rr, a0: Math.PI / 2 },
-        { cx: x0 + rr, cy: y0 + rr, a0: Math.PI },
+        { cx: maxXv - rr, cy: minYv + rr, a0: -Math.PI / 2 },
+        { cx: maxXv - rr, cy: maxYv - rr, a0: 0 },
+        { cx: minXv + rr, cy: maxYv - rr, a0: Math.PI / 2 },
+        { cx: minXv + rr, cy: minYv + rr, a0: Math.PI },
       ];
       for (const c of corners) {
         for (let i = 0; i <= arc; i++) {
@@ -55,7 +63,8 @@ export function parsePolySrc(src, opts = {}) {
       }
     }
     const rotRad = typeof rot === 'number' ? (rot * Math.PI) / 180 : 0;
-    const outPts = rotRad === 0 ? pts : rotateAll(pts, { x: x + w / 2, y: y + h / 2 }, rotRad);
+    const center = { x: (minXv + maxXv) / 2, y: (minYv + maxYv) / 2 };
+    const outPts = rotRad === 0 ? pts : rotateAll(pts, center, rotRad);
     return { points: outPts.map((p) => ({ x: p.x * k, y: p.y * k })), closed: true, form: 'rect' };
   }
 

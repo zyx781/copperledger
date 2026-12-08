@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { parsePolySrc } from '../src/ir/polysrc.js';
 import { area, polyBBox } from '../src/geom/poly.js';
 
-test('矩形简写：无圆角', () => {
+test('矩形简写：高度沿 −y 延伸（板框实测形态）', () => {
   const r = parsePolySrc(['R', 0, 0, 10, 20, 0, 0]);
   assert.ok(r);
   assert.equal(r.form, 'rect');
@@ -12,7 +12,16 @@ test('矩形简写：无圆角', () => {
   assert.equal(r.points.length, 4);
   assert.ok(Math.abs(area(r.points) - 200) < 1e-9);
   const bb = polyBBox(r.points);
-  assert.deepEqual(bb, { minX: 0, minY: 0, maxX: 10, maxY: 20 });
+  assert.deepEqual(bb, { minX: 0, minY: -20, maxX: 10, maxY: 0 });
+});
+
+test('矩形简写：与真实板框数据一致', () => {
+  // 实测板框：['R', 2295, -185, 3118.3858, 2984.2913, 0]，对应 y ∈ [-3169, -185] mil
+  const r = parsePolySrc(['R', 2295, -185, 3118.3858, 2984.2913, 0], { scale: 0.0254 });
+  assert.ok(r);
+  const bb = polyBBox(r.points);
+  assert.ok(Math.abs(bb.maxY - (-185 * 0.0254)) < 1e-6, `上边沿应约 ${-185 * 0.0254}，实际 ${bb.maxY}`);
+  assert.ok(Math.abs(bb.minY - (-3169.2913 * 0.0254)) < 1e-6, `下边沿应约 ${-3169.2913 * 0.0254}，实际 ${bb.minY}`);
 });
 
 test('矩形简写：圆角用折线逼近，面积接近理论值', () => {

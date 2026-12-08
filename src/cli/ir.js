@@ -167,6 +167,36 @@ export async function cmdIr(argv) {
 
   const outlinePrim = prims.find((p) => p.kind === 'polyline' && p.layerIds[0] === 11) ?? null;
 
+  // 位置一致性校验：焊盘包围盒必须落在板框包围盒内。
+  // 只比尺寸是不够的（曾经踩过：板框 y 方向翻转后尺寸一样但对不上位置）。
+  let outlineCheck = null;
+  if (outlinePrim?.poly?.length && padBox) {
+    const ob = ptsBBox(outlinePrim.poly);
+    if (ob) {
+      const tol = 2.0; // mm
+      const inside =
+        padBox.minX >= ob.minX - tol && padBox.maxX <= ob.maxX + tol &&
+        padBox.minY >= ob.minY - tol && padBox.maxY <= ob.maxY + tol;
+      outlineCheck = {
+        ok: inside,
+        outlineBBox: ob,
+        padBBox: padBox,
+        overflow: {
+          left: +(ob.minX - padBox.minX).toFixed(3),
+          right: +(padBox.maxX - ob.maxX).toFixed(3),
+          bottom: +(ob.minY - padBox.minY).toFixed(3),
+          top: +(padBox.maxY - ob.maxY).toFixed(3),
+        },
+      };
+      if (!inside) {
+        warnings.push(
+          `焊盘包围盒超出板框（左 ${outlineCheck.overflow.left} / 右 ${outlineCheck.overflow.right} / 下 ${outlineCheck.overflow.bottom} / 上 ${outlineCheck.overflow.top} mm），` +
+          '说明多边形与图元不在同一坐标系或矩形展开方向有误',
+        );
+      }
+    }
+  }
+
   // 4) 组装 IR
   const board = createBoard({
     project: raw.project,
@@ -185,6 +215,7 @@ export async function cmdIr(argv) {
     copperLayerCount: value.copperLayerCount ?? null,
     polyScale,
     unparsed,
+    outlineCheck,
     warnings,
     extraKinds: prims.filter((p) => !['track', 'via', 'pad', 'pour', 'polyline'].includes(p.kind)).map((p) => p.kind),
   };

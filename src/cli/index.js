@@ -14,6 +14,8 @@ import { drcUnitsToMm, mmToDrcUnits, inferDrcBase, fmtMm } from '../ir/units.js'
 import { runSelftest } from './selftest.js';
 import { cmdIr } from './ir.js';
 import { cmdConn } from './conn.js';
+import { cmdDrc } from './drc.js';
+import { cmdVerdict } from './verdict.js';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(HERE, '..', '..');
@@ -28,15 +30,16 @@ function readVersion() {
   }
 }
 
-/** 命令表。status: 'ready' | 'wip' | 'planned' */
+/** 命令表。status: 'ready' | 'planned' */
 const COMMANDS = [
-  { name: 'ir', status: 'ready', args: '[--session ID] [--open PATH] [--out F]', desc: '导出规范化 IR（图元 + 网络 + 规则 + 叠层）' },
+  { name: 'ir', status: 'ready', args: '[--session ID] [--open PATH] [--out F]', desc: '导出规范化 IR（图元 + 网络 + 叠层 + 规则）' },
+  { name: 'drc', status: 'ready', args: '[--session ID] [--open PATH] [--out F]', desc: '采集 DRC 原始判词与规则表（不解释）' },
   { name: 'conn', status: 'ready', args: '<ir.json> [--out F] [--full]', desc: '从铜几何独立重建连通性，与声明网表比对' },
-  { name: 'reconcile', status: 'planned', args: '<ir.json> [--gerber DIR]', desc: '对账：声明意图 / 版图实物 / 制造输出' },
-  { name: 'verdict', status: 'planned', args: '<ir.json> [--fail-on real]', desc: '判词归因与豁免，可作 CI 门禁' },
-  { name: 'regress', status: 'planned', args: '--before A --after B', desc: '两版工程判词对照，证明修复未引入回归' },
+  { name: 'verdict', status: 'ready', args: '<ir.json> --drc drc.json [--fail-on real]', desc: '判词归因与豁免，可作 CI 门禁' },
   { name: 'units', status: 'ready', args: '[--drc N] [--mm N] [--check]', desc: 'DRC 报告值的单位归一化与基准自检' },
   { name: 'selftest', status: 'ready', args: '', desc: '几何与单位核心自检（不需要工程文件）' },
+  { name: 'regress', status: 'planned', args: '--before A --after B', desc: '两版工程判词对照，证明修复未引入回归' },
+  { name: 'reconcile', status: 'planned', args: '<ir.json> [--gerber DIR]', desc: '对账：声明意图 / 版图实物 / 制造输出' },
 ];
 
 function pad(s, n) {
@@ -44,7 +47,7 @@ function pad(s, n) {
   return s + ' '.repeat(Math.max(0, n - w));
 }
 
-const STATUS_MARK = { ready: '✔', wip: '◔', planned: '·' };
+const STATUS_MARK = { ready: '✔', planned: '·' };
 
 /** @param {string[]} argv */
 function printHelp(argv) {
@@ -54,9 +57,9 @@ function printHelp(argv) {
   console.log('用法: copperledger <command> [options]\n');
   console.log('命令:');
   for (const c of COMMANDS) {
-    console.log(`  ${STATUS_MARK[c.status]} ${pad(c.name, 12)}${pad(c.args, 30)}${c.desc}`);
+    console.log(`  ${STATUS_MARK[c.status]} ${pad(c.name, 12)}${pad(c.args, 40)}${c.desc}`);
   }
-  console.log('\n  ✔ 已实现   ◔ 开发中   · 计划中（见 docs/roadmap.md）');
+  console.log('\n  ✔ 已实现   · 计划中（见 docs/roadmap.md）');
   console.log('\n全局: --help  --version  --json');
   if (argv && argv.length) console.log(`\n未识别命令: ${argv.join(' ')}`);
 }
@@ -119,7 +122,7 @@ function cmdUnits(argv) {
 
 /**
  * @param {string[]} argv
- * @returns {Promise<number>} 退出码
+ * @returns {Promise<number>|number} 退出码
  */
 export async function main(argv) {
   if (!argv.length) {
@@ -147,8 +150,11 @@ export async function main(argv) {
       return cmdIr(rest);
     case 'conn':
       return cmdConn(rest);
-    case 'reconcile':
+    case 'drc':
+      return cmdDrc(rest);
     case 'verdict':
+      return cmdVerdict(rest);
+    case 'reconcile':
     case 'regress': {
       const c = COMMANDS.find((x) => x.name === cmd);
       console.error(`copperledger ${cmd}: 尚未实现（计划中，见 docs/roadmap.md）`);
