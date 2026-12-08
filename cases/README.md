@@ -4,12 +4,12 @@
 
 ```bash
 node bin/copperledger.js cases
-# => case1-driver / case3-seeded / 跨案例回归 全部对照期望值
-# => 3/3 个案例通过；断言 29/29
+# => case1-driver / case2-sic / case3-seeded / case4-pfc / 跨案例回归 全部对照期望值
+# => 5/5 个案例通过；断言 72/72
 ```
 
-每个案例目录都自带导出好的 `ir.json` + `drc.json`，所以 `verdict` 与 `regress`
-可以完全离线复算。想自己核验判定过程，直接读那两个 JSON 即可。
+每个案例目录都自带导出好的 `ir.json`（带 DRC 通道的还有 `drc.json`），所以
+`verdict` 与 `regress` 可以完全离线复算。想自己核验判定过程，直接读那两个 JSON 即可。
 
 ---
 
@@ -20,13 +20,19 @@ node bin/copperledger.js cases
 - **真实违规 0**：板上本来就没布通，未连接是正确结论，不是工具缺陷
 - 用途：验证 ① IR 零丢失导出；② 不该报真实违规时保持 0（不臆造）
 
-## case2-pfc · PFC 电源板（真实工程）
+## case2-sic · 碳化硅大电流降压数控模块（真实工程，纯离线读入）
 
-- 规模：2448 个铜图元 / 1586 过孔 / 329 焊盘 / 31 块覆铜 / 67 网络 / 双面
-- 引擎判词 67 条（66 未连接，其中 64 条是"Copper Region(Filled)"= 悬空的填充铜岛）
-- **真实违规 0**；连通重建结果：76 连通体 / 0 短路 / 4 网络未连接 / 0 悬空
-- 这一案例的最大价值是**暴露并修正了本工具最危险的建模错误**：
-  第一版把覆铜轮廓当成填充铜，结果把 33 个网络判成同一个短路（详见 findings F15）
+- 输入：一份"导出工程"得到的 `.epro2`（2.5 MB / 1027 份文档 / 8 块 PCB），
+  用 `copperledger import` **不经编辑器**读出规模最大的那块 PCB
+- 规模：221 器件 / 1324 走线 / 745 段圆弧走线（离散成 2002 段）/ 287 过孔 /
+  48 块覆铜 / 118 网络 / 4329 个图元
+- 离线通道要自己把封装实例化成焊盘，三个不敢猜的量都用与判定无关的独立测量反推：
+  旋转旋向 95.6% vs 55.0%、底层镜像 y 100% vs x 11.5%、
+  圆弧旋向用"覆铜绝不跨越异网铜"锁定（跨越 63 → 0）
+- 连通重建：180 连通体 / **1 短路** / 16 网络未连接 / **0 悬空**
+- 两个可讲的事实：**34 个焊盘落在板框外**（18 个板级焊盘 + 3 个器件），
+  它们正好解释 16 条未连接里 13 条的孤立段；**A0 × A3 一处 163 图元的桥接**
+- 用途：证明判定可以完全脱离编辑器，并且同样的判据在 5 倍规模的真实板上照样成立
 
 ## case3-seeded · 受控实验板
 
@@ -46,6 +52,15 @@ node bin/copperledger.js cases
 最后那条是意外收获：覆铜边缘压着一个 `VM` 网络的焊盘，同网走线横穿时把它碰到了。
 它混在 439 条未连接判词里，只看总数完全看不见。
 
+## case4-pfc · PFC 电源板（真实工程，经编辑器导出）
+
+- 规模：2448 个铜图元 / 1586 过孔 / 329 焊盘 / 31 块覆铜 / 67 网络 / 双面
+- 引擎判词 67 条（66 未连接，其中 64 条是"Copper Region(Filled)"= 悬空的填充铜岛）
+- **真实违规 0**；连通重建结果：76 连通体 / 0 短路 / 4 网络未连接 / 0 悬空
+- 这一案例的最大价值是**暴露并修正了本工具最危险的建模错误**：
+  第一版把覆铜轮廓当成填充铜，结果把 33 个网络判成同一个短路（详见 findings F15）
+- 它也是唯一带 DRC 判词通道的大板案例，与 case2-sic（离线通道、无 DRC）互补
+
 ## 跨案例回归（case1 ⇐ regress ⇐ case3）
 
 把 case1 当作 after、case3 当作 before，语义是"把植入的缺陷都修掉之后，没有引入新问题"：
@@ -61,8 +76,8 @@ node bin/copperledger.js cases
 ```
 cases/<your-case>/
 ├─ case.json     元数据 + 期望值
-├─ ir.json       copperledger ir 的产出
-└─ drc.json      copperledger drc 的产出
+├─ ir.json       copperledger ir（或 copperledger import）的产出
+└─ drc.json      copperledger drc 的产出（可选；离线通道没有）
 ```
 
 `case.json` 格式：
@@ -75,6 +90,9 @@ cases/<your-case>/
   "note": "已知有什么问题、这个案例想验证什么",
   "inputs": { "ir": "ir.json", "drc": "drc.json" },
   "expected": {
+    "prims": 0,
+    "byKind": { "track": 0, "via": 0, "pad": 0, "pour": 0 },
+    "exportMeta": { "copperLayers.0": 1 },
     "engineViolations": 0,
     "counts": { "real-short": 0, "real-clearance": 0, "same-net-contact": 0,
                 "engine-noise": 0, "unexplained": 0,
@@ -87,10 +105,14 @@ cases/<your-case>/
     ],
     "toleranceMm": 0.05
   },
+  "conn": { "expect": { "shorts": 0, "openNets": 0, "floating": 0 } },
   "regressBefore": "可选：把哪个案例当作 before",
   "regressExpect": { "fixed": 0, "introduced": 0, "unchanged": 0, "verdict": "pass" }
 }
 ```
+
+没有 DRC 通道时把 `"inputs": { "drc": null }`，`cases` 会跳过判词类断言，
+只核对 `byKind` / `exportMeta` / `conn` 这些结构类期望——**不会假装做了 DRC**。
 
 `mustFind` 里的 `position` 用 **mm**，`toleranceMm` 默认 0.05。
 只要 pos 与目标 clas 对得上就算命中，不要求坐标逐位相同。

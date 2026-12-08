@@ -71,6 +71,7 @@ PCB 设计完成后，"这块板对不对"完全依赖 DRC。但 DRC 的输出**
 ## 命令
 
 ```
+✔ import      离线读工程导出包（.epro2）生成 IR          （已实现）
 ✔ ir          导出规范化 IR（图元 / 网络 / 叠层 / 规则）  （已实现）
 ✔ drc         采集 DRC 原始判词与规则表（不解释）        （已实现）
 ✔ conn        从铜几何独立重建连通性                  （已实现）
@@ -78,30 +79,50 @@ PCB 设计完成后，"这块板对不对"完全依赖 DRC。但 DRC 的输出**
 ✔ regress     两版工程判词对照                        （已实现）
 ✔ elec        电源域隔离距离与跨域直连检测            （已实现）
 ✔ current     载流能力（IPC-2221 温升估算）           （已实现）
+✔ report      单文件 HTML 报告（可直接给评委看）      （已实现）
 ✔ units       DRC 报告值的单位归一化与基准自检        （已实现）
 ✔ cases       跑全部案例并对照期望值（不需要 EDA）    （已实现）
 ✔ selftest    几何与单位核心自检                      （已实现）
 · reconcile   三源对账（声明 / 实物 / 制造输出）      （W8·可裁剪）
 ```
 
+### 完全不装编辑器也能跑（离线通道）
+
+```bash
+# 一份"导出工程"得到的 .epro2，直接读出 IR
+node bin/copperledger.js import 工程.epro2 --list          # 先看这包里有哪些 PCB
+node bin/copperledger.js import 工程.epro2 --out ir.json   # 再导出规模最大的那块
+```
+
+`.epro2` 是 zip，里面是**明文记录流**（`*.epru`），所以这条通道零依赖、零会话、
+CI 可跑。离线通道要自己把封装实例化成焊盘，用到三个不敢猜的量（角度正负号、
+底层镜像轴、圆弧旋向）——本仓库不猜，用与判定无关的独立测量反推，
+并把打分表一起打印出来（见 `docs/findings.md` F20）。
+
 ### 一条命令跑完所有案例（离线）
 
 ```bash
 node bin/copperledger.js cases
 #   ok   case1-driver  —  四层驱动板（原始备份，未布通）
+#   ok   case2-sic     —  碳化硅大电流降压数控模块（真实工程，纯离线读入）
 #   ok   case3-seeded  —  受控实验板：在真实板上植入已知间距的走线矩阵
+#   ok   case4-pfc     —  PFC 电源板（真实工程，经编辑器导出）
 #   ok   case1-driver ⇐ regress ⇐ case3-seeded  —  跨案例回归对照
-#   3/3 个案例通过；断言 29/29
+#   5/5 个案例通过；断言 72/72
 ```
 
-案例目录自带导出好的 `ir.json` + `drc.json`，所以判定过程可以完全离线复算，
-不需要 EDA 会话、不需要自备工程。
+案例目录自带导出好的 `ir.json`（+ DRC 通道的 `drc.json`），所以判定过程可以完全离线复算，
+不需要 EDA 会话、不需要自备工程。`case2-sic` 就是 `import` 命令的产物，用来证明
+"离线读进来的数据也能直接做连通重建与判定"。
 
 ### 现在就跑得起来的三个
 
 ```bash
 # 1) 从正在打开的 EDA 会话导出 IR（工程内部单位 → 统一 mm）
 node bin/copperledger.js ir --session <会话ID> --out ir.json
+
+# 1b) 或者：不装编辑器，直接读工程导出包
+node bin/copperledger.js import 工程.epro2 --out ir.json
 
 # 2) DRC 报告的 clearance 字段并不是 mm —— 换算验证
 node bin/copperledger.js units --drc 0.40157
@@ -219,13 +240,14 @@ node bin/copperledger.js units --check
 
 ---
 
-## 三个案例
+## 四个案例
 
 | 案例 | 内容 | 用途 |
 |---|---|---|
 | **Case 1** 四层驱动板 | 502 焊盘，引擎报 290 条 | 证明能去噪，且"删铺铜"对照可被逐条复核 |
-| **Case 2** PFC 电源工程 | 4 页原理图 + PCB，已知存在设计错误 | 证明能抓真错 |
+| **Case 2** 碳化硅大电流降压数控模块 | 真实工程导出包，221 器件 / 1324 走线 / 745 圆弧 / 287 过孔 / 48 覆铜；**纯离线读入** | 证明不装编辑器也能判定；抓到 34 个板框外焊盘与 1 处 163 图元的真实桥接 |
 | **Case 3** 受控实验板 | 人为植入 12 处已知错误 | 严格计算检出率与误报率，回应"自己出题自己判" |
+| **Case 4** PFC 电源工程 | 4 页原理图 + PCB，2448 图元；唯一带 DRC 通道的大板 | 暴露并修正"把覆铜轮廓当填充铜"的建模错误 |
 
 案例说明见 [cases/README.md](cases/README.md)。
 
@@ -238,8 +260,10 @@ node bin/copperledger.js units --check
 | **零运行时依赖** | 评委不需要 `npm install`、不需要网络 |
 | **纯 ESM，零构建** | 没有构建步骤，`node bin/copperledger.js` 直接可用 |
 | **全流程只读** | 首版不向工程写回任何修改，消除误改风险 |
+| **两条真相入口，一个 IR** | 编辑器通道（`ir`）与离线通道（`import`）产出同一种 IR，下游完全不知道数据从哪来 |
 | **判定只引用 `uid`** | DRC 的对象 id 不可查（F2），必须自己生成稳定序号 |
 | **短路/接触/包含统一为"净间距 ≤ 0"** | 同一套数值比较，减少分支与漏判 |
+| **不敢猜的量用不变量反推** | 圆弧旋向、器件旋转、镜像轴都有打分表与实验记录（F20），而不是写死一个"看图示"的约定 |
 
 详见 [docs/design.md](docs/design.md)。
 
@@ -247,11 +271,12 @@ node bin/copperledger.js units --check
 
 ## 局限（先说清楚）
 
-1. **本工具的召回率上界 = 引擎 DRC 的召回率**。它裁决判词，不替代发现。
+1. **DRC 通道的召回率上界 = 引擎 DRC 的召回率**。它裁决判词，不替代发现；离线通道没有 DRC，只做几何/连通/电气。
 2. 不判断电路拓扑选型是否正确。
-3. 不做电-热-EMI 场仿真；载流为 IPC-2152 图表拟合的工程近似。
+3. 不做电-热-EMI 场仿真；载流为 IPC-2221 公式的工程近似。
 4. 电气判词只覆盖隔离爬电、跨域直连、载流三类。
-5. 所有实证结论绑定客户端版本，版本变化会由 `units --check` 报警。
+5. 泪滴、槽孔填充、无 POURED 结果的覆铜本版不建模，数量在导入报告里如实列出。
+6. 所有实证结论绑定客户端版本，版本变化会由 `units --check` 报警。
 
 ---
 
@@ -260,11 +285,13 @@ node bin/copperledger.js units --check
 ```
 bin/copperledger.js      命令行入口（无 shebang 依赖问题，纯 ESM）
 src/geom/                几何原语：向量、距离、多边形、均匀网格索引
-src/ir/                  IR 定义、单位归一化
+src/ir/                  IR 定义、单位归一化、工程导出包读取（zip + 记录流 + PCB 实例化）
+src/verdict/             连通重建、判词归因、回归对照、电气、载流
+src/report/              单文件 HTML 报告
 src/cli/                 命令分发与 selftest
 test/                    node:test 单元测试（零测试框架依赖）
 docs/                    findings（实证）/ design / acceptance / roadmap / submission
-cases/                   三个可运行案例
+cases/                   四个可运行案例
 bench/                   人工标注集（判词真伪）
 ```
 

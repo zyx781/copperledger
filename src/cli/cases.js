@@ -79,21 +79,40 @@ export function cmdCases(argv) {
     const drcPath = join(dir, meta.inputs?.drc ?? 'drc.json');
     const checks = [];
 
-    if (!existsSync(irPath) || !existsSync(drcPath)) {
-      results.push({ name: meta.name, ok: false, checks: [{ name: '输入文件', ok: false, detail: `缺少 ${irPath} 或 ${drcPath}` }] });
+    if (!existsSync(irPath)) {
+      results.push({ name: meta.name, ok: false, checks: [{ name: '输入文件', ok: false, detail: `缺少 ${irPath}` }] });
       continue;
     }
 
     const ir = readJson(irPath);
-    const drc = readJson(drcPath);
-    const report = classifyViolations(ir, drc);
-    reports[meta.name] = report;
+    // DRC 通道是可选的：离线通道（copperledger import）不产生 DRC 判词，
+    // 这类案例只做连通 / 电气 / 载流 / 结构核对，不能假装有 DRC。
+    const hasDrc = existsSync(drcPath) && meta.inputs?.drc !== null;
+    let report = null;
+    if (hasDrc) {
+      const drc = readJson(drcPath);
+      report = classifyViolations(ir, drc);
+      reports[meta.name] = report;
+    }
 
     const exp = meta.expected ?? {};
 
+    // 0) 结构核对：图元构成（离线通道没有 DRC，至少要能核对"读到的东西对不对"）
+    for (const [kind, want] of Object.entries(exp.byKind ?? {})) {
+      const got = ir.prims.filter((p) => p.kind === kind).length;
+      checks.push({ name: `图元 ${kind}`, ok: got === want, detail: `期望 ${want}，实际 ${got}` });
+    }
+    if (typeof exp.prims === 'number') {
+      checks.push({ name: '图元总数', ok: ir.prims.length === exp.prims, detail: `期望 ${exp.prims}，实际 ${ir.prims.length}` });
+    }
+    for (const [k, want] of Object.entries(exp.exportMeta ?? {})) {
+      const got = k.split('.').reduce((o, key) => (o == null ? o : o[key]), ir.exportMeta ?? {});
+      checks.push({ name: `导出元数据 ${k}`, ok: got === want, detail: `期望 ${want}，实际 ${got}` });
+    }
+
     // 1) 引擎判词数
-    if (typeof exp.engineViolations === 'number') {
-      const got = (drc.violations ?? []).length;
+    if (hasDrc && typeof exp.engineViolations === 'number') {
+      const got = (readJson(drcPath).violations ?? []).length;
       checks.push({
         name: '引擎判词数', ok: got === exp.engineViolations,
         detail: `期望 ${exp.engineViolations}，实际 ${got}`,
@@ -102,12 +121,12 @@ export function cmdCases(argv) {
 
     // 2) 各分类计数
     for (const [cls, want] of Object.entries(exp.counts ?? {})) {
-      const got = report.counts[cls] ?? 0;
+      const got = report ? (report.counts[cls] ?? 0) : 0;
       checks.push({ name: `计数 ${cls}`, ok: got === want, detail: `期望 ${want}，实际 ${got}` });
     }
 
     // 3) 真实违规总数
-    if (typeof exp.realCount === 'number') {
+    if (hasDrc && typeof exp.realCount === 'number') {
       checks.push({
         name: '真实违规数', ok: report.realCount === exp.realCount,
         detail: `期望 ${exp.realCount}，实际 ${report.realCount}`,
@@ -117,6 +136,10 @@ export function cmdCases(argv) {
     // 4) 必须找到的缺陷
     const tol = exp.toleranceMm ?? 0.05;
     for (const mf of exp.mustFind ?? []) {
+      if (!report) {
+        checks.push({ name: `应检出 ${mf.id}`, ok: false, detail: '没有 DRC 通道，无法核对' });
+        continue;
+      }
       const hit = nearest(report.items.filter((i) => i.cls === mf.cls), mf.position);
       const okPos = !!hit && hit.d <= tol;
       const nets = hit ? [hit.item.primA?.net ?? '', hit.item.primB?.net ?? ''] : [];

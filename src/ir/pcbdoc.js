@@ -1,0 +1,689 @@
+/**
+ * PCB 文档 → IR（离线，直接读工程导出包，不经编辑器）。
+ *
+ * ## 这一层要解决的真问题
+ *
+ * PCB 文档里**没有焊盘**：焊盘只存在于封装文档（`FOOTPRINT`）里，用的是封装局部坐标；
+ * PCB 文档里只有器件实例（`COMPONENT`，给位置与角度）、指向封装的属性（`ATTR key="Footprint"`）
+ * 和焊盘→网络的映射表（`PAD_NET`，id 形如 `["PAD_NET", 器件id, 焊盘编号, 封装内焊盘id]`）。
+ *
+ * 也就是说，"板上有哪些焊盘、在什么位置"这件事必须**自己把封装实例化**。
+ * 而实例化要用到三个不敢猜的量：
+ *   1. 旋转角的正负号（度，本域"逆时针为正"，但坐标是 y 向下的屏幕系）；
+ *   2. 底层器件（`layerId=2`）沿哪根轴镜像；
+ *   3. 镜像与旋转的先后顺序。
+ *
+ * 本模块**不猜**：把这些组合成有限个假设，用与判定无关的独立测量打分——
+ * "每个有网络的焊盘，到同网络铜（走线/过孔/填充/覆铜结果）的距离"。
+ * 变换正确时焊盘就落在自己那条线的端点上（距离≈0）；变换错了焊盘会飘到无关的地方。
+ * 分数写进 IR 元数据，取不到明显优势时如实报 `unknown` 而不是硬选一个。
+ *
+ * ## 单位（全部实测，见 findings F18）
+ *
+ *  - 坐标 / 线宽 / 焊盘尺寸：**mil**
+ *  - `POURED` 覆铜结果路径：**10 mil = 0.254 mm**
+ *  - `POUR.width` / `FILL.width`：**mm**
+ */
+
+import { arcPoints, keyedId, parsePath, picks } from './epru.js';
+import { pointInPolygon, polyBBox, ptPolySignedDist } from '../geom/poly.js';
+import { ptSegDist } from '../geom/dist.js';
+import { createBoard } from './schema.js';
+
+/** mil → mm */
+export const MIL = 0.0254;
+/** 覆铜结果路径单位 10 mil → mm（F18 用两式联立解出，非推演） */
+export const POURED_UNIT = 10 * MIL;
+
+/** 层类型 → IR 语义 kind */
+const LAYER_KIND = {
+  TOP: 'copper',
+  BOTTOM: 'copper',
+  SIGNAL: 'copper',
+  TOP_SILK: 'silk',
+  BOT_SILK: 'silk',
+  TOP_SOLDER_MASK: 'mask',
+  BOT_SOLDER_MASK: 'mask',
+  TOP_PASTE_MASK: 'paste',
+  BOT_PASTE_MASK: 'paste',
+  TOP_ASSEMBLY: 'assembly',
+  BOT_ASSEMBLY: 'assembly',
+  OUTLINE: 'board',
+  MULTI: 'copper',
+};
+
+/**
+ * 板级文档清单（给 `--list` 用）。
+ * @param {import('./epru.js').Doc[]} docs
+ */
+export function listBoards(docs) {
+  const out = [];
+  for (const d of docs) {
+    if (d.docType !== 'PCB') continue;
+    const c = (t) => picks(d, t).length;
+    const meta = picks(d, 'META')[0]?.body ?? {};
+    out.push({
+      uuid: d.uuid,
+      records: d.records.length,
+      components: c('COMPONENT'),
+      tracks: c('LINE'),
+      arcs: c('ARC'),
+      vias: c('VIA'),
+      pads: c('PAD'),
+      padNets: c('PAD_NET'),
+      pours: c('POUR'),
+      poureds: c('POURED'),
+      fills: c('FILL'),
+      nets: c('NET'),
+      title: meta.title ?? '',
+      board: meta.board ?? '',
+    });
+  }
+  return out;
+}
+
+/**
+ * 定位 PCB 文档；未指定时取"最像一块真板"的那份（器件/走线/过孔/覆铜齐备且规模最大）。
+ * @param {import('./epru.js').Doc[]} docs
+ * @param {string} [uuid]
+ */
+export function pickBoardDoc(docs, uuid) {
+  const boards = docs.filter((d) => d.docType === 'PCB');
+  if (!boards.length) return null;
+  if (uuid) return boards.find((d) => d.uuid === uuid) ?? null;
+  const score = (d) => picks(d, 'COMPONENT').length * 4 + picks(d, 'LINE').length + picks(d, 'VIA').length * 2 + picks(d, 'POUR').length * 3;
+  return boards.slice().sort((a, b) => score(b) - score(a))[0];
+}
+
+/**
+ * 焊盘定义 → IR 形状字段。
+ * @param {any} pad 封装的 PAD 记录载荷
+ * @param {{x:number,y:number,rotation:number}} at 板级绝对位置与角度（度）
+ */
+function padShape(pad, at) {
+  const def = pad.defaultPad ?? {};
+  const type = String(def.padType ?? 'UNKNOWN').toUpperCase();
+  const w = typeof def.width === 'number' ? def.width * MIL : null;
+  const h = typeof def.height === 'number' ? def.height * MIL : null;
+  const radius = typeof def.radius === 'number' ? def.radius * MIL : 0;
+  return {
+    shape: [type, w, h, radius],
+    shapeMm: [type, w, h, radius],
+    polyAbsoluteMm: null,
+    rotation: at.rotation,
+  };
+}
+
+/**
+ * 把封装局部坐标搬到板级坐标。
+ *
+ * @param {{x:number,y:number}} p 局部坐标（mil）
+ * @param {any} comp COMPONENT 载荷
+ * @param {{rotSign:1|-1, mirror:'none'|'x'|'y'}} h 变换假设
+ */
+function place(p, comp, h) {
+  const bottom = comp.layerId === 2;
+  let x = p.x;
+  let y = p.y;
+  if (bottom) {
+    if (h.mirror === 'x') x = -x;
+    else if (h.mirror === 'y') y = -y;
+  }
+  const rad = ((comp.angle ?? 0) * h.rotSign * Math.PI) / 180;
+  const cs = Math.cos(rad);
+  const sn = Math.sin(rad);
+  return { x: (comp.x ?? 0) + x * cs - y * sn, y: (comp.y ?? 0) + x * sn + y * cs };
+}
+
+/**
+ * 从一份 PCB 文档构建 IR。
+ *
+ * @param {import('./epru.js').Doc} doc
+ * @param {Map<string,import('./epru.js').Doc>} docsByUuid
+ * @param {{project?:string, arcSense?:1|-1, transform?:{rotSign:1|-1, mirror:'none'|'x'|'y'}|null, searchTransform?:boolean}} [opts]
+ * @returns {{board:any, meta:any}}
+ */
+export function docToBoard(doc, docsByUuid, opts = {}) {
+  // 圆弧旋向不是猜的：本仓库拿"覆铜结果绝不跨越异网铜"这条物理不变量做了 A/B
+  // （见 findings F20）——旋向取 +1 时跨越数 0，取 −1 时 63。默认取 +1。
+  const arcSense = opts.arcSense ?? 1;
+  const warnings = [];
+
+  // ---- 层 ----
+  /** @type {{id:number,name:string,kind:string,type:string}[]} */
+  const layers = [];
+  for (const r of picks(doc, 'LAYER')) {
+    const k = keyedId(r.hdr.id);
+    const id = k ? Number(k[1]) : NaN;
+    if (!Number.isFinite(id)) continue;
+    const lt = String(r.body.layerType ?? '');
+    if (!r.body.use) continue;
+    // MULTI 是"多层"这个伪层（焊盘层号 12），不是真实叠层，不进 layers
+    if (lt === 'MULTI') continue;
+    layers.push({ id, name: String(r.body.layerName ?? ''), kind: LAYER_KIND[lt] ?? 'other', type: lt });
+  }
+  const copperLayers = layers.filter((l) => l.kind === 'copper').map((l) => l.id).sort((a, b) => a - b);
+  if (!copperLayers.length) warnings.push('没有识别到任何铜层，判定层无法工作');
+
+  // ---- 网络 ----
+  /** @type {string[]} */
+  const netNames = [];
+  for (const r of picks(doc, 'NET')) {
+    const k = keyedId(r.hdr.id);
+    if (k && typeof k[1] === 'string') netNames.push(k[1]);
+  }
+
+  // ---- 板框 ----
+  const outlineRec = picks(doc, 'POLY').find((r) => String(r.body.polyType ?? '').toUpperCase() === 'BOARD_OUTLINE') ?? null;
+  let outline = null;
+  if (outlineRec) {
+    const parsed = parsePath(outlineRec.body.path, { scale: MIL, arcSense });
+    if (parsed.rings.length && parsed.rings[0].length >= 3) {
+      outline = {
+        uid: 0,
+        id: String(outlineRec.hdr.id),
+        kind: 'outline',
+        net: '',
+        layerIds: [Number(outlineRec.body.layerId ?? 11)],
+        locked: !!outlineRec.body.locked,
+        poly: parsed.rings[0],
+        raw: { polyType: outlineRec.body.polyType, unit: 'mil', rings: parsed.rings.length, unparsed: parsed.unparsed },
+      };
+    } else {
+      warnings.push('板框路径未能解析成多边形');
+    }
+  } else {
+    warnings.push('PCB 文档里没有 BOARD_OUTLINE 折线');
+  }
+
+  // ---- 铜（与变换无关的部分）----
+  /** @type {any[]} */
+  const copper = [];
+  let uid = 1;
+  const unparsedTokens = [];
+  let arcTrackSegments = 0;
+  let teardrops = 0;
+  let slotFills = 0;
+
+  // 走线：LINE
+  for (const r of picks(doc, 'LINE')) {
+    const b = r.body;
+    const w = Number(b.width);
+    if (!(w > 0)) continue;
+    copper.push({
+      uid: uid++,
+      id: String(r.hdr.id),
+      kind: 'track',
+      net: String(b.netName ?? ''),
+      layerIds: [Number(b.layerId ?? 0)],
+      locked: !!b.locked,
+      width: w * MIL,
+      points: [
+        { x: Number(b.startX) * MIL, y: Number(b.startY) * MIL },
+        { x: Number(b.endX) * MIL, y: Number(b.endY) * MIL },
+      ],
+      raw: { from: 'LINE', wMil: w, unit: 'mil' },
+    });
+  }
+
+  // 圆弧走线：ARC —— 离散成多段 capsule，不用弦近似（一段 116° 弧的弦高可达 1.7 mm）
+  for (const r of picks(doc, 'ARC')) {
+    const b = r.body;
+    const w = Number(b.width);
+    if (!(w > 0)) continue;
+    const p0 = { x: Number(b.startX), y: Number(b.startY) };
+    const p1 = { x: Number(b.endX), y: Number(b.endY) };
+    const pts = [p0, ...arcPoints(p0, p1, Number(b.angle), arcSense)];
+    const layerIds = [Number(b.layerId ?? 0)];
+    const net = String(b.netName ?? '');
+    for (let i = 0; i + 1 < pts.length; i++) {
+      copper.push({
+        uid: uid++,
+        id: String(r.hdr.id),
+        kind: 'track',
+        net,
+        layerIds,
+        locked: !!b.locked,
+        width: w * MIL,
+        points: [
+          { x: pts[i].x * MIL, y: pts[i].y * MIL },
+          { x: pts[i + 1].x * MIL, y: pts[i + 1].y * MIL },
+        ],
+        raw: { from: 'ARC', seg: i, of: pts.length - 1, wMil: w, unit: 'mil' },
+      });
+      arcTrackSegments++;
+    }
+  }
+
+  // 过孔
+  for (const r of picks(doc, 'VIA')) {
+    const b = r.body;
+    const d = Number(b.viaDiameter);
+    const h = Number(b.holeDiameter);
+    if (!(d > 0)) continue;
+    copper.push({
+      uid: uid++,
+      id: String(r.hdr.id),
+      kind: 'via',
+      net: String(b.netName ?? ''),
+      layerIds: copperLayers.slice(),
+      locked: !!b.locked,
+      x: Number(b.centerX) * MIL,
+      y: Number(b.centerY) * MIL,
+      diameter: d * MIL,
+      hole: h > 0 ? h * MIL : d * MIL * 0.5,
+      raw: { from: 'VIA', viaType: b.viaType, ruleName: b.ruleName, unit: 'mil' },
+    });
+  }
+
+  // 板级焊盘（不是器件带的，直接落在 PCB 文档里）
+  for (const r of picks(doc, 'PAD')) {
+    const b = r.body;
+    const shape = padShape(b, { x: 0, y: 0, rotation: Number(b.padAngle ?? 0) });
+    copper.push({
+      uid: uid++,
+      id: String(r.hdr.id),
+      kind: 'pad',
+      net: String(b.netName ?? ''),
+      layerIds: [Number(b.layerId ?? 12)],
+      locked: !!b.locked,
+      x: Number(b.centerX) * MIL,
+      y: Number(b.centerY) * MIL,
+      rotation: Number(b.padAngle ?? 0),
+      padNumber: String(b.num ?? ''),
+      padType: String(b.padType ?? ''),
+      shape: shape.shape,
+      shapeMm: shape.shapeMm,
+      polyAbsoluteMm: null,
+      raw: { from: 'PAD', def: b.defaultPad, specialPadCount: (b.specialPad ?? []).length, unit: 'mil' },
+    });
+  }
+
+  // 填充（FILL）：layerId=12 是槽孔，不是铜
+  for (const r of picks(doc, 'FILL')) {
+    const b = r.body;
+    if (Number(b.layerId) === 12) {
+      slotFills++;
+      continue;
+    }
+    const parsed = parsePath(b.path, { scale: MIL, arcSense });
+    unparsedTokens.push(...parsed.unparsed);
+    const net = String(b.netName ?? '');
+    for (const ring of parsed.rings) {
+      copper.push({
+        uid: uid++,
+        id: String(r.hdr.id),
+        kind: 'pour',
+        net,
+        layerIds: [Number(b.layerId ?? 0)],
+        locked: !!b.locked,
+        name: '',
+        priority: 0,
+        poly: ring,
+        raw: { from: 'FILL', fillStyle: b.fillStyle, unit: 'mil', wMm: b.width },
+      });
+    }
+  }
+
+  // 覆铜：用**计算结果**（POURED）而不是边框（POUR）。
+  //
+  // 这是本项目相对上一版的关键修正。覆铜边框只是"铜要铺到哪儿"的范围声明，
+  // 真正的铜是 POURED 里那份剔除了反焊盘、加过热焊盘辐条的多边形（findings F15）。
+  // 拿边框当铜会把整块板算成一个大短路。
+  const pourMeta = { pours: 0, rings: 0, empty: 0, negativeRings: 0 };
+  const pouredByPour = new Map();
+  for (const r of picks(doc, 'POURED')) {
+    const k = keyedId(r.hdr.id);
+    if (k && typeof k[1] === 'string') pouredByPour.set(k[1], r.body);
+  }
+  for (const r of picks(doc, 'POUR')) {
+    const b = r.body;
+    pourMeta.pours++;
+    const filled = pouredByPour.get(String(r.hdr.id));
+    const net = String(b.netName ?? '');
+    const layerIds = [Number(b.layerId ?? 0)];
+    const name = String(b.name ?? '');
+    const priority = Number(b.order ?? 0);
+    if (!filled || !Array.isArray(filled.pourFill) || !filled.pourFill.length) {
+      pourMeta.empty++;
+      warnings.push(`覆铜 ${name || r.hdr.id} 没有计算结果（POURED），该块铜按"未建模"跳过`);
+      continue;
+    }
+    for (const part of filled.pourFill) {
+      const parsed = parsePath(part.path, { scale: POURED_UNIT, arcSense });
+      unparsedTokens.push(...parsed.unparsed);
+      for (const ring of parsed.rings) {
+        pourMeta.rings++;
+        if (ring.length < 3) continue;
+        copper.push({
+          uid: uid++,
+          id: String(r.hdr.id),
+          kind: 'pour',
+          net,
+          layerIds,
+          locked: !!b.locked,
+          name,
+          priority,
+          poly: ring,
+          raw: { from: 'POURED', pourId: String(r.hdr.id), purpose: part.fill ? 'fill' : 'stroke', unit: '0.254mm' },
+        });
+      }
+    }
+  }
+
+  // 泪滴：依附于焊盘/走线端部的小块铜，本版不建模（数量如实上报）
+  for (const _r of picks(doc, 'TEARDROP')) teardrops++;
+
+  // ---- 器件与焊盘实例化 ----
+  const comps = picks(doc, 'COMPONENT');
+  const attrsByParent = new Map();
+  for (const r of picks(doc, 'ATTR')) {
+    const p = r.body.parentId;
+    if (!attrsByParent.has(p)) attrsByParent.set(p, []);
+    attrsByParent.get(p).push(r.body);
+  }
+  /** 焊盘→网络：只取第 3 段（焊盘编号）非空的行；第 3 段为空的是封装内非焊盘的网络映射行 */
+  const padNetsByComp = new Map();
+  for (const r of picks(doc, 'PAD_NET')) {
+    const k = keyedId(r.hdr.id);
+    if (!k || k.length < 4) continue;
+    if (String(k[2] ?? '') === '') continue;
+    if (!padNetsByComp.has(k[1])) padNetsByComp.set(k[1], []);
+    padNetsByComp.get(k[1]).push({ padNum: String(k[2]), padId: String(k[3]), net: String(r.body.padNet ?? '') });
+  }
+
+  const instMeta = {
+    components: comps.length,
+    componentsWithFootprint: 0,
+    componentsNoFootprintAttr: 0,
+    missingFootprintDocs: 0,
+    padInstances: 0,
+    padInstanceNoNet: 0,
+    padInstanceUnresolved: 0,
+    specialPads: 0,
+  };
+
+  // 预解析器件实例：把"器件 + 它的封装文档 + 焊盘↔网络绑定"先配好，避免在假设搜索里反复做
+  /** @type {{comp:any, cid:string, designator:string, fpUuid:string, fpPads:Map<string,any>, binds:any[], bottom:boolean}[]} */
+  const instances = [];
+  for (const c of comps) {
+    const cid = String(c.hdr.id);
+    const at = attrsByParent.get(cid) ?? [];
+    const fpUuid = at.find((a) => a.key === 'Footprint')?.value;
+    const designator = at.find((a) => a.key === 'Designator')?.value ?? '';
+    if (!fpUuid) {
+      instMeta.componentsNoFootprintAttr++;
+      continue;
+    }
+    const fp = docsByUuid.get(String(fpUuid));
+    if (!fp) {
+      instMeta.missingFootprintDocs++;
+      continue;
+    }
+    instMeta.componentsWithFootprint++;
+    const fpPads = new Map(picks(fp, 'PAD').map((r) => [String(r.hdr.id), r.body]));
+    const binds = padNetsByComp.get(cid) ?? [];
+    let resolved = 0;
+    for (const b of binds) if (fpPads.has(b.padId)) resolved++;
+    instMeta.padInstanceUnresolved += binds.length - resolved;
+    for (const b of binds) {
+      const d = fpPads.get(b.padId);
+      if (d && (d.specialPad ?? []).length) instMeta.specialPads++;
+    }
+    instances.push({ comp: c.body, cid, designator, fpUuid: String(fpUuid), fpPads, binds, bottom: c.body.layerId === 2 });
+  }
+
+  /**
+   * 按某个变换假设生成焊盘实例。
+   * @param {{comp:any, cid:string, designator:string, fpUuid:string, fpPads:Map<string,any>, binds:any[]}[]} list
+   * @param {{rotSign:1|-1, mirror:'none'|'x'|'y'}} h
+   */
+  const padsFor = (list, h) => {
+    /** @type {any[]} */
+    const pads = [];
+    for (const it of list) {
+      const c = it.comp;
+      for (const bind of it.binds) {
+        const def = it.fpPads.get(bind.padId);
+        if (!def) continue;
+        const at = place({ x: Number(def.centerX ?? 0), y: Number(def.centerY ?? 0) }, c, h);
+        const rot = Number(c.angle ?? 0) * h.rotSign + Number(def.padAngle ?? 0);
+        const shape = padShape(def, { x: at.x, y: at.y, rotation: rot });
+        // 焊盘所在层：封装里给的是"顶放"时的层号，底层器件的 1/2 要互换
+        let layerId = Number(def.layerId ?? 12);
+        if (c.layerId === 2 && layerId === 1) layerId = 2;
+        else if (c.layerId === 2 && layerId === 2) layerId = 1;
+        pads.push({
+          uid: 0,
+          id: `${it.cid}/${bind.padId}`,
+          kind: 'pad',
+          net: bind.net,
+          layerIds: [layerId],
+          locked: false,
+          x: at.x * MIL,
+          y: at.y * MIL,
+          rotation: rot,
+          padNumber: bind.padNum,
+          padType: String(def.padType ?? ''),
+          shape: shape.shape,
+          shapeMm: shape.shapeMm,
+          polyAbsoluteMm: null,
+          raw: { from: 'COMPONENT', component: it.cid, designator: it.designator, footprint: it.fpUuid, plated: !!def.plated, hole: def.hole ?? null, unit: 'mil' },
+        });
+      }
+    }
+    return pads;
+  };
+
+  let transform = opts.transform ?? null;
+  let transformSearch = null;
+  if (!transform) {
+    const search = opts.searchTransform === false
+      ? null
+      : inferTransform({ instances, padsFor, copper, outline, copperLayers });
+    if (search) {
+      transform = search.best;
+      transformSearch = search;
+      if (!search.confident) {
+        warnings.push(
+          `器件变换假设判别力不足（旋转：${search.stage1.map((s) => `${s.h.rotSign > 0 ? '+' : '-'}=${(s.score * 100).toFixed(1)}%`).join(' / ')}；` +
+          `镜像：${search.stage2.map((s) => `${s.h.mirror}=${(s.score * 100).toFixed(1)}%`).join(' / ')}）。` +
+          '焊盘位置按最优假设给出，但连通结论不可信，报告里必须按"未裁定"处理',
+        );
+      }
+    } else {
+      transform = { rotSign: 1, mirror: 'none' };
+    }
+  }
+
+  const padPrims = padsFor(instances, transform);
+  for (const p of padPrims) if (!p.net) instMeta.padInstanceNoNet++;
+  instMeta.padInstances = padPrims.length;
+
+  // 板框外铜：真实工程里常见（超出板框的板级焊盘、放在板外的器件），
+  // 这类东西既会产生"未连接网络"噪声，也可能本身就是设计错误。
+  // 单独统计并如实报出，而不是混在连通结论里让读者猜。
+  const offBoard = { pads: 0, bySource: { PAD: 0, COMPONENT: 0 }, components: [] };
+  if (outline) {
+    const seen = new Set();
+    for (const p of padPrims) {
+      if (pointInPolygon(outline.poly, { x: p.x, y: p.y })) continue;
+      offBoard.pads++;
+      offBoard.bySource.COMPONENT++;
+      const tag = p.raw?.designator || p.raw?.component || '(无位号)';
+      if (!seen.has(tag)) {
+        seen.add(tag);
+        offBoard.components.push({ designator: tag, net: p.net, x: +p.x.toFixed(2), y: +p.y.toFixed(2) });
+      }
+    }
+    for (const p of copper) {
+      if (p.kind !== 'pad') continue;
+      if (pointInPolygon(outline.poly, { x: p.x, y: p.y })) continue;
+      offBoard.pads++;
+      offBoard.bySource.PAD++;
+    }
+    if (offBoard.pads) {
+      warnings.push(
+        `${offBoard.pads} 个焊盘落在板框外（板级焊盘 ${offBoard.bySource.PAD} / 器件焊盘 ${offBoard.bySource.COMPONENT}，涉及 ${offBoard.components.length} 个位号）`,
+      );
+    }
+  }
+
+  const prims = [...copper, ...padPrims];
+  // 重新编号 uid，保证全板唯一且连续
+  prims.sort((a, b) => (a.kind === 'pad' ? 1 : 0) - (b.kind === 'pad' ? 1 : 0));
+  prims.forEach((p, i) => { p.uid = i + 1; });
+
+  const board = createBoard({
+    project: opts.project ?? 'epro2',
+    source: `epro2/offline (${doc.uuid})`,
+    layers,
+    nets: netNames.map((n) => ({ name: n, role: 'unknown', padCount: 0, pins: [] })),
+    outline,
+    prims: prims.filter((p) => ['track', 'via', 'pad', 'pour'].includes(p.kind)),
+    rules: [],
+  });
+
+  board.exportMeta = {
+    channel: 'epro2-offline',
+    docUuid: doc.uuid,
+    copperLayers,
+    arcSense,
+    transform,
+    transformSearch,
+    instance: instMeta,
+    offBoard,
+    pours: pourMeta,
+    arcTrackSegments,
+    teardropsSkipped: teardrops,
+    slotFillsSkipped: slotFills,
+    unparsedTokens: [...new Set(unparsedTokens)],
+    warnings,
+  };
+  return { board, meta: board.exportMeta };
+}
+
+/**
+ * 打分：每个有网络的焊盘，到"同网络铜"的最近距离。
+ * 距离 ≤ 0 表示焊盘落在铜上/铜内 —— 正确变换下绝大多数焊盘应该如此。
+ *
+ * @param {any[]} pads
+ * @param {Map<string,any[]>} byNet
+ * @param {any} outline
+ * @param {number[]} copperLayers
+ */
+export function scorePads(pads, byNet, outline, copperLayers) {
+  let inside = 0;
+  let near = 0;
+  let seen = 0;
+  /** @type {number[]} */
+  const dists = [];
+  for (const pad of pads) {
+    const p = { x: pad.x, y: pad.y };
+    if (!outline || pointInPolygon(outline.poly, p)) inside++;
+    if (!pad.net) continue;
+    const cands = byNet.get(pad.net);
+    if (!cands || !cands.length) continue;
+    seen++;
+    const d = nearestCopperDist(p, cands, copperLayers, pad.layerIds ?? []);
+    dists.push(d);
+    if (d <= 0.05) near++;
+  }
+  dists.sort((a, b) => a - b);
+  return {
+    score: seen ? near / seen : 0,
+    inside: pads.length ? inside / pads.length : 0,
+    samples: seen,
+    medianDist: dists.length ? Number(dists[Math.floor(dists.length / 2)].toFixed(4)) : null,
+  };
+}
+
+/**
+ * 反推器件变换：旋转旋向 + 底层镜像轴。
+ *
+ * 分两阶段，因为两者作用的器件集合不相交，混在一起打分会被数量淹没
+ * （实测：221 个器件里只有 26 个在底层，混合打分时镜像假设只差 0.35%，
+ * 于是"没有明显胜者"——这不是数据不可用，是问法不对）：
+ *   阶段 1 只用顶层器件定旋转旋向（顶层不镜像，假设只有 2 个）；
+ *   阶段 2 固定旋向后只用底层器件定镜像轴（3 个假设）。
+ *
+ * @param {{instances:any[], padsFor:(list:any[], h:any)=>any[], copper:any[], outline:any, copperLayers:number[]}} ctx
+ */
+export function inferTransform({ instances, padsFor, copper, outline, copperLayers }) {
+  /** @type {Map<string,any[]>} */
+  const byNet = new Map();
+  for (const p of copper) {
+    if (!p.net) continue;
+    if (!byNet.has(p.net)) byNet.set(p.net, []);
+    byNet.get(p.net).push(p);
+  }
+  const top = instances.filter((i) => !i.bottom);
+  const bottom = instances.filter((i) => i.bottom);
+
+  const stage1 = [1, -1].map((rotSign) => {
+    const h = { rotSign, mirror: 'none' };
+    return { h, ...scorePads(padsFor(top, h), byNet, outline, copperLayers) };
+  });
+  stage1.sort((a, b) => b.score - a.score || b.inside - a.inside);
+  const rotSign = stage1[0]?.h.rotSign ?? 1;
+
+  let stage2 = [];
+  let mirror = 'none';
+  if (bottom.length) {
+    stage2 = ['none', 'x', 'y'].map((m) => {
+      const h = { rotSign, mirror: m };
+      return { h, ...scorePads(padsFor(bottom, h), byNet, outline, copperLayers) };
+    });
+    stage2.sort((a, b) => b.score - a.score || b.inside - a.inside);
+    mirror = stage2[0]?.h.mirror ?? 'none';
+  }
+
+  const margin1 = stage1.length > 1 ? stage1[0].score - stage1[1].score : 1;
+  const margin2 = stage2.length > 1 ? stage2[0].score - stage2[1].score : 1;
+
+  // 镜像轴的判别天然偏弱：对"焊盘关于 y=0 对称"的封装（绝大多数两脚件都是），
+  // `y` 与 `none` 给出的焊盘位置**完全一样**。所以镜像只作并列时的择优，
+  // 真正的置信门槛压在旋转旋向上（它决定全部器件的落点）。
+  return {
+    best: { rotSign, mirror },
+    stage1,
+    stage2,
+    topComponents: top.length,
+    bottomComponents: bottom.length,
+    margin1: Number(margin1.toFixed(4)),
+    margin2: bottom.length ? Number(margin2.toFixed(4)) : null,
+    mirrorDecisive: bottom.length ? margin2 >= 0.05 : true,
+    confident: (stage1[0]?.inside ?? 0) >= 0.95 && margin1 >= 0.2,
+  };
+}
+
+/**
+ * 点到一组铜图元的最近净距（≤0 表示接触/落在内部）。
+ * @param {{x:number,y:number}} p
+ * @param {any[]} cands
+ * @param {number[]} copperLayers
+ * @param {number[]} padLayers
+ */
+function nearestCopperDist(p, cands, copperLayers, padLayers) {
+  const want = padLayers.includes(12) ? copperLayers : padLayers;
+  let best = Infinity;
+  for (const c of cands) {
+    const cl = (c.layerIds ?? []).includes(12) ? copperLayers : (c.layerIds ?? []);
+    if (!cl.some((l) => want.includes(l))) continue;
+    let d;
+    if (c.kind === 'track') {
+      const a = c.points[0];
+      const b = c.points[c.points.length - 1];
+      d = ptSegDist(p, a, b) - c.width / 2;
+    } else if (c.kind === 'via') {
+      d = Math.hypot(p.x - c.x, p.y - c.y) - c.diameter / 2;
+    } else if (c.kind === 'pour') {
+      d = ptPolySignedDist(c.poly, p);
+    } else if (c.kind === 'pad') {
+      d = Math.hypot(p.x - c.x, p.y - c.y) - Math.max(c.shapeMm?.[1] ?? 0, c.shapeMm?.[2] ?? 0) / 2;
+    } else continue;
+    if (d < best) best = d;
+    if (best <= -1) return best;
+  }
+  return best;
+}

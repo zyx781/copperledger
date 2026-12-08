@@ -1,0 +1,378 @@
+/**
+ * `.epro2` 工程导出包 / `.epru` 记录流读取器（零依赖、不需要装 EDA、不需要开会话）。
+ *
+ * ## 为什么要有这一层
+ *
+ * 本项目的判定层只吃 IR。之前 IR 只能靠"驱动编辑器跑导出器"产生，代价是：
+ * 必须装客户端、必须能连上 GUI、CI 跑不了、复现要人工。而嘉立创 EDA 的
+ * **工程导出包 `.epro2` 本身就是明文记录流**（zip 里一个 `.epru`），
+ * 于是可以直接从磁盘读——判定因此变成一个纯离线、可复现的纯函数。
+ *
+ * ## 记录流的物理形态（实测，并已被客户端自带校验器 `format validate` 确认）
+ *
+ * 整个文件是逐行记录流，一行一条图元：
+ *
+ *     {"type":"ATTR","ticket":2,"id":"e2"}||{"key":"Footprint","value":"..."}|
+ *
+ *  - 行尾是 `|` + `\n`（LF，不是 CRLF）；
+ *  - 中间的 `||` 是"通用外壳 / 载荷"的分界；
+ *  - 外壳固定键序 type → ticket → id；
+ *  - `id` 有四种形态：随机 16 位 hex、固定单例名（`CANVAS`/`META`…）、
+ *    键式（数组串 `["LAYER",1]`）、复合（父 id + 局部 id 直接拼接，无分隔符）；
+ *  - 一条 `{"type":"DOCHEAD"}` 开启一份文档，随后直到下一条 DOCHEAD 的记录都属于它。
+ *
+ * 这些不是猜的：`lceda-pro format validate` 能把这个文件整份读通并逐文档列出
+ * records / atoms / startLine，与本解析器的计数逐条一致（见 docs/findings.md F17）。
+ *
+ * ## 单位（全部实测，不是文档推演）
+ *
+ *  - PCB / 封装域坐标、线宽、尺寸：**mil**（1 mil = 0.0254 mm）；
+ *  - 覆铜结果 `POURED` 的路径：**10 mil = 0.254 mm**（本仓库用两式联立解出，
+ *    与设计规则上下文 `TRuleContext` 的"内部单位"完全一致，见 F18）；
+ *  - `POUR.width`：**mm**（与 `POLY.width` 的 mil 不同口径，见 F18）。
+ *
+ * PCB 域**不做 Y 翻转**：官方格式说明写明 eprj3 只有原理图族参与 `up`（Y 向上）
+ * 的坐标翻转，`PCB` / `FOOTPRINT` 整段原样透传。所以这里读到什么就信什么。
+ */
+
+/**
+ * @typedef {{type:string, ticket:number, id:any}} RecHeader
+ * @typedef {{hdr:RecHeader, body:any, line:number}} Record
+ * @typedef {{docType:string, uuid:string, meta:any, records:Record[], startLine:number}} Doc
+ * @typedef {{title:string, source:string, docs:Doc[], badLines:number[]}} Project
+ */
+
+/** 圆弧离散化的默认弦高容差（mm）。与路径自身单位无关，按 scale 折算。 */
+export const ARC_TOL_MM = 0.01;
+
+/**
+ * 切一条记录行。
+ *
+ * @param {string} line 不含行尾 `|` 与换行的一行
+ * @returns {Record|null} 不是合法记录时返回 null（计入 badLines，不静默丢弃）
+ */
+export function parseRecordLine(line) {
+  // 容忍没被剥掉的行尾 `|`：调用方可能直接喂整行
+  const clean = typeof line === 'string' && line.endsWith('|') ? line.slice(0, -1) : line;
+  const sep = clean.indexOf('||');
+  if (sep < 0) return null;
+  let hdr;
+  let body;
+  try {
+    hdr = JSON.parse(clean.slice(0, sep));
+    body = JSON.parse(clean.slice(sep + 2));
+  } catch {
+    return null;
+  }
+  if (!hdr || typeof hdr.type !== 'string') return null;
+  return { hdr, body, line: 0 };
+}
+
+/**
+ * 解析完整记录流文本。
+ *
+ * @param {string} text
+ * @returns {{records:Record[], badLines:number[]}}
+ */
+export function parseRecordStream(text) {
+  /** @type {Record[]} */
+  const records = [];
+  /** @type {number[]} */
+  const badLines = [];
+  const lines = text.split('\n');
+  for (let i = 0; i < lines.length; i++) {
+    const raw = lines[i];
+    if (!raw) continue;
+    const trimmed = raw.endsWith('|') ? raw.slice(0, -1) : raw;
+    if (!trimmed.trim()) continue;
+    const rec = parseRecordLine(trimmed);
+    if (!rec) {
+      badLines.push(i + 1);
+      continue;
+    }
+    rec.line = i + 1;
+    records.push(rec);
+  }
+  return { records, badLines };
+}
+
+/**
+ * 按 DOCHEAD 切成文档。
+ *
+ * @param {Record[]} records
+ * @returns {Doc[]}
+ */
+export function splitDocuments(records) {
+  /** @type {Doc[]} */
+  const docs = [];
+  /** @type {Doc|null} */
+  let cur = null;
+  for (const r of records) {
+    if (r.hdr.type === 'DOCHEAD') {
+      const meta = r.body ?? {};
+      cur = {
+        docType: String(meta.docType ?? 'UNKNOWN'),
+        uuid: String(meta.uuid ?? ''),
+        meta,
+        records: [],
+        startLine: r.line,
+      };
+      docs.push(cur);
+      continue;
+    }
+    if (cur) cur.records.push(r);
+    else {
+      // DOCHEAD 之前的记录（正常工程不会出现）：单独收成一份无主文档，明确暴露而不是丢弃
+      cur = { docType: 'ORPHAN', uuid: '', meta: {}, records: [r], startLine: r.line };
+      docs.push(cur);
+    }
+  }
+  return docs;
+}
+
+/**
+ * 取某文档里某类型的所有记录。
+ * @param {Doc} doc
+ * @param {string} type
+ */
+export function picks(doc, type) {
+  return doc.records.filter((r) => r.hdr.type === type);
+}
+
+/**
+ * 键式 id 解析：`["LAYER",1]` / `["NET","GND"]` / `["PAD_NET","e1","1","e13"]`。
+ * 非数组串返回 null。
+ * @param {any} id
+ * @returns {any[]|null}
+ */
+export function keyedId(id) {
+  if (typeof id !== 'string') return Array.isArray(id) ? id : null;
+  const s = id.trim();
+  if (!s.startsWith('[')) return null;
+  try {
+    const v = JSON.parse(s);
+    return Array.isArray(v) ? v : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * 解析一条几何路径。
+ *
+ * 已知形态（实测）：
+ *  - 单环扁平：`['R',x,y,w,h,rot,radius]`（矩形简写，h 沿 **−y** 展开，见 F12）
+ *  - 单环扁平点流：`[x,y,'L',x,y,…]`
+ *  - 多环：`[[环1],[环2],…]`，各环**彼此独立**，不是"外轮廓 + 内洞"
+ *
+ * 环内记号：`'L'` 直线到；`'ARC'` 后跟 **角度, x, y** —— 从当前点画一段圆弧到 (x,y)，
+ * 跨角 |angle| 度（**逆时针为正**，本域统一口径）。圆弧按实际曲率离散化：这里
+ * 不做"取弦"的偷懒近似，因为实测一段 116° 的避让弧弦高可达 1.7 mm，取弦会把
+ * 覆铜挖空区域算错。
+ *
+ * @param {any} path
+ * @param {{scale?:number, arcSense?:1|-1, tolMm?:number}} [opts] scale：路径单位 → mm；arcSense：圆弧旋向；tolMm：弦高容差（mm）
+ * @returns {{rings:{x:number,y:number}[][], form:string, unparsed:string[]}}
+ */
+export function parsePath(path, opts = {}) {
+  const k = opts.scale ?? 1;
+  const sense = opts.arcSense ?? -1;
+  const sag = (opts.tolMm ?? ARC_TOL_MM) / (k || 1);
+  /** @type {string[]} */
+  const unparsed = [];
+
+  if (!Array.isArray(path) || path.length === 0) {
+    return { rings: [], form: 'empty', unparsed: ['empty'] };
+  }
+
+  // 多环
+  if (Array.isArray(path[0])) {
+    /** @type {{x:number,y:number}[][]} */
+    const rings = [];
+    for (const sub of path) {
+      const r = sub[0] === 'R' ? rectRing(sub, unparsed) : parseRing(sub, sense, sag, unparsed);
+      // 单位换算集中在这里做一次：rectRing / parseRing 一律返回**未换算**的点集
+      if (r.length >= 3) rings.push(r.map((p) => ({ x: p.x * k, y: p.y * k })));
+    }
+    return { rings, form: 'rings', unparsed };
+  }
+
+  // 矩形简写
+  if (path[0] === 'R') {
+    const r = rectRing(path, unparsed);
+    return { rings: r.length >= 3 ? [r.map((p) => ({ x: p.x * k, y: p.y * k }))] : [], form: 'rect', unparsed };
+  }
+
+  // 单环扁平点流
+  const ring = parseRing(path, sense, sag, unparsed);
+  return { rings: ring.length >= 3 ? [ring.map((p) => ({ x: p.x * k, y: p.y * k }))] : [], form: 'stream', unparsed };
+}
+
+/**
+ * 矩形简写 `['R', x, y, w, h, rot, radius]` → 点集（**未做单位换算**）。
+ *
+ * 注意 y 是矩形**上边沿**，高度沿 −y 方向展开（findings F12）。
+ * @param {any[]} src
+ * @param {string[]} unparsed
+ * @returns {{x:number,y:number}[]}
+ */
+function rectRing(src, unparsed) {
+  const [, x, y, w, h, rot, radius] = src;
+  if (![x, y, w, h].every((v) => typeof v === 'number')) {
+    unparsed.push('rect-args');
+    return [];
+  }
+  const rr = typeof radius === 'number' ? Math.min(radius, Math.abs(w) / 2, Math.abs(h) / 2) : 0;
+  const x1 = x + w;
+  const y1 = y - h;
+  const minX = Math.min(x, x1);
+  const maxX = Math.max(x, x1);
+  const minY = Math.min(y, y1);
+  const maxY = Math.max(y, y1);
+  /** @type {{x:number,y:number}[]} */
+  const pts = [];
+  const arcSteps = 12;
+  if (rr <= 0) {
+    pts.push({ x: minX, y: minY }, { x: maxX, y: minY }, { x: maxX, y: maxY }, { x: minX, y: maxY });
+  } else {
+    const corners = [
+      { cx: maxX - rr, cy: minY + rr, a0: -Math.PI / 2 },
+      { cx: maxX - rr, cy: maxY - rr, a0: 0 },
+      { cx: minX + rr, cy: maxY - rr, a0: Math.PI / 2 },
+      { cx: minX + rr, cy: minY + rr, a0: Math.PI },
+    ];
+    for (const c of corners) {
+      for (let i = 0; i <= arcSteps; i++) {
+        const a = c.a0 + (Math.PI / 2) * (i / arcSteps);
+        pts.push({ x: c.cx + rr * Math.cos(a), y: c.cy + rr * Math.sin(a) });
+      }
+    }
+  }
+  const center = { x: (minX + maxX) / 2, y: (minY + maxY) / 2 };
+  const rotRad = typeof rot === 'number' ? (rot * Math.PI) / 180 : 0;
+  return rotRad ? rotatePts(pts, center, rotRad) : pts;
+}
+
+/**
+ * 解析一个环。
+ * @param {any[]} src
+ * @param {1|-1} sense 圆弧旋向（视觉逆时针为正 → 数学角取 −）
+ * @param {number} sag 圆弧弦高容差（路径自身单位）
+ * @param {string[]} unparsed 收集不认识的记号
+ * @returns {{x:number,y:number}[]}
+ */
+function parseRing(src, sense, sag, unparsed) {
+  /** @type {{x:number,y:number}[]} */
+  const pts = [];
+  let i = 0;
+  /** @type {{x:number,y:number}|null} */
+  let cur = null;
+  const push = (p) => {
+    pts.push(p);
+    cur = p;
+  };
+  while (i < src.length) {
+    const t = src[i];
+    if (typeof t === 'number') {
+      const nx = src[i + 1];
+      if (typeof nx !== 'number') {
+        unparsed.push('dangling-number');
+        break;
+      }
+      push({ x: t, y: nx });
+      i += 2;
+      continue;
+    }
+    const tok = String(t).toUpperCase();
+    if (tok === 'L' || tok === 'M' || tok === 'Z' || tok === 'C_END') {
+      i += 1;
+      continue;
+    }
+    if (tok === 'ARC' || tok === 'A') {
+      const ang = src[i + 1];
+      const x = src[i + 2];
+      const y = src[i + 3];
+      if (![ang, x, y].every((v) => typeof v === 'number')) {
+        unparsed.push('arc-args');
+        i += 1;
+        continue;
+      }
+      const end = { x, y };
+      if (!cur) push(end);
+      else {
+        for (const p of arcPoints(cur, end, ang, sense, sag)) pts.push(p);
+        cur = end;
+      }
+      i += 4;
+      continue;
+    }
+    // 未知记号：记录并跳过，绝不把它当数字用（否则后续数字配对全部错位）
+    unparsed.push(`tok:${String(t)}`);
+    i += 1;
+  }
+  return pts;
+}
+
+/**
+ * 把一段圆弧离散成点（不含起点，含终点）。
+ *
+ * 由"起点 + 终点 + 跨角"定弧：弦长 c 与跨角 θ 给出半径 R = c / (2 sin(θ/2))，
+ * 圆心落在弦的垂直平分线上、距弦中点 h = R·cos(θ/2)，在弦的哪一侧由旋向决定。
+ *
+ * @param {{x:number,y:number}} p0
+ * @param {{x:number,y:number}} p1
+ * @param {number} angleDeg 跨角（度，逆时针为正）
+ * @param {1|-1} sense 视觉逆时针 → 数学角的符号（屏幕坐标 y 向下时取 −1）
+ * @returns {{x:number,y:number}[]}
+ */
+export function arcPoints(p0, p1, angleDeg, sense, sagitta = 0.4) {
+  const chord = Math.hypot(p1.x - p0.x, p1.y - p0.y);
+  const theta = (Math.abs(angleDeg) * Math.PI) / 180;
+  if (chord < 1e-12 || theta < 1e-9 || theta > Math.PI * 1.999) return [p1];
+
+  const R = chord / (2 * Math.sin(theta / 2));
+  const mid = { x: (p0.x + p1.x) / 2, y: (p0.y + p1.y) / 2 };
+  const h = R * Math.cos(theta / 2);
+  // 弦方向的左法线
+  const ux = (p1.x - p0.x) / chord;
+  const uy = (p1.y - p0.y) / chord;
+  const nx = -uy;
+  const ny = ux;
+  const dir = Math.sign(angleDeg) * sense;
+  // 逆时针（数学正向）时圆心在弦的左侧；顺时针在右侧
+  const cx = mid.x + (dir > 0 ? h : -h) * nx;
+  const cy = mid.y + (dir > 0 ? h : -h) * ny;
+
+  // 圆心已按旋向选好侧，因此沿行进方向扫过的角就是 ±θ
+  const a0 = Math.atan2(p0.y - cy, p0.x - cx);
+  const sweep = dir * theta;
+  // 每步的圆心角，使弦高 ≤ sagitta
+  const ratio = Math.max(-1, Math.min(1, 1 - sagitta / Math.max(Math.abs(R), 1e-9)));
+  const stepAngle = Math.max(1e-3, 2 * Math.acos(ratio));
+  const steps = Math.max(2, Math.min(256, Math.ceil(Math.abs(sweep) / stepAngle)));
+  /** @type {{x:number,y:number}[]} */
+  const out = [];
+  for (let i = 1; i <= steps; i++) {
+    const a = a0 + (sweep * i) / steps;
+    out.push({ x: cx + R * Math.cos(a), y: cy + R * Math.sin(a) });
+  }
+  // 终点精确落位，避免累积误差（圆弧离散的意义在于形状，端点必须严丝合缝）
+  out[out.length - 1] = { x: p1.x, y: p1.y };
+  return out;
+}
+
+/**
+ * 绕点旋转点集。
+ * @param {{x:number,y:number}[]} pts
+ * @param {{x:number,y:number}} c
+ * @param {number} rad
+ */
+export function rotatePts(pts, c, rad) {
+  const cs = Math.cos(rad);
+  const sn = Math.sin(rad);
+  return pts.map((p) => {
+    const dx = p.x - c.x;
+    const dy = p.y - c.y;
+    return { x: c.x + dx * cs - dy * sn, y: c.y + dx * sn + dy * cs };
+  });
+}
