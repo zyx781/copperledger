@@ -1,0 +1,35 @@
+{
+  "name": "copperledger",
+  "version": "0.1.0",
+  "description": "铜账 CopperLedger — 硬件工程可信判定与对账系统：判定 DRC 判词该信哪一条，并证明修复没有引入回归",
+  "type": "module",
+  "license": "MIT",
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "bin": {
+    "copperledger": "bin/copperledger.js"
+  },
+  "files": [
+    "bin",
+    "src",
+    "docs",
+    "cases"
+  ],
+  "scripts": {
+    "test": "node --test",
+    "cli": "node bin/copperledger.js"
+  },
+  "keywords": [
+    "pcb",
+    "eda",
+    "drc",
+    "easyeda",
+    "lceda",
+    "jlcpcb",
+    "hardware",
+    "verification"
+  ],
+  "dependencies": {},
+  "devDependencies": {}
+}

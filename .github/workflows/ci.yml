@@ -1,0 +1,31 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  test:
+    name: node ${{ matrix.node }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+        node: ['20', '22', '24']
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+      # 本项目零依赖、零构建，因此不执行 npm install
+      - name: 单元测试
+        run: node --test
+      - name: 核心自检
+        run: node bin/copperledger.js selftest
+      - name: 单位基准自检
+        run: node bin/copperledger.js units --check
+      - name: 版本
+        run: node bin/copperledger.js --version

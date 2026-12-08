@@ -1,0 +1,13 @@
+# 统一换行符，避免 Windows 提交后 dif 全是噪音
+* text=auto eol=lf
+
+*.js   text eol=lf
+*.json text eol=lf
+*.md   text eol=lf
+*.yml  text eol=lf
+
+*.png  binary
+*.jpg  binary
+*.eprj binary
+*.eprj2 binary
+*.eprj3 binary

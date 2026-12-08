@@ -1,0 +1,19 @@
+node_modules/
+dist/
+coverage/
+*.log
+.DS_Store
+Thumbs.db
+
+# 本地导出的完整工程样本（体积大，且可能含用户私有设计）
+cases/**/raw/
+!cases/**/raw/.gitkeep
+*.eprj
+*.eprj2
+*.eprj3
+!cases/**/*.sample.eprj3.json
+
+# 临时产物
+/tmp/
+/out/
+*.tmp
