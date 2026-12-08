@@ -8,9 +8,24 @@
  *   real-clearance    异网净间距 > 0 但小于要求值
  *   same-net-contact  同网接触或包含（工艺允许，可豁免）
  *   engine-noise      几何上找不到能解释该判词的关系，或实测间距已满足要求
+ *   unexplained       证据不足以裁定（必须保持为未裁定，不许当成豁免）
  *
  * 单位：引擎报告的 clearance / minDistance 以 0.254 mm 为单位（findings F1）。
  * 这里统一换算成 mm 再比较，且**用独立几何测量复核**，不复用引擎的数字下结论。
+ *
+ * ## 对象关联（R01 / R02 之后的规则）
+ *
+ * 旧版直接在坐标邻域里挑"净间距最小的一对"。这条规则有一个致命后果：
+ * 只要附近有一条**更近的同网**走线，异网的间距违规就会被归到同网对上，
+ * 于是被当作"工艺允许"**自动豁免**——判词还在，结论从"真实违规"变成"没关系"。
+ *
+ * 现在的做法是"用引擎的话缩小候选，用自己的几何下结论"：
+ *   1. 候选对必须**类型匹配**（obj1Type/obj2Type 的无序对）且**共享铜层**（R02）
+ *   2. 引擎给了 minDistance 时，只保留实测值与之相差 ≤ assocTol 的对
+ *      —— 这不是相信引擎，而是用它的数字确认"它说的是哪一对"
+ *   3. 保留下来的对如果**给出不同分类**，一律 unexplained，绝不挑一个好看的
+ *
+ * 分类永远由本地几何测量决定（measuredMm），引擎数字只参与"选对象"。
  */
 
 import { drcUnitsToMm } from '../ir/units.js';
@@ -26,10 +41,19 @@ const TYPE_TO_KIND = {
   Region: 'pour',
   Pour: 'pour',
   Fill: 'pour',
+  'Copper Region': 'pour',
+  'Copper Region(Filled)': 'pour',
 };
 
 export const CLASSES = ['real-short', 'real-clearance', 'same-net-contact', 'engine-noise', 'unexplained'];
 export const NON_GEOMETRIC = ['connectivity', 'netlist-mismatch'];
+
+/**
+ * "引擎报的间距"与"本地实测间距"相差多少以内，才承认两者指同一对图元。
+ * 实测依据（cases/case3-seeded）：引擎 minDistance 与本地测量的差 < 1e-3 mm，
+ * 取 0.01 mm 已覆盖两端四舍五入，同时不会把 -0.254 与 -0.001 混为一谈。
+ */
+export const DEFAULT_ASSOC_TOL_MM = 0.01;
 
 /**
  * @typedef {Object} VerdictItem
@@ -43,15 +67,18 @@ export const NON_GEOMETRIC = ['connectivity', 'netlist-mismatch'];
  * @property {string} evidence
  * @property {{uid:number,kind:string,net:string}|null} primA
  * @property {{uid:number,kind:string,net:string}|null} primB
+ * @property {{pairs:number, accepted:number, agree:boolean, tolMm:number, basis:string, identityAmbiguous?:boolean}} [association]
+ * @property {string[]} [alternatives]
  */
 
 /**
  * @param {any} ir
  * @param {any} drc
- * @param {{tolMm?:number, searchRadiusMm?:number}} [opts]
+ * @param {{tolMm?:number, assocTolMm?:number, searchRadiusMm?:number}} [opts]
  */
 export function classifyViolations(ir, drc, opts = {}) {
   const tol = opts.tolMm ?? 0.002;
+  const assocTol = opts.assocTolMm ?? DEFAULT_ASSOC_TOL_MM;
   const copperLayers = (ir.layers ?? []).filter((l) => l.kind === 'copper').map((l) => l.id);
 
   // 预实化所有图元（一次）
@@ -67,11 +94,10 @@ export function classifyViolations(ir, drc, opts = {}) {
     realized.push({ prim: p, shapes: r.shapes, layers: r.layers, bbox: bb });
   }
 
-  /** 取位置附近、层匹配、类型匹配的候选 */
-  const candidates = (pos, layers, kindHint, radius) => {
+  /** 取位置附近、层匹配的候选 */
+  const candidates = (pos, layers, radius) => {
     const out = [];
     for (const e of realized) {
-      if (kindHint && e.prim.kind !== kindHint) continue;
       if (layers.length && !e.layers.some((l) => layers.includes(l))) continue;
       const b = e.bbox;
       if (pos.x < b.minX - radius || pos.x > b.maxX + radius) continue;
@@ -90,6 +116,41 @@ export function classifyViolations(ir, drc, opts = {}) {
     return d;
   };
 
+  /** 分类：只看本地测量值与要求值，不看引擎结论 */
+  const classOf = (d, netA, netB) => {
+    const sameNet = !!netA && netA === netB;
+    if (sameNet) {
+      return {
+        cls: 'same-net-contact',
+        evidence: `同属网络 ${netA}，实测净间距 ${d.toFixed(4)} mm（同网接触属工艺允许）`,
+      };
+    }
+    if (d <= CONTACT_TOL) {
+      return {
+        cls: 'real-short',
+        evidence: `异网接触：${netA || '(无网)'} × ${netB || '(无网)'}，实测净间距 ${d.toFixed(4)} mm`,
+      };
+    }
+    if (requiredMmRef !== null && d < requiredMmRef - tol) {
+      return {
+        cls: 'real-clearance',
+        evidence: `异网间距不足：实测 ${d.toFixed(4)} mm < 要求 ${requiredMmRef.toFixed(4)} mm（${netA || '?'} × ${netB || '?'}）`,
+      };
+    }
+    if (requiredMmRef !== null && d >= requiredMmRef - tol) {
+      return {
+        cls: 'engine-noise',
+        evidence: `实测净间距 ${d.toFixed(4)} mm ≥ 要求 ${requiredMmRef.toFixed(4)} mm，判词与几何不符`,
+      };
+    }
+    return {
+      cls: 'unexplained',
+      evidence: `实测净间距 ${d.toFixed(4)} mm，但该判词未给出要求值，无法裁定`,
+    };
+  };
+  /** 循环内由每条判词赋值的当前要求值（供 classOf 使用） */
+  let requiredMmRef = null;
+
   const items = [];
   for (const v of drc.violations ?? []) {
     const posRaw = v.position ?? { x: 0, y: 0 };
@@ -97,6 +158,7 @@ export function classifyViolations(ir, drc, opts = {}) {
     const pos = { x: posRaw.x * 0.0254, y: posRaw.y * 0.0254 };
     const requiredMm = typeof v.clearance === 'number' ? +drcUnitsToMm(v.clearance).toFixed(6) : null;
     const engineActualMm = typeof v.minDistance === 'number' ? +drcUnitsToMm(v.minDistance).toFixed(6) : null;
+    requiredMmRef = requiredMm;
     const layers = v.layerIds ?? [];
     const kindA = TYPE_TO_KIND[v.obj1Type ?? ''] ?? null;
     const kindB = TYPE_TO_KIND[v.obj2Type ?? ''] ?? null;
@@ -105,6 +167,7 @@ export function classifyViolations(ir, drc, opts = {}) {
       items.push({
         cls: 'connectivity', errorType: v.errorType, rule: v.ruleName ?? '',
         positionMm: { x: +pos.x.toFixed(4), y: +pos.y.toFixed(4) },
+        layers: layers.slice().sort((a, b) => a - b),
         requiredMm: null, engineActualMm: null, measuredMm: null,
         primA: null, primB: null,
         evidence: `未连接类判词（${v.obj1Type ?? '?'}），需由连通重建裁决`,
@@ -117,6 +180,7 @@ export function classifyViolations(ir, drc, opts = {}) {
       items.push({
         cls: 'netlist-mismatch', errorType: v.errorType, rule: v.ruleName ?? '',
         positionMm: { x: +pos.x.toFixed(4), y: +pos.y.toFixed(4) },
+        layers: layers.slice().sort((a, b) => a - b),
         requiredMm: null, engineActualMm: null, measuredMm: null,
         primA: null, primB: null,
         evidence: '原理图网表与 PCB 网表不一致，属非几何类判词，需人工比对',
@@ -124,62 +188,128 @@ export function classifyViolations(ir, drc, opts = {}) {
       continue;
     }
 
-    // 间距类：在位置上找一对图元
-    const radius = Math.max((requiredMm ?? 0.1) * 3, 0.5);
-    const cands = candidates(pos, layers, null, radius);
-    const poolA = kindA ? cands.filter((c) => c.prim.kind === kindA) : cands;
-    const poolB = kindB ? cands.filter((c) => c.prim.kind === kindB) : cands;
+    // 间距类：先收窄候选（类型 + 共享铜层），再用引擎的 minDistance 确认对象对
+    const radius = Math.max((requiredMm ?? 0.1) * 3, 1.5);
+    const cands = candidates(pos, layers, radius);
+
+    /** 类型匹配：obj1Type/obj2Type 视为无序对 */
+    const typeOk = (a, b) => {
+      const ka = a.prim.kind;
+      const kb = b.prim.kind;
+      if (kindA && kindB) return (ka === kindA && kb === kindB) || (ka === kindB && kb === kindA);
+      if (kindA) return ka === kindA || kb === kindA;
+      if (kindB) return ka === kindB || kb === kindB;
+      return true;
+    };
+
+    /** @type {{a:any,b:any,d:number,shared:number[]}[]} */
+    const pairs = [];
+    for (let i = 0; i < cands.length; i++) {
+      for (let j = i + 1; j < cands.length; j++) {
+        const a = cands[i];
+        const b = cands[j];
+        if (!typeOk(a, b)) continue;
+        // R02：两个对象必须有共同铜层，否则"上下层重合"会被误报为同层短路
+        const shared = a.layers.filter((l) => b.layers.includes(l));
+        if (!shared.length) continue;
+        pairs.push({ a, b, d: dist(a, b), shared });
+      }
+    }
 
     /** @type {VerdictItem} */
     const item = {
       cls: 'unexplained', errorType: v.errorType, rule: v.ruleName ?? '',
       positionMm: { x: +pos.x.toFixed(4), y: +pos.y.toFixed(4) },
+        layers: layers.slice().sort((a, b) => a - b),
       requiredMm, engineActualMm, measuredMm: null,
       primA: null, primB: null,
       evidence: '',
+      association: { pairs: pairs.length, accepted: 0, agree: true, tolMm: assocTol, basis: engineActualMm === null ? 'nearest' : 'engine-distance' },
     };
 
-    // 找出净间距最小的一对（必须两个不同图元）
-    let best = null;
-    for (const a of poolA) {
-      for (const b of poolB.length ? poolB : cands) {
-        if (a.prim.uid === b.prim.uid) continue;
-        const d = dist(a, b);
-        if (!best || d < best.d) best = { a, b, d };
-      }
-    }
-
-    if (!best) {
-      item.cls = 'unexplained';
-      item.evidence = '判词坐标邻域内找不到可解释的图元对（可能是 IR 与判词不同版本、图元未实化，或位置语义不同）——不做任何断言';
+    if (!pairs.length) {
+      item.evidence = cands.length
+        ? `邻域内命中 ${cands.length} 个图元，但没有一对同时满足『类型匹配（${v.obj1Type ?? '?'} × ${v.obj2Type ?? '?'}）+ 共享铜层』——不做任何断言`
+        : `判词坐标邻域内找不到可解释的图元对（可能是 IR 与判词不同版本、图元未实化，或位置语义不同）——不做任何断言`;
       items.push(item);
       continue;
     }
 
-    item.measuredMm = +best.d.toFixed(6);
-    item.primA = { uid: best.a.prim.uid, kind: best.a.prim.kind, net: best.a.prim.net ?? '' };
-    item.primB = { uid: best.b.prim.uid, kind: best.b.prim.kind, net: best.b.prim.net ?? '' };
-
-    const sameNet = item.primA.net && item.primA.net === item.primB.net;
-    const d = best.d;
-
-    if (sameNet) {
-      item.cls = 'same-net-contact';
-      item.evidence = `同属网络 ${item.primA.net}，实测净间距 ${d.toFixed(4)} mm（同网接触属工艺允许）`;
-    } else if (d <= CONTACT_TOL) {
-      item.cls = 'real-short';
-      item.evidence = `异网接触：${item.primA.net || '(无网)'} × ${item.primB.net || '(无网)'}，实测净间距 ${d.toFixed(4)} mm`;
-    } else if (requiredMm !== null && d < requiredMm - tol) {
-      item.cls = 'real-clearance';
-      item.evidence = `异网间距不足：实测 ${d.toFixed(4)} mm < 要求 ${requiredMm.toFixed(4)} mm（${item.primA.net || '?'} × ${item.primB.net || '?'}）`;
-    } else if (requiredMm !== null && d >= requiredMm - tol) {
-      // 正向证据：几何实测已满足要求值
-      item.cls = 'engine-noise';
-      item.evidence = `实测净间距 ${d.toFixed(4)} mm ≥ 要求 ${requiredMm.toFixed(4)} mm，判词与几何不符`;
+    // 用引擎报的间距筛"它到底在说哪一对"；没有这个数时退回"最近的一组"
+    //
+    // 注意引擎的一个真实行为（cases/case3-seeded 实测）：铜已重叠时 minDistance
+    // 被**夹到 0**，所以"引擎说 0"要按"≤ 0 即接触或重叠"理解，
+    // 否则一个 -0.254 mm 的重叠会被判成"引擎的数字对不上"。
+    let accepted;
+    if (engineActualMm !== null && engineActualMm <= assocTol) {
+      accepted = pairs.filter((p) => p.d <= assocTol);
+    } else if (engineActualMm !== null) {
+      accepted = pairs.filter((p) => Math.abs(p.d - engineActualMm) <= assocTol);
     } else {
-      // 没有要求值可比，就不能断言是噪声
+      const minD = pairs.reduce((m, p) => Math.min(m, p.d), Infinity);
+      accepted = pairs.filter((p) => p.d <= minD + assocTol);
+    }
+
+    if (!accepted.length) {
+      const nearest = pairs.reduce((m, p) => (!m || p.d < m.d ? p : m), null);
+      item.measuredMm = +nearest.d.toFixed(6);
+      item.primA = { uid: nearest.a.prim.uid, kind: nearest.a.prim.kind, net: nearest.a.prim.net ?? '' };
+      item.primB = { uid: nearest.b.prim.uid, kind: nearest.b.prim.kind, net: nearest.b.prim.net ?? '' };
+      item.evidence =
+        `引擎报的间距 ${engineActualMm} mm 与本地实测对不上（最近的一对 ` +
+        `${item.primA.kind}#${item.primA.uid}(${item.primA.net || '-'}) × ${item.primB.kind}#${item.primB.uid}(${item.primB.net || '-'}) ` +
+        `实测 ${nearest.d.toFixed(4)} mm，差 ${Math.abs(nearest.d - engineActualMm).toFixed(4)} mm > 容差 ${assocTol} mm）——` +
+        '无法确认它说的是哪一对，保持未裁定';
+      items.push(item);
+      continue;
+    }
+
+    // 每个候选给出各自的分类；分类不一致就不许挑
+    const evaluated = accepted.map((p) => {
+      const netA = p.a.prim.net ?? '';
+      const netB = p.b.prim.net ?? '';
+      return { pair: p, netA, netB, ...classOf(p.d, netA, netB) };
+    });
+    const clsSet = new Set(evaluated.map((e) => e.cls));
+    item.association.accepted = accepted.length;
+
+    const describe = (e) =>
+      `${e.pair.a.prim.kind}#${e.pair.a.prim.uid}(${e.netA || '-'}) × ${e.pair.b.prim.kind}#${e.pair.b.prim.uid}(${e.netB || '-'}) ` +
+      `实测 ${e.pair.d.toFixed(4)} mm → ${e.cls}`;
+
+    if (clsSet.size > 1) {
+      // 多个对象对给出不同结论：这是"无法唯一对应"，不是"可以豁免"
+      const rep = evaluated.slice().sort((x, y) => x.pair.d - y.pair.d)[0];
       item.cls = 'unexplained';
-      item.evidence = `实测净间距 ${d.toFixed(4)} mm，但该判词未给出要求值，无法裁定`;
+      item.measuredMm = +rep.pair.d.toFixed(6);
+      item.primA = { uid: rep.pair.a.prim.uid, kind: rep.pair.a.prim.kind, net: rep.netA };
+      item.primB = { uid: rep.pair.b.prim.uid, kind: rep.pair.b.prim.kind, net: rep.netB };
+      item.alternatives = evaluated.slice(0, 4).map(describe);
+      item.association.agree = false;
+      item.evidence =
+        `有 ${evaluated.length} 对图元都能解释这条判词，但给出不同分类（${[...clsSet].join(' / ')}）——` +
+        '无法唯一对应，保持未裁定，不按可豁免处理';
+      items.push(item);
+      continue;
+    }
+
+    // 分类一致：取与引擎数字最接近的那一对作为代表（身份可能仍有多个，如实记录）
+    const rep = evaluated
+      .slice()
+      .sort((x, y) => {
+        const dx = engineActualMm === null ? x.pair.d : Math.abs(x.pair.d - engineActualMm);
+        const dy = engineActualMm === null ? y.pair.d : Math.abs(y.pair.d - engineActualMm);
+        return dx - dy;
+      })[0];
+    item.cls = rep.cls;
+    item.measuredMm = +rep.pair.d.toFixed(6);
+    item.primA = { uid: rep.pair.a.prim.uid, kind: rep.pair.a.prim.kind, net: rep.netA };
+    item.primB = { uid: rep.pair.b.prim.uid, kind: rep.pair.b.prim.kind, net: rep.netB };
+    item.evidence = rep.evidence;
+    if (evaluated.length > 1) {
+      item.association.identityAmbiguous = true;
+      item.alternatives = evaluated.slice(0, 4).map(describe);
+      item.evidence += `（另有 ${evaluated.length - 1} 对同类对象也能解释该判词，分类相同）`;
     }
     items.push(item);
   }
@@ -187,6 +317,9 @@ export function classifyViolations(ir, drc, opts = {}) {
   const counts = {};
   for (const c of [...CLASSES, ...NON_GEOMETRIC]) counts[c] = 0;
   for (const it of items) counts[it.cls] = (counts[it.cls] ?? 0) + 1;
+
+  const ambiguous = items.filter((i) => i.association && i.association.agree === false).length;
+  const identityAmbiguous = items.filter((i) => i.association?.identityAmbiguous).length;
 
   return {
     generatedAt: new Date().toISOString(),
@@ -196,6 +329,18 @@ export function classifyViolations(ir, drc, opts = {}) {
     counts,
     realCount: (counts['real-short'] ?? 0) + (counts['real-clearance'] ?? 0),
     waivableCount: (counts['same-net-contact'] ?? 0) + (counts['engine-noise'] ?? 0),
+    association: {
+      assocTolMm: assocTol,
+      ambiguous,
+      identityAmbiguous,
+      note: '对象关联先按类型与共同铜层收窄，再用引擎 minDistance 确认；分类只由本地实测决定',
+    },
+    assumptions: [
+      '分类由本地几何实测（mm）决定，引擎的 clearance/minDistance 只用来确认"它说的是哪一对"',
+      '多个对象对给出不同分类时保持 unexplained，绝不按可豁免处理',
+      '两个对象必须共享铜层才构成同层接触证据（异层重合不算短路）',
+      '坐标邻域半径取 max(3×要求值, 1.5 mm)，超出范围的图元不参与关联',
+    ],
     items,
   };
 }

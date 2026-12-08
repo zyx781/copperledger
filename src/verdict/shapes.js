@@ -313,6 +313,48 @@ export function primLayers(prim, copperLayers) {
 }
 
 /**
+ * 覆铜图元的几何来源：`filled` = 实际填充结果（POURED/FILL），`outline` = 只是轮廓。
+ *
+ * 这个字段决定"覆铜能不能当铜参与连通"（findings F15 / R07）：
+ *   - 轮廓：引擎实际填铜时会为异网留反焊盘，轮廓里出现异网铜是正常的，
+ *     拿轮廓当铜会把整块板算成短路；只能保守地不做结论。
+ *   - 填充：这就是**厂里会做出来的铜**。它与异网铜接触就是真短路，必须合并。
+ *
+ * 上游（ir/pcbdoc、eda/exporter）应在图元上直接写 `geometrySource`；
+ * 没写时按 `raw.from` 兜底推断，仍判断不了的记为 `unknown`。
+ *
+ * @param {any} prim
+ * @param {'filled'|'outline'|'unknown'} [boardFallback]
+ *        板级兜底：离线通道（`.epro2`）的覆铜只可能来自 POURED/FILL 填充结果，
+ *        而仓库里早期的 IR 为了体积把 `raw` 字段裁掉了，只能靠这条兜底。
+ * @returns {'filled'|'outline'|'unknown'}
+ */
+export function pourGeometrySource(prim, boardFallback = 'unknown') {
+  if (prim?.kind !== 'pour') return 'unknown';
+  if (prim.geometrySource === 'filled' || prim.geometrySource === 'outline' || prim.geometrySource === 'unknown') {
+    return prim.geometrySource;
+  }
+  const from = String(prim.raw?.from ?? '').toUpperCase();
+  if (from === 'POURED' || from === 'FILL' || from === 'FILLED') return 'filled';
+  if (from === 'POUR' || from === 'REGION' || from === 'OUTLINE') return 'outline';
+  // 带洞或带反焊盘环的覆铜只可能来自填充结果
+  if (Array.isArray(prim.holes) && prim.holes.length) return 'filled';
+  return boardFallback;
+}
+
+/**
+ * 板级覆铜几何来源兜底。
+ * @param {any} ir
+ * @returns {'filled'|'outline'|'unknown'}
+ */
+export function boardPourSource(ir) {
+  const ch = ir?.exportMeta?.channel;
+  if (ch === 'epro2-offline') return 'filled';
+  if (ch === 'editor') return 'outline';
+  return 'unknown';
+}
+
+/**
  * 把 IR 图元实化成 { shapes, layers }。
  * @param {any} prim
  * @param {number[]} copperLayers
@@ -324,7 +366,15 @@ export function realizePrim(prim, copperLayers) {
 
   if (prim.kind === 'track') {
     if (!prim.points || prim.points.length < 2 || !(prim.width > 0)) return { shapes: [], layers, unrealized: 'track 缺几何' };
-    return { shapes: [capsule(prim.points[0], prim.points[prim.points.length - 1], prim.width / 2)], layers };
+    // R08：多点走线必须**每对相邻点**都实化，不能只取首尾弦线。
+    // 首尾弦线会把 L 形走线的拐点抹掉：拐点处接的焊盘判成不连通（假断路），
+    // 而弦线两侧凭空多出来的铜又可能造成假短路。
+    const r = prim.width / 2;
+    const shapes = [];
+    for (let i = 0; i < prim.points.length - 1; i++) {
+      shapes.push(capsule(prim.points[i], prim.points[i + 1], r));
+    }
+    return { shapes, layers };
   }
   if (prim.kind === 'via') {
     if (!(prim.diameter > 0)) return { shapes: [], layers, unrealized: 'via 缺直径' };

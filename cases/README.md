@@ -5,7 +5,7 @@
 ```bash
 node bin/copperledger.js cases
 # => case1-driver / case2-sic / case3-seeded / case4-pfc / 跨案例回归 全部对照期望值
-# => 5/5 个案例通过；断言 87/87
+# => 精确计数见 docs/facts.md（由 tools/facts.mjs 生成，不手写）
 ```
 
 每个案例目录都自带导出好的 `ir.json`（带 DRC 通道的还有 `drc.json`），所以
@@ -65,6 +65,11 @@ node bin/copperledger.js cases
 最后那条是意外收获：覆铜边缘压着一个 `VM` 网络的焊盘，同网走线横穿时把它碰到了。
 它混在 439 条未连接判词里，只看总数完全看不见。
 
+**两条 `unexplained` 是如实的**：引擎还报了两条 `L_A × $1N850` 间距违规（err452/err453），
+在那个坐标邻域里同时存在同网重叠走线与异网接触，多对图元都能解释判词、且给出不同分类，
+所以工具保持"未裁定"而不是挑一个说法（R01，见 `docs/findings.md` F30）。
+真实缺陷本身仍由 err454 独立检出。
+
 ## case4-pfc · PFC 电源板（真实工程，经编辑器导出 + 真实 Gerber 对账）
 
 - 规模：2448 个铜图元 / 1586 过孔 / 329 焊盘 / 31 块覆铜 / 67 网络 / 双面
@@ -77,13 +82,19 @@ node bin/copperledger.js cases
 
 | 对账项 | 结果 |
 |---|---|
-| 板框尺寸（`.GKO` ↔ IR outline） | 120.00×145.00 mm @0,0，逐位一致 |
+| 板框尺寸（`.GKO` ↔ IR outline，**双向**） | 120.00×145.00 mm @0,0，Δ宽 0 Δ高 0，原点偏移 0.000 mm |
 | 层 1 焊盘+过孔 ↔ Gerber flash | 329+1586=**1915** ↔ **1915**，差 0 |
 | 层 2 焊盘+过孔 ↔ Gerber flash | 132+1586=**1718** ↔ **1718**，差 0 |
 | 版图铜都能在 Gerber 里找到对应 | **2393 / 2393（100%）**，配不上 0 |
+| 版图铜被 Gerber 完整覆盖 | 2393 个图元 / 53946 个采样点，层 1、层 2 均 **100%**，覆盖不足 0 |
 | 制造输出里没有多余的跨网连接 | Gerber 156 个连通体，贴到网络的 68 个，**没有一个同时含两个网络** |
 | Gerber 铜落在 IR 铜范围内 | 通过 |
 | 铜面积 | **只报数不判定**：覆铜被导出成"区域 + 细光圈描边"，描边在 IR 里没有对应物（F24/F26） |
+
+「覆盖」那一条是 2026-12 外部评审（R14）之后加的：**"贴上了"只证明碰到过，不证明整段都在**。
+一条 10 mm 的走线只导出 1 mm 也能贴上（`matched=1/1`、100%），但厂里就是断的。
+覆盖率沿线每 0.2 mm 采样，判定容差 0.02 mm（用于吸收导出器对光圈尺寸的舍入，
+实测最大 0.0009 mm；用 0 容差会造出 179 个假报警）。
 
 「制造输出里没有多余的跨网连接」是这一栏最值钱的一条：Gerber 没有网络名，把版图的
 网络名按**真正接触**贴上去之后，156 个连通体里没有一个是跨网的——与版图侧"0 短路"的结论互为印证。
@@ -93,7 +104,10 @@ node bin/copperledger.js cases
 把 case1 当作 after、case3 当作 before，语义是"把植入的缺陷都修掉之后，没有引入新问题"：
 
 ```
-修好 4 / 新增 0 / 判词未变 428 → PASS
+修好 4 / 新增 0 / 判词未变 428 / 分类改变 0
+连通性变化: 短路 2 → 0、未连接网络 91 → 91、悬空图元 8 → 0
+通道范围：判词 + 连通
+结论：PASS；稳定摘要 8d7656487beff375
 ```
 
 ---
@@ -130,14 +144,19 @@ cases/<your-case>/
         "position": { "x": 12.34, "y": -5.67 },
         "why": "为什么这里必须判成短路" }
     ],
+    "mustNotReport": [
+      { "id": "N1", "cls": "real-clearance",
+        "position": { "x": 12.34, "y": 6.78 }, "toleranceMm": 0.1,
+        "why": "为什么这里不该出现该分类（必须给 position 与 cls，否则按失败处理）" }
+    ],
     "toleranceMm": 0.05
   },
   "conn": { "expect": { "shorts": 0, "openNets": 0, "floating": 0 } },
   "reconcile": {
     "gerber": "gerber.zip",
-    "expect": { "verdict": "pass", "checks": 5,
+    "expect": { "verdict": "pass", "checks": 9, "coverageMin": 0.99,
                 "flashCounts": [ { "layer": 1, "flashes": 1915 } ] },
-    "why": "硬约束只有板框尺寸、每层 flash 数 ↔ 焊盘+过孔数、Gerber 铜落在 IR 铜范围内"
+    "why": "硬约束：板框双向、每层 flash 数 ↔ 焊盘+过孔数、Gerber 铜落在 IR 铜范围内、覆盖率、跨网连接"
   },
   "regressBefore": "可选：把哪个案例当作 before",
   "regressExpect": { "fixed": 0, "introduced": 0, "unchanged": 0, "verdict": "pass" }
@@ -149,6 +168,9 @@ cases/<your-case>/
 
 `mustFind` 里的 `position` 用 **mm**，`toleranceMm` 默认 0.05。
 只要 pos 与目标 clas 对得上就算命中，不要求坐标逐位相同。
+
+`mustNotReport` 现在**会真的去查输出**（2026-12 评审 R15）：给定 `position` 与 `cls`，
+在该邻域内出现同类判词即判失败；**规格不全也按失败处理**，不允许"声明即通过"。
 
 **只能提交 `ir.json`**（几何与网络，不含商业机密）。请不要提交 `.eprj*` 工程文件，
 也不要提交含他人设计的板子。

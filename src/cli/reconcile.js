@@ -97,6 +97,8 @@ export function cmdReconcile(argv) {
   const report = reconcile(ir, parsed, {
     tolMm: a.tol ? Number(a.tol) : undefined,
     areaTolRatio: a['area-tol'] ? Number(a['area-tol']) : undefined,
+    coverageMin: a['coverage-min'] ? Number(a['coverage-min']) : undefined,
+    unsupportedPolicy: typeof a['unsupported'] === 'string' ? a['unsupported'] : undefined,
   });
   report.gerberFiles = parsed.map((p) => ({ name: p.name, layer: p.layer, ...p.summary }));
 
@@ -173,6 +175,23 @@ export function cmdReconcile(argv) {
   console.log('\n假设:');
   for (const s of report.assumptions) console.log('  - ' + s);
 
-  console.log(`\n结论：${report.verdict === 'pass' ? '对账通过' : `对账不一致（${report.failedCount} 项未通过）`}`);
+  const cv = report.crossCheck?.coverage;
+  if (cv && cv.coverage !== null) {
+    console.log('\n覆盖率（版图铜 → Gerber 铜，下界估计）:');
+    console.log(`  检查 ${cv.irPrimsChecked} 个图元 / ${cv.samples} 个采样点，总覆盖 ${(cv.coverage * 100).toFixed(3)}%`);
+    for (const [id, row] of Object.entries(cv.perLayer)) {
+      console.log(`  层 ${id}: ${row.prims} 图元，覆盖 ${row.coverage === null ? 'n/a' : (row.coverage * 100).toFixed(3) + '%'}，覆盖不足 ${row.lowCoverage}`);
+    }
+    for (const o of cv.offenders.slice(0, 10)) {
+      console.log(`    ${o.kind}#${o.uid}(${o.net}) 层 ${o.layerIds.join('/')} 覆盖 ${(o.coverage * 100).toFixed(1)}% @${o.position.x},${o.position.y}`);
+    }
+  }
+
+  const verdictText = report.verdict === 'pass'
+    ? '对账通过'
+    : report.verdict === 'incomplete'
+      ? `对账未完成（${report.unknownCount} 项无法判定：不支持的制造语义 / 缺板框等，不能当作通过）`
+      : `对账不一致（${report.failedCount} 项未通过）`;
+  console.log(`\n结论：${verdictText}`);
   return report.verdict === 'pass' ? 0 : 1;
 }

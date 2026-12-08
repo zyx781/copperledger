@@ -77,13 +77,23 @@ test('同一位置分类改变：可豁免 → 真实，视为漏判并判 FAIL'
   assert.equal(r.verdict, 'fail');
 });
 
-test('同一位置分类改变：真实 → 可豁免，记入 becameWaivable，不判 FAIL', () => {
+test('同一位置分类改变：真实 → 可豁免，严格模式不判 PASS（R03）', () => {
+  // 旧版把「真实 → 可豁免」当成"没引入新问题"，于是 verdict = pass。
+  // 但真实违规消失有两种完全不同的原因：真修好了，或者工具改成睁一只眼。
+  // 后者正是 R01 那个 bug 的形状（更近的同网走线把异网违规盖掉 → 自动豁免），
+  // 所以严格模式下必须 fail，逼人确认"这条到底是怎么消失的"。
   const before = report([item('real-short', 'Safe Spacing', 5, 5)]);
   const after = report([item('same-net-contact', 'Safe Spacing', 5, 5)]);
   const r = regress(before, after);
   assert.equal(r.diff.reclassified, 1);
   assert.equal(r.details.becameWaivable.length, 1);
-  assert.equal(r.verdict, 'pass');
+  assert.equal(r.verdict, 'fail');
+  assert.match(r.failures.join('；'), /不算修好/);
+
+  // 宽松模式（strict:false）仍把它当"不是新增"，但要标明范围
+  const loose = regress(before, after, null, null, { strict: false });
+  assert.equal(loose.verdict, 'pass');
+  assert.equal(loose.scope.strict, false);
 });
 
 test('未变判词计入 unchanged', () => {
@@ -102,9 +112,17 @@ test('连通性摘要变化进入 connDiff', () => {
   assert.deepEqual(r.connDiff.openNets, { before: 10, after: 4 });
 });
 
-test('没有连通报告时 connDiff 为 null', () => {
+test('没有连通报告时 connDiff 为 null，且结论必须声明只覆盖判词通道（R04）', () => {
   const r = regress(report([]), report([]));
   assert.equal(r.connDiff, null);
+  assert.equal(r.scope.connectivity, false);
+  assert.deepEqual(r.scope.missing, ['connectivity']);
+  assert.match(r.scope.note, /不覆盖连通性/);
+
+  // 要求连通通道而不给 → incomplete，不能报 pass
+  const strictConn = regress(report([]), report([]), null, null, { requireConn: true });
+  assert.equal(strictConn.verdict, 'incomplete');
+  assert.deepEqual(strictConn.scope.missing, ['connectivity']);
 });
 
 test('输入不是 verdict 报告时必须报错，不能安静地判 PASS（F25）', () => {

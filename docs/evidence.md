@@ -4,18 +4,20 @@
 > 全部命令**不需要装 EDA、不需要网络、不需要 npm install**，只需要 Node ≥ 20。
 >
 > 约定：一律在仓库根目录执行；`node bin/copperledger.js` 可简写为 `cl`。
+> 计数类数字不在这里手写：见 [`facts.md`](facts.md)（由 `tools/facts.mjs` 生成）。
 
 ---
 
 ## 0. 三十秒验证路径
 
 ```bash
-node --test                        # 119 项单元测试，零依赖
-node bin/copperledger.js selftest  # 22 项几何/单位自检
-node bin/copperledger.js cases     # 5 个案例、87 条断言，全部离线
+node --test                        # 全部单元测试（含 2026-12 评审 15 项的反向回归）
+node bin/copperledger.js selftest  # 几何/单位自检
+node bin/copperledger.js cases     # 全部案例与断言，全部离线
+node tools/facts.mjs --check       # 文档里的数字是否与实测一致
 ```
 
-三条都通过，说明工具本体是好的。下面才是具体数字。
+四条都通过，说明工具本体与文档是对得上的。下面才是具体数字。
 
 ---
 
@@ -32,6 +34,9 @@ node bin/copperledger.js verdict cases/case1-driver/ir.json --drc cases/case1-dr
 真实违规（需处理） 0
 ```
 
+> 输入不合格时这条命令会退出 **2**（不是 0）。想验这一点：
+> `echo {} > /tmp/x.json; cl verdict cases/case1-driver/ir.json --drc /tmp/x.json` → 退出码 2，报文说明"这是输入错误"。
+
 ## 2. 「clearance 0.40157 → 0.102 mm」与「基准 10 mil，残差 1.4e-6」
 
 ```bash
@@ -39,26 +44,42 @@ node bin/copperledger.js units --drc 0.40157
 # → DRC 报告值 0.40157 → 0.102 mm
 
 node bin/copperledger.js units --check
-# → 推断 0.254000365 mm（期望 0.254），最大相对误差 0.000001437
+# → 换算回归自检（固定样本，不做实时测量）：推断 0.254000365 mm（期望 0.254），最大相对误差 0.000001437
 ```
 
-## 3. 「修好 4 / 新增 0 / 判词未变 428 → PASS」
+> 自检的边界写在输出里：它比对四组**硬编码样本**，证明"换算口径没变"，**不读当前客户端版本**，
+> 因此不能兑现"版本变化自动报警"（评审意见，见 `docs/findings.md` F39 与 acceptance M8）。
+
+## 3. 「修好 4 / 新增 0 / 判词未变 428 → PASS（判词 + 连通两个通道）」
 
 ```bash
-node bin/copperledger.js verdict cases/case3-seeded/ir.json --drc cases/case3-seeded/drc.json --out out/v-before.json
-node bin/copperledger.js verdict cases/case1-driver/ir.json --drc cases/case1-driver/drc.json --out out/v-after.json
-node bin/copperledger.js regress --before out/v-before.json --after out/v-after.json
+cl verdict cases/case3-seeded/ir.json --drc cases/case3-seeded/drc.json --out out/v-before.json
+cl verdict cases/case1-driver/ir.json --drc cases/case1-driver/drc.json --out out/v-after.json
+cl conn cases/case3-seeded/ir.json --out out/c-before.json
+cl conn cases/case1-driver/ir.json --out out/c-after.json
+cl regress --before out/v-before.json --after out/v-after.json \
+           --conn-before out/c-before.json --conn-after out/c-after.json --fail-on introduced
 ```
 
 ```
 before 判词 446  真实 4
 after  判词 428  真实 0
 修好 4 / 新增真实违规 0 / 判词未变 428 / 分类改变 0
-结论：PASS
+连通性变化: 短路 2 → 0、未连接网络 91 → 91、悬空图元 8 → 0
+通道范围：判词 + 连通
+结论：PASS；稳定摘要（去掉时间戳）8d7656487beff375
 ```
 
-> 顺便：把 `drc.json` 当 verdict 报告喂进去，`regress` 会直接报错退出（退出码 2），
-> 而不是安静地输出 `0/0/PASS`。这条是 findings F25。
+门禁语义（R03/R04 之后）——下面四种都会 FAIL：
+
+```bash
+# ① 输入不是 verdict 报告
+cl regress --before cases/case1-driver/drc.json --after out/v-after.json      # → 退出 2
+# ② 要求连通通道却没给
+cl regress --before out/v-before.json --after out/v-after.json --require-conn # → INCOMPLETE（退出 2）
+# ③ 同一条判词由 unexplained 变成 real-short（漏判被揭开）→ FAIL
+# ④ 连通短路 0→1 → FAIL
+```
 
 ## 4. 「PFC 板 76 连通体 / 0 短路 / 4 未连接」「碳化硅模块 180 / 1 / 16 / 0」
 
@@ -67,13 +88,20 @@ node bin/copperledger.js conn cases/case4-pfc/ir.json
 node bin/copperledger.js conn cases/case2-sic/ir.json
 ```
 
-## 5. 「三源对账：1915 = 1915、1718 = 1718，板框 120.00×145.00 mm」
+## 5. 「三源对账：1915 = 1915、1718 = 1718，板框 120.00×145.00 mm，覆盖率 100%」
 
 ```bash
 node bin/copperledger.js reconcile cases/case4-pfc/ir.json --gerber cases/case4-pfc/gerber.zip
 ```
 
 `gerber.zip` 是编辑器"一键导出 PCB 制版文件"的原包（204 KB），已随仓库提供。
+
+三项硬约束（R11/R14 之后新增或加强）：
+
+- **板框双向**：`120.00×145.00mm @0.0,0.0` vs 同一尺寸，Δ宽 0 Δ高 0，原点偏移 0.000 mm
+- **覆盖率**：2393 个有网络的图元 / 53946 个采样点，层 1 与层 2 都是 **100%**，覆盖不足 0 个
+- 想验"重叠 ≠ 覆盖"：把顶层铜换成一条短走线（见 `test/review-2026-12.test.js` 的 R14），
+  覆盖率掉到 11.8%，对账立刻 mismatch。
 
 ## 5b. 「制造输出侧：2393 / 2393 配上，156 个连通体里没有一个是跨网的」
 
@@ -98,12 +126,20 @@ node bin/copperledger.js elec cases/case2-sic/ir.json --config cases/case2-sic/e
 
 ⚠️ 这里的**要求值**（1.0 mm、0.152 mm）由 `elec.json` 显式声明：1.0 mm 是本案例声明的
 工程取值，0.152 mm 来自这块板自己的规则矩阵（5.9843 mil）。工具不代替安规标准。
+报告的 `metric` 字段写的是 `copper-clearance-2d`——**同层铜的二维净间距**，不是完整电气间隙。
 
-## 7. 「受控实验：4 处应检出的全命中，3 处不应报的一条没报」
+## 7. 「受控实验：4 条应检出的全命中，3 条不应报的一条没报」
 
 ```bash
-node bin/copperledger.js cases -v                        # 看 case3-seeded 的 mustFind 逐条
+node bin/copperledger.js cases -v                        # 看 case3-seeded 的 mustFind / mustNotReport 逐条
 node bin/copperledger.js verdict cases/case3-seeded/ir.json --drc cases/case3-seeded/drc.json
+```
+
+`mustNotReport` 现在**真的去报告里找**（R15）。想验"负向断言会失败"：
+
+```bash
+# 把一条确实被检出的违规写进禁止列表，cases 必须退出 1
+node --test test/review-2026-12.test.js   # 里面的 R15 / R15b 就是这个变异测试
 ```
 
 ## 8. 「碳化硅模块 221 器件 / 1324 走线 / 745 段圆弧 / 287 过孔 / 48 覆铜 / 118 网络 / 4302 图元」
@@ -121,12 +157,6 @@ node bin/copperledger.js import 你的工程.epro2 --all
 盘点表里 `轮廓` 一列是"这份 PCB 文档里有几条 BOARD_OUTLINE"：最大那块板有 **5** 条
 （1 块主板 160×96mm + 4 块附板），`板外` 一列因此是 **0**——多板文档里不同板之间不连通是正常的
 （findings F27 更正了早先"34 个板框外焊盘"的错误结论）。
-
-原来的说明（保留）：
-
-```bash
-node bin/copperledger.js import 你的工程.epro2 --all
-```
 
 那份工程是设计者私有资料，**不进仓库**；仓库里给的是它导出的 `cases/case2-sic/ir.json`
 （几何与网络，不含器件型号库）。除了这条，上表所有数字都只需仓库内文件。
@@ -147,14 +177,19 @@ node bin/copperledger.js conn out/mini.json
 ```
 
 预期：焊盘落点 (10.16,15.24)/(15.24,15.24)、覆铜 1 块 2 片（外壳+洞）、
-**2 个连通体 / 0 短路 / 0 未连接 / 0 悬空**——net B 的焊盘正好落在 net A 覆铜的洞里。
+**2 个连通体 / 0 短路 / 0 未连接 / 0 悬空**——net B 的焊盘与整条走线都在 net A 覆铜的洞里。
 
-## 10. 「22 项自检 / 138 项单元测试 / 5 案例 87 断言」
+> R07 之后这条预期变严格了：覆铜是**填充结果**，按真实铜参与连通。
+> 夹具里如果让 net B 的走线从洞里穿出去（早期版本就是），那就是一条真短路——
+> 所以夹具本身也改成了几何自洽的版本（见 `tools/make-fixture-epro2.mjs` 顶部说明）。
+
+## 10. 「自检 / 单元测试 / 案例断言」的计数
+
+不手写，直接看脚本生成的事实表：
 
 ```bash
-node bin/copperledger.js selftest   # 22/22 通过
-node --test                         # ℹ tests 119  ℹ pass 119
-node bin/copperledger.js cases      # 5/5 个案例通过；断言 87/87
+node tools/facts.mjs --check    # 一致则输出当前计数；漂移则退出 1
+cat docs/facts.md               # 表格形式
 ```
 
 ---
@@ -162,4 +197,5 @@ node bin/copperledger.js cases      # 5/5 个案例通过；断言 87/87
 ## 版本绑定
 
 以上数字全部在 **嘉立创EDA专业版 4.1.123.e61f456f / Node 24.21 / Windows** 上实测。
-客户端版本变化后，`units --check` 会先报警（它是唯一依赖引擎数值口径的自检项）。
+`units --check` 只做换算回归（固定样本），**不检测客户端版本漂移**；
+真正的漂移检测需要重新采集样本，见 `docs/roadmap.md`。

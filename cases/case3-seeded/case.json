@@ -3,15 +3,16 @@
   "title": "受控实验板：在真实板上植入已知间距的走线矩阵",
   "source": "嘉立创EDA专业版 4.1.123 / copperledger ir + drc，植入脚本见 src/eda/seed.entry.js 与 seed2.entry.js",
   "note": "唯一能严格计算检出率与误报率的案例：每条缺陷的坐标、网络、间距都是人为设定并可核对的（见 seed.json）。",
+  "history": "R01 修复后同一性判据变了：原先 same-net-contact 2 / unexplained 0 中，那 2 条其实是引擎报的 L_A × $1N850 异网间距（err452/err453），旧版因为附近有更近的同网走线而把它们当同网豁免。现在两条判词各有多对图元可解释且分类不一致，按规则保持 unexplained；真实违规数仍为 4，隐藏短路仍由 err454 独立检出。",
   "inputs": { "ir": "ir.json", "drc": "drc.json" },
   "expected": {
     "engineViolations": 446,
     "counts": {
       "real-short": 2,
       "real-clearance": 2,
-      "same-net-contact": 2,
+      "same-net-contact": 0,
       "engine-noise": 0,
-      "unexplained": 0,
+      "unexplained": 2,
       "connectivity": 439,
       "netlist-mismatch": 1
     },
@@ -51,9 +52,27 @@
       }
     ],
     "mustNotReport": [
-      { "id": "diff-015", "why": "间距 0.15mm > 要求 0.102mm，引擎不报，工具也不应臆造" },
-      { "id": "same-overlap", "why": "同网间距 0，引擎对同网间距不判" },
-      { "id": "same-005", "why": "同网间距 0.05mm，同上" }
+      {
+        "id": "diff-015",
+        "cls": "real-clearance",
+        "position": { "x": 61.944, "y": 4.812 },
+        "toleranceMm": 0.1,
+        "why": "间距 0.15mm > 要求 0.102mm，引擎不报，工具也不应臆造"
+      },
+      {
+        "id": "same-overlap",
+        "cls": "same-net-contact",
+        "position": { "x": 61.944, "y": 8.237 },
+        "toleranceMm": 0.1,
+        "why": "同网间距 0，引擎对同网间距不判"
+      },
+      {
+        "id": "same-005",
+        "cls": "same-net-contact",
+        "position": { "x": 61.944, "y": 11.762 },
+        "toleranceMm": 0.1,
+        "why": "同网间距 0.05mm，同上"
+      }
     ],
     "toleranceMm": 0.05
   }

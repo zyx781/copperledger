@@ -10,6 +10,8 @@
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { classifyViolations, CLASSES, NON_GEOMETRIC } from '../verdict/classify.js';
+import { validateIR } from '../ir/schema.js';
+import { validateDrcInput, identityWarnings, fingerprint } from '../verdict/inputs.js';
 
 /**
  * @param {string[]} argv
@@ -44,9 +46,30 @@ export function cmdVerdict(argv) {
     return 2;
   }
 
+  // ---- 输入闸门（R05 / R06）----
+  //
+  // 旧版对 `{}` 这种空 DRC 也会得出「真实违规 0 条」并退出 0。
+  // 在门禁上，把"我没读懂输入"说成"没有违规"是最坏的一种失败：
+  // 它让错误的输入拿到绿灯，而且报告里看不出来（engine.state / total 全是 null）。
+  const irIssues = validateIR(ir);
+  const drcIssues = validateDrcInput(drc);
+  if (irIssues.length || drcIssues.length) {
+    console.error('输入校验失败（退出码 2：这是输入错误，不是"没有违规"）:');
+    for (const m of irIssues.slice(0, 20)) console.error(`  IR  ${m}`);
+    if (irIssues.length > 20) console.error(`  IR  ……另有 ${irIssues.length - 20} 条`);
+    for (const m of drcIssues.slice(0, 20)) console.error(`  DRC ${m}`);
+    return 2;
+  }
+
+  const warnings = identityWarnings(ir, drc);
   const t0 = Date.now();
   const report = classifyViolations(ir, drc, { tolMm: Number(a.tol ?? 0.002) });
   const ms = Date.now() - t0;
+  report.inputs = {
+    ir: { path: irPath, fingerprint: fingerprint(ir), prims: (ir.prims ?? []).length },
+    drc: { path: drcPath, fingerprint: fingerprint(drc), violations: (drc.violations ?? []).length },
+  };
+  report.warnings = warnings;
 
   const outPath = a.out ? resolve(String(a.out)) : null;
   if (outPath) {
@@ -59,6 +82,8 @@ export function cmdVerdict(argv) {
   } else {
     console.log(`判词归因：${report.project}（${ms} ms）`);
     console.log(`  引擎判词 ${report.engine.violations} 条（totalCount ${report.engine.total}，状态 ${report.engine.state}）`);
+    console.log(`  输入指纹 IR ${report.inputs.ir.fingerprint} / DRC ${report.inputs.drc.fingerprint}`);
+    for (const w of warnings) console.log(`  warn: ${w}`);
     console.log('');
     for (const c of CLASSES) {
       console.log(`  ${String(c).padEnd(18)} ${report.counts[c] ?? 0}`);
@@ -86,9 +111,18 @@ export function cmdVerdict(argv) {
     show('unexplained');
     show('same-net-contact', 4);
 
+    // 有未裁定判词时必须显式说出来：它不是"通过"，也不是"豁免"
+    const un = report.counts.unexplained ?? 0;
+    if (un) {
+      console.log(`\n注意：${un} 条判词未裁定（unexplained）。` +
+        '它们既不算真实违规、也不算可豁免；门禁结论不覆盖它们，需要人工或更多几何证据。');
+    }
+
     if (outPath) console.log(`\n输出：${outPath}`);
   }
 
+  // 门禁语义：--fail-on real 只看真实违规；--fail-on any 连未裁定一起拦
+  if (a['fail-on'] === 'any') return (report.realCount > 0 || (report.counts.unexplained ?? 0) > 0) ? 1 : 0;
   if (a['fail-on'] === 'real') return report.realCount > 0 ? 1 : 0;
   return 0;
 }

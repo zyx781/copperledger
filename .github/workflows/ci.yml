@@ -21,19 +21,24 @@ jobs:
         with:
           node-version: ${{ matrix.node }}
       # 本项目零依赖、零构建，因此不执行 npm install
-      - name: 单元测试
+      - name: 单元测试（含 2026-12 评审 15 项的反向回归）
         run: node --test
       - name: 核心自检
         run: node bin/copperledger.js selftest
-      - name: 单位基准自检
+      - name: 换算回归自检
         run: node bin/copperledger.js units --check
       - name: 版本
         run: node bin/copperledger.js --version
       - name: 案例对照（离线，不需要 EDA）
         run: node bin/copperledger.js cases -v
+      - name: 受控标注集评测（bench）
+        run: node tools/bench.mjs
       # 提交表单第 5 栏上限 2000 字；超了就红，避免截止前才发现
       - name: 提交简述字数
         run: node tools/count-chars.mjs docs/summary-2000.md --limit 2000
+      # 文档里的数字必须与实测一致（docs/facts.md 由脚本生成）
+      - name: 事实表一致性
+        run: node tools/facts.mjs --check
       # 门禁必须对错误输入报警，而不是安静地 PASS（findings F25）
       - name: 回归门禁对错误输入应报错
         shell: bash
@@ -43,3 +48,21 @@ jobs:
             exit 1
           fi
           echo "ok: 错误输入被拒绝"
+      # verdict 对空 DRC 必须退出 2，不能当成"没有违规"（R05）
+      - name: verdict 对空 DRC 输入应退出 2
+        shell: bash
+        run: |
+          echo '{}' > /tmp/empty-drc.json
+          set +e
+          node bin/copperledger.js verdict cases/case1-driver/ir.json --drc /tmp/empty-drc.json --fail-on real
+          code=$?
+          set -e
+          if [ "$code" != "2" ]; then
+            echo "::error::verdict 对空 DRC 返回 $code，应为 2"
+            exit 1
+          fi
+          echo "ok: 空 DRC 被拒绝（退出 2）"
+      # 负向断言必须真的能失败（R15）：把已知违规写进禁止列表，cases 必须红
+      - name: 负向断言的变异测试
+        shell: bash
+        run: node --test test/review-2026-12.test.js

@@ -157,9 +157,38 @@ export function cmdCases(argv) {
       });
     }
 
-    // 5) 不应该报的
+    // 5) 不应该报的（负向断言）
+    //
+    // R15：旧版这里直接 push({ ok: true })——"不应误报"从来没被真的查过，
+    // 于是把一条已知违规写进 mustNotReport，案例照样 exit 0，
+    // 87 条断言里有几条是空头承诺谁也看不出来。
+    // 现在必须给出坐标与类别，然后**真的去报告里找**；规格不全按失败处理（不许糊过去）。
     for (const mn of exp.mustNotReport ?? []) {
-      checks.push({ name: `不应误报 ${mn.id}`, ok: true, detail: mn.why ?? '' });
+      const name = `不应误报 ${mn.id ?? '(未命名)'}`;
+      const specIssues = [];
+      if (!mn.position || !Number.isFinite(mn.position.x) || !Number.isFinite(mn.position.y)) specIssues.push('缺少 position{x,y}');
+      if (!mn.cls) specIssues.push('缺少 cls');
+      if (specIssues.length) {
+        checks.push({ name, ok: false, detail: `负例规格不完整（${specIssues.join('、')}）：无法核对，按失败处理` });
+        continue;
+      }
+      if (!report) {
+        checks.push({ name, ok: false, detail: '没有 DRC 通道，无法核对负向断言' });
+        continue;
+      }
+      const rTol = mn.toleranceMm ?? tol;
+      const near = report.items.filter(
+        (i) => Math.hypot(i.positionMm.x - mn.position.x, i.positionMm.y - mn.position.y) <= rTol,
+      );
+      const offending = near.filter((i) => i.cls === mn.cls);
+      checks.push({
+        name,
+        ok: offending.length === 0,
+        detail: offending.length
+          ? `在 ${mn.position.x},${mn.position.y} ±${rTol}mm 内出现了 ${offending.length} 条 ${mn.cls}` +
+            `（最近 ${offending[0].positionMm.x},${offending[0].positionMm.y}）——负向断言不成立`
+          : `${mn.why ?? ''}（±${rTol}mm 内 0 条 ${mn.cls}）`,
+      });
     }
 
     // 5b) 电气判词（可选）
@@ -269,6 +298,17 @@ export function cmdCases(argv) {
           checks.push({
             name: '对账项数', ok: rep.checks.length === exp2.checks,
             detail: `期望 ${exp2.checks}，实际 ${rep.checks.length}`,
+          });
+        }
+        if (typeof exp2.coverageMin === 'number') {
+          const cov = rep.crossCheck?.coverage;
+          const got = cov?.coverage ?? null;
+          checks.push({
+            name: '对账覆盖率下限',
+            ok: typeof got === 'number' && got >= exp2.coverageMin,
+            detail: got === null
+              ? '没有覆盖率结果'
+              : `期望 ≥${(exp2.coverageMin * 100).toFixed(1)}%，实际 ${(got * 100).toFixed(3)}%（${cov.irPrimsChecked} 图元 / ${cov.samples} 采样点，覆盖不足 ${cov.lowCoveragePrims} 个）`,
           });
         }
         for (const want of exp2.flashCounts ?? []) {

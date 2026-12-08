@@ -56,10 +56,13 @@ node bin/copperledger.js verdict cases/case1-driver/ir.json --drc cases/case1-dr
 **画面**：分屏，左边终端，右边结果
 
 ```bash
-# 受控实验板：往真实板的空白区植入 7 处已知间距的错误
+# 受控实验板：往真实板的空白区植入 6 条已知间距 + 1 处覆铜边真实短路
 node bin/copperledger.js verdict cases/case3-seeded/ir.json --drc cases/case3-seeded/drc.json --out out/v-before.json
 node bin/copperledger.js verdict cases/case1-driver/ir.json  --drc cases/case1-driver/drc.json  --out out/v-after.json
-node bin/copperledger.js regress --before out/v-before.json --after out/v-after.json
+node bin/copperledger.js conn cases/case3-seeded/ir.json --out out/c-before.json
+node bin/copperledger.js conn cases/case1-driver/ir.json  --out out/c-after.json
+node bin/copperledger.js regress --before out/v-before.json --after out/v-after.json \
+        --conn-before out/c-before.json --conn-after out/c-after.json --fail-on introduced
 ```
 
 **屏幕**（逐条落到镜头上）：
@@ -71,14 +74,20 @@ node bin/copperledger.js regress --before out/v-before.json --after out/v-after.
     异网间距不足：实测 0.0500 mm < 要求 0.1020 mm
   ...
 修好 4 / 新增真实违规 0 / 判词未变 428
-结论：PASS
+连通性变化: 短路 2 → 0、未连接网络 91 → 91
+通道范围：判词 + 连通
+结论：PASS —— 没有新增真实违规，连通性也没有退化
+稳定摘要：8d7656487beff375
 ```
 
 **旁白**：
 > 每条判词都归到五类里的一类，而且必须给出证据：是哪两个图元、实测净间距多少。
 > 找不到图元对的，归"未裁定"，我不会硬判成噪声。
 >
-> 然后是这一层我认为最值钱的地方：回归。修好 4 条、新增 0 条、428 条没变。
+> 然后是这一层我认为最值钱的地方：回归。修好 4 条、新增 0 条、428 条没变，
+> 而且连通性也一起看了——短路从 2 降到 0。结论里写清了这次 PASS 覆盖哪些通道，
+> 还给了个去掉时间戳的稳定摘要，可以写进 CI 基线。
+>
 > 市面上所有工具都告诉你"修好了什么"，几乎没有工具告诉你"又改坏了什么"。
 
 **字幕**：每条判词都带证据 · 修好 4 / 新增 0 / 未变 428
@@ -175,18 +184,24 @@ node bin/copperledger.js import 工程.epro2 --doc <某块板>
 
 ```bash
 node bin/copperledger.js selftest   # 22/22
-node --test                         # tests 119  pass 119
-node bin/copperledger.js cases      # 5/5 案例；断言 87/87
+node --test                         # 全部单元测试（含外部评审 15 项的反向回归）
+node bin/copperledger.js cases      # 全部案例与断言
+node tools/bench.mjs                # 7 条受控标注：真实缺陷被豁免 0、误报 0
 ```
 
 **旁白**：
-> 当前状态：22 项几何自检、119 项单元测试、5 个案例 87 条断言，全部离线通过。
-> 四个真实工程，加一块受控实验板。踩到并记录成实证的坑有 25 条，每条都带复现方法。
+> 当前状态：几何与单位自检、单元测试、案例断言全部离线通过，计数由脚本生成，我不在文档里手写。
+> 四个真实工程，加一块受控实验板。
+>
+> 这张图上还有个更值得说的东西：2026 年 12 月我拿到一份外部检查，15 条**可复现**缺陷，
+> 包括"附近有更近的同网走线时，真实间距违规会被自动豁免""回归门禁只认新增、不认类别转移"
+> "填充覆铜与异网接触被跳过"。15 条全部修好，并把复现脚本**反过来**写成回归测试——
+> 以后谁把它们改回来，CI 立刻红。
 >
 > 没做什么也写清楚：召回率的上界就是引擎 DRC 的上界，我裁决判词、证明没改坏，不替代发现；
 > 不做电-热-EMI 场仿真；泪滴和槽孔填充本版不建模，数量如实列出。
 
-**字幕**：22 / 119 / 5 案例 87 断言 · findings F1–F25
+**字幕**：全绿（计数见 docs/facts.md） · findings F1–F39 · 外部评审 15 项已反向回归
 
 ---
 

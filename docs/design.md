@@ -56,27 +56,35 @@ PCB 设计完成后，判断"这块板对不对"要依赖 DRC。但 DRC 的输�
 
 | 层 | 命令 | 输出 | 是否写回工程 |
 |---|---|---|---|
-| 真相层 | `ir` / `conn` | `ir.json` `conn.json` | 否 |
-| 判定层 | `verdict` / `reconcile` | `verdict.json` `report.html` | 否 |
-| 预演层 | `fix --dry-run` | `plan.diff.json` | 否 |
-| 回归层 | `regress` | `regress.json` | 否 |
+| 真相层 | `ir` / `import` / `conn` | `ir.json` `conn.json` | 否 |
+| 判定层 | `verdict` / `elec` / `current` / `reconcile` | `verdict.json` `report.html` | 否 |
+| 证据层 | `cases` / `tools/bench.mjs` / `tools/facts.mjs` | 受控标注集结论、事实表 | 否 |
+| 回归层 | `regress` | `regress.json`（含 `stableDigest`） | 否 |
 
-**整个工具是只读的。** 首版不提供任何向工程写回修改的能力。
+**整个工具是只读的。** 首版不提供任何向工程写回修改的能力，也**不提供**
+`fix` / `apply` / `rollback` 这类事务写回（早期设计里有"预演层"，本版已删除：
+只读审计与写回是两种风险量级完全不同的产品，混在一起会让"可复现"打折扣）。
 理由：写回是风险最高、复现最难、最容易被误用的一环；而"判定"与"回归"的价值不依赖它。
+真要做写回，应另立版本并单独估算风险。
 
 ## 6. 判定分类学
 
-每条违规必须落到四类之一，不允许"其他"：
+每条违规必须落到五类之一，不允许"其他"。第五类 `unexplained` 是 2026-12 外部评审之后加的：
+当几何证据不足以唯一归因时，**不许挑一个好看的说法**，必须保持未裁定。
 
 | 分类 | 判据 | 可豁免 |
 |---|---|---|
-| `real-short` | 异网图元几何接触，且不属于明确的工艺允许关系 | 否 |
+| `real-short` | 异网图元几何接触（净间距 ≤ 0），且共享同一铜层 | 否 |
 | `real-clearance` | 异网净间距 < 规则要求值（要求值已归一化为 mm） | 否 |
 | `same-net-contact` | 同网图元接触/包含 | 是 |
-| `engine-noise` | 无法用任何几何关系解释（含被规则格语义误导的情形） | 是 |
+| `engine-noise` | 几何实测已满足要求，判词与几何不符 | 是 |
+| `unexplained` | 找不到能解释判词的图元对，或**多对图元给出不同分类** | **否**（不是豁免） |
 
-必须给出证据字段：`actualMm`、`requiredMm`、`relation`、`primA/primB`、`layerIds`、
-`evidence`（人可读的一句话，说明凭什么这么判）。
+对象关联规则（R01/R02）：候选对必须**类型匹配**（`obj1Type`/`obj2Type` 的无序对）且**共享铜层**；
+用引擎的 `minDistance`（容差 0.01 mm）确认"它说的是哪一对"；**分类只由本地几何测量决定**。
+
+必须给出证据字段：`measuredMm`、`requiredMm`、`engineActualMm`、`primA/primB`、`layers`、
+`association`（候选对数、是否一致）、`evidence`（人可读的一句话，说明凭什么这么判）。
 
 ## 7. 关键设计决策
 

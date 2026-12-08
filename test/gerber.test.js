@@ -102,12 +102,17 @@ test('Gerber：不支持的构造被点名，而不是静默忽略', () => {
   assert.ok(g.stats.lpcPolarityBlocks >= 1);
 });
 
-test('文件扩展名 → 层号', () => {
+test('文件扩展名 → 层号（内层按编辑器约定 14+k，R10）', () => {
   assert.equal(layerOfFile('x.GTL'), 1);
   assert.equal(layerOfFile('x.GBL'), 2);
   assert.equal(layerOfFile('x.GKO'), 'outline');
-  assert.equal(layerOfFile('x.G1'), 14);
+  // 编辑器第 1 个内层 = 15（技能文档 INNER_1=15），所以 .G1 → 15，.G2 → 16。
+  // 旧版用 13+k，会把内层对到错的层上，而且因为两层都有图元，对账还会显示 pass。
+  assert.equal(layerOfFile('x.G1'), 15);
+  assert.equal(layerOfFile('x.G2'), 16);
   assert.equal(layerOfFile('x.txt'), null);
+  // 显式映射优先（其他导出器可用）
+  assert.equal(layerOfFile('x.G1', { 'X.G1': 17 }), 17);
 });
 
 /** 两块焊盘 + 一个过孔的最小 IR（层 1 应有 3 个 flash，层 2 应有 1 个） */
@@ -142,8 +147,11 @@ function irMatchedGerber() {
   return {
     top: [...head, 'X0Y0D03*', 'X100000Y0D03*', 'X0Y200000D03*', ...tail].join('\n'),
     bottom: [...head, 'X0Y200000D03*', ...tail].join('\n'),
+    // 板框必须与 tinyIr 的 outline **双向**一致（-1,-1 → 10,10）；R11 之前只判单向包含，
+// 一块大板框里套一个小板框也能过。
     outline: ['%FSLAX45Y45*%', '%MOMM*%', '%ADD10C,0.1*%', 'D10*',
-      'X0Y0D02*', 'X1000000Y0D01*', 'X1000000Y1000000D01*', 'X0Y1000000D01*', 'X0Y0D01*', 'M02*'].join('\n'),
+      'X-100000Y-100000D02*', 'X1000000Y-100000D01*', 'X1000000Y1000000D01*',
+      'X-100000Y1000000D01*', 'X-100000Y-100000D01*', 'M02*'].join('\n'),
   };
 }
 

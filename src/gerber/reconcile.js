@@ -28,18 +28,30 @@ import { outlineBBox } from '../ir/outline.js';
 import { polyArea } from './measure.js';
 import { buildConnectivity } from '../verdict/connect.js';
 import { compareShorts, gerberConnectivity, joinNetsOntoGerber } from './connectivity.js';
+import { irCopperCoverage } from './coverage.js';
 
-/** Gerber 扩展名 → IR 层号（外层固定，内层用 .G<n>） */
-export function layerOfFile(name) {
-  const n = name.toUpperCase();
+/**
+ * Gerber 扩展名 → IR 层号（外层固定，内层用 .G<n>）。
+ *
+ * R10：编辑器把第 1 个内层分配为 15（技能文档的 INNER_1 = 15），
+ * 而行业 Gerber 惯例 .G1/.G2 就是"第 1/2 个内层"。所以映射是 **14 + k**，
+ * 不是 13 + k。旧版少一位，会让内层对到错的层上——而且因为两层图元都"存在"，
+ * 对账还会显示 pass。`>0 && 20` 这种越界一律返回 null，由调用方按"层缺失"处理。
+ *
+ * @param {string} name
+ * @param {Record<string, number>} [override] 显式映射（其他导出器可按文件覆盖）
+ * @returns {number|'outline'|null}
+ */
+export function layerOfFile(name, override = {}) {
+  const n = String(name).toUpperCase();
+  if (Object.prototype.hasOwnProperty.call(override, n)) return override[n];
   if (n.endsWith('.GTL')) return 1;
   if (n.endsWith('.GBL')) return 2;
   if (n.endsWith('.GKO')) return 'outline';
   const m = /\.G(\d+)$/.exec(n);
   if (m) {
     const k = Number(m[1]);
-    // 行业习惯：G1/G2 = 内层 1/2 → IR 的 15/16（与编辑器一致）
-    return k >= 1 && k <= 30 ? 13 + k : null;
+    return k >= 1 && k <= 30 ? 14 + k : null;
   }
   return null;
 }
@@ -129,38 +141,73 @@ export function bboxCompare(inner, outer, tolMm) {
 /**
  * 对账主函数。
  *
+ * 三态结论（R11/R12 之后）：
+ *   pass        所有必须项都过，且没有"未支持的制造语义"降级
+ *   mismatch    有必须项失败
+ *   incomplete  没有失败项，但有必需项无法判定（缺板框、不支持的语义、覆盖通道未跑）
+ * 旧版只有 pass / mismatch，于是"解析器点名了不支持的 SR 步进重复"仍然 pass。
+ *
  * @param {any} ir
- * @param {{name:string, summary:any}[]} gerberLayers 已解析并汇总的 Gerber 层
- * @param {{tolMm?:number, areaTolRatio?:number}} [opts]
+ * @param {{name:string, summary:any, parsed?:any}[]} gerberLayers 已解析并汇总的 Gerber 层
+ * @param {{tolMm?:number, areaTolRatio?:number, coverageMin?:number,
+ *          unsupportedPolicy?:'unknown'|'fail'|'ignore', layerMap?:Record<string,number>}} [opts]
  */
 export function reconcile(ir, gerberLayers, opts = {}) {
   const tolMm = opts.tolMm ?? 0.5;
   const areaTol = opts.areaTolRatio ?? 0.05;
+  const coverageMin = opts.coverageMin ?? 0.98;
+  const unsupportedPolicy = opts.unsupportedPolicy ?? 'unknown';
   const irByLayer = summarizeIr(ir);
   const copperLayers = (ir.layers ?? []).filter((l) => l.kind === 'copper').map((l) => l.id);
 
   /** @type {any[]} */
   const layers = [];
   const checks = [];
+  /** 解析器明确点名"不支持"的制造语义（铜层 / 板框才算审计范围） */
+  const unsupportedSemantics = [];
 
-  const outlineGerber = gerberLayers.find((g) => layerOfFile(g.name) === 'outline');
+  const outlineGerber = gerberLayers.find((g) => layerOfFile(g.name, opts.layerMap) === 'outline');
   const irOutlineBox = outlineBBox(ir.outline);
-  if (outlineGerber) {
+  if (outlineGerber && irOutlineBox) {
     const cmp = bboxCompare(outlineGerber.summary.bbox, irOutlineBox, tolMm);
+    // R11：只判"Gerber 板框在 IR 板框内"是单向包含：
+    // 一块 100×100 的 IR 板框里放一个 10×10 的 Gerber 板框也能过。
+    // 板框是同一块板的两份写法，必须**双向**一致（尺寸与位置都在容差内）。
+    const okSize = cmp.dw !== null && Math.abs(cmp.dw) <= tolMm && Math.abs(cmp.dh) <= tolMm;
+    const bg = outlineGerber.summary.bbox;
+    const bi = irOutlineBox;
+    const offsetMm = bg && bi ? Math.max(Math.abs(bg.minX - bi.minX), Math.abs(bg.minY - bi.minY)) : null;
     checks.push({
-      name: '板框尺寸（Gerber .GKO ↔ IR outline）',
-      ok: cmp.contained !== false,
-      detail: `Gerber ${fmtBox(outlineGerber.summary.bbox)} vs IR ${fmtBox(irOutlineBox)}；Δ宽 ${cmp.dw} Δ高 ${cmp.dh} mm`,
+      name: '板框尺寸（Gerber .GKO ↔ IR outline，双向）',
+      ok: okSize,
+      detail: `Gerber ${fmtBox(bg)} vs IR ${fmtBox(bi)}；Δ宽 ${cmp.dw} Δ高 ${cmp.dh} mm，原点偏移 ${offsetMm === null ? 'n/a' : offsetMm.toFixed(3)} mm（容差 ±${tolMm}）`,
     });
+  } else if (outlineGerber && !irOutlineBox) {
+    checks.push({ name: '板框尺寸', ok: null, detail: 'Gerber 有 .GKO，但 IR 没有板框（无法对账）' });
   } else {
     checks.push({ name: '板框尺寸', ok: false, detail: 'Gerber 里没有 .GKO 板框文件' });
   }
 
   for (const g of gerberLayers) {
-    const layerId = layerOfFile(g.name);
+    const layerId = layerOfFile(g.name, opts.layerMap);
     if (layerId === null || layerId === 'outline') continue;
     const box = irByLayer.get(layerId) ?? { pads: 0, vias: 0, tracks: 0, pours: 0, areaPadMm2: 0, areaViaMm2: 0, areaTrackMm2: 0, areaPourMm2: 0, bbox: null };
     const s = g.summary;
+
+    // R12：解析器明确点名"不支持"的语义，几何上就是"少了一部分铜"。
+    // 旧版把它写进 unsupported 列表后照样 pass；现在进入门禁：
+    // 默认让结论降级为 incomplete（unknown），把 policy 设成 'fail' 则直接 mismatch。
+    const uns = Array.isArray(s.unsupported) ? s.unsupported : [];
+    if (uns.length) {
+      unsupportedSemantics.push({ layerId, file: g.name, items: uns.slice(0, 8), count: uns.length });
+      const ok = unsupportedPolicy === 'ignore' ? true : unsupportedPolicy === 'fail' ? false : null;
+      checks.push({
+        name: `层 ${layerId}：不支持的制造语义`,
+        ok,
+        detail: `${uns.length} 项未建模：${uns.slice(0, 4).join(' / ')}${uns.length > 4 ? ' …' : ''}` +
+          `（策略 ${unsupportedPolicy}：这些铜没有被读入，不能当作"已核对"）`,
+      });
+    }
 
     const flashWant = box.pads + box.vias;
     const flashDiff = s.flashes - flashWant;
@@ -183,6 +230,8 @@ export function reconcile(ir, gerberLayers, opts = {}) {
     const cmp = bboxCompare(s.bbox, box.bbox, tolMm);
     checks.push({
       name: `层 ${layerId}：Gerber 铜落在 IR 铜范围内`,
+      // 这一项只查"Gerber 没画出 IR 范围之外的铜"，是单向的；
+      // 反向（IR 的铜是否都出现在 Gerber 里）由下面的覆盖检查负责（R14）。
       ok: cmp.contained !== false,
       detail: `Gerber ${fmtBox(s.bbox)} vs IR ${fmtBox(box.bbox)}；Δ宽 ${cmp.dw} Δ高 ${cmp.dh} mm`,
     });
@@ -303,25 +352,52 @@ export function reconcile(ir, gerberLayers, opts = {}) {
           (shorts.onlyInIr.length ? `，未被印证：${shorts.onlyInIr.slice(0, 5).join(' ')}` : ''),
       });
     }
+
+    // R14：覆盖率（版图铜是否**完整**出现在制造输出里）
+    //
+    // "贴上了"只证明碰到过；覆盖率证明整段都在。一条 10 mm 的走线只导出 1 mm
+    // 也能贴上，但厂里就是断的——这一项专门抓这种情况。
+    const cov = irCopperCoverage(ir, gconn, { coverageMin });
+    crossCheck.coverage = cov;
+    checks.push({
+      name: '对账：版图铜被 Gerber 铜完整覆盖',
+      ok: cov.coverage === null ? null : cov.offenders.length === 0,
+      detail: cov.coverage === null
+        ? `无法计算（${cov.skipped.join('；')}）`
+        : `${cov.irPrimsChecked} 个有网络的版图图元、${cov.samples} 个采样点，覆盖率 ${(cov.coverage * 100).toFixed(3)}%（阈值 ${(coverageMin * 100).toFixed(1)}%），` +
+          `覆盖不足的图元 ${cov.lowCoveragePrims} 个` +
+          (cov.offenders.length
+            ? `；最差：${cov.offenders.slice(0, 3).map((o) => `${o.kind}#${o.uid}(${o.net}) ${(o.coverage * 100).toFixed(1)}%@${o.position.x},${o.position.y}`).join('  ')}`
+            : ''),
+    });
+    if (cov.skipped.length) {
+      for (const s of cov.skipped) checks.push({ name: '对账：覆盖率范围', ok: true, detail: s });
+    }
   }
 
   const failed = checks.filter((c) => c.ok === false);
+  const unknown = checks.filter((c) => c.ok === null);
   return {
     generatedAt: new Date().toISOString(),
     project: ir.project ?? '',
     irChannel: ir.exportMeta?.channel ?? 'editor',
     layers,
     crossCheck,
+    unsupportedSemantics,
     checks,
-    verdict: failed.length ? 'mismatch' : 'pass',
+    // 三态：mismatch（有失败项）> incomplete（有无法判定的必需项）> pass
+    verdict: failed.length ? 'mismatch' : unknown.length ? 'incomplete' : 'pass',
     failedCount: failed.length,
+    unknownCount: unknown.length,
     assumptions: [
+      '三源指：PCB 网络声明（PAD_NET/net 字段）／版图铜几何／制造输出。原理图网表与 PCB 的完整一致性是独立能力，不在本对账里',
       '面积按"图元面积之和"统计，未做重叠扣除；两边口径一致，所以比值有意义，但绝对值不是真实铜面积',
       '矩形/长圆光圈沿线段扫过的面积是近似（见 approximated.draws）',
-      'Gerber 的 %LPC 擦除极性、光圈宏、步进重复本版不支持，出现会在该层的 unsupported 里点名',
+      'Gerber 的 %LPC 擦除极性、光圈宏、步进重复本版不支持：出现即进入门禁（默认降级为 incomplete，policy=fail 则 mismatch）',
       '面积只报数不判定：Gerber 把覆铜导出成"区域 + 细光圈描边"，描边在 IR 里没有对应物',
       '覆铜面积只在离线通道（IR 是填充结果）才与 Gerber 的 region 对比；编辑器通道的 IR 只有轮廓',
-      '内层 Gerber（.G<n>）按行业习惯映射到 IR 的 13+n，未做实际校验（本样本没有内层板）',
+      '内层 Gerber（.G<n>）映射为 IR 的 14+n（编辑器第 1 个内层 = 15），可用 layerMap 显式覆盖；本样本没有内层板，映射未经实测',
+      '覆盖率是下界估计：只在采样点上判"是否压在 Gerber 铜上"，采样步长 0.2 mm',
       'Gerber 侧的贯通连接按"同坐标同孔径出现在 ≥2 个铜层"推断，未读图纸标注',
       '连通体数量的两边差异不作判据（版图覆铜按只与同网合并处理），只比"有没有跨网连接"',
     ],

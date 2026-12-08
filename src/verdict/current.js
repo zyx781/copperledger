@@ -58,6 +58,23 @@ const annulusMil2 = (odMil, idMil) => (Math.PI / 4) * (odMil * odMil - idMil * i
  */
 export function checkCurrent(ir, cfg) {
   const thicknessOz = cfg.thicknessOz ?? 1;
+  /**
+   * 逐层铜厚覆盖（R13）。
+   *
+   * 为什么必须实现而不是留个类型声明：真实板的铜厚**逐层不同**——
+   * 外层 1 oz、内层 2 oz、大电流层 4 oz 是常态。只读全局 thicknessOz 时，
+   * 用户写了 `copperThicknessOzByLayer` 却得不到任何变化，等于拿着错的
+   * 截面积去算温升，而且报告里看不出来（数字照旧、看着还挺像结论）。
+   * 现在：有覆盖就用覆盖，并把每层实际采用的 oz 写进结果。
+   */
+  const ozOf = (layerId) => {
+    const byLayer = cfg.copperThicknessOzByLayer;
+    if (byLayer && byLayer !== null && typeof byLayer === 'object') {
+      const v = byLayer[String(layerId)];
+      if (typeof v === 'number' && Number.isFinite(v) && v > 0) return v;
+    }
+    return thicknessOz;
+  };
   const copperLayers = new Set((ir.layers ?? []).filter((l) => l.kind === 'copper').map((l) => l.id));
   // 内层：除 1、2 之外的铜层
   const isInner = (layerId) => layerId !== 1 && layerId !== 2;
@@ -105,19 +122,18 @@ export function checkCurrent(ir, cfg) {
     rec.vias = entry.vias.length;
     rec.pours = entry.pours.length;
 
-    const thicknessMil = thicknessOz * OZ_TO_MIL;
-
-    // 最窄的走线就是瓶颈（含它所在的层类型）
+    // 最窄的走线就是瓶颈（含它所在的层类型与**该层**实际铜厚）
     let worst = null;
     for (const t of entry.tracks) {
       const layerId = (t.layerIds ?? [])[0] ?? 1;
       if (!copperLayers.has(layerId)) continue;
       const widthMil = (t.width ?? 0) * MM_TO_MIL;
       if (!(widthMil > 0)) continue;
-      const area = widthMil * thicknessMil;
+      const layerOz = ozOf(layerId);
+      const area = widthMil * layerOz * OZ_TO_MIL;
       const kind = isInner(layerId) ? 'inner' : 'outer';
       const dt = riseC(spec.amp, area, kind);
-      const cand = { uid: t.uid, layerId, widthMil, areaMil2: area, kind, dt, x: (t.points?.[0]?.x ?? 0), y: (t.points?.[0]?.y ?? 0) };
+      const cand = { uid: t.uid, layerId, widthMil, layerOz, areaMil2: area, kind, dt, x: (t.points?.[0]?.x ?? 0), y: (t.points?.[0]?.y ?? 0) };
       if (!worst || (dt ?? Infinity) > (worst.dt ?? Infinity)) worst = cand;
     }
 
@@ -125,9 +141,11 @@ export function checkCurrent(ir, cfg) {
       rec.minWidthMil = +worst.widthMil.toFixed(3);
       rec.minAreaMil2 = +worst.areaMil2.toFixed(3);
       rec.riseC = worst.dt === null ? null : +worst.dt.toFixed(3);
+      rec.thicknessOz = worst.layerOz;
       rec.bottleneck = {
         uid: worst.uid, layerId: worst.layerId, kind: worst.kind,
         widthMil: +worst.widthMil.toFixed(3),
+        thicknessOz: worst.layerOz,
         position: { x: +worst.x.toFixed(4), y: +worst.y.toFixed(4) },
       };
     }
@@ -150,13 +168,14 @@ export function checkCurrent(ir, cfg) {
       rec.evidence = '网络以整片覆铜为主，不做单线载流判定（覆铜载流需按面积与散热建模）';
     } else if (rec.riseC !== null && rec.riseC <= maxRise) {
       rec.verdict = 'pass';
-      rec.evidence = `最窄处 ${rec.minWidthMil} mil（${kindForReq}）× ${thicknessOz} oz → 截面积 ${rec.minAreaMil2} mil²，`
+      rec.evidence = `最窄处 ${rec.minWidthMil} mil（${kindForReq}，层 ${rec.bottleneck?.layerId}）× ${rec.thicknessOz} oz → 截面积 ${rec.minAreaMil2} mil²，`
         + `${spec.amp} A 下温升约 ${rec.riseC} ℃ ≤ 允许 ${maxRise} ℃`;
     } else {
       rec.verdict = 'over';
-      rec.evidence = `最窄处 ${rec.minWidthMil} mil（${kindForReq}）→ 截面积 ${rec.minAreaMil2} mil²，`
+      const oz = rec.thicknessOz ?? thicknessOz;
+      rec.evidence = `最窄处 ${rec.minWidthMil} mil（${kindForReq}，层 ${rec.bottleneck?.layerId}）× ${oz} oz → 截面积 ${rec.minAreaMil2} mil²，`
         + `${spec.amp} A 下温升约 ${rec.riseC} ℃ > 允许 ${maxRise} ℃；`
-        + `按 IPC-2221 需至少 ${rec.requiredAreaMil2} mil²（约 ${(rec.requiredAreaMil2 / (thicknessOz * OZ_TO_MIL)).toFixed(1)} mil 宽）`;
+        + `按 IPC-2221 需至少 ${rec.requiredAreaMil2} mil²（该层铜厚下约 ${(rec.requiredAreaMil2 / (oz * OZ_TO_MIL)).toFixed(1)} mil 宽）`;
     }
     results.push(rec);
   }
@@ -169,9 +188,10 @@ export function checkCurrent(ir, cfg) {
     assumptions: [
       '使用 IPC-2221 经验式 I = k·ΔT^0.44·A^0.725（k 外层 0.048 / 内层 0.024），不是 IPC-2152 图表族',
       'IPC-2221 对宽铜偏保守：实际温升通常低于本估算',
-      '铜厚按配置的 oz 折算（1 oz ≈ 1.378 mil），未读取叠层实际铜厚',
+      '铜厚按配置的 oz 折算（1 oz ≈ 1.378 mil）：copperThicknessOzByLayer 优先于全局 thicknessOz（R13）',
+      '未读取叠层里的实际铜厚，也没有做铜箔/镀层分离',
       '走线按"最窄一段"取瓶颈，未做电流在并联路径间的分配',
-      '过孔只报环宽截面积，未按孔数并联建模',
+      '过孔只报环宽截面积（(π/4)(OD²−ID²)），这不是孔壁镀铜的载流截面，不能当成过孔载流结论',
       '覆铜不参与单线载流判定',
     ],
   };

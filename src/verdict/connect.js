@@ -11,14 +11,17 @@
  *        floating   —— 孤立单图元（走线/过孔/覆铜），即死端
  *
  * 已知假设（同时写进报告，不藏在代码里）：
- *   - 覆铜按实心多边形参与连通，**不扣除反焊盘**。因此"焊盘位于覆铜多边形内"
- *     会被判为连通。真实反焊盘是否正确，需要 W2 后续从覆铜填充结果反推。
+ *   - 覆铜分两种几何来源，处理规则不同（findings F15 / F22 / R07）：
+ *       filled  （POURED/FILL 的实际填充结果）→ **就是厂里会做出来的铜**，
+ *               与异网铜接触即真短路，按真实几何合并；
+ *       outline （只是覆铜范围轮廓）→ 实际填铜会留反焊盘，轮廓无法区分
+ *               "异网铜落在反焊盘里"和"铜皮桥接"，因此保守地不合并、不给结论。
  *   - 过孔视为贯通全部铜层（不区分盲埋孔）。
  *   - 丝印 / 阻焊 / 钢网不参与连通。
  */
 
 import { UniformGrid, suggestCellSize } from '../geom/grid.js';
-import { realizePrim, regionContainsPoint, shapeDist, CONTACT_TOL } from './shapes.js';
+import { realizePrim, regionContainsPoint, shapeDist, pourGeometrySource, boardPourSource, CONTACT_TOL } from './shapes.js';
 import { pointInPolygon } from '../geom/poly.js';
 
 /** @typedef {ReturnType<typeof realizePrim>} Realized */
@@ -131,12 +134,23 @@ export function buildConnectivity(ir, opts = {}) {
   const entries = [];
   /** @type {{uid:number, kind:string, net:string, reason:string}[]} */
   const unrealized = [];
+  /** @type {Record<string, number>} 覆铜几何来源统计 */
+  const pourSources = { filled: 0, outline: 0, unknown: 0 };
+  /** 板级兜底（离线通道的覆铜都是填充结果） */
+  const pourFallback = boardPourSource(ir);
+  /** @type {Map<number, string>} uid → 覆铜几何来源 */
+  const pourSrcByUid = new Map();
 
   for (const p of prims) {
     const r = realizePrim(p, copperLayers);
     if (r.unrealized || !r.shapes.length) {
       unrealized.push({ uid: p.uid, kind: p.kind, net: p.net ?? '', reason: r.unrealized ?? '无形状' });
       continue;
+    }
+    if (p.kind === 'pour') {
+      const src = pourGeometrySource(p, pourFallback);
+      pourSources[src] = (pourSources[src] ?? 0) + 1;
+      pourSrcByUid.set(p.uid, src);
     }
     entries.push({
       uid: p.uid, id: p.id, kind: p.kind, net: p.net ?? '',
@@ -151,8 +165,8 @@ export function buildConnectivity(ir, opts = {}) {
 
   const uf = new UnionFind(entries.length);
   const contacts = [];
-  /** 覆铜与异网铜的关系统计（不并查集合并） */
-  const pourStats = { insideAntipad: 0, crossing: 0, byPair: {} };
+  /** 覆铜与异网铜的关系统计 */
+  const pourStats = { insideAntipad: 0, crossing: 0, bridged: 0, byPair: {} };
   const intrusions = [];
 
   for (let i = 0; i < entries.length; i++) {
@@ -174,14 +188,35 @@ export function buildConnectivity(ir, opts = {}) {
       }
       if (d > CONTACT_TOL) continue;
 
-      // 覆铜 × 异网：区分"被反焊盘隔离"与"真的桥接"
+      // 覆铜 × 异网：只有"填充结果"才按真实铜合并（R07）
       const aIsPour = a.kind === 'pour';
       const bIsPour = b.kind === 'pour';
       if ((aIsPour || bIsPour) && a.net && b.net && a.net !== b.net) {
         const pourEntry = aIsPour ? a : b;
         const otherEntry = aIsPour ? b : a;
+        const src = pourSrcByUid.get(pourEntry.uid) ?? pourFallback;
+        const key = `${pourEntry.net} → ${otherEntry.net}`;
+        pourStats.byPair[key] = (pourStats.byPair[key] ?? 0) + 1;
+
+        if (src === 'filled') {
+          // 实际填充铜：几何就是制造结果，接触即真短路
+          uf.union(i, j);
+          contacts.push({ i, j, dist: d, via: 'pour-filled' });
+          pourStats.bridged++;
+          if (intrusions.length < 40) {
+            intrusions.push({
+              pourNet: pourEntry.net, otherNet: otherEntry.net,
+              otherKind: otherEntry.kind, otherUid: otherEntry.uid,
+              mode: 'bridged', geometrySource: src,
+              position: { x: +centerOf(otherEntry.bbox).x.toFixed(4), y: +centerOf(otherEntry.bbox).y.toFixed(4) },
+              note: '填充覆铜与异网铜接触 → 按真实铜合并，判为短路',
+            });
+          }
+          continue;
+        }
+
+        // 轮廓：无法区分反焊盘与桥接，只记信息、不合并、不给结论
         const pourShape = pourEntry.shapes.find((s) => s.type === 'poly' || s.type === 'region');
-        // 判定"整体在内"还是"跨越轮廓"，只用于分类统计与报告
         let mode = 'crossing';
         if (pourShape) {
           let bestShape = otherEntry.shapes[0];
@@ -192,29 +227,20 @@ export function buildConnectivity(ir, opts = {}) {
           }
           mode = classifyAgainstPour(pourShape, bestShape);
         }
-        // 覆铜 × 异网：一律不合并。
-        //
-        // 原因（findings F15）：API 给的覆铜几何是**区域轮廓**，不是实际填充出来的铜。
-        // 实际填充时引擎会为异网铜自动留出反焊盘与间距通道。既然我们只有轮廓，
-        // 就无法从几何上区分"轮廓里有一块异网铜（正常）"和"铜皮真的桥接到异网（短路）"。
-        // 所以这里只能保守处理：不合并，并把"轮廓内出现异网铜"作为信息记录下来。
-        // 真正的覆铜桥接短路要靠 Gerber（填充结果）来判——这是 W8 的动机之一。
-        const key = `${pourEntry.net} → ${otherEntry.net}`;
         if (mode === 'inside') pourStats.insideAntipad++;
         else pourStats.crossing++;
-        pourStats.byPair[key] = (pourStats.byPair[key] ?? 0) + 1;
         if (intrusions.length < 40) {
           intrusions.push({
             pourNet: pourEntry.net, otherNet: otherEntry.net,
             otherKind: otherEntry.kind, otherUid: otherEntry.uid,
-            mode,
+            mode, geometrySource: src,
             position: { x: +centerOf(otherEntry.bbox).x.toFixed(4), y: +centerOf(otherEntry.bbox).y.toFixed(4) },
             note: mode === 'inside'
               ? '异网对象整体落在覆铜区内 → 反焊盘，正常'
               : '异网对象跨越覆铜轮廓 → 轮廓无法代表填充结果，需用 Gerber 复核',
           });
         }
-        continue; // 无论哪种都不合并
+        continue; // 轮廓不与异网合并
       }
 
       uf.union(i, j);
@@ -327,16 +353,20 @@ export function buildConnectivity(ir, opts = {}) {
       contactPairs: contacts.length,
     },
     assumptions: [
-      '覆铜与异网铜之间按反焊盘处理：异网对象整体落在覆铜区内不视为短路（F15）',
-      '只有当异网对象的几何跨越覆铜边界时，才判为覆铜桥接/短路',
-      '反焊盘按"整体在内"判定，未使用实际反焊盘直径（无法从 API 读到，见 findings 待验证清单）',
+      '覆铜分几何来源：filled（POURED/FILL 填充结果）按真实铜合并，与异网接触即短路（R07）',
+      'outline（只有范围轮廓）不与异网铜合并：填铜会留反焊盘，轮廓无法区分"反焊盘"与"桥接"（F15）',
+      '覆铜填充结果里的内环按反焊盘（洞）处理，洞内的点不算铜（F22）',
+      '反焊盘用"整体在内"判定；洞的实际直径不从 API 读取，直接用填充路径（离线通道实测值）',
       '过孔视为贯通全部铜层，未区分盲孔/埋孔',
+      '多点走线按每对相邻点实化为胶囊，不再用首尾弦线代替（R08）',
       '丝印 / 阻焊 / 钢网不参与连通',
       '焊盘 RECT 的第三参数按圆角半径处理；椭圆按 24 边形近似',
     ],
     pourInteraction: {
       insideAntipad: pourStats.insideAntipad,
       crossing: pourStats.crossing,
+      bridged: pourStats.bridged,
+      geometrySources: pourSources,
       topPairs: Object.entries(pourStats.byPair).sort((x, y) => y[1] - x[1]).slice(0, 12)
         .map(([k, n]) => ({ pair: k, count: n })),
       samples: intrusions.slice(0, 10),

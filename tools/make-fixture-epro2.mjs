@@ -12,7 +12,11 @@
  *   - 封装：两脚 ELLIPSE，局部坐标 ±100 mil
  *   - 器件：一个放在 (500,600) mil、角度 0、顶层
  *   - 走线：两条，各连一个焊盘
- *   - 覆铜：net A 的一块填充铜，**中间挖一个洞正好套住 net B 的焊盘**（反焊盘）
+ *   - 覆铜：net A 的一块填充铜，**中间挖一个洞正好套住 net B 的焊盘与走线**（反焊盘）
+ *
+ * 注意（R07 的教训）：net B 的走线必须**整条**落在洞里。真实设计里覆铜会给
+ * 异网走线留一整条 clearance 通道；如果夹具只把焊盘套住、让走线穿出洞边界，
+ * 那在"填充铜按真实几何合并"的规则下就是一条真短路——夹具本身不自洽。
  *
  * 用法：
  *   node tools/make-fixture-epro2.mjs            # 写到 test/fixtures/mini.epro2
@@ -140,7 +144,7 @@ const FOOTPRINT_DOC = [
  * PCB 文档。
  * - 板框 0..787.4 × 0..1181.1 mil（= 20 × 30 mm）
  * - 器件在 (500,600) mil，两脚落在 (400,600) 与 (600,600)
- * - net A 走线从 (400,600) 往左；net B 走线从 (600,600) 往右
+ * - net A 走线从 (400,600) 往左；net B 走线从 (600,600) 往右，**止于洞内 (640,600)**
  * - 覆铜 net A：外壳 100..700 × 100..1100 mil，洞 550..650 × 550..650（10mil 单位：55..65）
  */
 const PCB_DOC = [
@@ -160,7 +164,7 @@ const PCB_DOC = [
   rec('PAD_NET', '["PAD_NET","c1","1","f1"]', { padNet: 'A', padLen: 0 }),
   rec('PAD_NET', '["PAD_NET","c1","2","f2"]', { padNet: 'B', padLen: 0 }),
   rec('LINE', 't1', { layerId: 1, netName: 'A', width: 10, startX: 400, startY: 600, endX: 150, endY: 600 }),
-  rec('LINE', 't2', { layerId: 1, netName: 'B', width: 10, startX: 600, startY: 600, endX: 680, endY: 600 }),
+  rec('LINE', 't2', { layerId: 1, netName: 'B', width: 10, startX: 600, startY: 600, endX: 640, endY: 600 }),
   rec('POUR', 'pour1', {
     layerId: 1, netName: 'A', width: 0.2, name: 'POUR1', order: 0,
     path: [[100, 1100, 'L', 700, 1100, 700, 100, 100, 100, 100, 1100]],

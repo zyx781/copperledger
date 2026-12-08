@@ -64,38 +64,105 @@ import { outlineArea, outlineBBox, outlinePolys } from './outline.js';
 /** 当前 IR 结构版本。结构不兼容变更时递增。 */
 export const IR_VERSION = 1;
 
+/** 一个坐标点是否是有效数值（R06：几何运算会把 null 隐式转成 0，不能靠它兜底） */
+const isPt = (p) => !!p && typeof p === 'object' && Number.isFinite(p.x) && Number.isFinite(p.y);
+
 /**
- * 校验 IR 的最低完整性。返回问题列表，空数组表示通过。
+ * 校验一点的坐标，把问题写进 errs 并返回 false。
+ * @param {any[]} errs @param {string} path @param {any} p
+ */
+function checkPt(errs, path, p) {
+  if (!isPt(p)) { errs.push(`${path}: 坐标必须是有限数值 {x,y}`); return false; }
+  return true;
+}
+
+/**
+ * 校验 IR 的完整性与数值有效性。返回问题列表，空数组表示通过。
+ *
+ * R06 的教训：旧版只数图元条数，`points[0].x = null` 也能过；
+ * 之后所有几何运算把 null 当 0 用，结论看着正常、其实无意义。
+ * 所以这里逐项校验必需字段、数值有限性、层号与点数，并给出 JSON 字段路径。
+ *
  * @param {any} ir
+ * @param {{maxPrims?:number, maxIssues?:number}} [opts] 资源上限（防止畸形输入把校验本身拖死）
  * @returns {string[]}
  */
-export function validateIR(ir) {
+export function validateIR(ir, opts = {}) {
+  const maxIssues = opts.maxIssues ?? 50;
   const errs = [];
+  const push = (m) => { if (errs.length < maxIssues) errs.push(m); };
   if (!ir || typeof ir !== 'object') return ['IR is not an object'];
-  if (ir.irVersion !== IR_VERSION) errs.push(`irVersion mismatch: ${ir.irVersion} != ${IR_VERSION}`);
-  if (ir.units !== 'mm') errs.push(`units must be 'mm', got ${ir.units}`);
-  if (!Array.isArray(ir.prims)) errs.push('prims must be an array');
-  if (!Array.isArray(ir.layers)) errs.push('layers must be an array');
-  if (!Array.isArray(ir.nets)) errs.push('nets must be an array');
+  if (ir.irVersion !== IR_VERSION) push(`irVersion mismatch: ${ir.irVersion} != ${IR_VERSION}`);
+  if (ir.units !== 'mm') push(`units must be 'mm', got ${ir.units}`);
+  if (!Array.isArray(ir.prims)) push('prims must be an array');
+  if (!Array.isArray(ir.layers)) push('layers must be an array');
+  if (!Array.isArray(ir.nets)) push('nets must be an array');
+
+  if (Array.isArray(ir.layers)) {
+    for (let i = 0; i < ir.layers.length; i++) {
+      const l = ir.layers[i];
+      if (!l || typeof l !== 'object') { push(`layers[${i}]: 不是对象`); continue; }
+      if (!Number.isFinite(l.id)) push(`layers[${i}].id: 必须是数值`);
+      if (typeof l.kind !== 'string') push(`layers[${i}].kind: 必须是字符串`);
+    }
+  }
+
+  if (ir.outline != null) {
+    // outline 允许是 null；不是 null 就必须有合法多边形
+    if (!Array.isArray(ir.outline.poly)) push('outline.poly: 必须是点数组');
+    else if (ir.outline.poly.length < 3) push(`outline.poly: 至少 3 点，实际 ${ir.outline.poly.length}`);
+    else ir.outline.poly.forEach((p, i) => checkPt(errs, `outline.poly[${i}]`, p));
+  }
 
   if (Array.isArray(ir.prims)) {
-    const seen = new Set();
-    for (const p of ir.prims) {
-      if (typeof p.uid !== 'number') { errs.push('prim without numeric uid'); break; }
-      if (seen.has(p.uid)) { errs.push(`duplicate uid ${p.uid}`); break; }
-      seen.add(p.uid);
+    if (typeof opts.maxPrims === 'number' && ir.prims.length > opts.maxPrims) {
+      push(`prims: ${ir.prims.length} 条超出上限 ${opts.maxPrims}`);
     }
-    for (const p of ir.prims) {
+    const seen = new Set();
+    for (let i = 0; i < ir.prims.length; i++) {
+      const p = ir.prims[i];
+      const at = `prims[${i}]${p && typeof p.uid === 'number' ? `(uid ${p.uid})` : ''}`;
+      if (!p || typeof p !== 'object') { push(`${at}: 不是对象`); continue; }
+      if (typeof p.uid !== 'number' || !Number.isFinite(p.uid)) push(`${at}.uid: 必须是数值`);
+      else if (seen.has(p.uid)) push(`duplicate uid ${p.uid}`);
+      else seen.add(p.uid);
+      if (!Array.isArray(p.layerIds)) push(`${at}.layerIds: 必须是数组`);
+      else if (!p.layerIds.every((l) => Number.isFinite(l))) push(`${at}.layerIds: 元素必须是数值`);
+      if (p.net !== undefined && p.net !== null && typeof p.net !== 'string') push(`${at}.net: 必须是字符串`);
+
       if (p.kind === 'track') {
-        if (!Array.isArray(p.points) || p.points.length < 2) { errs.push(`track ${p.uid} needs >= 2 points`); break; }
-        if (!(p.width > 0)) { errs.push(`track ${p.uid} width must be > 0`); break; }
-      }
-      if (p.kind === 'via') {
-        if (!(p.diameter > 0) || !(p.hole > 0)) { errs.push(`via ${p.uid} bad size`); break; }
-        if (p.hole >= p.diameter) { errs.push(`via ${p.uid} hole >= diameter`); break; }
-      }
-      if (p.kind === 'pour') {
-        if (!Array.isArray(p.poly) || p.poly.length < 3) { errs.push(`pour ${p.uid} needs >= 3 points`); break; }
+        if (!Array.isArray(p.points) || p.points.length < 2) push(`${at}.points: 需要 ≥ 2 点`);
+        else p.points.forEach((q, k) => checkPt(errs, `${at}.points[${k}]`, q));
+        if (!(Number.isFinite(p.width) && p.width > 0)) push(`${at}.width: 必须是 > 0 的数值`);
+      } else if (p.kind === 'via') {
+        checkPt(errs, `${at}`, p);
+        if (!(Number.isFinite(p.diameter) && p.diameter > 0)) push(`${at}.diameter: 必须是 > 0 的数值`);
+        if (!(Number.isFinite(p.hole) && p.hole > 0)) push(`${at}.hole: 必须是 > 0 的数值`);
+        else if (Number.isFinite(p.diameter) && p.hole >= p.diameter) push(`${at}: hole >= diameter`);
+      } else if (p.kind === 'pad') {
+        checkPt(errs, `${at}`, p);
+        if (p.shapeMm !== undefined && p.shapeMm !== null && !Array.isArray(p.shapeMm)) push(`${at}.shapeMm: 必须是数组或 null`);
+        if (Array.isArray(p.polyAbsoluteMm)) {
+          if (p.polyAbsoluteMm.length < 3) push(`${at}.polyAbsoluteMm: 至少 3 点`);
+          else p.polyAbsoluteMm.forEach((q, k) => checkPt(errs, `${at}.polyAbsoluteMm[${k}]`, q));
+        }
+      } else if (p.kind === 'pour') {
+        if (!Array.isArray(p.poly) || p.poly.length < 3) push(`${at}.poly: 需要 ≥ 3 点`);
+        else p.poly.forEach((q, k) => checkPt(errs, `${at}.poly[${k}]`, q));
+        if (p.holes !== undefined && p.holes !== null) {
+          if (!Array.isArray(p.holes)) push(`${at}.holes: 必须是数组或 null`);
+          else p.holes.forEach((ring, k) => {
+            if (!Array.isArray(ring) || ring.length < 3) push(`${at}.holes[${k}]: 需要 ≥ 3 点`);
+            else ring.forEach((q, m) => checkPt(errs, `${at}.holes[${k}][${m}]`, q));
+          });
+        }
+        if (p.geometrySource !== undefined && !['filled', 'outline', 'unknown'].includes(p.geometrySource)) {
+          push(`${at}.geometrySource: 只能是 filled / outline / unknown`);
+        }
+      } else if (p.kind === 'outline') {
+        if (!Array.isArray(p.poly) || p.poly.length < 3) push(`${at}.poly: 需要 ≥ 3 点`);
+      } else if (p.kind !== 'text') {
+        push(`${at}.kind: 未知图元类型 ${String(p.kind)}`);
       }
     }
   }

@@ -1,5 +1,10 @@
 /**
- * 电气判词（一）：电源域之间的隔离距离与直连检测。
+ * 电气判词（一）：电源域之间的**铜间距**与跨域连接检测。
+ *
+ * 术语边界（R09 / 评审意见"电气术语与公式要匹配"）：
+ *   本模块计算的是**同层铜之间的二维净间距**，不是完整的"电气间隙/爬电距离"。
+ *   真实安规判定还牵涉槽孔、板面路径、三维空间与污染等级——那些不在本版范围，
+ *   报告里用 `metric` 字段写清楚现在算的是什么，不用"隔离距离"这种含糊说法掩盖。
  *
  * 为什么这一类不能只靠 DRC：
  *   DRC 的间距规则是"全局一个数"（例如走线-走线 0.102 mm）。
@@ -9,12 +14,16 @@
  * 本模块的输入是显式的：哪些网络属于哪个域、域间要求多少距离。
  * 这个输入必须由人（或上层 AI 从原理图推断）给出——工具不猜，也不假装知道。
  *
- * 判定：
- *   1) 跨域直连：两个不同域的网络在铜上连成了同一个连通体 → real-short
- *   2) 隔离不足：两个不同域之间的最近铜间距 < 要求值 → real-clearance
+ * 判定（两个都必须做，缺一不可）：
+ *   1) 跨域连通：两个域的网络在铜上连成同一个连通体 → real-short
+ *      —— R09：只比"域与域之间的最近距离"会漏掉**经过第三方铜**的传递短接
+ *      （两个域各自离那块铜 1.8 mm，都满足要求，但铜把它们连起来了）。
+ *      所以先用全板连通重建（含未归域铜）判断跨域连通，再算直接几何间距。
+ *   2) 铜间距不足：两个域之间的最近铜间距 < 要求值 → real-clearance
  */
 
 import { realizePrim, shapeDist } from './shapes.js';
+import { buildConnectivity } from './connect.js';
 import { UniformGrid, suggestCellSize } from '../geom/grid.js';
 
 /**
@@ -80,6 +89,40 @@ export function checkIsolation(ir, cfg, opts = {}) {
   const wanted = opts.domainA && opts.domainB ? [[opts.domainA, opts.domainB]] : null;
   const pairs = wanted ?? (cfg.isolation ?? []).map((x) => [x.between[0], x.between[1]]);
 
+  // ---- 跨域连通（R09）：先做全板连通重建，再问"域 A 的网与域 B 的网是否同体" ----
+  //
+  // 这一步必须包含**未归域**的铜：真实板上的传递短接常常是"一块没人认领的铜"
+  // （覆铜孤岛、天线、丝印误判成铜、忘了分配网络的走线）把两个域连起来。
+  // 只比两个域之间的直接距离永远看不到它。
+  const conn = buildConnectivity(ir, { full: true });
+  /** @type {Map<string,string[]>} 网络 → 所属域列表 */
+  const netDomains = new Map();
+  for (const p of ir.prims ?? []) {
+    const net = p.net ?? '';
+    if (!net || netDomains.has(net)) continue;
+    const hits = Object.keys(cfg.domains ?? {}).filter((d) => netMatches(net, cfg.domains[d]));
+    if (hits.length) netDomains.set(net, hits);
+  }
+  /**
+   * 每个连通体里出现的域集合。
+   * @type {{component:number, domains:string[], nets:string[], position:{x:number,y:number}|null}[]}
+   */
+  const componentDomains = [];
+  for (const c of conn.components ?? []) {
+    const doms = new Set();
+    const nets = [];
+    for (const n of c.nets ?? []) {
+      nets.push(n);
+      for (const d of netDomains.get(n) ?? []) doms.add(d);
+    }
+    if (doms.size) componentDomains.push({
+      component: c.id,
+      domains: [...doms],
+      nets,
+      position: c.center ? { x: +c.center.x.toFixed(4), y: +c.center.y.toFixed(4) } : null,
+    });
+  }
+
   for (const [da, db] of pairs) {
     const A = byDomain.get(da) ?? [];
     const B = byDomain.get(db) ?? [];
@@ -93,12 +136,36 @@ export function checkIsolation(ir, cfg, opts = {}) {
       countA: A.length,
       countB: B.length,
       requiredMm,
+      metric: 'copper-clearance-2d',
       minDistanceMm: null,
       where: null,
       layers: [],
       breaches: [],
       note: rule?.note ?? '',
     };
+
+    // 1) 跨域连通（R09）：经过第三方（未归域）铜的传递短接也在这里被抓到
+    const crossComponents = componentDomains.filter(
+      (c) => c.domains.includes(da) && c.domains.includes(db),
+    );
+    if (crossComponents.length) {
+      const worst = crossComponents[0];
+      const viaNet = worst.nets.filter((n) => !(netDomains.get(n) ?? []).includes(da) && !(netDomains.get(n) ?? []).includes(db));
+      res.verdict = 'shorted';
+      res.connectivity = {
+        crossDomainComponents: crossComponents.length,
+        component: worst.component,
+        position: worst.position,
+        nets: worst.nets.slice(0, 8),
+        unassignedNets: viaNet.slice(0, 8),
+      };
+      res.evidence = `${da} 与 ${db} 的铜在连通体 #${worst.component} 上已经连成一体` +
+        `（${worst.nets.slice(0, 4).join(' / ')}）` +
+        (viaNet.length ? `，其中 ${viaNet.slice(0, 3).join(' / ')} 不属于任何一个域 → 经第三方铜传递短接` : '') +
+        '；几何间距再大也挡不住它';
+      results.push(res);
+      continue;
+    }
 
     if (!A.length || !B.length) {
       res.error = `域内没有可用铜：${da}=${A.length}, ${db}=${B.length}`;
@@ -166,13 +233,18 @@ export function checkIsolation(ir, cfg, opts = {}) {
   return {
     generatedAt: new Date().toISOString(),
     project: ir.project ?? '',
+    metric: 'copper-clearance-2d',
+    metricNote: '本版只算同层铜之间的二维净间距与跨域连通；爬电路径、槽孔、三维空间与污染等级不在范围内',
     domains: Object.fromEntries([...byDomain.entries()].map(([d, list]) => [d, list.length])),
     multiDomainNets: multiDomain,
+    crossDomainComponents: componentDomains.filter((c) => c.domains.length > 1),
     isolation: results,
     breaches: results.filter((r) => r.verdict === 'shorted' || r.verdict === 'breach').length,
     assumptions: [
       '域划分与域间要求距离由配置显式给出，工具不自动推断',
-      '距离按"铜到铜的净间距"计算，未计入开槽（槽宽视为空气间距）',
+      '跨域连通用全板连通重建（含未归域铜）判断，能抓到经第三方铜的传递短接（R09）',
+      '距离按"同层铜到铜的二维净间距"计算，未计入开槽（槽宽视为空气间距）',
+      '不做爬电距离/电气间隙的完整安规判定：那需要板面路径、槽孔与三维几何，本版不声称做到',
       '同一网络若匹配多个域，只归入第一个并在 multiDomainNets 里报出来',
     ],
   };

@@ -4,10 +4,14 @@
  * 用法：
  *   copperledger regress --before v-before.json --after v-after.json \
  *                        [--conn-before c1.json] [--conn-after c2.json] \
- *                        [--out regress.json] [--fail-on introduced]
+ *                        [--require-conn] [--loose] [--out regress.json] [--fail-on introduced]
  *
  * 输入是 `verdict` 产出的报告（以及可选的 `conn` 报告）。
- * 退出码：--fail-on introduced 时，存在新增真实违规返回 1。
+ *
+ * 退出码：--fail-on introduced 时
+ *   0 = pass（或 incomplete 但未要求连通通道）
+ *   1 = fail（新增真实违规 / 漏判被揭开 / 未裁定冒充修好 / 连通退化）
+ *   2 = 输入有问题，或要求连通通道却没给（incomplete）
  */
 
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
@@ -35,7 +39,8 @@ export function cmdRegress(argv) {
   }
 
   if (!a.before || !a.after) {
-    console.error('用法: copperledger regress --before <verdict.json> --after <verdict.json> [--conn-before F] [--conn-after F] [--fail-on introduced]');
+    console.error('用法: copperledger regress --before <verdict.json> --after <verdict.json> ' +
+      '[--conn-before F] [--conn-after F] [--require-conn] [--loose] [--fail-on introduced]');
     return 2;
   }
 
@@ -61,11 +66,21 @@ export function cmdRegress(argv) {
     }
   }
 
-  let report;
-  try {
-    report = regress(before, after, connBefore, connAfter);
-  } catch (e) {
-    console.error(`无法对账：${e?.message ?? e}`);
+  const report = (() => {
+    try {
+      return regress(before, after, connBefore, connAfter, {
+        strict: a.loose !== true,
+        requireConn: a['require-conn'] === true,
+      });
+    } catch (e) {
+      console.error(`无法对账：${e?.message ?? e}`);
+      return null;
+    }
+  })();
+  if (!report) return 2;
+
+  if (a['conn-before'] && !a['conn-after']) {
+    console.error('给了 --conn-before 却没有 --conn-after：连通对照不完整，按输入错误处理');
     return 2;
   }
 
@@ -97,6 +112,15 @@ export function cmdRegress(argv) {
       console.log(`  短路      ${c.shorts.before} → ${c.shorts.after}`);
       console.log(`  未连接网络 ${c.openNets.before} → ${c.openNets.after}`);
       console.log(`  悬空图元   ${c.floating.before} → ${c.floating.after}`);
+    } else {
+      console.log('\n连通性：未提供（本次结论不覆盖连通通道；加 --conn-before/--conn-after 或 --require-conn）');
+    }
+
+    if (Object.keys(report.transitions ?? {}).length) {
+      console.log('\n分类转移矩阵（from → to）：');
+      for (const [from, row] of Object.entries(report.transitions)) {
+        console.log(`  ${from.padEnd(18)} → ${Object.entries(row).map(([k, n]) => `${k}×${n}`).join('  ')}`);
+      }
     }
 
     const show = (title, list) => {
@@ -111,12 +135,27 @@ export function cmdRegress(argv) {
     };
     show('修好的真实违规', report.details.fixed);
     show('新增真实违规', report.details.introduced);
-    show('由可豁免变为真实（原先漏判）', report.details.becameReal);
+    show('由非真实变为真实（原先漏判）', report.details.becameReal);
+    show('由真实变为未裁定/可豁免（不算修好）', report.details.becameUnresolved);
 
-    console.log(`\n结论：${report.verdict === 'pass' ? 'PASS —— 没有新增真实违规' : 'FAIL —— 存在新增真实违规'}`);
+    console.log(`\n通道范围：${report.scope.connectivity ? '判词 + 连通' : '仅判词'}（${report.scope.note}）`);
+    if (report.failures.length) {
+      console.log('\n失败理由:');
+      for (const f of report.failures) console.log('  - ' + f);
+    }
+    const verdictText = report.verdict === 'pass'
+      ? `PASS —— 没有新增真实违规${report.scope.connectivity ? '，连通性也没有退化' : '（仅判词范围）'}`
+      : report.verdict === 'incomplete'
+        ? 'INCOMPLETE —— 缺少必需通道，不能当作通过'
+        : 'FAIL —— 见上面的失败理由';
+    console.log(`\n结论：${verdictText}`);
+    console.log(`稳定摘要（去掉时间戳，可写进 CI 基线）：${report.stableDigest}`);
     if (outPath) console.log(`输出：${outPath}`);
   }
 
-  if (a['fail-on'] === 'introduced') return report.verdict === 'pass' ? 0 : 1;
+  if (a['fail-on'] === 'introduced') {
+    if (report.verdict === 'pass') return 0;
+    return report.verdict === 'incomplete' ? 2 : 1;
+  }
   return 0;
 }

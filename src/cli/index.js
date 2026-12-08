@@ -44,7 +44,7 @@ const COMMANDS = [
   { name: 'drc', status: 'ready', args: '[--session ID] [--open PATH] [--out F]', desc: '采集 DRC 原始判词与规则表（不解释）' },
   { name: 'conn', status: 'ready', args: '<ir.json> [--out F] [--full]', desc: '从铜几何独立重建连通性，与声明网表比对' },
   { name: 'verdict', status: 'ready', args: '<ir.json> --drc drc.json [--fail-on real]', desc: '判词归因与豁免，可作 CI 门禁' },
-  { name: 'units', status: 'ready', args: '[--drc N] [--mm N] [--check]', desc: 'DRC 报告值的单位归一化与基准自检' },
+  { name: 'units', status: 'ready', args: '[--drc N] [--mm N] [--check]', desc: 'DRC 报告值的单位归一化 + 换算回归自检（不检测版本漂移）' },
   { name: 'elec', status: 'ready', args: '<ir.json> --config elec.json', desc: '电源域隔离距离与跨域直连检测' },
   { name: 'current', status: 'ready', args: '<ir.json> --config cur.json', desc: '载流能力（IPC-2221 温升估算）' },
   { name: 'report', status: 'ready', args: '<ir.json> [--verdict V] [--conn C]', desc: '生成单文件 HTML 报告（可直接给评委看）' },
@@ -96,7 +96,11 @@ function cmdUnits(argv) {
   if (mm !== null) out.mmToDrc = Number(mmToDrcUnits(mm).toFixed(6));
 
   if (argv.includes('--check')) {
-    // docs/findings.md F1 的四组实测数据点
+    // 四组历史实测数据点（docs/findings.md F1）
+    //
+    // 说清这个自检的边界（评审意见"单位自检是固定样本回归"）：
+    // 它比对的是**硬编码样本**，证明"换算口径没变"，**不读当前客户端版本、也不做实时测量**。
+    // 所以它不能兑现"版本变化自动报警"；真正的版本漂移检测需要重新采集样本，见 roadmap。
     const samples = [
       { reported: 0.40157, ruleMm: 0.10199878 },
       { reported: 0.59843, ruleMm: 0.15200122 },
@@ -105,6 +109,9 @@ function cmdUnits(argv) {
     ];
     const inf = inferDrcBase(samples);
     out.baseCheck = {
+      kind: 'conversion-regression',
+      scope: 'fixed-sample',
+      liveCalibration: false,
       baseMm: Number(inf.baseMm.toFixed(9)),
       expectedMm: 0.254,
       maxRelError: Number(inf.maxRelError.toExponential(3)),
@@ -125,8 +132,9 @@ function cmdUnits(argv) {
     if (out.mmToDrc !== undefined) console.log(`${mm} mm → DRC 报告值 ${out.mmToDrc}`);
     if (out.baseCheck) {
       const b = out.baseCheck;
-      console.log(`\n基准单位自检：推断 ${b.baseMm} mm（期望 ${b.expectedMm}），最大相对误差 ${b.maxRelError}`);
-      console.log(`样本 ${b.samples} 组 → ${b.ok ? 'PASS：DRC 报告值以 10 mil 为单位归一化' : 'FAIL：基准与已知结论不符'}`);
+      console.log(`\n换算回归自检（固定样本，不做实时测量）：推断 ${b.baseMm} mm（期望 ${b.expectedMm}），最大相对误差 ${b.maxRelError}`);
+      console.log(`样本 ${b.samples} 组 → ${b.ok ? 'PASS：换算口径与既有结论一致' : 'FAIL：换算口径已变'}`);
+      console.log('注意：本自检不读取当前客户端版本，因此不能替代"版本漂移报警"。');
     }
   }
   return 0;
