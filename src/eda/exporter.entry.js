@@ -149,9 +149,25 @@ const padShapeHistogram = {};
 const toMmShape = (shape) => {
   if (!Array.isArray(shape) || !shape.length) return [];
   const type = String(shape[0] ?? '').toUpperCase();
+  if (type === 'POLYGON') {
+    // POLYGON 的第 2 项是绝对坐标点流（mil，绝对板坐标），不是相对尺寸
+    const inner = Array.isArray(shape[1]) ? shape[1] : [];
+    const conv = inner.map((v) => (typeof v === 'number' ? v * MIL : v));
+    return ['POLYGON', conv];
+  }
   const rest = shape.slice(1);
-  const isCountSlot = (i) => type === 'POLYGON' && i === 0;
-  return [type, ...rest.map((v, i) => (typeof v === 'number' && !isCountSlot(i) ? v * MIL : v))];
+  return [type, ...rest.map((v) => (typeof v === 'number' ? v * MIL : v))];
+};
+
+/** POLYGON 焊盘：把绝对点流抽成 mm 点集；其它类型返回 null（由上层按尺寸+旋转建模） */
+const padPolyMm = (shape) => {
+  if (!Array.isArray(shape) || String(shape[0] ?? '').toUpperCase() !== 'POLYGON') return null;
+  const inner = Array.isArray(shape[1]) ? shape[1] : [];
+  const nums = inner.filter((v) => typeof v === 'number');
+  if (nums.length < 6) return null;
+  const pts = [];
+  for (let i = 0; i + 1 < nums.length; i += 2) pts.push({ x: nums[i] * MIL, y: nums[i + 1] * MIL });
+  return pts;
 };
 
 await readClass(eda.pcb_PrimitivePad, 'pad', (it, u) => {
@@ -169,6 +185,7 @@ await readClass(eda.pcb_PrimitivePad, 'pad', (it, u) => {
     metallization: it.metallization ?? null,
     shape,
     shapeMm: toMmShape(shape),
+    polyAbsoluteMm: padPolyMm(shape),
     raw: { x: it.x, y: it.y, rotation: it.rotation, pad: shape, unit: 'mil' },
   };
 });
