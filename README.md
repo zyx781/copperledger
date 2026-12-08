@@ -30,7 +30,9 @@ node bin/copperledger.js cases        # 全部案例与断言，全部离线
 **评委入口**：想直接验数字，看 [`docs/evidence.md`](docs/evidence.md)（每个数字一条命令）；
 想一眼看全部计数，看 [`docs/facts.md`](docs/facts.md)（脚本生成，不接受手改）；
 想看结论怎么来的，看 [`docs/summary-2000.md`](docs/summary-2000.md)；
-想看踩过的坑，看 [`docs/findings.md`](docs/findings.md)。
+想看踩过的坑，看 [`docs/findings.md`](docs/findings.md)；
+想看一次真实的外部检查怎么被逐条收口（15 条复现缺陷 → 0 条可复现），看
+[`docs/review-2026-12-closure.md`](docs/review-2026-12-closure.md)。
 
 ---
 
@@ -296,7 +298,8 @@ node bin/copperledger.js units --check
 | 电气判词（域隔离 / 载流） | ✅ |
 | 覆铜填充结果的反焊盘（洞）建模 | ✅ findings F22 |
 | 单文件 HTML 报告 | ✅ |
-| Gerber 三源对账 | ✅ findings F24 |
+| 制造对账（板框双向 / flash / 覆盖率 / 跨网连接） | ✅ findings F24 / F37 |
+| 外部评审 15 条缺陷收口（0/15 可复现） | ✅ [`review-2026-12-closure.md`](docs/review-2026-12-closure.md) |
 
 ---
 
