@@ -701,3 +701,38 @@ D11   C[0.254]          299    824.6    224.6    2.76
 内层文件 `.G<n>` 按行业习惯映射到 IR 的 `13+n`，未做实际校验（本样本没有内层板）。
 
 ---
+
+## F25 · 门禁对错误输入说 PASS，是最坏的一种失败
+
+**状态：已验证（已修，并加了测试）**
+
+`regress --before A --after B` 要的是 `copperledger verdict` 的产出（带 `items` 数组）。
+但代码里写的是 `before.items ?? []`，于是**传 `drc.json` / `ir.json` 进来时**：
+
+```
+$ node bin/copperledger.js regress --before cases/case3-seeded/drc.json --after cases/case1-driver/drc.json
+回归对照
+  before    判词 0  真实 null
+  after     判词 0  真实 null
+  修好 0 / 新增真实违规 0 / 判词未变 0
+结论：PASS —— 没有新增真实违规
+```
+
+**退出码 0，门禁通过，全绿。** 但输入的其实是两份 DRC 原始判词表，根本没有被比较过。
+
+**为什么这条排在本清单末尾、却可能是最要紧的一条**：本项目全部价值都押在
+"结论可以被信任"上，而 `regress` 是其中唯一一个会被接进 CI 当门禁的命令。
+一个对**空输入**说 PASS 的门禁，比没有门禁更危险——它给人"已经验证过"的错觉。
+
+**修法**：
+1. `regress()` 里对输入形状做硬校验（`items` 必须是数组），不满足直接抛；
+2. CLI 捕获后打印可操作的提示并返回 **2**：
+   `--before 不像 verdict 报告：缺少 items 数组。regress 的输入必须是 copperledger verdict 的产出，不是 drc.json / ir.json。`
+3. `test/regress.test.js` 里加一条测试钉住它（`assert.throws`）。
+
+**同类风险清单**（以后新增命令时照这张表自查）：
+- 输入是不是"我以为的那种文件"？→ 校验结构，不看后缀
+- 空输入会得到什么结论？→ 必须是"无法判定"，不能是"通过"
+- 解析失败是抛还是吞？→ 抛，或至少让退出码非 0
+
+---

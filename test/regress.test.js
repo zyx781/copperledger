@@ -106,3 +106,11 @@ test('没有连通报告时 connDiff 为 null', () => {
   const r = regress(report([]), report([]));
   assert.equal(r.connDiff, null);
 });
+
+test('输入不是 verdict 报告时必须报错，不能安静地判 PASS（F25）', () => {
+  // 旧版把 drc.json / ir.json 传进来时，items 不存在 → 得出「修好 0 / 新增 0 / PASS」。
+  // 一个以诚实为前提的工具，绝不能在最关键的门禁上对错误输入说 PASS。
+  assert.throws(() => regress({ violations: [] }, report([])), /缺少 items 数组/);
+  assert.throws(() => regress(report([]), { prims: [] }), /缺少 items 数组/);
+  assert.throws(() => regress(null, report([])), /缺少 items 数组/);
+});

@@ -31,3 +31,15 @@ jobs:
         run: node bin/copperledger.js --version
       - name: 案例对照（离线，不需要 EDA）
         run: node bin/copperledger.js cases -v
+      # 提交表单第 5 栏上限 2000 字；超了就红，避免截止前才发现
+      - name: 提交简述字数
+        run: node tools/count-chars.mjs docs/summary-2000.md --limit 2000
+      # 门禁必须对错误输入报警，而不是安静地 PASS（findings F25）
+      - name: 回归门禁对错误输入应报错
+        shell: bash
+        run: |
+          if node bin/copperledger.js regress --before cases/case3-seeded/drc.json --after cases/case1-driver/drc.json; then
+            echo "::error::regress 对错误输入返回了 0，门禁失效"
+            exit 1
+          fi
+          echo "ok: 错误输入被拒绝"

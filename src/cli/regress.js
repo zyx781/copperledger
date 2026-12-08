@@ -61,7 +61,13 @@ export function cmdRegress(argv) {
     }
   }
 
-  const report = regress(before, after, connBefore, connAfter);
+  let report;
+  try {
+    report = regress(before, after, connBefore, connAfter);
+  } catch (e) {
+    console.error(`无法对账：${e?.message ?? e}`);
+    return 2;
+  }
 
   const outPath = a.out ? resolve(String(a.out)) : null;
   if (outPath) {
