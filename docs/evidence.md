@@ -138,7 +138,18 @@ node bin/copperledger.js report cases/case2-sic/ir.json --out out/report.html
 # 打开 out/report.html：板图 + 判词标记（红=真实 灰=可豁免 黄=未裁定 蓝=未连接）
 ```
 
-## 10. 「22 项自检 / 119 项单元测试 / 5 案例 87 断言」
+## 9b. 离线通道端到端（1 KB 合成夹具，不含真实工程内容）
+
+```bash
+node tools/make-fixture-epro2.mjs                       # 重新生成 test/fixtures/mini.epro2
+node bin/copperledger.js import test/fixtures/mini.epro2 --out out/mini.json
+node bin/copperledger.js conn out/mini.json
+```
+
+预期：焊盘落点 (10.16,15.24)/(15.24,15.24)、覆铜 1 块 2 片（外壳+洞）、
+**2 个连通体 / 0 短路 / 0 未连接 / 0 悬空**——net B 的焊盘正好落在 net A 覆铜的洞里。
+
+## 10. 「22 项自检 / 138 项单元测试 / 5 案例 87 断言」
 
 ```bash
 node bin/copperledger.js selftest   # 22/22 通过

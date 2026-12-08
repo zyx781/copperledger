@@ -11,7 +11,7 @@
 git clone https://github.com/zyx781/copperledger.git
 cd copperledger
 node bin/copperledger.js selftest     # 22 项自检，不需要任何工程文件
-node --test                           # 132 项单元测试
+node --test                           # 138 项单元测试
 node bin/copperledger.js cases        # 5 个案例、87 条断言，全部离线
 ```
 
@@ -255,7 +255,7 @@ node bin/copperledger.js units --check
 | 目标 | 状态 |
 |---|---|
 | 零依赖、零构建、clone 即跑 | ✅ |
-| `node --test` 132 项全绿 | ✅ |
+| `node --test` 138 项全绿 | ✅ |
 | `selftest` 22 项全绿 | ✅ |
 | 单位基准自检（残差 <1e-5） | ✅ |
 | IR 导出 + 图元零丢失对拍 | ✅ 编辑器通道按引擎计数对拍 |
@@ -322,6 +322,8 @@ src/verdict/             连通重建、判词归因、回归对照、电气、�
 src/report/              单文件 HTML 报告
 src/cli/                 命令分发与 selftest
 test/                    node:test 单元测试（零测试框架依赖）
+test/fixtures/           合成 .epro2 夹具（1 KB，端到端覆盖离线通道）
+tools/                   夹具生成器、字数校验
 docs/                    findings（实证）/ design / acceptance / roadmap / submission
 cases/                   四个可运行案例
 bench/                   人工标注集（判词真伪）

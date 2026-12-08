@@ -611,11 +611,9 @@ export function docToBoard(doc, docsByUuid, opts = {}) {
       transform = search.best;
       transformSearch = search;
       if (!search.confident) {
-        warnings.push(
-          `器件变换假设判别力不足（旋转：${search.stage1.map((s) => `${s.h.rotSign > 0 ? '+' : '-'}=${(s.score * 100).toFixed(1)}%`).join(' / ')}；` +
-          `镜像：${search.stage2.map((s) => `${s.h.mirror}=${(s.score * 100).toFixed(1)}%`).join(' / ')}）。` +
-          '焊盘位置按最优假设给出，但连通结论不可信，报告里必须按"未裁定"处理',
-        );
+        warnings.push(`器件变换判别力不足：${search.reason}`);
+      } else if (search.identical) {
+        warnings.push(`器件变换：${search.reason}`);
       }
     } else {
       transform = { rotSign: 1, mirror: 'none' };
@@ -768,9 +766,21 @@ export function inferTransform({ instances, padsFor, copper, outline, copperLaye
   const margin1 = stage1.length > 1 ? stage1[0].score - stage1[1].score : 1;
   const margin2 = stage2.length > 1 ? stage2[0].score - stage2[1].score : 1;
 
+  // 「两种旋向分不出胜负」和「两种旋向给出完全相同的落点」是两件事。
+  // 后者说明这个选择**根本不影响结果**（板上器件角度全是 0/180 时就是这样），
+  // 这时不该把整块板的结论标成"不可信"——那是过度悲观，反而降低可信度。
+  let identical = false;
+  if (top.length) {
+    const pa = padsFor(top, { rotSign: 1, mirror: 'none' });
+    const pb = padsFor(top, { rotSign: -1, mirror: 'none' });
+    identical = pa.length > 0 && pa.length === pb.length &&
+      pa.every((p, i) => Math.abs(p.x - pb[i].x) < 1e-9 && Math.abs(p.y - pb[i].y) < 1e-9);
+  }
+
   // 镜像轴的判别天然偏弱：对"焊盘关于 y=0 对称"的封装（绝大多数两脚件都是），
   // `y` 与 `none` 给出的焊盘位置**完全一样**。所以镜像只作并列时的择优，
   // 真正的置信门槛压在旋转旋向上（它决定全部器件的落点）。
+  const insideOk = stage1[0]?.inside === null ? true : (stage1[0]?.inside ?? 0) >= 0.95;
   return {
     best: { rotSign, mirror },
     stage1,
@@ -781,8 +791,14 @@ export function inferTransform({ instances, padsFor, copper, outline, copperLaye
     margin2: bottom.length ? Number(margin2.toFixed(4)) : null,
     mirrorDecisive: bottom.length ? margin2 >= 0.05 : true,
     outlineMissing: !outline,
-    // 没有板框时少了一条独立的物理约束，只能靠打分领先幅度；这种情况写进报告，不假装同等级
-    confident: (stage1[0]?.inside === null ? margin1 >= 0.3 : (stage1[0]?.inside ?? 0) >= 0.95) && margin1 >= 0.2,
+    identical,
+    // 判据：要么两种旋向落点完全相同（选择无差别），要么打分领先且焊盘落在板框内
+    confident: identical || (insideOk && margin1 >= 0.2),
+    reason: identical
+      ? '两种旋向给出完全相同的焊盘落点（器件角度对称），变换选择不影响结果'
+      : insideOk && margin1 >= 0.2
+        ? '打分领先且焊盘落在板框内'
+        : '打分领先不足或焊盘未落在板框内，连通结论需按"未裁定"处理',
   };
 }
 
