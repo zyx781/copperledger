@@ -52,13 +52,16 @@ export function buildHtmlReport(ir, verdict, conn, opts = {}) {
   const W = opts.width ?? 1100;
   const H = opts.height ?? 760;
 
-  const outline = ir.outline?.poly ?? null;
+  const outlinePolys = (ir.outline?.polys?.length ? ir.outline.polys : (ir.outline?.poly ? [ir.outline.poly] : []));
+  const outline = outlinePolys[0] ?? null;
   let bbox = null;
-  if (outline?.length) {
+  if (outlinePolys.length) {
     let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
-    for (const p of outline) {
-      minX = Math.min(minX, p.x); maxX = Math.max(maxX, p.x);
-      minY = Math.min(minY, p.y); maxY = Math.max(maxY, p.y);
+    for (const poly of outlinePolys) {
+      for (const p of poly) {
+        minX = Math.min(minX, p.x); maxX = Math.max(maxX, p.x);
+        minY = Math.min(minY, p.y); maxY = Math.max(maxY, p.y);
+      }
     }
     bbox = { minX, minY, maxX, maxY };
   } else {
@@ -96,9 +99,9 @@ export function buildHtmlReport(ir, verdict, conn, opts = {}) {
     layers.push(`<path d="${d}" fill="#86efac" fill-opacity="0.12" fill-rule="evenodd" stroke="#16a34a" stroke-width="0.8" stroke-opacity="0.5" />`);
   }
 
-  // 板框
-  if (outline?.length) {
-    const d = outline.map((q, i) => `${i ? 'L' : 'M'}${P(q).x.toFixed(1)},${P(q).y.toFixed(1)}`).join(' ') + ' Z';
+  // 板框（可能是多个互不相连的轮廓）
+  for (const poly of outlinePolys) {
+    const d = poly.map((q, i) => `${i ? 'L' : 'M'}${P(q).x.toFixed(1)},${P(q).y.toFixed(1)}`).join(' ') + ' Z';
     layers.push(`<path d="${d}" fill="none" stroke="#111827" stroke-width="1.6" />`);
   }
 

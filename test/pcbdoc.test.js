@@ -2,7 +2,9 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
 import { parseRecordStream, splitDocuments } from '../src/ir/epru.js';
-import { assembleOutline, docToBoard, inferTransform, inventoryBoards, listBoards, pickBoardDoc } from '../src/ir/pcbdoc.js';
+import { docToBoard, inferTransform, inventoryBoards, listBoards, pickBoardDoc } from '../src/ir/pcbdoc.js';
+import { assembleOutline, outlineArea, outlineBBox, outlinePolys, pointInOutline, stitchLoops } from '../src/ir/outline.js';
+import { area } from '../src/geom/poly.js';
 import { validateIR } from '../src/ir/schema.js';
 
 /** 造一行记录（DOCHEAD 没有 id） */
@@ -125,14 +127,15 @@ test('板框：一条闭合折线 → 完整', () => {
   const { docs } = makeProject();
   const pcb = docs.find((d) => d.docType === 'PCB');
   const o = assembleOutline(pcb, 1);
-  assert.ok(o.poly && o.poly.length >= 3);
+  assert.equal(o.polys.length, 1);
+  assert.ok(o.polys[0].length >= 3);
   assert.equal(o.pieces, 1);
   assert.equal(o.complete, true);
 });
 
-test('板框：多段开口折线 → 不缝合，明确报不完整（F23）', () => {
-  // 真实工程里板框常被拆成很多段；只取"第一条"会得到一根细条，
-  // 于是整块板的焊盘全变成"在板框外"。这里必须如实报不完整，而不是编一个板框。
+test('板框：多段开口折线能接续成闭合环（F27）', () => {
+  // 真实工程里板框常被拆成很多段。上一版不缝合 → 只取面积最大的一段当板框；
+  // 现在按端点接续，三段首尾相连就该接成一个闭合环。
   const lines = [
     rec('DOCHEAD', undefined, { docType: 'PCB', uuid: 'pcb-frag' }),
     rec('LAYER', '["LAYER",1]', { layerType: 'TOP', layerName: 'Top', use: true }),
@@ -144,9 +147,70 @@ test('板框：多段开口折线 → 不缝合，明确报不完整（F23）', 
   const o = assembleOutline(ds[0], 1);
   assert.equal(o.pieces, 3);
   assert.equal(o.openSegments, 3);
-  assert.equal(o.rings, 0);
-  assert.equal(o.poly, null);
+  assert.equal(o.stitchedLoops, 1, '三段首尾相连应接成一个闭合环');
+  assert.equal(o.polys.length, 1);
+  assert.equal(o.complete, true);
+  // 三角形的面积：两直角边 25.4mm 与 25.4mm
+  const a = Math.abs(area(o.polys[0]));
+  assert.ok(Math.abs(a - (25.4 * 25.4) / 2) < 0.5, `面积应约为 ${(25.4 * 25.4) / 2}，实际 ${a}`);
+});
+
+test('板框：接不上的多段 → 报缝隙大小与位置，不编一个板框出来', () => {
+  const lines = [
+    rec('DOCHEAD', undefined, { docType: 'PCB', uuid: 'pcb-open' }),
+    rec('LAYER', '["LAYER",1]', { layerType: 'TOP', layerName: 'Top', use: true }),
+    rec('POLY', 'b1', { layerId: 11, netName: '', width: 10, polyType: 'BOARD_OUTLINE', path: [0, 0, 'L', 1000, 0] }),
+    rec('POLY', 'b2', { layerId: 11, netName: '', width: 10, polyType: 'BOARD_OUTLINE', path: [1000, 0, 'L', 1000, 1000] }),
+    // 缺了最后一段，回不到起点
+  ];
+  const ds = splitDocuments(parseRecordStream(lines.join('\n')).records);
+  const o = assembleOutline(ds[0], 1);
+  assert.equal(o.polys.length, 0);
   assert.equal(o.complete, false);
+  assert.equal(o.openChains.length, 1);
+  assert.ok(o.openChains[0].gapMm > 20, `缝隙应约为 35.9mm，实际 ${o.openChains[0].gapMm}`);
+  assert.equal(o.openChains[0].at.x, 25.4); // 1000 mil = 25.4 mm
+});
+
+test('板框：一个文档里多条轮廓 → 全部保留，判定按"落在任一轮廓内"', () => {
+  const lines = [
+    rec('DOCHEAD', undefined, { docType: 'PCB', uuid: 'pcb-multi' }),
+    rec('LAYER', '["LAYER",1]', { layerType: 'TOP', layerName: 'Top', use: true }),
+    rec('POLY', 'b1', { layerId: 11, netName: '', width: 10, polyType: 'BOARD_OUTLINE', path: ['R', 0, 1000, 1000, 1000, 0, 0] }),
+    rec('POLY', 'b2', { layerId: 11, netName: '', width: 10, polyType: 'BOARD_OUTLINE', path: ['R', 2000, 1000, 1000, 1000, 0, 0] }),
+  ];
+  const ds = splitDocuments(parseRecordStream(lines.join('\n')).records);
+  const o = assembleOutline(ds[0], 1);
+  assert.equal(o.polys.length, 2, '两条互不相连的轮廓都要保留');
+  // 两个矩形各 25.4×25.4 mm
+  assert.ok(Math.abs(outlineArea({ polys: o.polys }) - 2 * 25.4 * 25.4) < 1);
+  const ol = { polys: o.polys };
+  assert.equal(pointInOutline(ol, { x: 12.7, y: 12.7 }), true, '第一个轮廓内');
+  // 第二个轮廓：x 2000..3000 mil = 50.8..76.2 mm
+  assert.equal(pointInOutline(ol, { x: 63.5, y: 12.7 }), true, '第二个轮廓内');
+  assert.equal(pointInOutline(ol, { x: 100, y: 100 }), false, '两块之外');
+  assert.equal(pointInOutline(null, { x: 0, y: 0 }), null, '没有板框时必须是 null，不是 false');
+});
+
+test('缝合：一簇端点接了三段 → 判歧义，不猜', () => {
+  // 三条线共用一个端点，无法确定该接谁
+  const loops = stitchLoops([
+    [{ x: 0, y: 0 }, { x: 10, y: 0 }],
+    [{ x: 0, y: 0 }, { x: -10, y: 0 }],
+    [{ x: 0, y: 0 }, { x: 0, y: 10 }],
+  ]);
+  assert.equal(loops.ambiguous.length, 1);
+  assert.equal(loops.ambiguous[0].degree, 3);
+  assert.equal(loops.loops.length, 0);
+});
+
+test('缝合：面积近 0 的回路判退化并丢弃（两条重合的平行线）', () => {
+  const loops = stitchLoops([
+    [{ x: 0, y: 0 }, { x: 10, y: 0 }],
+    [{ x: 0, y: 0.001 }, { x: 10, y: 0.001 }],
+  ]);
+  assert.equal(loops.loops.length, 0);
+  assert.ok(loops.degenerate.length >= 1);
 });
 
 test('板框：完全没有 BOARD_OUTLINE → 报缺失，板框外统计给 null 而不是 0', () => {

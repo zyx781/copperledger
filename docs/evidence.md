@@ -112,7 +112,17 @@ node bin/copperledger.js verdict cases/case3-seeded/ir.json --drc cases/case3-se
 node bin/copperledger.js conn cases/case2-sic/ir.json --full   # 摘要里带图元构成
 ```
 
-⚠️ **唯一需要原始工程的一条**：「8 块 PCB 的完整盘点」需要你手里那份 `.epro2`：
+⚠️ 「8 块 PCB 的完整盘点」需要你手里那份 `.epro2`（仓库里没有这份私有工程）：
+
+```bash
+node bin/copperledger.js import 你的工程.epro2 --all
+```
+
+盘点表里 `轮廓` 一列是"这份 PCB 文档里有几条 BOARD_OUTLINE"：最大那块板有 **5** 条
+（1 块主板 160×96mm + 4 块附板），`板外` 一列因此是 **0**——多板文档里不同板之间不连通是正常的
+（findings F27 更正了早先"34 个板框外焊盘"的错误结论）。
+
+原来的说明（保留）：
 
 ```bash
 node bin/copperledger.js import 你的工程.epro2 --all

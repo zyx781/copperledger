@@ -59,6 +59,7 @@
  */
 
 import { polyBBox, area, signedArea } from '../geom/poly.js';
+import { outlineArea, outlineBBox, outlinePolys } from './outline.js';
 
 /** 当前 IR 结构版本。结构不兼容变更时递增。 */
 export const IR_VERSION = 1;
@@ -143,15 +144,15 @@ export function boardStats(ir) {
     byKind[p.kind] = (byKind[p.kind] ?? 0) + 1;
     if (p.net) byNet[p.net] = (byNet[p.net] ?? 0) + 1;
   }
-  const bb = ir.outline ? polyBBox(ir.outline.poly) : null;
+  const bb = outlineBBox(ir.outline);
   return {
     project: ir.project,
     prims: ir.prims.length,
     byKind,
     nets: ir.nets.length,
     netsWithPrims: Object.keys(byNet).length,
-    boardAreaMm2: ir.outline ? Number(area(ir.outline.poly).toFixed(2)) : 0,
-    outlineCCW: ir.outline ? signedArea(ir.outline.poly) > 0 : null,
+    boardAreaMm2: Number(outlineArea(ir.outline).toFixed(2)),
+    outlineCCW: outlinePolys(ir.outline).length ? signedArea(outlinePolys(ir.outline)[0]) > 0 : null,
     bbox: bb,
     layerCount: ir.layers.length,
     copperLayers: ir.layers.filter((l) => l.kind === 'copper').length,

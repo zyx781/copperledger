@@ -101,7 +101,7 @@ export function cmdImport(argv) {
       return 0;
     }
     console.log(`工程 ${proj.title}  ·  ${inv.length} 块 PCB  ·  全部读一遍 ${Date.now() - t0} ms（纯离线）\n`);
-    const head = ['uuid', '图元', '器件', '焊盘', '走线', '过孔', '覆铜', '洞', '网络', '板外', '尺寸mm', '短路', '未连', '悬空'];
+    const head = ['uuid', '图元', '器件', '焊盘', '走线', '过孔', '覆铜', '洞', '网络', '板外', '轮廓', '尺寸mm', '短路', '未连', '悬空'];
     console.log('  ' + head.map((h, i) => (i === 0 ? h.padEnd(34) : h.padStart(6))).join(''));
     for (const b of inv) {
       if (b.error) { console.log(`  ${b.uuid.padEnd(34)} 读取失败：${b.error}`); continue; }
@@ -116,6 +116,7 @@ export function cmdImport(argv) {
         String(b.holes).padStart(6),
         String(b.nets).padStart(6),
         String(b.offBoardPads ?? '-').padStart(6),
+        String(b.outlines ?? '-').padStart(6),
         (b.sizeMm ? `${b.sizeMm.w}×${b.sizeMm.h}` : '-').padStart(12),
         String(b.conn?.shorts ?? '-').padStart(6),
         String(b.conn?.openNets ?? '-').padStart(6),

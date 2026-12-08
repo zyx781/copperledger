@@ -26,6 +26,7 @@
  */
 
 import { arcPoints, keyedId, parsePath, picks } from './epru.js';
+import { assembleOutline, outlineArea, outlineBBox, outlinePolys, pointInOutline } from './outline.js';
 import { area, pointInPolygon, polyBBox, ptPolySignedDist } from '../geom/poly.js';
 import { ptSegDist } from '../geom/dist.js';
 import { createBoard } from './schema.js';
@@ -77,7 +78,9 @@ export function inventoryBoards(docs, docsByUuid, opts = {}) {
     const { board, meta } = built;
     const byKind = {};
     for (const p of board.prims) byKind[p.kind] = (byKind[p.kind] ?? 0) + 1;
-    const bb = board.outline ? polyBBox(board.outline.poly) : null;
+    const bb = outlineBBox(board.outline);
+    const polys = outlinePolys(board.outline);
+    const largest = polys.length ? polys.map((g) => polyBBox(g)).sort((x, y) => (y.maxX - y.minX) * (y.maxY - y.minY) - (x.maxX - x.minX) * (x.maxY - x.minY))[0] : null;
     out.push({
       uuid: d.uuid,
       prims: board.prims.length,
@@ -92,8 +95,9 @@ export function inventoryBoards(docs, docsByUuid, opts = {}) {
       outlineComplete: board.outline ? !!board.outline.raw.complete : false,
       teardrops: meta.teardropsSkipped,
       arcSegments: meta.arcTrackSegments,
-      sizeMm: bb ? { w: +(bb.maxX - bb.minX).toFixed(1), h: +(bb.maxY - bb.minY).toFixed(1) } : null,
-      areaMm2: bb ? +Math.abs(area(board.outline.poly)).toFixed(1) : 0,
+      sizeMm: largest ? { w: +(largest.maxX - largest.minX).toFixed(1), h: +(largest.maxY - largest.minY).toFixed(1) } : null,
+      outlines: board.outline ? outlinePolys(board.outline).length : 0,
+      areaMm2: bb ? +outlineArea(board.outline).toFixed(1) : 0,
       transformConfident: meta.transformSearch ? meta.transformSearch.confident : null,
       warnings: meta.warnings.length,
       routable: (byKind.track ?? 0) > 0 && (byKind.pad ?? 0) > 0,
@@ -104,45 +108,7 @@ export function inventoryBoards(docs, docsByUuid, opts = {}) {
   return out;
 }
 
-/**
- * 汇总板框。
- *
- * 真实工程里板框**不是一条折线**：本样本 8 块板中，一块用了 15 条 `BOARD_OUTLINE`
- * 且全部是开口段（两段互不相连的轮廓），另两块根本没有 `BOARD_OUTLINE`。
- * 只取"第一条折线"会得到一根 0.2×45.3 mm 的细条，然后整块板的焊盘都变成"在板框外"
- * ——这是 findings F23。
- *
- * 本版的能力边界写在这里：**取面积最大的闭合环**；开口段不缝合（试过贪心缝合，
- * 会在两条不相连的轮廓之间拼出 2 个点的垃圾环，比不做更糟）。板框是否完整一律
- * 如实报出，缺板框时所有"板框内/外"的结论都不成立。
- *
- * @param {import('./epru.js').Doc} doc
- * @param {1|-1} arcSense
- * @returns {{poly:{x:number,y:number}[]|null, pieces:number, rings:number, openSegments:number, complete:boolean, unparsed:string[]}}
- */
-export function assembleOutline(doc, arcSense = 1) {
-  const recs = picks(doc, 'POLY').filter((r) => String(r.body.polyType ?? '').toUpperCase() === 'BOARD_OUTLINE');
-  /** @type {{x:number,y:number}[][]} */
-  const rings = [];
-  /** @type {{x:number,y:number}[][]} */
-  const open = [];
-  const unparsed = [];
-  for (const r of recs) {
-    const p = parsePath(r.body.path, { scale: MIL, arcSense, openPaths: 'endpoint' });
-    unparsed.push(...p.unparsed);
-    rings.push(...p.rings);
-    open.push(...p.open);
-  }
-  const poly = rings.slice().sort((a, b) => Math.abs(area(b)) - Math.abs(area(a)))[0] ?? null;
-  return {
-    poly,
-    pieces: recs.length,
-    rings: rings.length,
-    openSegments: open.length,
-    complete: !!poly && recs.length === 1 && open.length === 0 && unparsed.length === 0,
-    unparsed,
-  };
-}
+
 
 /**
  * 把一块覆铜的填充环分成"外壳 + 洞"。
@@ -292,10 +258,10 @@ export function docToBoard(doc, docsByUuid, opts = {}) {
     if (k && typeof k[1] === 'string') netNames.push(k[1]);
   }
 
-  // ---- 板框（可能是很多段拼出来的，见 F23）----
+  // ---- 板框（可能是很多段拼出来的，见 F23/F27）----
   const outlineAsm = assembleOutline(doc, arcSense);
   let outline = null;
-  if (outlineAsm.poly) {
+  if (outlineAsm.polys.length) {
     outline = {
       uid: 0,
       id: 'BOARD_OUTLINE',
@@ -303,26 +269,48 @@ export function docToBoard(doc, docsByUuid, opts = {}) {
       net: '',
       layerIds: [11],
       locked: false,
-      poly: outlineAsm.poly,
+      // poly 保留"面积最大的那个"以兼容旧消费者；polys 是全部轮廓（板可能是多个互不相连的轮廓）
+      poly: outlineAsm.polys.slice().sort((a, b) => Math.abs(area(b)) - Math.abs(area(a)))[0],
+      polys: outlineAsm.polys,
       raw: {
         unit: 'mil',
         pieces: outlineAsm.pieces,
         rings: outlineAsm.rings,
         openSegments: outlineAsm.openSegments,
+        stitchedLoops: outlineAsm.stitchedLoops,
+        stitchedSegments: outlineAsm.stitchedSegments,
+        tolMm: outlineAsm.tolMm,
         complete: outlineAsm.complete,
+        multiContour: !!outlineAsm.multiContour,
       },
     };
     if (!outlineAsm.complete) {
+      const why = [];
+      if (outlineAsm.stitchedLoops) why.push(`已把 ${outlineAsm.stitchedSegments} 段接续成 ${outlineAsm.stitchedLoops} 个闭合环`);
+      if (outlineAsm.openChains.length) {
+        why.push('未闭合的链 ' + outlineAsm.openChains.map((c) => `缝隙 ${c.gapMm}mm @${c.at.x},${c.at.y}`).join('、'));
+      }
+      if (outlineAsm.degenerate) why.push(`退化回路 ${outlineAsm.degenerate} 个（面积近 0，已丢弃）`);
+      if (outlineAsm.ambiguous.length) {
+        why.push('端点歧义 ' + outlineAsm.ambiguous.map((a) => `@${a.at.x.toFixed(2)},${a.at.y.toFixed(2)} 接了 ${a.degree} 段`).join('、'));
+      }
       warnings.push(
-        `板框不完整：共 ${outlineAsm.pieces} 条 BOARD_OUTLINE（闭合环 ${outlineAsm.rings} / 开口段 ${outlineAsm.openSegments}）` +
-        (outlineAsm.openSegments ? '，开口段需要按绘制顺序接续，本版不缝合' : '') +
-        '；已取面积最大的一段当板框，"板框外"统计仅供参考',
+        `板框不完整：共 ${outlineAsm.pieces} 条 BOARD_OUTLINE、${outlineAsm.openSegments} 个开口段、得到 ${outlineAsm.polys.length} 个轮廓。` +
+        (why.length ? why.join('；') + '。' : '') +
+        '"板框外"统计仅供参考',
+      );
+    } else if (outlineAsm.multiContour) {
+      // 多个互不相连的轮廓是合法的（拼板 / 一个文档里放多块板），不是错误。
+      warnings.push(
+        `板框由 ${outlineAsm.polys.length} 个互不相连的轮廓组成（多板文档）：面积 ${outlineArea(outline).toFixed(1)} mm²，` +
+        '板框判定按"落在任一轮廓内"，尺寸/面积请按轮廓分别看',
       );
     }
   } else {
     warnings.push(
-      `没有可用的 BOARD_OUTLINE：共 ${outlineAsm.pieces} 条、其中 ${outlineAsm.openSegments} 条是开口段` +
-      '（本版不缝合多段板框）；板框相关结论（含"板框外"统计）全部不成立',
+      `没有可用的 BOARD_OUTLINE：共 ${outlineAsm.pieces} 条、其中 ${outlineAsm.openSegments} 条是开口段，接续后仍未闭合` +
+      (outlineAsm.openChains.length ? `（最大缝隙 ${outlineAsm.openChains[0].gapMm}mm @${outlineAsm.openChains[0].at.x},${outlineAsm.openChains[0].at.y}）` : '') +
+      '；板框相关结论（含"板框外"统计）全部不成立',
     );
   }
 
@@ -645,7 +633,7 @@ export function docToBoard(doc, docsByUuid, opts = {}) {
   if (outline) {
     const seen = new Set();
     for (const p of padPrims) {
-      if (pointInPolygon(outline.poly, { x: p.x, y: p.y })) continue;
+      if (pointInOutline(outline, { x: p.x, y: p.y })) continue;
       offBoard.pads++;
       offBoard.bySource.COMPONENT++;
       const tag = p.raw?.designator || p.raw?.component || '(无位号)';
@@ -656,7 +644,7 @@ export function docToBoard(doc, docsByUuid, opts = {}) {
     }
     for (const p of copper) {
       if (p.kind !== 'pad') continue;
-      if (pointInPolygon(outline.poly, { x: p.x, y: p.y })) continue;
+      if (pointInOutline(outline, { x: p.x, y: p.y })) continue;
       offBoard.pads++;
       offBoard.bySource.PAD++;
     }
@@ -718,7 +706,7 @@ export function scorePads(pads, byNet, outline, copperLayers) {
   const dists = [];
   for (const pad of pads) {
     const p = { x: pad.x, y: pad.y };
-    if (outline && pointInPolygon(outline.poly, p)) inside++;
+    if (outline && pointInOutline(outline, p) === true) inside++;
     if (!pad.net) continue;
     const cands = byNet.get(pad.net);
     if (!cands || !cands.length) continue;

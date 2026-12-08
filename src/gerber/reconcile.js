@@ -24,6 +24,7 @@
  */
 
 import { realizePrim } from '../verdict/shapes.js';
+import { outlineBBox } from '../ir/outline.js';
 import { polyArea } from './measure.js';
 import { buildConnectivity } from '../verdict/connect.js';
 import { compareShorts, gerberConnectivity, joinNetsOntoGerber } from './connectivity.js';
@@ -143,11 +144,7 @@ export function reconcile(ir, gerberLayers, opts = {}) {
   const checks = [];
 
   const outlineGerber = gerberLayers.find((g) => layerOfFile(g.name) === 'outline');
-  const irOutlineBox = ir.outline?.poly?.length
-    ? ir.outline.poly.reduce((b, p) => (b
-      ? { minX: Math.min(b.minX, p.x), minY: Math.min(b.minY, p.y), maxX: Math.max(b.maxX, p.x), maxY: Math.max(b.maxY, p.y) }
-      : { minX: p.x, minY: p.y, maxX: p.x, maxY: p.y }), null)
-    : null;
+  const irOutlineBox = outlineBBox(ir.outline);
   if (outlineGerber) {
     const cmp = bboxCompare(outlineGerber.summary.bbox, irOutlineBox, tolMm);
     checks.push({
