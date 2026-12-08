@@ -6,9 +6,34 @@
 const A = typeof args !== 'undefined' && args ? args : {};
 const out = { ok: true, warnings: [] };
 
-// 前置：打开并激活目标 PCB（F9）
-const pcbs = await eda.dmt_Pcb.getAllPcbsInfo();
-if (!pcbs || !pcbs.length) return { ok: false, error: '工程内没有 PCB' };
+// 前置一：等工程树就绪（F40：CLI open 之后 DMT 树还没装载完，
+// 立刻枚举 PCB 会拿到空数组，被误判成"工程内没有 PCB"）
+const waitProjectTree = async (timeoutMs) => {
+  const deadline = Date.now() + timeoutMs;
+  let uuid = null;
+  try { uuid = (await eda.dmt_Project.getCurrentProjectInfo())?.uuid ?? null; } catch { /* ignore */ }
+  if (typeof eda.dmt_Project.waitForReady === 'function') {
+    try { if (await eda.dmt_Project.waitForReady(uuid, timeoutMs)) return true; } catch { /* ignore */ }
+  }
+  while (Date.now() < deadline) {
+    try { if ((await eda.dmt_Pcb.getAllPcbsInfo())?.length) return true; } catch { /* ignore */ }
+    await new Promise((r) => setTimeout(r, 300));
+  }
+  return false;
+};
+const projectWaitMs = A.projectWaitMs ?? 30000;
+out.treeReady = await waitProjectTree(projectWaitMs);
+
+// 前置二：打开并激活目标 PCB（F9）
+const pcbs = (await eda.dmt_Pcb.getAllPcbsInfo()) ?? [];
+if (!pcbs.length) {
+  return {
+    ok: false,
+    error: out.treeReady
+      ? '工程内没有 PCB（工程树已就绪，但一块板都没有）'
+      : `工程树在 ${projectWaitMs} ms 内没就绪，读不到 PCB（可用 --project-wait 加大）`,
+  };
+}
 const target = A.pcbUuid ? pcbs.find((p) => p.uuid === A.pcbUuid) : pcbs[0];
 if (!target) return { ok: false, error: '找不到指定的 PCB: ' + A.pcbUuid };
 

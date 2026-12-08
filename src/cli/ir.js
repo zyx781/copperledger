@@ -129,6 +129,7 @@ export async function cmdIr(argv) {
   const value = invoke(sessionId, EXPORTER, {
     pcbUuid: a.pcb ? String(a.pcb) : undefined,
     projectName: a.name ? String(a.name) : undefined,
+    projectWaitMs: a['project-wait'] ? Number(a['project-wait']) : undefined,
   }, Number(a.timeout ?? 300_000));
 
   if (!value || value.ok !== true) {
@@ -262,6 +263,11 @@ export async function cmdIr(argv) {
       console.log(`  未能解析的多边形: 板框 ${unparsed.outline} / 覆铜 ${unparsed.pour}（原始源码已保留在 IR.raw）`);
     }
     for (const w of warnings) console.log('  warn: ' + w);
+    // --open 会留下一个编辑器窗口；用完自己关，别让窗口堆着
+    if (openedHere) {
+      console.log(`\n提示：本命令打开的工程会话 ${sessionId} 还在，用完可关：`);
+      console.log(`  lceda-pro session close --session ${sessionId} --destroy`);
+    }
     const bad = compare.filter(([, e, i]) => e !== i);
     if (bad.length) {
       console.log('\n零丢失对拍未通过：说明适配器漏了图元，不能继续做判定。');

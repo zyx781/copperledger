@@ -30,13 +30,19 @@ export function cmdDrc(argv) {
   }
 
   let sessionId = a.session ? String(a.session) : null;
+  let openedHere = null;
   if (a.open) {
-    sessionId = openProject(String(a.open), { headless: !!a.headless }).sessionId;
+    const s = openProject(String(a.open), { headless: !!a.headless });
+    sessionId = s.sessionId;
+    openedHere = s;
   } else if (!sessionId) {
     sessionId = pickSession(listSessions()).sessionId;
   }
 
-  const value = invoke(sessionId, ENTRY, { pcbUuid: a.pcb ? String(a.pcb) : undefined }, Number(a.timeout ?? 600_000));
+  const value = invoke(sessionId, ENTRY, {
+    pcbUuid: a.pcb ? String(a.pcb) : undefined,
+    projectWaitMs: a['project-wait'] ? Number(a['project-wait']) : undefined,
+  }, Number(a.timeout ?? 600_000));
   if (!value || value.ok !== true) {
     console.error(`DRC 采集失败：${JSON.stringify(value?.error ?? value, null, 2)}`);
     return 3;
@@ -70,6 +76,10 @@ export function cmdDrc(argv) {
       console.log('  ' + JSON.stringify(s));
     }
     for (const w of value.warnings ?? []) console.log('  warn: ' + w);
+    if (openedHere) {
+      console.log(`\n提示：本命令打开的工程会话 ${sessionId} 还在，用完可关：`);
+      console.log(`  lceda-pro session close --session ${sessionId} --destroy`);
+    }
   }
   return 0;
 }

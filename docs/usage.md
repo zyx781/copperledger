@@ -50,21 +50,91 @@ node bin/copperledger.js cases             # 四个真实案例 + 跨案例回�
 判定系统吃两样东西：**IR**（版图规范化中间表示：图元 + 网络 + 叠层 + 规则）和 **DRC 报告**（引擎原始判词）。
 IR 有两条来源，DRC 只有一条。
 
-### 2.1 编辑器通道（有客户端时）
+### 2.1 编辑器通道（有客户端时）：手把手
+
+**前置**：命令行能调到客户端，且有一个窗口在跑。
 
 ```bash
-node bin/copperledger.js ir  --open 工程.eprj2 --out ir.json      # 读出 IR
-node bin/copperledger.js drc --open 工程.eprj2 --out drc.json     # 采集判词（不解释）
+lceda-pro --help          # 能打印版本就说明 CLI 在 PATH 上
+lceda-pro doctor          # connected:true 表示有编辑器在跑；false 就先手动开一下客户端
 ```
 
-- `--open PATH` 打开工程并新建会话；也可以 `--session ID` 复用已打开的会话。
-- 常用附加参数：`--pcb UUID` 指定板子、`--name 显示名`、`--timeout 毫秒`、`--headless`。
-- 大批量时 `--session` 复用会话比反复 `--open` 快得多。
-- `drc` 只负责**采集**：原样记录引擎说了什么，一条都不解释。解释是 `verdict` 的事。
+**第 1 步：找到工程文件**
+
+`.eprj2` 是单文件工程，默认在工程根下（`Documents\LCEDA-Pro\projects\`）。
+不知道在哪就问客户端自己：
+
+```bash
+lceda-pro session list    # 已经打开的窗口会在这里列出 path
+```
+
+> 建议先复制一份再判定（`copy` 到任意工作目录），尤其工程本身重要时：
+> 客户端打开工程会写它自己的历史记录，本工具只是读者，但没必要冒这个险。
+
+**第 2 步：一条命令拿版图**
+
+```bash
+node bin/copperledger.js ir --open "D:/work/小车驱动板.eprj2" --out 版图.json
+```
+
+实测输出（V4.1.123，真实四层板）：
+
+```
+已打开工程会话：a613d13d-…            ← 会话 id，后面 --session 复用它
+IR 已写出：…/版图.json
+  工程      PCB1
+  板框面积  6000.5 mm²   包围盒 58.3,-80.5 → 137.5,-4.7
+  层        12（铜层 4）
+  网络      101
+  零丢失对拍（引擎 getAll → IR）:
+    ok   track  引擎 66     IR 66
+    ok   via    引擎 2      IR 2
+    ok   pad    引擎 504    IR 504
+    ok   pour   引擎 1      IR 1
+提示：本命令打开的工程会话 … 还在，用完可关：
+  lceda-pro session close --session <id> --destroy
+```
+
+`零丢失对拍` 全部 `ok` 才说明"引擎里有多少图元，IR 里就有多少"；出现 `FAIL` 说明适配器漏了东西，此时不要继续判定。
+
+**第 3 步：一条命令拿 DRC 判词**
+
+```bash
+node bin/copperledger.js drc --open "D:/work/小车驱动板.eprj2" --out 报错.json
+# 状态 failed，总数 428，判词 428 条
+# 按 errorType: No Connection 427 / Netlist Error 1
+```
+
+`drc` 只负责**采集**：引擎说什么就记什么，一条都不解释。解释是 `verdict` 的事。
+
+**第 4 步：复用会话（可选，省一次开窗）**
+
+```bash
+node bin/copperledger.js ir  --session <id> --out 版图.json
+node bin/copperledger.js drc --session <id> --out 报错.json
+```
+
+用 `--session` 比反复 `--open` 快得多，也不会一个工程堆出一排窗口。
+
+**参数**：`--pcb UUID` 指定板子（多板工程）、`--name 显示名`、`--timeout 毫秒`、
+`--headless`（不显示窗口）、`--project-wait 毫秒`（等工程树就绪的时长，默认 30000）。
+`--open` 留下的会话不会自动关闭，用完按提示 `lceda-pro session close --session <id> --destroy`。
+
+**这一步最容易踩的坑**：`ir --open` 报 `工程内没有 PCB`。
+先看错误原文——本版区分两种：
+
+- `工程树在 30000 ms 内没就绪，读不到 PCB` → 慢机器/大工程，加 `--project-wait 120000`；
+- `工程内没有 PCB（工程树已就绪，但一块板都没有）` → 这个工程真的只有原理图，没有 PCB。
+
+（这一条是 F40：早期版本把"还没装载完"直接说成"没有 PCB"，和"空 DRC 当成没有违规"是同一种错误。）
 
 ### 2.2 离线通道（没有客户端，CI 也能跑）
 
-`.epro2` 是「导出工程」得到的包（zip + 明文记录流 `.epru`），所以能纯离线读：
+**第 0 步：先从客户端导出一个包**
+
+在嘉立创EDA专业版里打开工程 → 工程树上**右键工程节点 → 导出 → 导出工程**，
+得到一个 `ProPrj_<工程名>_<日期>.epro2`（客户端自己命名的，认扩展名就行）。
+这个包是 zip，里面是一条明文记录流 `*.epru`，所以能纯离线读。
 
 ```bash
 node bin/copperledger.js import 工程.epro2 --list          # 这包里有几份文档、几块 PCB
@@ -72,6 +142,24 @@ node bin/copperledger.js import 工程.epro2 --all           # 全部板子一�
 node bin/copperledger.js import 工程.epro2 --out ir.json   # 导出规模最大的那块
 node bin/copperledger.js import 工程.epro2 --doc UUID --out ir.json   # 指定板子
 ```
+
+一份真实导出包（2.5 MB，8 块板）的 `--list` 实测：
+
+```
+工程      ProPrj_碳化硅大电流降压数控模块_77_2026-12-08
+容器      zip（碳化硅大电流降压数控模块_7_7.epru，2.5 MB）
+文档      1027 份（uuid 重复 0，坏行 5）
+文档类型  DEVICE=468  SYMBOL=333  FOOTPRINT=187  SCH_PAGE=10  BOARD=9  SCH=9  PCB=8 …
+
+PCB 文档:
+  uuid                              记录   器件  走线  弧   过孔  焊盘  覆铜  网络
+  d24036f6e22354354d2e057be8c19a08  9554   221  1324  745  287   26    48    118
+  5f6e272d2aea72273e9729b552272ff6  7274   216  1169    0  198    0    20    124
+  10d027534ac7a71f937adc8a5a73cdb2  5981   262     0    0    0    0     0    139   ← 262 器件，一根线都没布
+  …
+```
+
+倒数第二列那种"器件很多、走线 0"的行，就是 `--all` 最想帮你找出来的板子。
 
 `--all` 的盘点表是它最实用的入口：一眼能看出哪块板值得判定。实测样本 8 块板、最大 4302 图元、最小 70 图元，其中一块 262 器件但一根线都没布。
 
@@ -198,6 +286,17 @@ node bin/copperledger.js regress --before v-before.json --after v-after.json \
 
 ## 5. 工作流 C：制造对账（版图 ↔ Gerber）
 
+**第 0 步：从客户端导出 Gerber**
+
+在 PCB 编辑器里打开「制造 / 导出」菜单，导出 Gerber（zip 打包），得到一个 `Gerber_*.zip`。
+一份真实导出里是这些文件（认扩展名，各版本菜单措辞可能不同）：
+
+```
+Gerber_TopLayer.GTL      Gerber_BottomLayer.GBL     Gerber_BoardOutlineLayer.GKO
+Gerber_TopSolderMaskLayer.GTS / .GBS                Gerber_TopSilkScreenLayer.GTO / .GBO
+Drill_PTH_Through.DRL    Drill_PTH_Through_Via.DRL  PCB下单必读.txt …
+```
+
 ```bash
 node bin/copperledger.js reconcile cases/case4-pfc/ir.json --gerber cases/case4-pfc/gerber.zip
 ```
@@ -250,7 +349,7 @@ node bin/copperledger.js report  cases/case3-seeded/ir.json --verdict v3.json --
 最小门禁（离线，无客户端）：
 
 ```yaml
-- run: node --test                                                   # 161 条单测
+- run: node --test                                                   # 170 条单测
 - run: node bin/copperledger.js selftest
 - run: node bin/copperledger.js cases
 - run: node bin/copperledger.js verdict cases/case3-seeded/ir.json --drc cases/case3-seeded/drc.json --fail-on real
@@ -292,8 +391,10 @@ console.log(r.realCount, r.counts.unexplained);
 1. **DRC 报告值不是 mm**。它是 10 mil 基准的单位：`0.40157 → 0.1020 mm`。用 `units --drc 0.40157` 换算，别手除。
 2. **IR 里坐标统一 mm**。PCB/封装内部用 mil，`import`/`ir` 已归一；自己拼 IR 时给 mm，否则 `validateIR` 会按字段路径报错。
 3. **`.epro2` 是明文**：zip 里是 `.epru` 记录流。所以它能在没有客户端时读——也所以**里面有原始工程数据，往外发之前看一眼**。
-4. **Windows PowerShell 管道会打碎中文**。捕获输出请重定向到文件再读，或直接 `node script.mjs`：
-   `node bin/copperledger.js cases > out.txt 2>&1`。
+4. **Windows PowerShell 管道会打碎中文，也会打乱退出码**。捕获输出请重定向到文件再读：
+   `node bin/copperledger.js cases > out.txt 2>&1`，然后看 `$LASTEXITCODE`。
+   `ir --open` / `drc --open` 会把"已打开工程会话：…"写到 stderr，PowerShell 把它当错误、
+   连成功路径也可能显示成 exit 1——真实的 0 要按上面那样读。
 5. **`--json` 是给机器的**，stdout 只有 JSON；人读的输出带假设段落，别把它当噪声删了。
 6. **`verdict` 需要 IR + DRC 两样**。只有 `.epro2` 时走 `import` + `conn`/`elec`/`current`/`reconcile`，别硬套 `verdict`。
 7. **`report` 的 HTML 是自包含的**，但链进 HTML 的数据来自你给的 JSON；重跑要重新生成，不会自动更新。

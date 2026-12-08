@@ -20,6 +20,22 @@ const toBase64 = (bytes) => {
 };
 
 try {
+  // 等工程树就绪（F40：CLI open 之后立刻枚举 PCB 会拿到空数组）
+  const waitTree = async (timeoutMs) => {
+    const deadline = Date.now() + timeoutMs;
+    let uuid = null;
+    try { uuid = (await eda.dmt_Project.getCurrentProjectInfo())?.uuid ?? null; } catch { /* ignore */ }
+    if (typeof eda.dmt_Project.waitForReady === 'function') {
+      try { if (await eda.dmt_Project.waitForReady(uuid, timeoutMs)) return true; } catch { /* ignore */ }
+    }
+    while (Date.now() < deadline) {
+      try { if ((await eda.dmt_Pcb.getAllPcbsInfo())?.length) return true; } catch { /* ignore */ }
+      await new Promise((r) => setTimeout(r, 300));
+    }
+    return false;
+  };
+  log('treeReady', await waitTree(30000));
+
   const pcbs = await eda.dmt_Pcb.getAllPcbsInfo();
   if (!pcbs?.length) throw new Error('工程里没有 PCB');
   log('pcb', pcbs[0].uuid);

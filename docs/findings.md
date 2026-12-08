@@ -1028,3 +1028,59 @@ F15 的保守规则（覆铜轮廓不参与合并）被无差别应用到了**�
 并把 README 的事实块整体替换；`--check` 在 CI 里跑，漂移即红。
 
 ---
+
+## F40 · `--open` 刚开完就枚举 PCB，会误报"工程内没有 PCB"
+
+**状态：已复现（已修复）**
+
+`ir --open` / `drc --open` 的实现是 `lceda-pro open --path` 拿到会话后立刻
+`invoke` 一段导出器代码，而导出器第一句就是 `dmt_Pcb.getAllPcbsInfo()`。
+**工程树不是同步装载的**：`open` 返回时树还是空的。
+
+实测（V4.1.123，2.07 MB 的 `小车驱动板.eprj2`）：
+
+```
+node bin/copperledger.js ir --open .../小车驱动板.eprj2 --out demo-ir.json
+  已打开工程会话：a613d13d-…
+  导出失败："工程内没有 PCB"                      ← 假故障
+```
+
+同一会话里 300 ms 后再探一次，树就已经好了：
+
+```
+{"project":{"uuid":"ea985bda…","friendlyName":"小车驱动板"},
+ "pcbsBefore":1,        ← 此刻才 1 块板
+ "ready":true,"pcbsAfter":1,"schematics":1,"boards":1}
+```
+
+也就是说：**只要先等工程树就绪就正常**，代码却把"还没装载完"和"这块板真的没有 PCB"
+当成了同一件事——和 F32（空 DRC 当成没有违规）是同一种错误：
+把"我没读到"说成"没有"。
+
+**修法**：三个入口脚本（`exporter` / `drc` / `gerber`）统一加一段
+
+```js
+const treeReady = await waitProjectTree(A.projectWaitMs ?? 30000);  // waitForReady，老版本退化为轮询
+const pcbs = (await eda.dmt_Pcb.getAllPcbsInfo()) ?? [];
+if (!pcbs.length) return { ok:false, error: treeReady
+  ? '工程内没有 PCB（工程树已就绪，但一块板都没有）'      // 真的没有
+  : `工程树在 ${...} ms 内没就绪，读不到 PCB（可用 --project-wait 加大）` };  // 没读到
+```
+
+`ir` / `drc` 增加 `--project-wait <ms>`。修后同一条命令（新会话、冷启动窗口）实测：
+
+```
+IR 已写出：…demo-ir2.json
+  工程      PCB1    板框面积 6000.5 mm²    层 12（铜层 4）    网络 101
+  ok track 引擎 66 / IR 66   ok via 2/2   ok pad 504/504   ok pour 1/1
+node bin/copperledger.js drc --open …   → 状态 failed，总数 428
+node bin/copperledger.js verdict …      → 真实违规 0、unexplained 0
+```
+
+顺带记两个操作性事实：
+
+- `--open` 会留下一个编辑器窗口（`origin:cli`），本工具不会替你关；
+  两个 CLI 现在会把 `lceda-pro session close --session <id> --destroy` 打在输出末尾。
+- 用 PowerShell 管道抓这两个命令的输出时，`已打开工程会话：…` 走的是 stderr，
+  PowerShell 会把它当错误、并把退出码显示成 1；`node … > out.txt 2>&1` 后
+  看 `$LASTEXITCODE` 才是真实退出码（实测成功路径为 0）。

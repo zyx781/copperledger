@@ -39,9 +39,9 @@ function readVersion() {
 
 /** 命令表。status: 'ready' | 'planned' */
 const COMMANDS = [
-  { name: 'ir', status: 'ready', args: '[--session ID] [--open PATH] [--out F]', desc: '导出规范化 IR（图元 + 网络 + 叠层 + 规则）' },
+  { name: 'ir', status: 'ready', args: '[--session ID] [--open PATH] [--out F] [--project-wait MS]', desc: '导出规范化 IR（图元 + 网络 + 叠层 + 规则）' },
   { name: 'import', status: 'ready', args: '<工程.epro2> [--list] [--out F]', desc: '离线读工程导出包生成 IR（不装编辑器、CI 可跑）' },
-  { name: 'drc', status: 'ready', args: '[--session ID] [--open PATH] [--out F]', desc: '采集 DRC 原始判词与规则表（不解释）' },
+  { name: 'drc', status: 'ready', args: '[--session ID] [--open PATH] [--out F] [--project-wait MS]', desc: '采集 DRC 原始判词与规则表（不解释）' },
   { name: 'conn', status: 'ready', args: '<ir.json> [--out F] [--full]', desc: '从铜几何独立重建连通性，与声明网表比对' },
   { name: 'verdict', status: 'ready', args: '<ir.json> --drc drc.json [--fail-on real]', desc: '判词归因与豁免，可作 CI 门禁' },
   { name: 'units', status: 'ready', args: '[--drc N] [--mm N] [--check]', desc: 'DRC 报告值的单位归一化 + 换算回归自检（不检测版本漂移）' },
