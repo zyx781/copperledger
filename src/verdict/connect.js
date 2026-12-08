@@ -18,7 +18,7 @@
  */
 
 import { UniformGrid, suggestCellSize } from '../geom/grid.js';
-import { realizePrim, shapeDist, CONTACT_TOL } from './shapes.js';
+import { realizePrim, regionContainsPoint, shapeDist, CONTACT_TOL } from './shapes.js';
 import { pointInPolygon } from '../geom/poly.js';
 
 /** @typedef {ReturnType<typeof realizePrim>} Realized */
@@ -92,14 +92,20 @@ function samplePoints(shape) {
  *   不是短路。只有当一个对象的几何**跨越了覆铜边界**（一部分在里、一部分在外），
  *   才说明铜皮真的把两边连起来了。
  *
- * @param {{type:string, pts?:{x:number,y:number}[]}} pourShape
+ * 覆铜是 region（外壳 + 洞）时，"在里面"指**落在铜上**——落在洞里不算（findings F22）。
+ *
+ * @param {{type:string, pts?:{x:number,y:number}[], shells?:any, holes?:any}} pourShape
  * @param {any} other
  * @returns {'outside'|'inside'|'crossing'}
  */
 function classifyAgainstPour(pourShape, other) {
   const pts = samplePoints(other);
+  const isRegion = pourShape.type === 'region';
+  const test = isRegion
+    ? (p) => regionContainsPoint(pourShape, p)
+    : (p) => pointInPolygon(pourShape.pts, p);
   let inside = 0;
-  for (const p of pts) if (pointInPolygon(pourShape.pts, p)) inside++;
+  for (const p of pts) if (test(p)) inside++;
   if (inside === 0) return 'outside';
   if (inside === pts.length) return 'inside';
   return 'crossing';
@@ -174,7 +180,7 @@ export function buildConnectivity(ir, opts = {}) {
       if ((aIsPour || bIsPour) && a.net && b.net && a.net !== b.net) {
         const pourEntry = aIsPour ? a : b;
         const otherEntry = aIsPour ? b : a;
-        const pourShape = pourEntry.shapes.find((s) => s.type === 'poly');
+        const pourShape = pourEntry.shapes.find((s) => s.type === 'poly' || s.type === 'region');
         // 判定"整体在内"还是"跨越轮廓"，只用于分类统计与报告
         let mode = 'crossing';
         if (pourShape) {

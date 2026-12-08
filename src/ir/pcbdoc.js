@@ -26,7 +26,7 @@
  */
 
 import { arcPoints, keyedId, parsePath, picks } from './epru.js';
-import { pointInPolygon, polyBBox, ptPolySignedDist } from '../geom/poly.js';
+import { area, pointInPolygon, polyBBox, ptPolySignedDist } from '../geom/poly.js';
 import { ptSegDist } from '../geom/dist.js';
 import { createBoard } from './schema.js';
 
@@ -51,6 +51,33 @@ const LAYER_KIND = {
   OUTLINE: 'board',
   MULTI: 'copper',
 };
+
+/**
+ * 把一块覆铜的填充环分成"外壳 + 洞"。
+ *
+ * 依据（findings F22）：实测 5 块多环覆铜里，4 块的小环**全部落在大环内部**——
+ * 那是反焊盘/挖空，不是独立铜岛。官方 `TPourFill` 文档说各元素是"独立单多边形"，
+ * 但几何数据摆在那里：把洞当铜填上，一个 200V 焊盘会"陷进" PGND 覆铜 8 mm。
+ *
+ * 规则：按面积从大到小，一个环被 k 个更大的环包含 → k 为偶数是外壳、奇数是洞；
+ * 洞归属于"包含它的最小外壳"。这样同时支持"多个独立铜岛，每个各自带洞"。
+ *
+ * @param {{x:number,y:number}[][]} rings
+ * @returns {{shell:{x:number,y:number}[], holes:{x:number,y:number}[][]}[]}
+ */
+export function classifyRings(rings) {
+  const items = rings.map((r) => ({ r, a: Math.abs(area(r)) })).sort((x, y) => y.a - x.a);
+  /** @type {{shell:{x:number,y:number}[], holes:{x:number,y:number}[][], a:number}[]} */
+  const shells = [];
+  for (const it of items) {
+    const container = shells
+      .filter((s) => pointInPolygon(s.shell, it.r[0]))
+      .sort((x, y) => x.a - y.a)[0];
+    if (container) container.holes.push(it.r); // 嵌在某个外壳里 → 是它的洞
+    else shells.push({ shell: it.r, holes: [], a: it.a });
+  }
+  return shells.map(({ shell, holes }) => ({ shell, holes }));
+}
 
 /**
  * 板级文档清单（给 `--list` 用）。
@@ -330,7 +357,7 @@ export function docToBoard(doc, docsByUuid, opts = {}) {
   // 这是本项目相对上一版的关键修正。覆铜边框只是"铜要铺到哪儿"的范围声明，
   // 真正的铜是 POURED 里那份剔除了反焊盘、加过热焊盘辐条的多边形（findings F15）。
   // 拿边框当铜会把整块板算成一个大短路。
-  const pourMeta = { pours: 0, rings: 0, empty: 0, negativeRings: 0 };
+  const pourMeta = { pours: 0, rings: 0, shells: 0, holes: 0, empty: 0 };
   const pouredByPour = new Map();
   for (const r of picks(doc, 'POURED')) {
     const k = keyedId(r.hdr.id);
@@ -349,25 +376,33 @@ export function docToBoard(doc, docsByUuid, opts = {}) {
       warnings.push(`覆铜 ${name || r.hdr.id} 没有计算结果（POURED），该块铜按"未建模"跳过`);
       continue;
     }
+    /** @type {{x:number,y:number}[][]} */
+    const rings = [];
     for (const part of filled.pourFill) {
       const parsed = parsePath(part.path, { scale: POURED_UNIT, arcSense });
       unparsedTokens.push(...parsed.unparsed);
       for (const ring of parsed.rings) {
         pourMeta.rings++;
-        if (ring.length < 3) continue;
-        copper.push({
-          uid: uid++,
-          id: String(r.hdr.id),
-          kind: 'pour',
-          net,
-          layerIds,
-          locked: !!b.locked,
-          name,
-          priority,
-          poly: ring,
-          raw: { from: 'POURED', pourId: String(r.hdr.id), purpose: part.fill ? 'fill' : 'stroke', unit: '0.254mm' },
-        });
+        if (ring.length >= 3) rings.push(ring);
       }
+    }
+    // 环 → 外壳 / 洞（见 findings F22：小环落在大环内部，是反焊盘而不是独立铜岛）
+    for (const shell of classifyRings(rings)) {
+      pourMeta.shells++;
+      pourMeta.holes += shell.holes.length;
+      copper.push({
+        uid: uid++,
+        id: String(r.hdr.id),
+        kind: 'pour',
+        net,
+        layerIds,
+        locked: !!b.locked,
+        name,
+        priority,
+        poly: shell.shell,
+        holes: shell.holes,
+        raw: { from: 'POURED', pourId: String(r.hdr.id), unit: '0.254mm', rings: rings.length, holes: shell.holes.length },
+      });
     }
   }
 

@@ -11,7 +11,7 @@
  */
 
 import { ptSegDist, segSegDist } from '../geom/dist.js';
-import { polyBBox, pointInPolygon, ptPolySignedDist, polyPolyDist } from '../geom/poly.js';
+import { polyBBox, pointInPolygon, ptPolyEdgeDist, ptPolySignedDist, polyPolyDist } from '../geom/poly.js';
 
 /** 接触判定的数值容差（mm）。小于它即视为已接触。 */
 export const CONTACT_TOL = 1e-6;
@@ -61,12 +61,114 @@ export function poly(pts) {
 }
 
 /**
+ * 带洞的区域：一块铜皮（外壳）挖掉若干洞。
+ *
+ * 为什么需要它：嘉立创 EDA 的**覆铜结果**（POURED）把反焊盘、孤岛挖空都用
+ * "外壳环 + 内环"表达（实测：多环覆铜里小环全部落在大环内部，见 findings F22）。
+ * 如果把每个环都当成独立的实心多边形，等于把反焊盘重新填成铜——
+ * 一个 200V 焊盘会"陷进" PGND 覆铜 8 mm，这在真板上是不可能的数字。
+ *
+ * 洞的语义：洞内的点**没有铜**；洞边界就是铜的边界。
+ *
+ * @typedef {{type:'region', shells:{x:number,y:number}[][], holes:{x:number,y:number}[][], bbox:BBox}} Region
+ */
+
+/**
+ * @param {{x:number,y:number}[][]} shells
+ * @param {{x:number,y:number}[][]} [holes]
+ * @returns {Region}
+ */
+export function region(shells, holes = []) {
+  let bb = { minX: Infinity, minY: Infinity, maxX: -Infinity, maxY: -Infinity };
+  for (const sh of shells) {
+    const b = polyBBox(sh);
+    bb = {
+      minX: Math.min(bb.minX, b.minX), minY: Math.min(bb.minY, b.minY),
+      maxX: Math.max(bb.maxX, b.maxX), maxY: Math.max(bb.maxY, b.maxY),
+    };
+  }
+  return { type: 'region', shells, holes, bbox: bb };
+}
+
+/**
+ * 点是否落在铜上（在外壳内、且不在任何洞里）。
+ * @param {Region} r
+ * @param {{x:number,y:number}} p
+ */
+export function regionContainsPoint(r, p) {
+  if (!r.shells.some((s) => pointInPolygon(s, p))) return false;
+  for (const h of r.holes) if (pointInPolygon(h, p)) return false;
+  return true;
+}
+
+/**
+ * 把非区域形状归一成 {pts, radius, kind}，用于与洞做边界距离。
+ * @param {Shape} s
+ */
+function shapeSample(s) {
+  if (s.type === 'poly') return { kind: 'poly', pts: s.pts, radius: 0, seg: null };
+  if (s.type === 'circle') return { kind: 'circle', pts: [s.c], radius: s.r, seg: null };
+  return { kind: 'capsule', pts: [s.a, s.b], radius: s.r, seg: [s.a, s.b] };
+}
+
+/**
+ * 形状到某个多边形**边界**的距离（永远 ≥ 0），再减去形状自身的半径。
+ * @param {{x:number,y:number}[]} poly
+ * @param {Shape} s
+ */
+function gapToBoundary(poly, s) {
+  const sm = shapeSample(s);
+  let best = Infinity;
+  for (const p of sm.pts) best = Math.min(best, ptPolyEdgeDist(poly, p));
+  if (sm.seg) for (const v of poly) best = Math.min(best, ptSegDist(v, sm.seg[0], sm.seg[1]));
+  return best - sm.radius;
+}
+
+/**
+ * 区域 ←→ 其它形状的净间距。≤0 表示接触（真正落在铜上或跨越铜边界）。
+ * @param {Region} r
+ * @param {Shape} other
+ */
+function regionDist(r, other) {
+  // 1) 先按"外壳是实心的"算：>0 说明根本不挨着
+  let solid = Infinity;
+  for (const sh of r.shells) {
+    const d = shapeDist(poly(sh), other);
+    if (d < solid) solid = d;
+    if (solid <= CONTACT_TOL) break;
+  }
+  if (solid > CONTACT_TOL) return solid;
+
+  // 2) 和铜有重叠：如果整体落在一个洞里，那其实是**反焊盘**，铜在洞外
+  const sm = shapeSample(other);
+  for (const h of r.holes) {
+    if (!sm.pts.every((p) => pointInPolygon(h, p))) continue;
+    const gap = gapToBoundary(h, other);
+    if (gap >= 0) return gap;
+  }
+  // 3) 否则就是真的压在铜上 / 跨越了洞边界
+  return -1e-3;
+}
+
+/**
  * 两个形状的净间距。≤0 表示接触或重叠。
- * @param {Shape} s1
- * @param {Shape} s2
+ * @param {Shape|Region} s1
+ * @param {Shape|Region} s2
  * @returns {number}
  */
 export function shapeDist(s1, s2) {
+  if (s1.type === 'region' && s2.type === 'region') {
+    // 两个覆铜区域之间：只比外壳（忽略洞），保守可能低估间距；
+    // 该口径写进 assumptions，不静默当成精确值。
+    let best = Infinity;
+    for (const a of s1.shells) for (const b of s2.shells) {
+      const d = polyPolyDist(a, b);
+      if (d < best) best = d;
+    }
+    return best;
+  }
+  if (s1.type === 'region') return regionDist(s1, s2);
+  if (s2.type === 'region') return regionDist(s2, s1);
   if (s1.type === 'capsule' && s2.type === 'capsule') {
     return segSegDist(s1.a, s1.b, s2.a, s2.b) - s1.r - s2.r;
   }
@@ -235,6 +337,8 @@ export function realizePrim(prim, copperLayers) {
   }
   if (prim.kind === 'pour') {
     if (!prim.poly || prim.poly.length < 3) return { shapes: [], layers, unrealized: 'pour 多边形未解析' };
+    // 有洞就按区域处理（覆铜结果的反焊盘），没有洞保持原来的单多边形
+    if (Array.isArray(prim.holes) && prim.holes.length) return { shapes: [region([prim.poly], prim.holes)], layers };
     return { shapes: [poly(prim.poly)], layers };
   }
   return { shapes: [], layers, unrealized: `未知图元类型 ${prim.kind}` };

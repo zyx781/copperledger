@@ -1,0 +1,17 @@
+{
+  "name": "case2-sic-elec",
+  "note": "把这块 200V 输入 SiC 降压模块的网络按电源域分组，检查域间最近铜间距。⚠️ 要求值里的 1.0 mm 是**本案声明的工程取值**（200V 工作电压、基本绝缘、涂覆、污染度 2 的口径），不是工具从任何标准里推断出来的——elec 的设计前提就是『域怎么划、要多少距离由人给』。0.152 mm 那一项来自本板自己的规则矩阵（5.9843 mil 走线-走线值），是可追溯的。",
+  "domains": {
+    "HV": ["VIN_MAX200V", "VH+", "VH-"],
+    "OUT": ["VOUT+", "VOUT-", "VOUT_DC"],
+    "PGND": ["PGND"],
+    "SGND": ["SGND", "AGND"],
+    "CTRL": ["3.3MCU", "3.3L", "VSS", "VDDA", "VSSA", "VSSB", "VDDB"]
+  },
+  "isolation": [
+    { "between": ["HV", "SGND"], "requiredMm": 1.0, "note": "声明值：200V 一次侧 ↔ 信号地" },
+    { "between": ["HV", "CTRL"], "requiredMm": 1.0, "note": "声明值：200V 一次侧 ↔ 控制侧供电" },
+    { "between": ["PGND", "SGND"], "requiredMm": 0.152, "note": "板内规则矩阵的走线-走线值（5.9843 mil）" },
+    { "between": ["PGND", "CTRL"], "requiredMm": 0.152, "note": "同上；实测最近处是两块覆铜之间，0.04 mm 量级" }
+  ]
+}

@@ -86,11 +86,14 @@ export function buildHtmlReport(ir, verdict, conn, opts = {}) {
     layers.push(`<line x1="${a.x.toFixed(1)}" y1="${a.y.toFixed(1)}" x2="${b.x.toFixed(1)}" y2="${b.y.toFixed(1)}" stroke="${inner ? '#93c5fd' : '#1d4ed8'}" stroke-width="${sw.toFixed(2)}" opacity="0.35" />`);
   }
 
-  // 覆铜轮廓
+  // 覆铜：外壳 + 洞用 evenodd 一起画，洞里不能填色（洞是反焊盘，那里没有铜）
   for (const p of ir.prims ?? []) {
     if (p.kind !== 'pour' || !p.poly || p.poly.length < 3) continue;
-    const d = p.poly.map((q, i) => `${i ? 'L' : 'M'}${P(q).x.toFixed(1)},${P(q).y.toFixed(1)}`).join(' ') + ' Z';
-    layers.push(`<path d="${d}" fill="#86efac" fill-opacity="0.12" stroke="#16a34a" stroke-width="0.8" stroke-opacity="0.5" />`);
+    const rings = [p.poly, ...(Array.isArray(p.holes) ? p.holes : [])];
+    const d = rings
+      .map((ring) => ring.map((q, i) => `${i ? 'L' : 'M'}${P(q).x.toFixed(1)},${P(q).y.toFixed(1)}`).join(' ') + ' Z')
+      .join(' ');
+    layers.push(`<path d="${d}" fill="#86efac" fill-opacity="0.12" fill-rule="evenodd" stroke="#16a34a" stroke-width="0.8" stroke-opacity="0.5" />`);
   }
 
   // 板框

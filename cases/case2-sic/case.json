@@ -2,11 +2,11 @@
   "name": "case2-sic",
   "title": "碳化硅大电流降压数控模块（真实工程，7 页原理图 / 8 块 PCB）",
   "source": "嘉立创EDA专业版 4.1.123 工程导出包（.epro2）→ copperledger import（纯离线，不经编辑器）",
-  "note": "工程原始导出包 2.5 MB、1027 份文档（469 器件 / 333 符号 / 187 封装 / 10 图页 / 8 PCB）。本案例取其中规模最大的一块 PCB：221 器件、1324 条走线、745 段圆弧走线、287 过孔、48 块覆铜、118 网络。离线通道要自己把封装实例化成焊盘——器件旋转旋向与底层镜像轴用『焊盘到同网铜的距离』反推（+ 95.6% vs − 55.0%；镜像 y 100% vs x 11.5%），圆弧旋向用『覆铜结果绝不跨越异网铜』这条物理不变量锁定（+ 时跨越 0，− 时 63）。这个案例的价值有三个：① 证明判定可以完全脱离编辑器跑；② 抓到 34 个落在板框外的焊盘（18 个板级焊盘 + 3 个器件）；③ 抓到 A0 × A3 一处 163 图元的真实桥接。",
+  "note": "工程原始导出包 2.5 MB、1027 份文档（469 器件 / 333 符号 / 187 封装 / 10 图页 / 8 PCB）。本案例取其中规模最大的一块 PCB：221 器件、1324 条走线、745 段圆弧走线、287 过孔、48 块覆铜、118 网络。离线通道要自己把封装实例化成焊盘——器件旋转旋向与底层镜像轴用『焊盘到同网铜的距离』反推（+ 95.6% vs − 55.0%；镜像 y 100% vs x 11.5%），圆弧旋向用『覆铜结果绝不跨越异网铜』这条物理不变量锁定（+ 时跨越 0，− 时 63）。这个案例的价值有四个：① 证明判定可以完全脱离编辑器跑；② 覆铜填充结果里的内环是**反焊盘**不是独立铜岛（把洞当铜填上，会让一个 200V 焊盘『陷进』PGND 覆铜 8 mm）；③ 抓到 34 个落在板框外的焊盘（18 个板级焊盘 + 3 个器件）；④ 200V 一次侧与信号/控制侧的最近铜间距只有 0.31–0.35 mm。",
   "inputs": { "ir": "ir.json", "drc": null },
   "expected": {
-    "prims": 4329,
-    "byKind": { "track": 3326, "via": 287, "pour": 78, "pad": 638 },
+    "prims": 4302,
+    "byKind": { "track": 3326, "via": 287, "pour": 51, "pad": 638 },
     "exportMeta": {
       "copperLayers.0": 1,
       "copperLayers.1": 2,
@@ -18,6 +18,9 @@
       "offBoard.bySource.PAD": 18,
       "offBoard.bySource.COMPONENT": 16,
       "pours.pours": 48,
+      "pours.rings": 75,
+      "pours.shells": 48,
+      "pours.holes": 27,
       "transform.rotSign": 1,
       "transform.mirror": "y",
       "transformSearch.confident": true
@@ -31,5 +34,17 @@
       "floating": 0
     },
     "why": "1 处短路 A0 × A3 @(-119.74,22.07)，163 个图元连成一体；16 条『未连接』里有 13 条的孤立段正好是板框外那 34 个焊盘（每个 1 个图元），属于建模可解释项，不是工具误报。3.3MCU 与 SGND 存在真正的大块分裂（197/186、331/15），需要在编辑器里复核——本工具只报事实，不替设计者下结论。"
+  },
+  "elec": {
+    "config": "elec.json",
+    "expect": {
+      "pairs": [
+        { "domains": ["HV", "SGND"], "verdict": "breach", "minDistanceMm": 0.3513, "toleranceMm": 0.002 },
+        { "domains": ["HV", "CTRL"], "verdict": "breach", "minDistanceMm": 0.3082, "toleranceMm": 0.002 },
+        { "domains": ["PGND", "SGND"], "verdict": "pass", "minDistanceMm": 0.1927, "toleranceMm": 0.002 },
+        { "domains": ["PGND", "CTRL"], "verdict": "breach", "minDistanceMm": 0.0399, "toleranceMm": 0.002 }
+      ],
+      "why": "DRC 的间距规则是全局一个数，判不了『一次侧对控制侧该多远』。这里要求值由 elec.json 显式声明（1.0 mm 是本案声明的工程取值，0.152 mm 来自本板自己的规则矩阵 5.9843 mil），工具只负责量铜与比对。PGND↔CTRL 那一对是两块覆铜之间 0.0399 mm，两者都是无洞多边形，不是建模近似。"
+    }
   }
 }
