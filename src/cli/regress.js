@@ -1,0 +1,116 @@
+/**
+ * `copperledger regress` —— 两版工程的判词对照。
+ *
+ * 用法：
+ *   copperledger regress --before v-before.json --after v-after.json \
+ *                        [--conn-before c1.json] [--conn-after c2.json] \
+ *                        [--out regress.json] [--fail-on introduced]
+ *
+ * 输入是 `verdict` 产出的报告（以及可选的 `conn` 报告）。
+ * 退出码：--fail-on introduced 时，存在新增真实违规返回 1。
+ */
+
+import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
+import { dirname, resolve } from 'node:path';
+import { regress } from '../verdict/regress.js';
+
+/** @param {string} p */
+function readJson(p) {
+  return JSON.parse(readFileSync(resolve(p), 'utf8'));
+}
+
+/**
+ * @param {string[]} argv
+ * @returns {number}
+ */
+export function cmdRegress(argv) {
+  const a = { _: [] };
+  for (let i = 0; i < argv.length; i++) {
+    const t = argv[i];
+    if (!t.startsWith('--')) { a._.push(t); continue; }
+    const k = t.slice(2);
+    const next = argv[i + 1];
+    if (next === undefined || next.startsWith('--')) a[k] = true;
+    else { a[k] = next; i++; }
+  }
+
+  if (!a.before || !a.after) {
+    console.error('用法: copperledger regress --before <verdict.json> --after <verdict.json> [--conn-before F] [--conn-after F] [--fail-on introduced]');
+    return 2;
+  }
+
+  let before;
+  let after;
+  try {
+    before = readJson(String(a.before));
+    after = readJson(String(a.after));
+  } catch (e) {
+    console.error(`读不到输入：${e.message}`);
+    return 2;
+  }
+
+  let connBefore = null;
+  let connAfter = null;
+  if (a['conn-before'] && a['conn-after']) {
+    try {
+      connBefore = readJson(String(a['conn-before']));
+      connAfter = readJson(String(a['conn-after']));
+    } catch (e) {
+      console.error(`读不到连通报告：${e.message}`);
+      return 2;
+    }
+  }
+
+  const report = regress(before, after, connBefore, connAfter);
+
+  const outPath = a.out ? resolve(String(a.out)) : null;
+  if (outPath) {
+    mkdirSync(dirname(outPath), { recursive: true });
+    writeFileSync(outPath, JSON.stringify(report, null, 1), 'utf8');
+  }
+
+  if (a.json) {
+    console.log(JSON.stringify(report, null, 2));
+  } else {
+    const d = report.diff;
+    console.log('回归对照');
+    console.log(`  before  ${report.before.project}  判词 ${report.before.total}  真实 ${report.before.realCount}`);
+    console.log(`  after   ${report.after.project}  判词 ${report.after.total}  真实 ${report.after.realCount}`);
+    console.log('');
+    console.log(`  修好（真实违规消失）   ${d.fixed}`);
+    console.log(`  新增真实违规           ${d.introduced}   ← 门禁看这一项`);
+    console.log(`  判词未变               ${d.unchanged}`);
+    console.log(`  分类改变               ${d.reclassified}`);
+    console.log(`  可豁免项增减           +${d.waivableAdded} / -${d.waivableRemoved}`);
+    if (d.unresolved) console.log(`  未裁定（unexplained）  ${d.unresolved}`);
+    if (d.nonGeometric) console.log(`  非几何类               ${d.nonGeometric}`);
+
+    if (report.connDiff) {
+      const c = report.connDiff;
+      console.log('\n连通性变化:');
+      console.log(`  短路      ${c.shorts.before} → ${c.shorts.after}`);
+      console.log(`  未连接网络 ${c.openNets.before} → ${c.openNets.after}`);
+      console.log(`  悬空图元   ${c.floating.before} → ${c.floating.after}`);
+    }
+
+    const show = (title, list) => {
+      if (!list.length) return;
+      console.log(`\n${title}:`);
+      for (const it of list.slice(0, 10)) {
+        const p = it.positionMm ?? { x: 0, y: 0 };
+        const ab = it.primA ? `${it.primA.kind}#${it.primA.uid}(${it.primA.net || '-'}) × ${it.primB.kind}#${it.primB.uid}(${it.primB.net || '-'})` : '—';
+        console.log(`  [${it.cls}] @${p.x},${p.y}  ${ab}`);
+        if (it.evidence) console.log(`    ${it.evidence}`);
+      }
+    };
+    show('修好的真实违规', report.details.fixed);
+    show('新增真实违规', report.details.introduced);
+    show('由可豁免变为真实（原先漏判）', report.details.becameReal);
+
+    console.log(`\n结论：${report.verdict === 'pass' ? 'PASS —— 没有新增真实违规' : 'FAIL —— 存在新增真实违规'}`);
+    if (outPath) console.log(`输出：${outPath}`);
+  }
+
+  if (a['fail-on'] === 'introduced') return report.verdict === 'pass' ? 0 : 1;
+  return 0;
+}

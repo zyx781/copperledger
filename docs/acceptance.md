@@ -11,7 +11,7 @@
 | F2 | 从铜几何独立重建连通性 | `copperledger conn ir.json` | 输出连通分量，并与声明网表比对 | **已达成（W2 核心）** |
 | F3 | DRC 违规逐条归因 | `copperledger verdict ir.json` | 四分类计数 + 每条带证据字段 | 未开始（W3） |
 | F4 | 规则自洽检查 | `copperledger verdict --rules-only` | 报出"要求值 < 铺铜回退量"的假豁免窗口 | 未开始（W5） |
-| F5 | 回归对照 | `copperledger regress --before A --after B` | 判词 diff：修复了什么 / 新增了什么 | 未开始（W6） |
+| F5 | 回归对照 | `copperledger regress --before A --after B` | 判词 diff：修复了什么 / 新增了什么 | **已达成（W6 核心）** |
 | F6 | CI 门禁 | `copperledger verdict --fail-on real` | 有真实违规退出码 1，无则 0 | 未开始（W3） |
 | F7 | 电气判词：隔离爬电 / 跨域直连 | `copperledger verdict --elec` | 报出隔离带两侧网络直连与爬电不足 | 未开始（W6） |
 | F8 | 电气判词：载流能力 | `copperledger verdict --elec --current` | 每条大电流路径的温升，含公式与假设 | 未开始（W7） |
