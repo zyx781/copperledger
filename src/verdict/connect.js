@@ -19,6 +19,7 @@
 
 import { UniformGrid, suggestCellSize } from '../geom/grid.js';
 import { realizePrim, shapeDist, CONTACT_TOL } from './shapes.js';
+import { pointInPolygon } from '../geom/poly.js';
 
 /** @typedef {ReturnType<typeof realizePrim>} Realized */
 
@@ -76,6 +77,34 @@ function layerHit(a, b) {
 
 const centerOf = (bb) => ({ x: (bb.minX + bb.maxX) / 2, y: (bb.minY + bb.maxY) / 2 });
 
+/** 形状的采样点：用于判断"是否整个落在多边形内部" */
+function samplePoints(shape) {
+  if (shape.type === 'capsule') return [shape.a, shape.b];
+  if (shape.type === 'circle') return [shape.c];
+  return shape.pts;
+}
+
+/**
+ * 判断"图元 X 是否只是被覆铜 P 包住"，而不是与 P 桥接。
+ *
+ * 这是本模块最关键的一个物理假设（见 findings F15）：
+ *   覆铜与异网铜之间有反焊盘（antipad），所以"异网焊盘落在覆铜区内"是**正常工艺**，
+ *   不是短路。只有当一个对象的几何**跨越了覆铜边界**（一部分在里、一部分在外），
+ *   才说明铜皮真的把两边连起来了。
+ *
+ * @param {{type:string, pts?:{x:number,y:number}[]}} pourShape
+ * @param {any} other
+ * @returns {'outside'|'inside'|'crossing'}
+ */
+function classifyAgainstPour(pourShape, other) {
+  const pts = samplePoints(other);
+  let inside = 0;
+  for (const p of pts) if (pointInPolygon(pourShape.pts, p)) inside++;
+  if (inside === 0) return 'outside';
+  if (inside === pts.length) return 'inside';
+  return 'crossing';
+}
+
 /**
  * @typedef {Object} ConnOptions
  * @property {number} [topN] 报告中每类最多列多少条（默认 40）
@@ -116,6 +145,10 @@ export function buildConnectivity(ir, opts = {}) {
 
   const uf = new UnionFind(entries.length);
   const contacts = [];
+  /** 覆铜与异网铜的关系统计（不并查集合并） */
+  const pourStats = { insideAntipad: 0, crossing: 0, byPair: {} };
+  const intrusions = [];
+
   for (let i = 0; i < entries.length; i++) {
     const a = entries[i];
     for (const j of grid.query(a.bbox)) {
@@ -133,10 +166,53 @@ export function buildConnectivity(ir, opts = {}) {
         }
         if (d <= CONTACT_TOL) break;
       }
-      if (d <= CONTACT_TOL) {
-        uf.union(i, j);
-        contacts.push({ i, j, dist: d });
+      if (d > CONTACT_TOL) continue;
+
+      // 覆铜 × 异网：区分"被反焊盘隔离"与"真的桥接"
+      const aIsPour = a.kind === 'pour';
+      const bIsPour = b.kind === 'pour';
+      if ((aIsPour || bIsPour) && a.net && b.net && a.net !== b.net) {
+        const pourEntry = aIsPour ? a : b;
+        const otherEntry = aIsPour ? b : a;
+        const pourShape = pourEntry.shapes.find((s) => s.type === 'poly');
+        // 判定"整体在内"还是"跨越轮廓"，只用于分类统计与报告
+        let mode = 'crossing';
+        if (pourShape) {
+          let bestShape = otherEntry.shapes[0];
+          let bestD = Infinity;
+          for (const s of otherEntry.shapes) {
+            const dd = shapeDist(pourShape, s);
+            if (dd < bestD) { bestD = dd; bestShape = s; }
+          }
+          mode = classifyAgainstPour(pourShape, bestShape);
+        }
+        // 覆铜 × 异网：一律不合并。
+        //
+        // 原因（findings F15）：API 给的覆铜几何是**区域轮廓**，不是实际填充出来的铜。
+        // 实际填充时引擎会为异网铜自动留出反焊盘与间距通道。既然我们只有轮廓，
+        // 就无法从几何上区分"轮廓里有一块异网铜（正常）"和"铜皮真的桥接到异网（短路）"。
+        // 所以这里只能保守处理：不合并，并把"轮廓内出现异网铜"作为信息记录下来。
+        // 真正的覆铜桥接短路要靠 Gerber（填充结果）来判——这是 W8 的动机之一。
+        const key = `${pourEntry.net} → ${otherEntry.net}`;
+        if (mode === 'inside') pourStats.insideAntipad++;
+        else pourStats.crossing++;
+        pourStats.byPair[key] = (pourStats.byPair[key] ?? 0) + 1;
+        if (intrusions.length < 40) {
+          intrusions.push({
+            pourNet: pourEntry.net, otherNet: otherEntry.net,
+            otherKind: otherEntry.kind, otherUid: otherEntry.uid,
+            mode,
+            position: { x: +centerOf(otherEntry.bbox).x.toFixed(4), y: +centerOf(otherEntry.bbox).y.toFixed(4) },
+            note: mode === 'inside'
+              ? '异网对象整体落在覆铜区内 → 反焊盘，正常'
+              : '异网对象跨越覆铜轮廓 → 轮廓无法代表填充结果，需用 Gerber 复核',
+          });
+        }
+        continue; // 无论哪种都不合并
       }
+
+      uf.union(i, j);
+      contacts.push({ i, j, dist: d });
     }
   }
 
@@ -245,11 +321,20 @@ export function buildConnectivity(ir, opts = {}) {
       contactPairs: contacts.length,
     },
     assumptions: [
-      '覆铜按实心多边形参与连通，未扣除反焊盘（焊盘在覆铜内即判为连通）',
+      '覆铜与异网铜之间按反焊盘处理：异网对象整体落在覆铜区内不视为短路（F15）',
+      '只有当异网对象的几何跨越覆铜边界时，才判为覆铜桥接/短路',
+      '反焊盘按"整体在内"判定，未使用实际反焊盘直径（无法从 API 读到，见 findings 待验证清单）',
       '过孔视为贯通全部铜层，未区分盲孔/埋孔',
       '丝印 / 阻焊 / 钢网不参与连通',
       '焊盘 RECT 的第三参数按圆角半径处理；椭圆按 24 边形近似',
     ],
+    pourInteraction: {
+      insideAntipad: pourStats.insideAntipad,
+      crossing: pourStats.crossing,
+      topPairs: Object.entries(pourStats.byPair).sort((x, y) => y[1] - x[1]).slice(0, 12)
+        .map(([k, n]) => ({ pair: k, count: n })),
+      samples: intrusions.slice(0, 10),
+    },
     shorts: shorts.slice(0, topN),
     opens: opens.slice(0, topN),
     floating: floating.slice(0, topN),

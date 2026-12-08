@@ -1,0 +1,30 @@
+{
+  "name": "case2-pfc",
+  "title": "PFC 电源板（真实工程，四页原理图）",
+  "source": "嘉立创EDA专业版 4.1.123 / copperledger ir + drc + conn",
+  "note": "真实的 PFC 电源工程：2448 个铜图元、1586 个过孔、31 块覆铜、67 个网络、双面板。这一案例的价值是暴露并修正了本工具最危险的一个建模错误：把覆铜轮廓当成填充铜，导致 33 个网络被判定为同一个短路。",
+  "inputs": { "ir": "ir.json", "drc": "drc.json" },
+  "expected": {
+    "engineViolations": 67,
+    "counts": {
+      "real-short": 0,
+      "real-clearance": 0,
+      "same-net-contact": 0,
+      "engine-noise": 0,
+      "unexplained": 0,
+      "connectivity": 66,
+      "netlist-mismatch": 1
+    },
+    "realCount": 0
+  },
+  "conn": {
+    "expect": {
+      "components": 76,
+      "shorts": 0,
+      "openNets": 4,
+      "floating": 0,
+      "contactPairs": 4293
+    },
+    "why": "覆铜按反焊盘处理后的结果；301 处异网对象整体落在覆铜内（正常反焊盘），37 处跨越轮廓（需 Gerber 复核）"
+  }
+}

@@ -16,6 +16,7 @@ import { classifyViolations } from '../verdict/classify.js';
 import { regress } from '../verdict/regress.js';
 import { checkIsolation } from '../verdict/elec.js';
 import { checkCurrent } from '../verdict/current.js';
+import { buildConnectivity } from '../verdict/connect.js';
 
 /** @param {string} p */
 const readJson = (p) => JSON.parse(readFileSync(p, 'utf8'));
@@ -203,6 +204,19 @@ export function cmdCases(argv) {
         }
         reports[`${meta.name}::current`] = r;
       }
+    }
+
+    // 5d) 连通重建摘要（可选）
+    if (meta.conn?.expect) {
+      const c = buildConnectivity(ir, {});
+      for (const [k, want] of Object.entries(meta.conn.expect)) {
+        const got = c.summary[k];
+        checks.push({
+          name: `连通 ${k}`, ok: got === want,
+          detail: `期望 ${want}，实际 ${got}`,
+        });
+      }
+      reports[`${meta.name}::conn`] = c;
     }
 
     results.push({ name: meta.name, title: meta.title, ok: checks.every((c) => c.ok), checks });
