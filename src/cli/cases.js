@@ -253,7 +253,10 @@ export function cmdCases(argv) {
         checks.push({ name: '对账输入', ok: false, detail: `缺少 ${gPath}` });
       } else {
         const files = readGerberSource(gPath);
-        const parsed = files.map((f) => ({ name: f.name, summary: summarizeGerber(parseGerber(f.text)) }));
+        const parsed = files.map((f) => {
+          const g = parseGerber(f.text);
+          return { name: f.name, summary: summarizeGerber(g), parsed: g };
+        });
         const rep = reconcile(ir, parsed, meta.reconcile.opts ?? {});
         const exp2 = meta.reconcile.expect ?? {};
         if (exp2.verdict) {

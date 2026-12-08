@@ -87,11 +87,11 @@ export function cmdReconcile(argv) {
     return 2;
   }
 
-  /** @type {{name:string, summary:any, layer:string|number|null}[]} */
+  /** @type {{name:string, summary:any, parsed:any, layer:string|number|null}[]} */
   const parsed = [];
   for (const f of files) {
     const g = parseGerber(f.text);
-    parsed.push({ name: f.name, summary: summarizeGerber(g), layer: layerOfFile(f.name) });
+    parsed.push({ name: f.name, summary: summarizeGerber(g), parsed: g, layer: layerOfFile(f.name) });
   }
 
   const report = reconcile(ir, parsed, {
@@ -137,6 +137,25 @@ export function cmdReconcile(argv) {
       console.log(`  层 ${l.layerId}: IR 实心铜 ${a.irSolidMm2.toFixed(2)} mm² vs Gerber flash+draw ${a.gerberSolidMm2.toFixed(2)} mm²，比 ${a.ratio ?? 'n/a'}`);
       console.log(`         ${a.why}`);
     }
+  }
+
+  if (report.crossCheck) {
+    const c = report.crossCheck;
+    console.log('\n制造输出侧连通重建（Gerber 里没有网络名，网络是从版图贴上去的）:');
+    console.log(`  Gerber   图元 ${c.gerber.prims}，铜层 ${c.gerber.copperLayers.join('/')}，` +
+      `贯通连接 ${c.gerber.throughConnections}，连通体 ${c.gerber.components}`);
+    console.log(`  版图     连通体 ${c.ir.components}，短路 ${c.ir.shorts}`);
+    console.log(`  贴合     有网络的图元 ${c.join.irPrimsWithNet}，配上 ${c.join.matched}，配不上 ${c.join.unmatched}` +
+      (c.join.outlinesSkipped ? `（按 F15 排除覆铜轮廓 ${c.join.outlinesSkipped} 个）` : ''));
+    console.log(`  制造输出里同时含多个网络的连通体：${c.join.multiNetCount}`);
+    for (const m of c.join.multiNet) {
+      console.log(`    [${m.nets.join(' × ')}] 图元 ${m.size ?? '?'} @${m.position?.x},${m.position?.y}`);
+    }
+    const s = c.shorts;
+    if (s.irShortPairs > 0) {
+      console.log(`  版图短路对 ${s.irShortPairs}：Gerber 印证 ${s.confirmedByGerber.length}，未印证 ${s.onlyInIr.length}`);
+    }
+    if (c.note) console.log(`  说明     ${c.note}`);
   }
 
   const notes = report.layers.filter((l) => l.pourNote);

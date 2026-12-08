@@ -25,6 +25,8 @@
 
 import { realizePrim } from '../verdict/shapes.js';
 import { polyArea } from './measure.js';
+import { buildConnectivity } from '../verdict/connect.js';
+import { compareShorts, gerberConnectivity, joinNetsOntoGerber } from './connectivity.js';
 
 /** Gerber 扩展名 → IR 层号（外层固定，内层用 .G<n>） */
 export function layerOfFile(name) {
@@ -240,12 +242,79 @@ export function reconcile(ir, gerberLayers, opts = {}) {
     if (!seen.has(id)) checks.push({ name: `层 ${id} 缺失`, ok: false, detail: 'IR 有这一铜层，Gerber 里没有对应文件' });
   }
 
+  // ---- 制造输出侧的连通重建 + 网络贴合 ----
+  //
+  // 这是整套对账里信息量最大的一步：Gerber 没有网络名，所以它只会告诉你
+  // "哪些铜连在一起"。把版图的网络名贴上去，就能问出两个只有这一步才能问的问题：
+  //   ① 版图判为不同网络的铜，制造输出里是不是连成了一体？（漏判）
+  //   ② 版图判为短路的网络，制造输出里是否真的连着？（印证）
+  let crossCheck = null;
+  const canCross = opts.crossCheck !== false && gerberLayers.every((l) => l.parsed);
+  if (canCross) {
+    const gconn = gerberConnectivity(gerberLayers);
+    const join = joinNetsOntoGerber(ir, gconn);
+    const irConn = buildConnectivity(ir, {});
+    const shorts = compareShorts(irConn, join);
+
+    crossCheck = {
+      gerber: {
+        prims: gconn.meta.prims,
+        components: gconn.meta.components,
+        throughConnections: gconn.meta.throughConnections,
+        approximated: gconn.meta.approximated,
+        copperLayers: gconn.meta.copperLayerIds,
+        perLayer: gconn.meta.perLayer,
+      },
+      ir: { components: irConn.summary.components, shorts: irConn.summary.shorts },
+      join: {
+        irPrimsWithNet: join.irPrimsWithNet,
+        matched: join.matched,
+        unmatched: join.unmatched,
+        outlinesSkipped: join.outlinesSkipped,
+        pourGeometryUsable: join.pourGeometryUsable,
+        componentsWithNets: join.componentsWithNets,
+        multiNet: join.multiNet.slice(0, 20),
+        multiNetCount: join.multiNet.length,
+      },
+      shorts,
+      note: [
+        '连通体数量两边不可直接比：版图的覆铜按"只与同网合并"处理（F15），会把大片同网铜并成一体，',
+        '而 Gerber 里是真实填充铜，边界更碎。所以这里只比"有没有跨网连接"，不比条数。',
+      ].join(''),
+    };
+
+    const rate = join.irPrimsWithNet ? join.matched / join.irPrimsWithNet : 1;
+    checks.push({
+      name: '对账：版图铜都能在 Gerber 里找到对应',
+      ok: rate >= 0.999,
+      detail: `有网络的版图图元 ${join.irPrimsWithNet}，配上 ${join.matched}（${(rate * 100).toFixed(2)}%），配不上 ${join.unmatched}` +
+        (join.outlinesSkipped ? `；按 F15 排除覆铜轮廓 ${join.outlinesSkipped} 个` : ''),
+    });
+    checks.push({
+      name: '对账：制造输出里没有多余的跨网连接',
+      ok: join.multiNet.length === 0,
+      detail: join.multiNet.length === 0
+        ? `Gerber 侧 ${gconn.meta.components} 个连通体，贴到网络的 ${join.componentsWithNets} 个，没有一个同时含两个网络`
+        : `${join.multiNet.length} 个连通体同时含多个网络：` +
+          join.multiNet.slice(0, 5).map((m) => `${m.nets.join('×')}@${m.position?.x},${m.position?.y}`).join('  '),
+    });
+    if (shorts.irShortPairs > 0) {
+      checks.push({
+        name: '对账：版图报的短路在制造输出里得到印证',
+        ok: shorts.onlyInIr.length === 0,
+        detail: `版图 ${shorts.irShortPairs} 对短路，Gerber 印证 ${shorts.confirmedByGerber.length} 对` +
+          (shorts.onlyInIr.length ? `，未被印证：${shorts.onlyInIr.slice(0, 5).join(' ')}` : ''),
+      });
+    }
+  }
+
   const failed = checks.filter((c) => c.ok === false);
   return {
     generatedAt: new Date().toISOString(),
     project: ir.project ?? '',
     irChannel: ir.exportMeta?.channel ?? 'editor',
     layers,
+    crossCheck,
     checks,
     verdict: failed.length ? 'mismatch' : 'pass',
     failedCount: failed.length,
@@ -256,6 +325,8 @@ export function reconcile(ir, gerberLayers, opts = {}) {
       '面积只报数不判定：Gerber 把覆铜导出成"区域 + 细光圈描边"，描边在 IR 里没有对应物',
       '覆铜面积只在离线通道（IR 是填充结果）才与 Gerber 的 region 对比；编辑器通道的 IR 只有轮廓',
       '内层 Gerber（.G<n>）按行业习惯映射到 IR 的 13+n，未做实际校验（本样本没有内层板）',
+      'Gerber 侧的贯通连接按"同坐标同孔径出现在 ≥2 个铜层"推断，未读图纸标注',
+      '连通体数量的两边差异不作判据（版图覆铜按只与同网合并处理），只比"有没有跨网连接"',
     ],
   };
 }

@@ -11,7 +11,7 @@
 git clone https://github.com/zyx781/copperledger.git
 cd copperledger
 node bin/copperledger.js selftest     # 22 项自检，不需要任何工程文件
-node --test                           # 119 项单元测试
+node --test                           # 128 项单元测试
 node bin/copperledger.js cases        # 5 个案例、87 条断言，全部离线
 ```
 
@@ -111,13 +111,21 @@ node bin/copperledger.js reconcile cases/case4-pfc/ir.json --gerber cases/case4-
 #   ok   板框尺寸（Gerber .GKO ↔ IR outline）   Gerber 120.00×145.00mm vs IR 120.00×145.00mm
 #   ok   层 1：焊盘+过孔 ↔ Gerber flash          IR 1915（焊盘 329 + 过孔 1586）vs Gerber 1915，差 0
 #   ok   层 2：焊盘+过孔 ↔ Gerber flash          IR 1718（焊盘 132 + 过孔 1586）vs Gerber 1718，差 0
+#   ok   对账：版图铜都能在 Gerber 里找到对应      2393 / 2393（100%）
+#   ok   对账：制造输出里没有多余的跨网连接        Gerber 156 个连通体，没有一个同时含两个网络
 #   结论：对账通过
 ```
 
-三条硬约束：板框尺寸、每层 flash 数 ↔ 焊盘+过孔数、Gerber 铜落在 IR 铜范围内。
+硬约束五条：板框尺寸、每层 flash 数 ↔ 焊盘+过孔数、Gerber 铜落在 IR 铜范围内、
+版图铜都能在 Gerber 里找到对应、制造输出里没有多余的跨网连接。
+
+**制造输出侧的连通重建**是这里信息量最大的一步：Gerber 没有网络名，把版图的网络名贴上去，
+就能问出"版图判为不同网络的铜，厂里是不是连成了一体"。实测 156 个连通体里
+贴到网络的 68 个，**没有一个同时含两个网络**——与版图"0 短路"的结论一致。
+
 **面积只报数不判定**——编辑器把覆铜导出成"区域填充 + 细光圈描边"（实测 7526 段、
 平均段长 0.32 mm、总长 2445 mm，与 62 个覆铜区域周长 2576 mm 同量级），
-那些描边在 IR 里没有对应物，硬比会得出"导出器漏了一半铜"的错误结论（详见 findings F24）。
+那些描边在 IR 里没有对应物，硬比会得出"导出器漏了一半铜"的错误结论（详见 findings F24/F26）。
 
 ### 一条命令跑完所有案例（离线）
 
@@ -247,7 +255,7 @@ node bin/copperledger.js units --check
 | 目标 | 状态 |
 |---|---|
 | 零依赖、零构建、clone 即跑 | ✅ |
-| `node --test` 108 项全绿 | ✅ |
+| `node --test` 128 项全绿 | ✅ |
 | `selftest` 22 项全绿 | ✅ |
 | 单位基准自检（残差 <1e-5） | ✅ |
 | IR 导出 + 图元零丢失对拍 | ✅ 编辑器通道按引擎计数对拍 |
