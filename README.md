@@ -77,9 +77,23 @@ PCB 设计完成后，"这块板对不对"完全依赖 DRC。但 DRC 的输出**
 ✔ verdict     判词归因、豁免、CI 门禁                 （已实现）
 ✔ regress     两版工程判词对照                        （已实现）
 ✔ units       DRC 报告值的单位归一化与基准自检        （已实现）
+✔ cases       跑全部案例并对照期望值（不需要 EDA）    （已实现）
 ✔ selftest    几何与单位核心自检                      （已实现）
 · reconcile   三源对账（声明 / 实物 / 制造输出）      （W8·可裁剪）
 ```
+
+### 一条命令跑完所有案例（离线）
+
+```bash
+node bin/copperledger.js cases
+#   ok   case1-driver  —  四层驱动板（原始备份，未布通）
+#   ok   case3-seeded  —  受控实验板：在真实板上植入已知间距的走线矩阵
+#   ok   case1-driver ⇐ regress ⇐ case3-seeded  —  跨案例回归对照
+#   3/3 个案例通过；断言 29/29
+```
+
+案例目录自带导出好的 `ir.json` + `drc.json`，所以判定过程可以完全离线复算，
+不需要 EDA 会话、不需要自备工程。
 
 ### 现在就跑得起来的三个
 

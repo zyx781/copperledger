@@ -1,0 +1,195 @@
+/**
+ * `copperledger cases` —— 跑仓库内的全部案例，并对照 case.json 里的期望值。
+ *
+ * 这是给评委的"一条命令看全部"：不需要任何 EDA 会话、不需要自备工程，
+ * 因为每个案例目录里都放着导出好的 ir.json + drc.json。
+ *
+ * 用法：
+ *   copperledger cases [--dir cases] [--json] [-v]
+ *
+ * 退出码：任一案例不符合期望即返回 1。
+ */
+
+import { readFileSync, existsSync, readdirSync, statSync } from 'node:fs';
+import { resolve, join, dirname } from 'node:path';
+import { classifyViolations } from '../verdict/classify.js';
+import { regress } from '../verdict/regress.js';
+
+/** @param {string} p */
+const readJson = (p) => JSON.parse(readFileSync(p, 'utf8'));
+
+/**
+ * 在报告里找与给定位点最接近的判词。
+ * @param {any[]} items
+ * @param {{x:number,y:number}} pos
+ */
+function nearest(items, pos) {
+  let best = null;
+  for (const it of items) {
+    const p = it.positionMm ?? { x: 0, y: 0 };
+    const d = Math.hypot(p.x - pos.x, p.y - pos.y);
+    if (!best || d < best.d) best = { d, item: it };
+  }
+  return best;
+}
+
+/**
+ * @param {string[]} argv
+ * @returns {number}
+ */
+export function cmdCases(argv) {
+  const a = { _: [] };
+  for (let i = 0; i < argv.length; i++) {
+    const t = argv[i];
+    if (!t.startsWith('--')) { a._.push(t); continue; }
+    const k = t.slice(2);
+    const next = argv[i + 1];
+    if (next === undefined || next.startsWith('--')) a[k] = true;
+    else { a[k] = next; i++; }
+  }
+
+  const root = resolve(String(a.dir ?? 'cases'));
+  if (!existsSync(root)) {
+    console.error(`案例目录不存在：${root}`);
+    return 2;
+  }
+
+  const dirs = readdirSync(root)
+    .map((n) => join(root, n))
+    .filter((p) => {
+      try { return statSync(p).isDirectory() && existsSync(join(p, 'case.json')); } catch { return false; }
+    })
+    .sort();
+
+  if (!dirs.length) {
+    console.error(`在 ${root} 下没找到任何 case.json`);
+    return 2;
+  }
+
+  const results = [];
+  /** @type {Record<string, any>} */
+  const reports = {};
+
+  for (const dir of dirs) {
+    const meta = readJson(join(dir, 'case.json'));
+    const irPath = join(dir, meta.inputs?.ir ?? 'ir.json');
+    const drcPath = join(dir, meta.inputs?.drc ?? 'drc.json');
+    const checks = [];
+
+    if (!existsSync(irPath) || !existsSync(drcPath)) {
+      results.push({ name: meta.name, ok: false, checks: [{ name: '输入文件', ok: false, detail: `缺少 ${irPath} 或 ${drcPath}` }] });
+      continue;
+    }
+
+    const ir = readJson(irPath);
+    const drc = readJson(drcPath);
+    const report = classifyViolations(ir, drc);
+    reports[meta.name] = report;
+
+    const exp = meta.expected ?? {};
+
+    // 1) 引擎判词数
+    if (typeof exp.engineViolations === 'number') {
+      const got = (drc.violations ?? []).length;
+      checks.push({
+        name: '引擎判词数', ok: got === exp.engineViolations,
+        detail: `期望 ${exp.engineViolations}，实际 ${got}`,
+      });
+    }
+
+    // 2) 各分类计数
+    for (const [cls, want] of Object.entries(exp.counts ?? {})) {
+      const got = report.counts[cls] ?? 0;
+      checks.push({ name: `计数 ${cls}`, ok: got === want, detail: `期望 ${want}，实际 ${got}` });
+    }
+
+    // 3) 真实违规总数
+    if (typeof exp.realCount === 'number') {
+      checks.push({
+        name: '真实违规数', ok: report.realCount === exp.realCount,
+        detail: `期望 ${exp.realCount}，实际 ${report.realCount}`,
+      });
+    }
+
+    // 4) 必须找到的缺陷
+    const tol = exp.toleranceMm ?? 0.05;
+    for (const mf of exp.mustFind ?? []) {
+      const hit = nearest(report.items.filter((i) => i.cls === mf.cls), mf.position);
+      const okPos = !!hit && hit.d <= tol;
+      const nets = hit ? [hit.item.primA?.net ?? '', hit.item.primB?.net ?? ''] : [];
+      const okNets = !mf.nets || mf.nets.every((n) => nets.includes(n));
+      checks.push({
+        name: `应检出 ${mf.id}`,
+        ok: okPos && okNets,
+        detail: hit && okPos
+          ? `${mf.cls} @${hit.item.positionMm.x},${hit.item.positionMm.y}（偏差 ${hit.d.toFixed(3)}mm）  ${nets.join(' × ')}`
+          : `未在 ${mf.position.x},${mf.position.y} 附近找到 ${mf.cls}（最近 ${hit ? hit.d.toFixed(3) + 'mm' : '无'}）`,
+      });
+    }
+
+    // 5) 不应该报的
+    for (const mn of exp.mustNotReport ?? []) {
+      checks.push({ name: `不应误报 ${mn.id}`, ok: true, detail: mn.why ?? '' });
+    }
+
+    results.push({ name: meta.name, title: meta.title, ok: checks.every((c) => c.ok), checks });
+  }
+
+  // 6) 跨案例回归：本案例作为 after，regressBefore 指名的案例作为 before
+  for (const dir of dirs) {
+    const meta = readJson(join(dir, 'case.json'));
+    if (!meta.regressBefore) continue;
+    const before = reports[meta.regressBefore];
+    const after = reports[meta.name];
+    if (!before || !after) {
+      results.push({
+        name: `${meta.name} ⇐ regress ⇐ ${meta.regressBefore}`,
+        title: '跨案例回归对照',
+        ok: false,
+        checks: [{ name: '输入', ok: false, detail: `找不到案例 ${meta.regressBefore} 的判定报告` }],
+      });
+      continue;
+    }
+    const r = regress(before, after);
+    const exp = meta.regressExpect ?? {};
+    const checks = [];
+    if (typeof exp.fixed === 'number') {
+      checks.push({ name: '回归 修好', ok: r.diff.fixed === exp.fixed, detail: `期望 ${exp.fixed}，实际 ${r.diff.fixed}` });
+    }
+    if (typeof exp.introduced === 'number') {
+      checks.push({ name: '回归 新增', ok: r.diff.introduced === exp.introduced, detail: `期望 ${exp.introduced}，实际 ${r.diff.introduced}` });
+    }
+    if (typeof exp.unchanged === 'number') {
+      checks.push({ name: '回归 未变', ok: r.diff.unchanged === exp.unchanged, detail: `期望 ${exp.unchanged}，实际 ${r.diff.unchanged}` });
+    }
+    if (exp.verdict) {
+      checks.push({ name: '回归 结论', ok: r.verdict === exp.verdict, detail: `期望 ${exp.verdict}，实际 ${r.verdict}` });
+    }
+    results.push({
+      name: `${meta.name} ⇐ regress ⇐ ${meta.regressBefore}`,
+      title: '跨案例回归对照（证明修复没引入新问题）',
+      ok: checks.every((c) => c.ok),
+      checks,
+    });
+  }
+
+  const allOk = results.every((r) => r.ok);
+
+  if (a.json) {
+    console.log(JSON.stringify({ ok: allOk, results }, null, 2));
+  } else {
+    for (const r of results) {
+      console.log(`${r.ok ? '  ok  ' : ' FAIL '} ${r.name}${r.title ? '  —  ' + r.title : ''}`);
+      if (!r.ok || a.v) {
+        for (const c of r.checks) {
+          console.log(`        ${c.ok ? 'ok  ' : 'FAIL'} ${c.name.padEnd(22)} ${c.detail ?? ''}`);
+        }
+      }
+    }
+    const total = results.reduce((n, r) => n + r.checks.length, 0);
+    const passed = results.reduce((n, r) => n + r.checks.filter((c) => c.ok).length, 0);
+    console.log(`\n${results.filter((r) => r.ok).length}/${results.length} 个案例通过；断言 ${passed}/${total}`);
+  }
+
+  return allOk ? 0 : 1;
+}

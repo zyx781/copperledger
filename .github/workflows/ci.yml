@@ -29,3 +29,5 @@ jobs:
         run: node bin/copperledger.js units --check
       - name: 版本
         run: node bin/copperledger.js --version
+      - name: 案例对照（离线，不需要 EDA）
+        run: node bin/copperledger.js cases -v

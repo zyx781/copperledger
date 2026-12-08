@@ -1,0 +1,92 @@
+﻿[
+    {
+        "name":  "diff-overlap",
+        "netA":  "GND",
+        "netB":  "VCC_3.3V",
+        "gapMm":  0,
+        "centerSepMm":  0.254,
+        "idA":  "2ae0a1f761474c59",
+        "idB":  "31244d518bfb8ada",
+        "yAMm":  -5.89,
+        "yBMm":  -5.636,
+        "xRangeMm":  [
+                         61.944,
+                         69.944
+                     ]
+    },
+    {
+        "name":  "diff-005",
+        "netA":  "GND",
+        "netB":  "VCC_3.3V",
+        "gapMm":  0.05,
+        "centerSepMm":  0.304,
+        "idA":  "1f148dc1665df3a3",
+        "idB":  "ad5f4cfd31f27a75",
+        "yAMm":  -2.39,
+        "yBMm":  -2.086,
+        "xRangeMm":  [
+                         61.944,
+                         69.944
+                     ]
+    },
+    {
+        "name":  "diff-009",
+        "netA":  "GND",
+        "netB":  "VCC_3.3V",
+        "gapMm":  0.09,
+        "centerSepMm":  0.344,
+        "idA":  "0a5abc1f301cf54c",
+        "idB":  "f5aebe7bdb096c4a",
+        "yAMm":  1.11,
+        "yBMm":  1.454,
+        "xRangeMm":  [
+                         61.944,
+                         69.944
+                     ]
+    },
+    {
+        "name":  "diff-015",
+        "netA":  "GND",
+        "netB":  "VCC_3.3V",
+        "gapMm":  0.15,
+        "centerSepMm":  0.404,
+        "idA":  "21f6fc5ac9441df2",
+        "idB":  "5be1fc863f212fce",
+        "yAMm":  4.61,
+        "yBMm":  5.014,
+        "xRangeMm":  [
+                         61.944,
+                         69.944
+                     ]
+    },
+    {
+        "name":  "same-overlap",
+        "netA":  "GND",
+        "netB":  "GND",
+        "gapMm":  0,
+        "centerSepMm":  0.254,
+        "idA":  "9b5684be9dab45c5",
+        "idB":  "be73a0b8a4c9752b",
+        "yAMm":  8.11,
+        "yBMm":  8.364,
+        "xRangeMm":  [
+                         61.944,
+                         69.944
+                     ]
+    },
+    {
+        "name":  "same-005",
+        "netA":  "GND",
+        "netB":  "GND",
+        "gapMm":  0.05,
+        "centerSepMm":  0.304,
+        "idA":  "d4c728f365f347f2",
+        "idB":  "e6af8ad1bcf30bd2",
+        "yAMm":  11.61,
+        "yBMm":  11.914,
+        "xRangeMm":  [
+                         61.944,
+                         69.944
+                     ]
+    }
+]

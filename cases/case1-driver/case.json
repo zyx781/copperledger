@@ -1,0 +1,28 @@
+{
+  "name": "case1-driver",
+  "title": "四层驱动板（原始备份，未布通）",
+  "source": "嘉立创EDA专业版 4.1.123 / copperledger ir + drc",
+  "note": "真实工程。板上只有 66 条走线、2 个过孔、1 块覆铜，因此绝大多数网络未连接——这是正确结论，不是工具缺陷。此案例用于验证：① IR 零丢失导出；② 判词归因在不该报真实违规时保持 0。",
+  "inputs": { "ir": "ir.json", "drc": "drc.json" },
+  "expected": {
+    "engineViolations": 428,
+    "counts": {
+      "real-short": 0,
+      "real-clearance": 0,
+      "same-net-contact": 0,
+      "engine-noise": 0,
+      "unexplained": 0,
+      "connectivity": 427,
+      "netlist-mismatch": 1
+    },
+    "realCount": 0
+  },
+  "regressBefore": "case3-seeded",
+  "regressNote": "把当前案例当作 after、把 case3-seeded 当作 before：语义是'把植入的缺陷修掉之后，没有引入新问题'",
+  "regressExpect": {
+    "fixed": 4,
+    "introduced": 0,
+    "unchanged": 428,
+    "verdict": "pass"
+  }
+}

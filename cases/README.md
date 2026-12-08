@@ -1,89 +1,91 @@
 # 案例
 
-三个案例覆盖三种可信度需求。**每个案例都必须能被评委在没有任何自有工程的情况下跑起来。**
+**一条命令跑完全部案例，不需要 EDA 会话，不需要自备工程：**
 
-## Case 1 · 四层驱动板
-
-- **两个版本，数字不要混用**：
-
-  | 版本 | 规模 | 用途 |
-  |---|---|---|
-  | 原始备份（未自动布线） | 504 焊盘 / 66 走线 / 2 过孔 / 1 覆铜 | 验证 IR 导出与零丢失对拍 |
-  | 自动布线后 | 502 焊盘 / 577 走线 / 197 过孔 / 18 覆铜 | 验证去噪（DRC 290 条） |
-
-- 已知：自动布线后那一版引擎 DRC 报 290 条；几何复核后真实 35 条
-- 用途：证明"去噪"能力；并提供可被逐步复核的对照实验
-- 关键实验：删光四层铺铜后重测 → 142 条「覆铜-走线」一条未变
-
-预期输出（自动布线后那一版）：
-
-```
-总判词 290
-  real-short            12
-  real-clearance        23
-  same-net-contact     142
-  engine-noise         113
+```bash
+node bin/copperledger.js cases
+# => case1-driver / case3-seeded / 跨案例回归 全部对照期望值
+# => 3/3 个案例通过；断言 29/29
 ```
 
-> 上表四个分类数是**目标值**，W3 用真实数据复核后如有偏差，改这里而不是改判定逻辑。
+每个案例目录都自带导出好的 `ir.json` + `drc.json`，所以 `verdict` 与 `regress`
+可以完全离线复算。想自己核验判定过程，直接读那两个 JSON 即可。
 
-## Case 2 · PFC 电源工程
+---
 
-- 规模：4 页原理图（主功率 / 控制与采样 / 内部隔离通讯 / 辅助电源拓扑）+ 1 块 PCB
-- 已知：真实做过、实际存在设计错误
-- 用途：证明"能抓真错"，并提供电气判词的 ground truth
+## case1-driver · 四层驱动板（原始备份，未布通）
 
-预期输出：隔离爬电不足、跨电压域直连、载流超限三类硬伤清单，每处带坐标与数值。
+- 规模：504 焊盘 / 66 走线 / 2 过孔 / 1 覆铜，四层
+- 引擎判词 428 条，其中 427 条未连接、1 条网表不一致
+- **真实违规 0**：板上本来就没布通，未连接是正确结论，不是工具缺陷
+- 用途：验证 ① IR 零丢失导出；② 不该报真实违规时保持 0（不臆造）
 
-## Case 3 · 受控实验板
+## case3-seeded · 受控实验板
 
-在一张干净板上人为植入 **12 处已知错误**：
+在 case1 的真实板上，往空白区域植入 6 对已知边缘间距的平行走线，
+再在覆铜上横穿一条同网走线。植入脚本见 `src/eda/seed.entry.js` 与 `seed2.entry.js`。
 
-| 类别 | 处数 |
-|---|---|
-| 短路（异网铜接触） | 2 |
-| 间距不足 | 3 |
-| 断路（声明连、铜不连） | 2 |
-| 跨电压域直连 | 2 |
-| 载流不足 | 2 |
-| 网名错配 | 1 |
+| 植入项 | 网络 | 边缘间距 | 期望 | 实测归因 |
+|---|---|---|---|---|
+| diff-overlap | GND × VCC_3.3V | 0.00 mm | real-short | ✅ real-short（−0.0000 mm） |
+| diff-005 | GND × VCC_3.3V | 0.05 mm | real-clearance | ✅ 实测 0.0500 < 要求 0.1020 |
+| diff-009 | GND × VCC_3.3V | 0.09 mm | real-clearance | ✅ 实测 0.0900 < 要求 0.1020 |
+| diff-015 | GND × VCC_3.3V | 0.15 mm | 引擎不报 | ✅ 未报（> 要求值） |
+| same-overlap | GND × GND | 0.00 mm | 引擎不报 | ✅ 未报（同网豁免） |
+| same-005 | GND × GND | 0.05 mm | 引擎不报 | ✅ 未报（同网豁免） |
+| pour-edge-short | L_A × VM | 0.00 mm | real-short | ✅ real-short（−0.0010 mm） |
 
-用途：唯一能严格计算**检出率**与**误报率**的设计。也是回应"自己出题自己判"的关键。
+最后那条是意外收获：覆铜边缘压着一个 `VM` 网络的焊盘，同网走线横穿时把它碰到了。
+它混在 439 条未连接判词里，只看总数完全看不见。
 
-预期输出：
+## 跨案例回归（case1 ⇐ regress ⇐ case3）
+
+把 case1 当作 after、case3 当作 before，语义是"把植入的缺陷都修掉之后，没有引入新问题"：
 
 ```
-检出 12/12   （100%）
-误报  0       （0%）
-定位精度：全部命中植入坐标 ±0.5 mm
+修好 4 / 新增 0 / 判词未变 428 → PASS
 ```
 
 ---
 
-## 第三方自建案例（欢迎提交 PR）
-
-任何人都可以按下面的格式加案例。CI 会自动跑并比对期望值。
+## 第三方自建案例（欢迎 PR）
 
 ```
 cases/<your-case>/
-├─ case.json        元数据 + 期望值
-└─ ir.json          导出的 IR（见下）
+├─ case.json     元数据 + 期望值
+├─ ir.json       copperledger ir 的产出
+└─ drc.json      copperledger drc 的产出
 ```
 
-`case.json`：
+`case.json` 格式：
 
 ```json
 {
   "name": "my-board",
-  "source": "嘉立创 EDA 专业版 4.1.123 / CLI export",
-  "note": "说明这块板是什么、已知有什么问题",
-  "expect": {
-    "total": 0,
-    "classes": { "real-short": 0, "real-clearance": 0, "same-net-contact": 0, "engine-noise": 0 },
-    "mustFind": [{ "uid": 123, "class": "real-short", "why": "植入说明" }]
-  }
+  "title": "一句话说明这块板是什么",
+  "source": "嘉立创EDA专业版 <版本> / copperledger ir + drc",
+  "note": "已知有什么问题、这个案例想验证什么",
+  "inputs": { "ir": "ir.json", "drc": "drc.json" },
+  "expected": {
+    "engineViolations": 0,
+    "counts": { "real-short": 0, "real-clearance": 0, "same-net-contact": 0,
+                "engine-noise": 0, "unexplained": 0,
+                "connectivity": 0, "netlist-mismatch": 0 },
+    "realCount": 0,
+    "mustFind": [
+      { "id": "G1", "cls": "real-short", "nets": ["A", "B"],
+        "position": { "x": 12.34, "y": -5.67 },
+        "why": "为什么这里必须判成短路" }
+    ],
+    "toleranceMm": 0.05
+  },
+  "regressBefore": "可选：把哪个案例当作 before",
+  "regressExpect": { "fixed": 0, "introduced": 0, "unchanged": 0, "verdict": "pass" }
 }
 ```
 
-**重要**：只提交 `ir.json`（几何与网络，不含商业机密）。请不要提交完整 `.eprj` 工程文件，
+`mustFind` 里的 `position` 用 **mm**，`toleranceMm` 默认 0.05。
+只要 pos 与目标 clas 对得上就算命中，不要求坐标逐位相同。
+
+**只能提交 `ir.json`**（几何与网络，不含商业机密）。请不要提交 `.eprj*` 工程文件，
 也不要提交含他人设计的板子。

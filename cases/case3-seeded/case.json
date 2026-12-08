@@ -1,0 +1,60 @@
+{
+  "name": "case3-seeded",
+  "title": "受控实验板：在真实板上植入已知间距的走线矩阵",
+  "source": "嘉立创EDA专业版 4.1.123 / copperledger ir + drc，植入脚本见 src/eda/seed.entry.js 与 seed2.entry.js",
+  "note": "唯一能严格计算检出率与误报率的案例：每条缺陷的坐标、网络、间距都是人为设定并可核对的（见 seed.json）。",
+  "inputs": { "ir": "ir.json", "drc": "drc.json" },
+  "expected": {
+    "engineViolations": 446,
+    "counts": {
+      "real-short": 2,
+      "real-clearance": 2,
+      "same-net-contact": 2,
+      "engine-noise": 0,
+      "unexplained": 0,
+      "connectivity": 439,
+      "netlist-mismatch": 1
+    },
+    "realCount": 4,
+    "mustFind": [
+      {
+        "id": "diff-overlap",
+        "cls": "real-short",
+        "nets": ["GND", "VCC_3.3V"],
+        "position": { "x": 61.944, "y": -5.763 },
+        "seededGapMm": 0.0,
+        "why": "不同网络、边缘间距 0 → 必须判为短路"
+      },
+      {
+        "id": "diff-005",
+        "cls": "real-clearance",
+        "nets": ["GND", "VCC_3.3V"],
+        "position": { "x": 61.944, "y": -2.238 },
+        "seededGapMm": 0.05,
+        "why": "间距 0.05mm < 要求 0.102mm"
+      },
+      {
+        "id": "diff-009",
+        "cls": "real-clearance",
+        "nets": ["GND", "VCC_3.3V"],
+        "position": { "x": 61.944, "y": 1.282 },
+        "seededGapMm": 0.09,
+        "why": "间距 0.09mm < 要求 0.102mm"
+      },
+      {
+        "id": "pour-edge-short",
+        "cls": "real-short",
+        "nets": ["L_A", "VM"],
+        "position": { "x": 87.122, "y": -18.542 },
+        "seededGapMm": 0.0,
+        "why": "在覆铜上横穿的同网走线碰到了压在覆铜边缘的异网焊盘（真实存在的隐藏短路）"
+      }
+    ],
+    "mustNotReport": [
+      { "id": "diff-015", "why": "间距 0.15mm > 要求 0.102mm，引擎不报，工具也不应臆造" },
+      { "id": "same-overlap", "why": "同网间距 0，引擎对同网间距不判" },
+      { "id": "same-005", "why": "同网间距 0.05mm，同上" }
+    ],
+    "toleranceMm": 0.05
+  }
+}
