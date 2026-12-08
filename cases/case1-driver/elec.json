@@ -1,0 +1,11 @@
+{
+  "name": "case1-driver-elec",
+  "note": "示例配置：把板上网络按'电源域'分组，检查两个域之间的最近铜间距。这是 elec 的输入样例，不是真实安规要求——真实项目应填自己板子的域划分与要求值。",
+  "domains": {
+    "POWER": ["+5V", "VM", "VCC_3.3V"],
+    "GND": ["GND"]
+  },
+  "isolation": [
+    { "between": ["POWER", "GND"], "requiredMm": 0.102, "note": "同一侧不同网络的最小间距（走线-走线规则值）" }
+  ]
+}

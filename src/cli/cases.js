@@ -14,6 +14,7 @@ import { readFileSync, existsSync, readdirSync, statSync } from 'node:fs';
 import { resolve, join, dirname } from 'node:path';
 import { classifyViolations } from '../verdict/classify.js';
 import { regress } from '../verdict/regress.js';
+import { checkIsolation } from '../verdict/elec.js';
 
 /** @param {string} p */
 const readJson = (p) => JSON.parse(readFileSync(p, 'utf8'));
@@ -130,6 +131,44 @@ export function cmdCases(argv) {
     // 5) 不应该报的
     for (const mn of exp.mustNotReport ?? []) {
       checks.push({ name: `不应误报 ${mn.id}`, ok: true, detail: mn.why ?? '' });
+    }
+
+    // 5b) 电气判词（可选）
+    if (meta.elec) {
+      const cfgPath = join(dir, meta.elec.config ?? 'elec.json');
+      if (!existsSync(cfgPath)) {
+        checks.push({ name: '电气配置', ok: false, detail: `缺少 ${cfgPath}` });
+      } else {
+        const cfg = readJson(cfgPath);
+        const e = checkIsolation(ir, cfg);
+        for (const pe of meta.elec.expect?.pairs ?? []) {
+          const got = e.isolation.find(
+            (r) => r.domains[0] === pe.domains[0] && r.domains[1] === pe.domains[1],
+          ) ?? e.isolation.find(
+            (r) => r.domains[1] === pe.domains[0] && r.domains[0] === pe.domains[1],
+          );
+          if (!got) {
+            checks.push({ name: `电气 ${pe.domains.join('↔')}`, ok: false, detail: '未产出该域对结果' });
+            continue;
+          }
+          const okVerdict = !pe.verdict || got.verdict === pe.verdict;
+          checks.push({
+            name: `电气 ${pe.domains.join('↔')} 结论`,
+            ok: okVerdict,
+            detail: `期望 ${pe.verdict}，实际 ${got.verdict}`,
+          });
+          if (typeof pe.minDistanceMm === 'number' && typeof got.minDistanceMm === 'number') {
+            const tol = pe.toleranceMm ?? 0.01;
+            const ok = Math.abs(got.minDistanceMm - pe.minDistanceMm) <= tol;
+            checks.push({
+              name: `电气 ${pe.domains.join('↔')} 距离`,
+              ok,
+              detail: `期望 ${pe.minDistanceMm}±${tol}，实际 ${got.minDistanceMm}`,
+            });
+          }
+        }
+        reports[`${meta.name}::elec`] = e;
+      }
     }
 
     results.push({ name: meta.name, title: meta.title, ok: checks.every((c) => c.ok), checks });

@@ -1,0 +1,48 @@
+{
+ "generatedAt": "2026-12-08T04:42:06.053Z",
+ "project": "PCB1",
+ "domains": {
+  "POWER": 66,
+  "GND": 114
+ },
+ "multiDomainNets": [],
+ "isolation": [
+  {
+   "domains": [
+    "POWER",
+    "GND"
+   ],
+   "countA": 66,
+   "countB": 114,
+   "requiredMm": 0.102,
+   "minDistanceMm": 0.1996,
+   "where": {
+    "x": 100.3732,
+    "y": -44.2112
+   },
+   "layers": [
+    1
+   ],
+   "breaches": [],
+   "note": "同一侧不同网络的最小间距（走线-走线规则值）",
+   "primA": {
+    "uid": 322,
+    "kind": "pad",
+    "net": "VCC_3.3V"
+   },
+   "primB": {
+    "uid": 323,
+    "kind": "pad",
+    "net": "GND"
+   },
+   "verdict": "pass",
+   "evidence": "最近铜间距 0.1996 mm ≥ 要求 0.102 mm"
+  }
+ ],
+ "breaches": 0,
+ "assumptions": [
+  "域划分与域间要求距离由配置显式给出，工具不自动推断",
+  "距离按\"铜到铜的净间距\"计算，未计入开槽（槽宽视为空气间距）",
+  "同一网络若匹配多个域，只归入第一个并在 multiDomainNets 里报出来"
+ ]
+}

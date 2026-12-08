@@ -17,6 +17,20 @@
     },
     "realCount": 0
   },
+  "elec": {
+    "config": "elec.json",
+    "expect": {
+      "pairs": [
+        {
+          "domains": ["POWER", "GND"],
+          "verdict": "pass",
+          "minDistanceMm": 0.1996,
+          "toleranceMm": 0.01,
+          "why": "同一侧不同网络的最近铜间距，应满足 0.102mm 的走线间距要求"
+        }
+      ]
+    }
+  },
   "regressBefore": "case3-seeded",
   "regressNote": "把当前案例当作 after、把 case3-seeded 当作 before：语义是'把植入的缺陷修掉之后，没有引入新问题'",
   "regressExpect": {
