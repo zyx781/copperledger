@@ -12,6 +12,7 @@ import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 import { drcUnitsToMm, mmToDrcUnits, inferDrcBase, fmtMm } from '../ir/units.js';
 import { runSelftest } from './selftest.js';
+import { cmdIr } from './ir.js';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(HERE, '..', '..');
@@ -28,7 +29,7 @@ function readVersion() {
 
 /** 命令表。status: 'ready' | 'wip' | 'planned' */
 const COMMANDS = [
-  { name: 'ir', status: 'planned', args: '<project>', desc: '导出规范化 IR（图元 + 网络 + 规则 + 叠层）' },
+  { name: 'ir', status: 'ready', args: '[--session ID] [--open PATH] [--out F]', desc: '导出规范化 IR（图元 + 网络 + 规则 + 叠层）' },
   { name: 'conn', status: 'planned', args: '<ir.json>', desc: '从铜几何独立重建连通性，与声明网表比对' },
   { name: 'reconcile', status: 'planned', args: '<ir.json> [--gerber DIR]', desc: '对账：声明意图 / 版图实物 / 制造输出' },
   { name: 'verdict', status: 'planned', args: '<ir.json> [--fail-on real]', desc: '判词归因与豁免，可作 CI 门禁' },
@@ -142,6 +143,7 @@ export async function main(argv) {
     case 'selftest':
       return runSelftest(rest);
     case 'ir':
+      return cmdIr(rest);
     case 'conn':
     case 'reconcile':
     case 'verdict':

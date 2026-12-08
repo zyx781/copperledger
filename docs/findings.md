@@ -184,6 +184,80 @@ print(c.execute('select name from sqlite_master where type=\"table\"').fetchall(
 
 ---
 
+## F9 · 图元遍历 / 网表 / DRC 的前置条件：必须打开并激活文档
+
+**状态：已验证**
+
+在只 `open --path <工程>` 而未打开 PCB 标签页的会话里，所有画布类接口都拿不到数据，
+而且**不返回 null、不抛业务错**，表现为一个内部异常：
+
+```
+eda.pcb_PrimitiveLine.getAll()
+→ TypeError: Cannot read properties of null (reading 'map')
+```
+
+同一个会话里 `eda.dmt_Pcb.getAllPcbsInfo()` 能正常返回（说明工程已加载），
+`eda.dmt_Project.getCurrentProjectInfo()` 也能拿到完整结构——**只有画布接口是空的**。
+
+正确流程（官方文档 remarks 明写"打开文档是调用画布 API 的前置条件"）：
+
+```js
+const pcbs  = await eda.dmt_Pcb.getAllPcbsInfo();
+const tabId = await eda.dmt_EditorControl.openDocument(pcbs[0].uuid);
+if (!tabId) throw new Error('打开失败');
+if (!(await eda.dmt_EditorControl.waitForDocumentReady(tabId, 60000))) throw new Error('未就绪');
+// 之后 getAll() 才有数据
+```
+
+**危害**：把 `getAll()` 抛错当成"这板没有走线"，会得出"板子是空的"这种灾难性结论。
+本项目在 `src/eda/exporter.entry.js` 里把这两步做成硬前置，任一失败直接返回 `ok:false`。
+
+**另一个相关事实**：`--headless true` 打开的会话同样需要上述流程；
+headless 与 visible 在这件事上没有区别（两者都在未打开文档时返回同样的异常）。
+
+---
+
+## F10 · 同一工程内"长度字段"的读回单位不一致
+
+**状态：待复验（单样本证据 + 与前序工程经验一致）**
+
+在同一个 PCB 上读回的长度字段，单位并不统一：
+
+| 字段 | 读回值 | 推断单位 | 佐证 |
+|---|---|---|---|
+| `pcb_PrimitiveLine.lineWidth` | `10` | mil | 10 mil = 0.254 mm，与走线常规宽度吻合 |
+| `pcb_PrimitiveLine.startX/startY/...` | `3187.7` 等 | mil | 与板框坐标量级（2295–5641）一致 |
+| `pcb_PrimitiveVia.diameter` / `holeDiameter` | `24` / `12` | mil | 24/12 mil = 0.61/0.30 mm，常规过孔 |
+| `pcb_PrimitivePad.pad` 尺寸（形状数组第 2 项起） | `31.5`、`35.4` | mil | 0.80/0.90 mm，常规焊盘 |
+| `pcb_PrimitivePour.lineWidth` | `0.2` | **mm** | 0.2 mil 荒谬；0.2 mm 是常规铺铜线宽 |
+
+**对本项目的要求**：IR 归一化时**不能按"整块板一个单位"处理**，必须按图元类分别换算。
+`src/eda/exporter.entry.js` 已按上表逐类处理，并把原始值保留在 `raw` 里。
+
+**严格复验步骤（W2 前补做）**：在同一块板上创建一条宽度已知的走线（例如 10 mil）
+与一个 `lineWidth` 已知的覆铜（例如 10 mil），读回两个字段，确认一个返回 10、另一个
+返回 0.2。**在复验通过前，本条目不算已验证。**
+
+---
+
+## F11 · 区域查询有两个陷阱
+
+**状态：已验证**
+
+1. **参数是位置参数**：`getPrimitivesInRegion(left, right, top, bottom, leftToRight)`，
+   传对象会报 `o is not iterable`。
+2. **超大范围会失败**：传 ±1e6 的矩形，在含覆铜/异形多边形的工程上抛
+   `单多边形验证不通过`；同一调用在另一块板上却能成功。
+3. **返回的类型不全**：即使成功，也只返回 `Component` 与 `Region`，
+   **不返回 Track / Pad / Via**（实测 121 条结果 = 120 Component + 1 Region，
+   而同板 `getAll()` 报 66 条 Track、504 条 Pad、2 条 Via）。
+
+**结论**：区域查询只能当"局部探针"用，**不能作为图元枚举的主通道**。
+枚举一律走 `pcb_Primitive*.getAll()`，区域查询留给后续"某点附近有哪些图元"的场景
+（且必须自己再过滤，不能假设它返回了全部类型）。
+
+---
+
 ## 待验证清单（写在这里避免遗忘）
 
 - [ ] `minDistance` 与 `clearance` 是否同族归一化（推测同族，需在同一批违规上同时读取验证）
@@ -191,3 +265,6 @@ print(c.execute('select name from sqlite_master where type=\"table\"').fetchall(
 - [ ] 热焊盘（thermal relief）的辐条宽度是否可从 API 读到
 - [ ] 多层板内层铺铜的填充边界与板框的距离规则是否也走 F3 那一格
 - [ ] `.eprj3`（新版格式）是否仍是 SQLite，文档正文是否仍加密
+- [ ] **F10 的严格复验**（创建已知尺寸对象后读回对比）
+- [ ] `pcb_PrimitivePour` 的多边形源码单位是否与板框源码同族（当前按同一比例换算，
+      已用包围盒交叉校验通过，比值 1.10，但这是间接证据）
