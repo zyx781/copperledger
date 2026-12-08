@@ -19,6 +19,7 @@ import { cmdVerdict } from './verdict.js';
 import { cmdRegress } from './regress.js';
 import { cmdCases } from './cases.js';
 import { cmdElec } from './elec.js';
+import { cmdCurrent } from './current.js';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(HERE, '..', '..');
@@ -41,6 +42,7 @@ const COMMANDS = [
   { name: 'verdict', status: 'ready', args: '<ir.json> --drc drc.json [--fail-on real]', desc: '判词归因与豁免，可作 CI 门禁' },
   { name: 'units', status: 'ready', args: '[--drc N] [--mm N] [--check]', desc: 'DRC 报告值的单位归一化与基准自检' },
   { name: 'elec', status: 'ready', args: '<ir.json> --config elec.json', desc: '电源域隔离距离与跨域直连检测' },
+  { name: 'current', status: 'ready', args: '<ir.json> --config cur.json', desc: '载流能力（IPC-2221 温升估算）' },
   { name: 'cases', status: 'ready', args: '[--dir cases] [-v]', desc: '跑全部案例并对照期望值（不需要 EDA）' },
   { name: 'selftest', status: 'ready', args: '', desc: '几何与单位核心自检（不需要工程文件）' },
   { name: 'regress', status: 'ready', args: '--before A --after B', desc: '两版工程判词对照，证明修复未引入回归' },
@@ -165,6 +167,8 @@ export async function main(argv) {
       return cmdCases(rest);
     case 'elec':
       return cmdElec(rest);
+    case 'current':
+      return cmdCurrent(rest);
     case 'reconcile':
     case 'regress': {
       const c = COMMANDS.find((x) => x.name === cmd);

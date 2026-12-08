@@ -1,0 +1,9 @@
+{
+  "thicknessOz": 1,
+  "note": "示例配置。真实项目应填自己的电流预算；这里用板上真实存在的网络演示三种结论：pass / over / unknown。",
+  "currents": [
+    { "net": "L_A", "amp": 0.3, "maxRiseC": 10, "note": "有 5 段走线 → 可算" },
+    { "net": "$1N850", "amp": 1.0, "maxRiseC": 10, "note": "细信号线走 1A → 预期超限" },
+    { "net": "+5V", "amp": 1.0, "maxRiseC": 10, "note": "这块板还没布通 +5V，没有走线 → 预期 unknown" }
+  ]
+}

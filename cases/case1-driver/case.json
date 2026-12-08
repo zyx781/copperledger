@@ -32,6 +32,15 @@
     }
   },
   "regressBefore": "case3-seeded",
+  "current": {
+    "config": "current.json",
+    "expect": [
+      { "net": "L_A", "verdict": "pass", "riseC": 0.854, "toleranceC": 0.005 },
+      { "net": "$1N850", "verdict": "over", "riseC": 13.183, "toleranceC": 0.005 },
+      { "net": "+5V", "verdict": "unknown" }
+    ],
+    "why": "三种结论都要能复现：通过 / 超限 / 算不出来（后者不能当成通过）"
+  },
   "regressNote": "把当前案例当作 after、把 case3-seeded 当作 before：语义是'把植入的缺陷修掉之后，没有引入新问题'",
   "regressExpect": {
     "fixed": 4,

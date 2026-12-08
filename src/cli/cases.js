@@ -15,6 +15,7 @@ import { resolve, join, dirname } from 'node:path';
 import { classifyViolations } from '../verdict/classify.js';
 import { regress } from '../verdict/regress.js';
 import { checkIsolation } from '../verdict/elec.js';
+import { checkCurrent } from '../verdict/current.js';
 
 /** @param {string} p */
 const readJson = (p) => JSON.parse(readFileSync(p, 'utf8'));
@@ -168,6 +169,39 @@ export function cmdCases(argv) {
           }
         }
         reports[`${meta.name}::elec`] = e;
+      }
+    }
+
+    // 5c) 载流（可选）
+    if (meta.current) {
+      const cfgPath = join(dir, meta.current.config ?? 'current.json');
+      if (!existsSync(cfgPath)) {
+        checks.push({ name: '载流配置', ok: false, detail: `缺少 ${cfgPath}` });
+      } else {
+        const cfg = readJson(cfgPath);
+        const r = checkCurrent(ir, cfg);
+        for (const pe of meta.current.expect ?? []) {
+          const got = r.results.find((x) => x.net === pe.net);
+          if (!got) {
+            checks.push({ name: `载流 ${pe.net}`, ok: false, detail: '未产出该网络结果' });
+            continue;
+          }
+          if (pe.verdict) {
+            checks.push({
+              name: `载流 ${pe.net} 结论`, ok: got.verdict === pe.verdict,
+              detail: `期望 ${pe.verdict}，实际 ${got.verdict}`,
+            });
+          }
+          if (typeof pe.riseC === 'number') {
+            const tol = pe.toleranceC ?? 0.01;
+            const ok = typeof got.riseC === 'number' && Math.abs(got.riseC - pe.riseC) <= tol;
+            checks.push({
+              name: `载流 ${pe.net} 温升`, ok,
+              detail: `期望 ${pe.riseC}±${tol}℃，实际 ${got.riseC}`,
+            });
+          }
+        }
+        reports[`${meta.name}::current`] = r;
       }
     }
 
