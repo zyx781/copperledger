@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
 import { parseRecordStream, splitDocuments } from '../src/ir/epru.js';
-import { docToBoard, inferTransform, listBoards, pickBoardDoc } from '../src/ir/pcbdoc.js';
+import { assembleOutline, docToBoard, inferTransform, inventoryBoards, listBoards, pickBoardDoc } from '../src/ir/pcbdoc.js';
 import { validateIR } from '../src/ir/schema.js';
 
 /** 造一行记录（DOCHEAD 没有 id） */
@@ -119,6 +119,60 @@ test('inferTransform 是纯函数：给定假设集合打分，不改输入', ()
   assert.equal(r.best.rotSign, 1);
   assert.equal(r.stage1.length, 2);
   void docs; void map; void pcb;
+});
+
+test('板框：一条闭合折线 → 完整', () => {
+  const { docs } = makeProject();
+  const pcb = docs.find((d) => d.docType === 'PCB');
+  const o = assembleOutline(pcb, 1);
+  assert.ok(o.poly && o.poly.length >= 3);
+  assert.equal(o.pieces, 1);
+  assert.equal(o.complete, true);
+});
+
+test('板框：多段开口折线 → 不缝合，明确报不完整（F23）', () => {
+  // 真实工程里板框常被拆成很多段；只取"第一条"会得到一根细条，
+  // 于是整块板的焊盘全变成"在板框外"。这里必须如实报不完整，而不是编一个板框。
+  const lines = [
+    rec('DOCHEAD', undefined, { docType: 'PCB', uuid: 'pcb-frag' }),
+    rec('LAYER', '["LAYER",1]', { layerType: 'TOP', layerName: 'Top', use: true }),
+    rec('POLY', 'b1', { layerId: 11, netName: '', width: 10, polyType: 'BOARD_OUTLINE', path: [0, 0, 'L', 1000, 0] }),
+    rec('POLY', 'b2', { layerId: 11, netName: '', width: 10, polyType: 'BOARD_OUTLINE', path: [1000, 0, 'L', 1000, 1000] }),
+    rec('POLY', 'b3', { layerId: 11, netName: '', width: 10, polyType: 'BOARD_OUTLINE', path: [1000, 1000, 'L', 0, 0] }),
+  ];
+  const ds = splitDocuments(parseRecordStream(lines.join('\n')).records);
+  const o = assembleOutline(ds[0], 1);
+  assert.equal(o.pieces, 3);
+  assert.equal(o.openSegments, 3);
+  assert.equal(o.rings, 0);
+  assert.equal(o.poly, null);
+  assert.equal(o.complete, false);
+});
+
+test('板框：完全没有 BOARD_OUTLINE → 报缺失，板框外统计给 null 而不是 0', () => {
+  const lines = [
+    rec('DOCHEAD', undefined, { docType: 'PCB', uuid: 'pcb-noline' }),
+    rec('LAYER', '["LAYER",1]', { layerType: 'TOP', layerName: 'Top', use: true }),
+    rec('PAD', 'p1', { netName: 'A', layerId: 12, num: '1', centerX: 0, centerY: 0, padAngle: 0, hole: null, defaultPad: { padType: 'RECT', width: 40, height: 40 }, specialPad: [], padOffsetX: 0, padOffsetY: 0, relativeAngle: 0, plated: true, padType: 'NORMAL' }),
+  ];
+  const ds = splitDocuments(parseRecordStream(lines.join('\n')).records);
+  const { board } = docToBoard(ds[0], new Map(), {});
+  assert.equal(board.outline, null);
+  assert.ok(board.exportMeta.warnings.some((w) => w.includes('没有可用的 BOARD_OUTLINE')));
+  const inv = inventoryBoards(ds, new Map(), {});
+  assert.equal(inv[0].offBoardPads, null, '没有板框时不能报 0 个板框外焊盘');
+  assert.equal(inv[0].outlineComplete, false);
+});
+
+test('批量盘点：按规模排序，并带上连通摘要', () => {
+  const { docs, map } = makeProject();
+  const inv = inventoryBoards(docs, map, {});
+  assert.equal(inv.length, 1);
+  assert.equal(inv[0].uuid, 'pcb1');
+  assert.equal(inv[0].byKind.track, 2);
+  assert.equal(inv[0].routable, true);
+  assert.equal(inv[0].outlineComplete, true);
+  assert.ok(inv[0].sizeMm.w > 0);
 });
 
 test('离线通道：板框外焊盘被单独统计，而不是混进连通结论', () => {

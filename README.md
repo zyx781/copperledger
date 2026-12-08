@@ -11,7 +11,7 @@
 git clone https://github.com/zyx781/copperledger.git
 cd copperledger
 node bin/copperledger.js selftest     # 22 项自检，不需要任何工程文件
-node --test                           # 104 项单元测试
+node --test                           # 108 项单元测试
 ```
 
 不需要 `npm install`，不需要 `npm run build`，不需要打开 EDA。
@@ -91,8 +91,13 @@ PCB 设计完成后，"这块板对不对"完全依赖 DRC。但 DRC 的输出**
 ```bash
 # 一份"导出工程"得到的 .epro2，直接读出 IR
 node bin/copperledger.js import 工程.epro2 --list          # 先看这包里有哪些 PCB
+node bin/copperledger.js import 工程.epro2 --all           # 8 块板一次读完，给一张盘点表
 node bin/copperledger.js import 工程.epro2 --out ir.json   # 再导出规模最大的那块
 ```
+
+`--all` 的盘点表一眼就能看出哪块板值得判定（本样本 8 块板，最大 4302 图元、
+最小 70 图元；其中一块 262 器件但**一根线都没布**）：图元构成、焊盘、覆铜与洞、
+板框外焊盘、板框尺寸、短路/未连接/悬空数，以及"这块板没有板框"这类结构问题的提示。
 
 `.epro2` 是 zip，里面是**明文记录流**（`*.epru`），所以这条通道零依赖、零会话、
 CI 可跑。离线通道要自己把封装实例化成焊盘，用到三个不敢猜的量（角度正负号、
@@ -227,7 +232,7 @@ node bin/copperledger.js units --check
 | 目标 | 状态 |
 |---|---|
 | 零依赖、零构建、clone 即跑 | ✅ |
-| `node --test` 104 项全绿 | ✅ |
+| `node --test` 108 项全绿 | ✅ |
 | `selftest` 22 项全绿 | ✅ |
 | 单位基准自检（残差 <1e-5） | ✅ |
 | IR 导出 + 图元零丢失对拍 | ✅ 编辑器通道按引擎计数对拍 |

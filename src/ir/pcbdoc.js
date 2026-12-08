@@ -53,6 +53,98 @@ const LAYER_KIND = {
 };
 
 /**
+ * 批量盘点：把工程里**每一块** PCB 都读一遍，给一张能一眼挑板子的表。
+ *
+ * 真实工程经常有很多块 PCB（本样本 8 块：有的一块线都没布、有的只是面板），
+ * 逐个 `--doc` 去试是浪费。这里只做几何事实的汇总，**不做连通判定**——
+ * 连通要跑 `buildConnectivity`，那是判定层的事，由调用方接上。
+ *
+ * @param {import('./epru.js').Doc[]} docs
+ * @param {Map<string,import('./epru.js').Doc>} docsByUuid
+ * @param {{project?:string}} [opts]
+ */
+export function inventoryBoards(docs, docsByUuid, opts = {}) {
+  const out = [];
+  for (const d of docs) {
+    if (d.docType !== 'PCB') continue;
+    let built;
+    try {
+      built = docToBoard(d, docsByUuid, { project: opts.project });
+    } catch (e) {
+      out.push({ uuid: d.uuid, error: String(e?.message ?? e) });
+      continue;
+    }
+    const { board, meta } = built;
+    const byKind = {};
+    for (const p of board.prims) byKind[p.kind] = (byKind[p.kind] ?? 0) + 1;
+    const bb = board.outline ? polyBBox(board.outline.poly) : null;
+    out.push({
+      uuid: d.uuid,
+      prims: board.prims.length,
+      byKind,
+      nets: board.nets.length,
+      copperLayers: meta.copperLayers,
+      components: meta.instance.components,
+      padInstances: meta.instance.padInstances,
+      pours: meta.pours.pours,
+      holes: meta.pours.holes,
+      offBoardPads: board.outline ? (meta.offBoard?.pads ?? 0) : null,
+      outlineComplete: board.outline ? !!board.outline.raw.complete : false,
+      teardrops: meta.teardropsSkipped,
+      arcSegments: meta.arcTrackSegments,
+      sizeMm: bb ? { w: +(bb.maxX - bb.minX).toFixed(1), h: +(bb.maxY - bb.minY).toFixed(1) } : null,
+      areaMm2: bb ? +Math.abs(area(board.outline.poly)).toFixed(1) : 0,
+      transformConfident: meta.transformSearch ? meta.transformSearch.confident : null,
+      warnings: meta.warnings.length,
+      routable: (byKind.track ?? 0) > 0 && (byKind.pad ?? 0) > 0,
+    });
+  }
+  // 大板在前，方便一眼找到"要判定的那块"
+  out.sort((a, b) => (b.prims ?? 0) - (a.prims ?? 0));
+  return out;
+}
+
+/**
+ * 汇总板框。
+ *
+ * 真实工程里板框**不是一条折线**：本样本 8 块板中，一块用了 15 条 `BOARD_OUTLINE`
+ * 且全部是开口段（两段互不相连的轮廓），另两块根本没有 `BOARD_OUTLINE`。
+ * 只取"第一条折线"会得到一根 0.2×45.3 mm 的细条，然后整块板的焊盘都变成"在板框外"
+ * ——这是 findings F23。
+ *
+ * 本版的能力边界写在这里：**取面积最大的闭合环**；开口段不缝合（试过贪心缝合，
+ * 会在两条不相连的轮廓之间拼出 2 个点的垃圾环，比不做更糟）。板框是否完整一律
+ * 如实报出，缺板框时所有"板框内/外"的结论都不成立。
+ *
+ * @param {import('./epru.js').Doc} doc
+ * @param {1|-1} arcSense
+ * @returns {{poly:{x:number,y:number}[]|null, pieces:number, rings:number, openSegments:number, complete:boolean, unparsed:string[]}}
+ */
+export function assembleOutline(doc, arcSense = 1) {
+  const recs = picks(doc, 'POLY').filter((r) => String(r.body.polyType ?? '').toUpperCase() === 'BOARD_OUTLINE');
+  /** @type {{x:number,y:number}[][]} */
+  const rings = [];
+  /** @type {{x:number,y:number}[][]} */
+  const open = [];
+  const unparsed = [];
+  for (const r of recs) {
+    const p = parsePath(r.body.path, { scale: MIL, arcSense, openPaths: 'endpoint' });
+    unparsed.push(...p.unparsed);
+    rings.push(...p.rings);
+    open.push(...p.open);
+  }
+  const poly = rings.slice().sort((a, b) => Math.abs(area(b)) - Math.abs(area(a)))[0] ?? null;
+  return {
+    poly,
+    pieces: recs.length,
+    rings: rings.length,
+    openSegments: open.length,
+    complete: !!poly && recs.length === 1 && open.length === 0 && unparsed.length === 0,
+    unparsed,
+  };
+}
+
+/**
  * 把一块覆铜的填充环分成"外壳 + 洞"。
  *
  * 依据（findings F22）：实测 5 块多环覆铜里，4 块的小环**全部落在大环内部**——
@@ -200,27 +292,38 @@ export function docToBoard(doc, docsByUuid, opts = {}) {
     if (k && typeof k[1] === 'string') netNames.push(k[1]);
   }
 
-  // ---- 板框 ----
-  const outlineRec = picks(doc, 'POLY').find((r) => String(r.body.polyType ?? '').toUpperCase() === 'BOARD_OUTLINE') ?? null;
+  // ---- 板框（可能是很多段拼出来的，见 F23）----
+  const outlineAsm = assembleOutline(doc, arcSense);
   let outline = null;
-  if (outlineRec) {
-    const parsed = parsePath(outlineRec.body.path, { scale: MIL, arcSense });
-    if (parsed.rings.length && parsed.rings[0].length >= 3) {
-      outline = {
-        uid: 0,
-        id: String(outlineRec.hdr.id),
-        kind: 'outline',
-        net: '',
-        layerIds: [Number(outlineRec.body.layerId ?? 11)],
-        locked: !!outlineRec.body.locked,
-        poly: parsed.rings[0],
-        raw: { polyType: outlineRec.body.polyType, unit: 'mil', rings: parsed.rings.length, unparsed: parsed.unparsed },
-      };
-    } else {
-      warnings.push('板框路径未能解析成多边形');
+  if (outlineAsm.poly) {
+    outline = {
+      uid: 0,
+      id: 'BOARD_OUTLINE',
+      kind: 'outline',
+      net: '',
+      layerIds: [11],
+      locked: false,
+      poly: outlineAsm.poly,
+      raw: {
+        unit: 'mil',
+        pieces: outlineAsm.pieces,
+        rings: outlineAsm.rings,
+        openSegments: outlineAsm.openSegments,
+        complete: outlineAsm.complete,
+      },
+    };
+    if (!outlineAsm.complete) {
+      warnings.push(
+        `板框不完整：共 ${outlineAsm.pieces} 条 BOARD_OUTLINE（闭合环 ${outlineAsm.rings} / 开口段 ${outlineAsm.openSegments}）` +
+        (outlineAsm.openSegments ? '，开口段需要按绘制顺序接续，本版不缝合' : '') +
+        '；已取面积最大的一段当板框，"板框外"统计仅供参考',
+      );
     }
   } else {
-    warnings.push('PCB 文档里没有 BOARD_OUTLINE 折线');
+    warnings.push(
+      `没有可用的 BOARD_OUTLINE：共 ${outlineAsm.pieces} 条、其中 ${outlineAsm.openSegments} 条是开口段` +
+      '（本版不缝合多段板框）；板框相关结论（含"板框外"统计）全部不成立',
+    );
   }
 
   // ---- 铜（与变换无关的部分）----
@@ -615,7 +718,7 @@ export function scorePads(pads, byNet, outline, copperLayers) {
   const dists = [];
   for (const pad of pads) {
     const p = { x: pad.x, y: pad.y };
-    if (!outline || pointInPolygon(outline.poly, p)) inside++;
+    if (outline && pointInPolygon(outline.poly, p)) inside++;
     if (!pad.net) continue;
     const cands = byNet.get(pad.net);
     if (!cands || !cands.length) continue;
@@ -627,7 +730,8 @@ export function scorePads(pads, byNet, outline, copperLayers) {
   dists.sort((a, b) => a - b);
   return {
     score: seen ? near / seen : 0,
-    inside: pads.length ? inside / pads.length : 0,
+    // 没有板框时"在板框内"这件事无法判断，如实给 null，不能算 100%
+    inside: outline ? (pads.length ? inside / pads.length : 0) : null,
     samples: seen,
     medianDist: dists.length ? Number(dists[Math.floor(dists.length / 2)].toFixed(4)) : null,
   };
@@ -688,7 +792,9 @@ export function inferTransform({ instances, padsFor, copper, outline, copperLaye
     margin1: Number(margin1.toFixed(4)),
     margin2: bottom.length ? Number(margin2.toFixed(4)) : null,
     mirrorDecisive: bottom.length ? margin2 >= 0.05 : true,
-    confident: (stage1[0]?.inside ?? 0) >= 0.95 && margin1 >= 0.2,
+    outlineMissing: !outline,
+    // 没有板框时少了一条独立的物理约束，只能靠打分领先幅度；这种情况写进报告，不假装同等级
+    confident: (stage1[0]?.inside === null ? margin1 >= 0.3 : (stage1[0]?.inside ?? 0) >= 0.95) && margin1 >= 0.2,
   };
 }
 

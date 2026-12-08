@@ -171,8 +171,11 @@ export function keyedId(id) {
  * 覆铜挖空区域算错。
  *
  * @param {any} path
- * @param {{scale?:number, arcSense?:1|-1, tolMm?:number}} [opts] scale：路径单位 → mm；arcSense：圆弧旋向；tolMm：弦高容差（mm）
- * @returns {{rings:{x:number,y:number}[][], form:string, unparsed:string[]}}
+ * @param {{scale?:number, arcSense?:1|-1, tolMm?:number, openPaths?:'never'|'endpoint'}} [opts]
+ *   scale：路径单位 → mm；arcSense：圆弧旋向；tolMm：弦高容差（mm）；
+ *   openPaths：`'endpoint'` 时按首尾是否重合区分闭合环与开口段（板框/折线用），
+ *   默认 `'never'`（覆铜/填充：每个子路径就是闭合区域）
+ * @returns {{rings:{x:number,y:number}[][], open:{x:number,y:number}[][], form:string, unparsed:string[]}}
  */
 export function parsePath(path, opts = {}) {
   const k = opts.scale ?? 1;
@@ -182,30 +185,63 @@ export function parsePath(path, opts = {}) {
   const unparsed = [];
 
   if (!Array.isArray(path) || path.length === 0) {
-    return { rings: [], form: 'empty', unparsed: ['empty'] };
+    return { rings: [], open: [], form: 'empty', unparsed: ['empty'] };
   }
+
+  /** 判定"首尾重合"的容差（mm）。真实数据里闭合环会把终点重复写成起点。 */
+const CLOSE_TOL = 1e-4;
+
+  /** 把一组点分成"闭合环 / 开口段"。
+   *
+   * 两种口径，由 `opts.openPaths` 决定，因为同一份文件里两种约定并存：
+   *
+   *  - `'never'`（默认，覆铜/填充用）：数据里每个子路径就是一条闭合区域，
+   *    哪怕终点没有重复写成起点。按 ≥3 点收成环。
+   *  - `'endpoint'`（板框/折线用）：一段圆弧离散后有十几个点，只看点数会把它当成
+   *    闭合环 —— "15 段弧拼成的板框"就会被读成十几个极小的环，面积最大的那个
+   *    当成板框，整块板的焊盘全变成"在板框外"（findings F23）。这里按首尾是否重合判。
+   */
+  const split = (pts) => {
+    if (pts.length < 2) return null;
+    if (opts.openPaths !== 'endpoint') return pts.length >= 3 ? { ring: pts } : { open: pts };
+    const a = pts[0];
+    const b = pts[pts.length - 1];
+    const closed = Math.hypot(a.x - b.x, a.y - b.y) <= CLOSE_TOL;
+    if (closed) return pts.length >= 4 ? { ring: pts.slice(0, -1) } : null;
+    return { open: pts };
+  };
 
   // 多环
   if (Array.isArray(path[0])) {
     /** @type {{x:number,y:number}[][]} */
     const rings = [];
+    /** @type {{x:number,y:number}[][]} */
+    const open = [];
     for (const sub of path) {
       const r = sub[0] === 'R' ? rectRing(sub, unparsed) : parseRing(sub, sense, sag, unparsed);
       // 单位换算集中在这里做一次：rectRing / parseRing 一律返回**未换算**的点集
-      if (r.length >= 3) rings.push(r.map((p) => ({ x: p.x * k, y: p.y * k })));
+      const s = split(r.map((p) => ({ x: p.x * k, y: p.y * k })));
+      if (!s) continue;
+      if (s.ring) rings.push(s.ring); else if (s.open) open.push(s.open);
     }
-    return { rings, form: 'rings', unparsed };
+    return { rings, open, form: 'rings', unparsed };
   }
 
-  // 矩形简写
+  // 矩形简写（本身就是闭合的）
   if (path[0] === 'R') {
-    const r = rectRing(path, unparsed);
-    return { rings: r.length >= 3 ? [r.map((p) => ({ x: p.x * k, y: p.y * k }))] : [], form: 'rect', unparsed };
+    const r = rectRing(path, unparsed).map((p) => ({ x: p.x * k, y: p.y * k }));
+    return { rings: r.length >= 3 ? [r] : [], open: [], form: 'rect', unparsed };
   }
 
   // 单环扁平点流
-  const ring = parseRing(path, sense, sag, unparsed);
-  return { rings: ring.length >= 3 ? [ring.map((p) => ({ x: p.x * k, y: p.y * k }))] : [], form: 'stream', unparsed };
+  const ringPts = parseRing(path, sense, sag, unparsed).map((p) => ({ x: p.x * k, y: p.y * k }));
+  const s = split(ringPts);
+  return {
+    rings: s?.ring ? [s.ring] : [],
+    open: s?.open ? [s.open] : [],
+    form: 'stream',
+    unparsed,
+  };
 }
 
 /**

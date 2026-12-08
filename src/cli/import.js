@@ -13,8 +13,9 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 
 import { indexDocs, readProjectFile } from '../ir/project.js';
-import { docToBoard, listBoards, pickBoardDoc } from '../ir/pcbdoc.js';
+import { docToBoard, inventoryBoards, listBoards, pickBoardDoc } from '../ir/pcbdoc.js';
 import { boardStats, validateIR } from '../ir/schema.js';
+import { buildConnectivity } from '../verdict/connect.js';
 
 /**
  * 解析 `--flag value` 形式的参数。
@@ -85,6 +86,47 @@ export function cmdImport(argv) {
     return 0;
   }
 
+  if (a.all) {
+    const inv = inventoryBoards(proj.docs, docsByUuid, { project: proj.title });
+    const t0 = Date.now();
+    for (const b of inv) {
+      if (b.error) continue;
+      const doc = docsByUuid.get(b.uuid);
+      const { board } = docToBoard(doc, docsByUuid, { project: proj.title });
+      const c = buildConnectivity(board, {});
+      b.conn = { components: c.summary.components, shorts: c.summary.shorts, openNets: c.summary.openNets, floating: c.summary.floating };
+    }
+    if (asJson) {
+      console.log(JSON.stringify({ file, project: proj.title, boards: inv, ms: Date.now() - t0 }, null, 2));
+      return 0;
+    }
+    console.log(`工程 ${proj.title}  ·  ${inv.length} 块 PCB  ·  全部读一遍 ${Date.now() - t0} ms（纯离线）\n`);
+    const head = ['uuid', '图元', '器件', '焊盘', '走线', '过孔', '覆铜', '洞', '网络', '板外', '尺寸mm', '短路', '未连', '悬空'];
+    console.log('  ' + head.map((h, i) => (i === 0 ? h.padEnd(34) : h.padStart(6))).join(''));
+    for (const b of inv) {
+      if (b.error) { console.log(`  ${b.uuid.padEnd(34)} 读取失败：${b.error}`); continue; }
+      const cells = [
+        String(b.uuid).padEnd(34),
+        String(b.prims).padStart(6),
+        String(b.components).padStart(6),
+        String(b.padInstances).padStart(6),
+        String(b.byKind.track ?? 0).padStart(6),
+        String(b.byKind.via ?? 0).padStart(6),
+        String(b.pours).padStart(6),
+        String(b.holes).padStart(6),
+        String(b.nets).padStart(6),
+        String(b.offBoardPads ?? '-').padStart(6),
+        (b.sizeMm ? `${b.sizeMm.w}×${b.sizeMm.h}` : '-').padStart(12),
+        String(b.conn?.shorts ?? '-').padStart(6),
+        String(b.conn?.openNets ?? '-').padStart(6),
+        String(b.conn?.floating ?? '-').padStart(6),
+      ];
+      console.log('  ' + cells.join('') + (b.routable ? '' : '   ← 没有布通'));
+    }
+    console.log('\n提示：用 --doc <uuid> 指定某一块导出 IR；不带 --doc 时自动取规模最大的一块。');
+    return 0;
+  }
+
   const doc = pickBoardDoc(proj.docs, a.doc ? String(a.doc) : undefined);
   if (!doc) {
     console.error('工程里没有 PCB 文档');
@@ -143,7 +185,7 @@ export function cmdImport(argv) {
       `  置信 ${s.confident ? '是' : '否'}（顶层 ${s.topComponents} 个 / 底层 ${s.bottomComponents} 个）`);
     if (s.stage1.length) {
       console.log('    旋转旋向（只用顶层器件）: ' + s.stage1.map((x) => `${x.h.rotSign > 0 ? '+' : '-'}→${(x.score * 100).toFixed(1)}%`).join('  ') +
-        `   领先 ${(s.margin1 * 100).toFixed(1)}%   在板框内 ${(s.stage1[0].inside * 100).toFixed(1)}%`);
+        `   领先 ${(s.margin1 * 100).toFixed(1)}%   在板框内 ${s.stage1[0].inside === null ? 'n/a（无板框）' : (s.stage1[0].inside * 100).toFixed(1) + '%'}`);
     }
     if (s.stage2.length) {
       console.log('    镜像轴（只用底层器件）:   ' + s.stage2.map((x) => `${x.h.mirror}→${(x.score * 100).toFixed(1)}%`).join('  ') +
