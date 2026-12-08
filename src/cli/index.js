@@ -22,6 +22,7 @@ import { cmdElec } from './elec.js';
 import { cmdCurrent } from './current.js';
 import { cmdReport } from './report.js';
 import { cmdImport } from './import.js';
+import { cmdReconcile } from './reconcile.js';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(HERE, '..', '..');
@@ -50,7 +51,7 @@ const COMMANDS = [
   { name: 'cases', status: 'ready', args: '[--dir cases] [-v]', desc: '跑全部案例并对照期望值（不需要 EDA）' },
   { name: 'selftest', status: 'ready', args: '', desc: '几何与单位核心自检（不需要工程文件）' },
   { name: 'regress', status: 'ready', args: '--before A --after B', desc: '两版工程判词对照，证明修复未引入回归' },
-  { name: 'reconcile', status: 'planned', args: '<ir.json> [--gerber DIR]', desc: '对账：声明意图 / 版图实物 / 制造输出' },
+  { name: 'reconcile', status: 'ready', args: '<ir.json> --gerber <zip|目录>', desc: '三源对账：声明意图 / 版图实物 / 制造输出' },
 ];
 
 function pad(s, n) {
@@ -177,12 +178,8 @@ export async function main(argv) {
       return cmdReport(rest);
     case 'import':
       return cmdImport(rest);
-    case 'reconcile': {
-      const c = COMMANDS.find((x) => x.name === cmd);
-      console.error(`copperledger ${cmd}: 尚未实现（计划中，见 docs/roadmap.md）`);
-      console.error(`  用法: copperledger ${cmd} ${c?.args ?? ''}`);
-      return 3;
-    }
+    case 'reconcile':
+      return cmdReconcile(rest);
     default:
       printHelp([cmd]);
       return 2;

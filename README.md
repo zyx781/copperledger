@@ -11,7 +11,7 @@
 git clone https://github.com/zyx781/copperledger.git
 cd copperledger
 node bin/copperledger.js selftest     # 22 项自检，不需要任何工程文件
-node --test                           # 108 项单元测试
+node --test                           # 118 项单元测试
 ```
 
 不需要 `npm install`，不需要 `npm run build`，不需要打开 EDA。
@@ -83,7 +83,7 @@ PCB 设计完成后，"这块板对不对"完全依赖 DRC。但 DRC 的输出**
 ✔ units       DRC 报告值的单位归一化与基准自检        （已实现）
 ✔ cases       跑全部案例并对照期望值（不需要 EDA）    （已实现）
 ✔ selftest    几何与单位核心自检                      （已实现）
-· reconcile   三源对账（声明 / 实物 / 制造输出）      （W8·可裁剪）
+✔ reconcile   三源对账（声明 / 实物 / 制造输出）      （已实现）
 ```
 
 ### 完全不装编辑器也能跑（离线通道）
@@ -104,6 +104,22 @@ CI 可跑。离线通道要自己把封装实例化成焊盘，用到三个不�
 底层镜像轴、圆弧旋向）——本仓库不猜，用与判定无关的独立测量反推，
 并把打分表一起打印出来（见 `docs/findings.md` F20）。
 
+### 三源对账（声明意图 / 版图实物 / 制造输出）
+
+```bash
+# 拿编辑器一键导出的 Gerber（zip 或解包目录都行）与 IR 对
+node bin/copperledger.js reconcile cases/case4-pfc/ir.json --gerber cases/case4-pfc/gerber.zip
+#   ok   板框尺寸（Gerber .GKO ↔ IR outline）   Gerber 120.00×145.00mm vs IR 120.00×145.00mm
+#   ok   层 1：焊盘+过孔 ↔ Gerber flash          IR 1915（焊盘 329 + 过孔 1586）vs Gerber 1915，差 0
+#   ok   层 2：焊盘+过孔 ↔ Gerber flash          IR 1718（焊盘 132 + 过孔 1586）vs Gerber 1718，差 0
+#   结论：对账通过
+```
+
+三条硬约束：板框尺寸、每层 flash 数 ↔ 焊盘+过孔数、Gerber 铜落在 IR 铜范围内。
+**面积只报数不判定**——编辑器把覆铜导出成"区域填充 + 细光圈描边"（实测 7526 段、
+平均段长 0.32 mm、总长 2445 mm，与 62 个覆铜区域周长 2576 mm 同量级），
+那些描边在 IR 里没有对应物，硬比会得出"导出器漏了一半铜"的错误结论（详见 findings F24）。
+
 ### 一条命令跑完所有案例（离线）
 
 ```bash
@@ -113,7 +129,7 @@ node bin/copperledger.js cases
 #   ok   case3-seeded  —  受控实验板：在真实板上植入已知间距的走线矩阵
 #   ok   case4-pfc     —  PFC 电源板（真实工程，经编辑器导出）
 #   ok   case1-driver ⇐ regress ⇐ case3-seeded  —  跨案例回归对照
-#   5/5 个案例通过；断言 83/83
+#   5/5 个案例通过；断言 87/87
 ```
 
 案例目录自带导出好的 `ir.json`（+ DRC 通道的 `drc.json`），所以判定过程可以完全离线复算，
@@ -244,7 +260,7 @@ node bin/copperledger.js units --check
 | 电气判词（域隔离 / 载流） | ✅ |
 | 覆铜填充结果的反焊盘（洞）建模 | ✅ findings F22 |
 | 单文件 HTML 报告 | ✅ |
-| Gerber 对账 | ⏳ W8（唯一剩余项） |
+| Gerber 三源对账 | ✅ findings F24 |
 
 ---
 

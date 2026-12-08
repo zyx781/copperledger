@@ -17,6 +17,10 @@ import { regress } from '../verdict/regress.js';
 import { checkIsolation } from '../verdict/elec.js';
 import { checkCurrent } from '../verdict/current.js';
 import { buildConnectivity } from '../verdict/connect.js';
+import { parseGerber } from '../gerber/parse.js';
+import { summarizeGerber } from '../gerber/measure.js';
+import { reconcile } from '../gerber/reconcile.js';
+import { readGerberSource } from './reconcile.js';
 
 /** @param {string} p */
 const readJson = (p) => JSON.parse(readFileSync(p, 'utf8'));
@@ -240,6 +244,42 @@ export function cmdCases(argv) {
         });
       }
       reports[`${meta.name}::conn`] = c;
+    }
+
+    // 5e) 三源对账（可选）：拿真实 Gerber 与 IR 对
+    if (meta.reconcile) {
+      const gPath = join(dir, meta.reconcile.gerber ?? 'gerber.zip');
+      if (!existsSync(gPath)) {
+        checks.push({ name: '对账输入', ok: false, detail: `缺少 ${gPath}` });
+      } else {
+        const files = readGerberSource(gPath);
+        const parsed = files.map((f) => ({ name: f.name, summary: summarizeGerber(parseGerber(f.text)) }));
+        const rep = reconcile(ir, parsed, meta.reconcile.opts ?? {});
+        const exp2 = meta.reconcile.expect ?? {};
+        if (exp2.verdict) {
+          checks.push({
+            name: '对账结论', ok: rep.verdict === exp2.verdict,
+            detail: `期望 ${exp2.verdict}，实际 ${rep.verdict}（未通过 ${rep.failedCount} 项）`,
+          });
+        }
+        if (typeof exp2.checks === 'number') {
+          checks.push({
+            name: '对账项数', ok: rep.checks.length === exp2.checks,
+            detail: `期望 ${exp2.checks}，实际 ${rep.checks.length}`,
+          });
+        }
+        for (const want of exp2.flashCounts ?? []) {
+          const got = rep.layers.find((l) => l.layerId === want.layer);
+          checks.push({
+            name: `对账 flash 数（层 ${want.layer}）`,
+            ok: !!got && got.gerber.flashes === want.flashes && got.ir.pads + got.ir.vias === want.flashes,
+            detail: got
+              ? `期望 Gerber=IR=${want.flashes}；实际 Gerber ${got.gerber.flashes} / IR ${got.ir.pads + got.ir.vias}`
+              : `缺层 ${want.layer}`,
+          });
+        }
+        reports[`${meta.name}::reconcile`] = rep;
+      }
     }
 
     results.push({ name: meta.name, title: meta.title, ok: checks.every((c) => c.ok), checks });

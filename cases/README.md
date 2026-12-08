@@ -5,7 +5,7 @@
 ```bash
 node bin/copperledger.js cases
 # => case1-driver / case2-sic / case3-seeded / case4-pfc / 跨案例回归 全部对照期望值
-# => 5/5 个案例通过；断言 83/83
+# => 5/5 个案例通过；断言 87/87
 ```
 
 每个案例目录都自带导出好的 `ir.json`（带 DRC 通道的还有 `drc.json`），所以
@@ -63,7 +63,7 @@ node bin/copperledger.js cases
 最后那条是意外收获：覆铜边缘压着一个 `VM` 网络的焊盘，同网走线横穿时把它碰到了。
 它混在 439 条未连接判词里，只看总数完全看不见。
 
-## case4-pfc · PFC 电源板（真实工程，经编辑器导出）
+## case4-pfc · PFC 电源板（真实工程，经编辑器导出 + 真实 Gerber 对账）
 
 - 规模：2448 个铜图元 / 1586 过孔 / 329 焊盘 / 31 块覆铜 / 67 网络 / 双面
 - 引擎判词 67 条（66 未连接，其中 64 条是"Copper Region(Filled)"= 悬空的填充铜岛）
@@ -71,6 +71,15 @@ node bin/copperledger.js cases
 - 这一案例的最大价值是**暴露并修正了本工具最危险的建模错误**：
   第一版把覆铜轮廓当成填充铜，结果把 33 个网络判成同一个短路（详见 findings F15）
 - 它也是唯一带 DRC 判词通道的大板案例，与 case2-sic（离线通道、无 DRC）互补
+- **也是唯一带真实 Gerber 的案例**（`gerber.zip` 是编辑器一键导出的原包，204 KB）：
+
+| 对账项 | 结果 |
+|---|---|
+| 板框尺寸（`.GKO` ↔ IR outline） | 120.00×145.00 mm @0,0，逐位一致 |
+| 层 1 焊盘+过孔 ↔ Gerber flash | 329+1586=**1915** ↔ **1915**，差 0 |
+| 层 2 焊盘+过孔 ↔ Gerber flash | 132+1586=**1718** ↔ **1718**，差 0 |
+| Gerber 铜落在 IR 铜范围内 | 通过 |
+| 铜面积 | **只报数不判定**：覆铜被导出成"区域 + 细光圈描边"，描边在 IR 里没有对应物（F24） |
 
 ## 跨案例回归（case1 ⇐ regress ⇐ case3）
 
@@ -117,6 +126,12 @@ cases/<your-case>/
     "toleranceMm": 0.05
   },
   "conn": { "expect": { "shorts": 0, "openNets": 0, "floating": 0 } },
+  "reconcile": {
+    "gerber": "gerber.zip",
+    "expect": { "verdict": "pass", "checks": 5,
+                "flashCounts": [ { "layer": 1, "flashes": 1915 } ] },
+    "why": "硬约束只有板框尺寸、每层 flash 数 ↔ 焊盘+过孔数、Gerber 铜落在 IR 铜范围内"
+  },
   "regressBefore": "可选：把哪个案例当作 before",
   "regressExpect": { "fixed": 0, "introduced": 0, "unchanged": 0, "verdict": "pass" }
 }
