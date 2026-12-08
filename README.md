@@ -18,8 +18,8 @@ node bin/copperledger.js cases        # 全部案例与断言，全部离线
 <!-- facts:start -->
 <!-- 本块由 tools/facts.mjs 生成，请勿手改 -->
 - 版本 v0.1.0
-- 命令 13/13 已实现
-- 单元测试 **170** 项（17 个文件；通过与否由 CI 的 node --test 保证）
+- 命令 14/14 已实现
+- 单元测试 **178** 项（18 个文件；通过与否由 CI 的 node --test 保证）
 - 自检 **22/22** 通过
 - 案例 **5** 个、断言 **88/88** 通过
 - DRC 基准单位 0.254000365 mm（残差 0.000001437）
@@ -87,6 +87,11 @@ PCB 设计完成后，"这块板对不对"完全依赖 DRC。但 DRC 的输出**
 ## 命令
 
 > 逐条用法、参数、退出码、常见坑：[**docs/usage.md**](docs/usage.md)。
+>
+> 只想看结果？双击打开 [**site/index.html**](site/index.html) —— 四块案例板的判词构成、
+> 真实违规位置、每条期望值断言都在里面，单文件零外链，不需要装任何东西。
+
+![案例总览](docs/img/site-index.png)
 
 ```
 ✔ import      离线读工程导出包（.epro2）生成 IR          （已实现）
@@ -98,6 +103,7 @@ PCB 设计完成后，"这块板对不对"完全依赖 DRC。但 DRC 的输出**
 ✔ elec        电源域隔离距离与跨域直连检测            （已实现）
 ✔ current     载流能力（IPC-2221 温升估算）           （已实现）
 ✔ report      单文件 HTML 报告（可直接给评委看）      （已实现）
+✔ site        全部案例 → 静态网页（总览 + 每案例一页）（已实现）
 ✔ units       DRC 报告值的单位归一化 + 换算回归自检    （已实现）
 ✔ cases       跑全部案例并对照期望值（不需要 EDA）    （已实现）
 ✔ selftest    几何与单位核心自检                      （已实现）
@@ -359,14 +365,15 @@ src/geom/                几何原语：向量、距离、多边形、均匀网�
 src/ir/                  IR 定义、单位归一化、工程导出包读取（zip + 记录流 + PCB 实例化）、输入校验辅助
 src/verdict/             连通重建、判词归因、回归对照、电气、载流、输入契约（inputs.js）
 src/gerber/              RS-274X 解析、面积、转图元、连通、覆盖率、对账
-src/report/              单文件 HTML 报告
+src/report/              单文件 HTML 报告 + 静态站点（style/报告页/站点页共用一套 CSS 与配色）
 src/cli/                 命令分发与 selftest
 test/                    node:test 单元测试（零测试框架依赖）
 test/fixtures/           合成 .epro2 夹具（1 KB，端到端覆盖离线通道）
 test/review-2026-12.test.js  外部评审 15 项缺陷的**反向**回归（改回去就红）
 tools/                   夹具生成器、字数校验、事实表生成（facts.mjs）、受控评测（bench.mjs）
-docs/                    usage（操作手册）/ findings（实证 F1–F39）/ design / acceptance / roadmap / submission / facts（生成）
+docs/                    usage（操作手册）/ findings（实证 F1–F40）/ design / acceptance / roadmap / submission / facts（生成）
 cases/                   四个可运行案例
+site/                    由 `copperledger site` 生成的静态网页（可直接双击打开）
 bench/                   受控标注集（labels-controlled.jsonl + 评测口径）
 ```
 

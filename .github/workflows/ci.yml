@@ -62,6 +62,25 @@ jobs:
             exit 1
           fi
           echo "ok: 空 DRC 被拒绝（退出 2）"
+      # 静态站点：网页上的数字必须和 cases 同源，且页面不能引用任何外部资源
+      - name: 生成静态站点并检查自包含
+        shell: bash
+        run: |
+          node bin/copperledger.js site --out .site-out
+          test -f .site-out/index.html
+          # 每个案例都要有页面；页数 = 1 + 案例数
+          pages=$(ls .site-out/*.html | wc -l)
+          cases=$(ls -d cases/*/ | wc -l)
+          if [ "$pages" != "$((cases + 1))" ]; then
+            echo "::error::站点页数 $pages，应为 $((cases + 1))"
+            exit 1
+          fi
+          # 不允许外部引用（CDN / 字体 / 图表库）
+          if grep -REl 'src="https?://|<link[^>]+href=' .site-out >/dev/null; then
+            echo "::error::站点引用了外部资源"
+            exit 1
+          fi
+          echo "ok: $pages 个页面、零外部引用"
       # 负向断言必须真的能失败（R15）：把已知违规写进禁止列表，cases 必须红
       - name: 负向断言的变异测试
         shell: bash

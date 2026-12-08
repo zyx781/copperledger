@@ -41,7 +41,7 @@ node bin/copperledger.js cases             # 四个真实案例 + 跨案例回�
 5/5 个案例通过；断言 88/88                     ← cases
 ```
 
-三条都是**离线**的：不装编辑器、不联网、不需要工程文件。CI 里就是这个组合（见第 7 节）。
+三条都是**离线**的：不装编辑器、不联网、不需要工程文件。CI 里就是这个组合（见第 8 节）。
 
 ---
 
@@ -344,14 +344,75 @@ node bin/copperledger.js report  cases/case3-seeded/ir.json --verdict v3.json --
 
 ---
 
-## 7. 接进 CI
+## 7. 看报告：`report` 与 `site`
+
+终端输出适合自己看，不适合给别人看。两种网页，都是**单文件、零外部资源、双击即开**：
+
+| 命令 | 给谁看 | 内容 |
+|---|---|---|
+| `report` | 你手上这块板 | 一块板的板图 + 判词分布 + 逐条明细 |
+| `site` | 评委 / 同事 / 未来的自己 | 全部案例的总览 + 每个案例一页 |
+
+```bash
+# 一块板
+node bin/copperledger.js report 版图.json --verdict 判定.json --conn 连通.json --out 报告.html
+
+# 全部案例（仓库自带，不需要任何工程文件）
+node bin/copperledger.js site --out site
+```
+
+实测：
+
+```
+站点已写出：…/copperledger/site/index.html
+  页面      5 个（1 张总览 + 4 个案例），共 1067 KB
+  断言      88/88
+  ok   case1-driver     判词    0 条（非几何 428）  真实 0  未裁定 0
+  ok   case2-sic        判词    0 条（非几何 0）    真实 0  未裁定 0
+  ok   case3-seeded     判词    6 条（非几何 440）  真实 4  未裁定 2
+  ok   case4-pfc        判词    0 条（非几何 67）   真实 0  未裁定 0
+```
+
+打开：
+
+```bash
+file:///D:/新建文件夹/copperledger/site/index.html
+```
+
+> 仓库里已经带了一份生成好的 `site/`，clone 下来直接双击 `site/index.html` 就能看。
+
+**总览页有什么**
+
+1. 一行 KPI：案例数、期望值断言通过率、几何判词、真实违规、未裁定、非几何判词；
+2. **判词构成堆叠条**：每行一个案例，每一段一个类别（红=真实短路，橙=间距不足，黄=未裁定）。
+   这里只画几何五类——把 400 多条"未连接"混进同一条里，真实违规那几段会被压成 1 像素，图就白画了；
+   非几何判词单独用一行小字交代；
+3. **案例 × 类别矩阵**：数字 + 热力底色，一眼看出哪个案例的哪一类最多；
+4. 案例卡片：板图缩略图（板框 + 覆铜 + 焊盘点）+ 关键数字 + 断言通过数。
+
+**案例详情页有什么**
+
+板图与判词分布（悬停看坐标与证据）、判词构成、逐条明细表（按严重度排序）、
+电气域间距、载流温升、制造对账结果，以及**这个案例的全部期望值断言**（每条的期望值与实际值）。
+
+**为什么页面上的数字可信**
+
+页面不重算任何判词：判词归因、连通重建、电气、载流、对账全部复用 `copperledger cases`
+同一条代码路径（`evaluateCases`），所以网页上的"88/88"和命令行跑出来必然是同一个数——
+"网页另算一套"是这类交付物最常见的翻车点。CI 里还有一步会生成站点并检查
+**页数正确**且**零外部引用**（不引 CDN、不引字体、不引图表库）。
+
+---
+
+## 8. 接进 CI
 
 最小门禁（离线，无客户端）：
 
 ```yaml
-- run: node --test                                                   # 170 条单测
+- run: node --test                                                   # 178 条单测
 - run: node bin/copperledger.js selftest
 - run: node bin/copperledger.js cases
+- run: node bin/copperledger.js site --out site                # 静态站点能生成（页数/零外链在 CI 里另查）
 - run: node bin/copperledger.js verdict cases/case3-seeded/ir.json --drc cases/case3-seeded/drc.json --fail-on real
 - run: node tools/facts.mjs --check                                  # 文档里的数字有没有漂
 - run: node tools/bench.mjs                                          # 受控标注集：真实缺陷被豁免必须为 0
@@ -369,7 +430,7 @@ node bin/copperledger.js report  cases/case3-seeded/ir.json --verdict v3.json --
 
 ---
 
-## 8. 当库用
+## 9. 当库用
 
 判定核心都是纯函数，可以绕开 CLI：
 
@@ -386,7 +447,7 @@ console.log(r.realCount, r.counts.unexplained);
 
 ---
 
-## 9. 常见坑
+## 10. 常见坑
 
 1. **DRC 报告值不是 mm**。它是 10 mil 基准的单位：`0.40157 → 0.1020 mm`。用 `units --drc 0.40157` 换算，别手除。
 2. **IR 里坐标统一 mm**。PCB/封装内部用 mil，`import`/`ir` 已归一；自己拼 IR 时给 mm，否则 `validateIR` 会按字段路径报错。
@@ -401,7 +462,7 @@ console.log(r.realCount, r.counts.unexplained);
 
 ---
 
-## 10. 它做不到什么（读结论前先读这段）
+## 11. 它做不到什么（读结论前先读这段）
 
 1. **DRC 通道的召回率上界 = 引擎 DRC 的召回率**。它裁决判词、揭穿豁免，不替代发现。
 2. 不做电路拓扑正误判断、不做电-热-EMI 场仿真。

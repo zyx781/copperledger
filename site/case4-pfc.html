@@ -1,0 +1,1182 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>case4-pfc · PFC 电源板（真实工程，四页原理图；经编辑器导出 + 真实 Gerber 对账）</title>
+<style>
+:root { color-scheme: light; --ink:#111827; --muted:#6b7280; --line:#e5e7eb; --bg:#f9fafb; --card:#ffffff; }
+* { box-sizing: border-box; }
+body { margin:0; font:14px/1.65 -apple-system,"Segoe UI","Microsoft YaHei",sans-serif; color:var(--ink); background:var(--bg); }
+a { color:#1d4ed8; text-decoration:none; }
+a:hover { text-decoration:underline; }
+header.top { padding:26px 32px 10px; }
+header.top h1 { font-size:21px; margin:0 0 6px; letter-spacing:.2px; }
+header.top .sub { color:var(--muted); font-size:13px; }
+main { padding:6px 32px 40px; max-width:1180px; }
+section { margin:22px 0 0; }
+h2 { font-size:15px; margin:0 0 10px; font-weight:600; }
+h2 .hint { font-weight:400; color:var(--muted); font-size:12.5px; margin-left:8px; }
+.card { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:16px 18px; }
+.grid { display:grid; gap:14px; }
+.grid.cards { grid-template-columns:repeat(auto-fill,minmax(280px,1fr)); }
+.grid.kpi { grid-template-columns:repeat(auto-fill,minmax(150px,1fr)); }
+.kpi .card { padding:12px 14px; }
+.kpi .n { font-size:24px; font-weight:650; line-height:1.2; }
+.kpi .l { color:var(--muted); font-size:12.5px; }
+.kpi .n small { font-size:12px; color:var(--muted); font-weight:500; margin-left:3px; }
+.pill { display:inline-flex; align-items:center; gap:6px; font-size:12px; padding:2px 9px; border-radius:999px; border:1px solid var(--line); background:#fff; color:var(--muted); }
+.pill.ok { color:#166534; border-color:#bbf7d0; background:#f0fdf4; }
+.pill.bad { color:#991b1b; border-color:#fecaca; background:#fef2f2; }
+.dot { width:9px; height:9px; border-radius:50%; display:inline-block; flex:none; }
+.legend { display:flex; flex-wrap:wrap; gap:16px; font-size:12.5px; color:#374151; }
+.legend .item { display:flex; align-items:center; gap:7px; }
+table { width:100%; border-collapse:collapse; font-size:12.5px; }
+th, td { text-align:left; padding:6px 8px; border-bottom:1px solid var(--line); vertical-align:top; }
+th { color:var(--muted); font-weight:600; background:#fbfbfc; position:sticky; top:0; }
+td.num { text-align:right; font-variant-numeric:tabular-nums; }
+tbody tr:hover { background:#f8fafc; }
+.mono { font-family:ui-monospace,SFMono-Regular,Consolas,monospace; font-size:12px; }
+.muted { color:var(--muted); }
+.svgbox { background:#fff; border:1px solid var(--line); border-radius:10px; padding:10px; }
+svg { display:block; max-width:100%; height:auto; }
+details { border:1px solid var(--line); border-radius:10px; background:#fff; padding:10px 14px; }
+details > summary { cursor:pointer; font-weight:600; font-size:13.5px; }
+details[open] > summary { margin-bottom:10px; }
+footer { padding:0 32px 32px; color:var(--muted); font-size:12px; }
+code { background:#f3f4f6; padding:1px 5px; border-radius:4px; font-family:ui-monospace,SFMono-Regular,Consolas,monospace; font-size:12px; }
+.casecard h3 { margin:0 0 2px; font-size:15px; }
+.casecard .meta { color:var(--muted); font-size:12.5px; margin-bottom:10px; }
+.casecard .rows { display:grid; grid-template-columns:1fr auto; gap:3px 10px; font-size:12.5px; margin-bottom:10px; }
+.casecard .rows b { font-variant-numeric:tabular-nums; }
+.tag { font-size:11.5px; color:var(--muted); border:1px solid var(--line); border-radius:6px; padding:1px 6px; margin-right:5px; }
+.note { font-size:12.5px; color:var(--muted); margin-top:8px; }
+</style>
+</head>
+<body>
+<header class="top">
+  <h1>case4-pfc · PFC 电源板（真实工程，四页原理图；经编辑器导出 + 真实 Gerber 对账）</h1>
+  <div class="sub">PFC 电源板（真实工程，四页原理图；经编辑器导出 + 真实 Gerber 对账） · 期望值全部满足</div>
+</header>
+<main>
+  <p><a href="index.html">← 返回总览</a></p>
+  <section><div class="grid kpi"><div class="card">
+  <div class="n">67</div>
+  <div class="l">判词条数</div>
+</div>
+<div class="card">
+  <div class="n">0</div>
+  <div class="l">真实违规</div>
+</div>
+<div class="card">
+  <div class="n">0</div>
+  <div class="l">未裁定</div>
+</div>
+<div class="card">
+  <div class="n">0</div>
+  <div class="l">连通短路</div>
+</div>
+<div class="card">
+  <div class="n">4</div>
+  <div class="l">未连接网络</div>
+</div>
+<div class="card">
+  <div class="n">19/19</div>
+  <div class="l">本案例断言</div>
+</div></div></section>
+  <section>
+    <h2>判词构成</h2>
+    <div class="card" style="padding:12px 14px">
+      <svg viewBox="0 0 862 38" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="几何判词分类堆叠条">
+  <text x="0" y="17" font-size="12.5" fill="#111827">case4-pfc</text>
+  <rect x="130" y="4" width="640" height="16" fill="#f3f4f6" rx="3" />
+  <text x="138" y="16.5" font-size="11.5" fill="#9ca3af">没有几何判词（另有 67 条非几何）</text>
+  <text x="778.0" y="17" font-size="11.5" fill="#6b7280"></text>
+</svg>
+      <div style="margin-top:10px"><div class="legend"><span class="item"><span class="dot" style="background:#dc2626"></span>真实短路</span><span class="item"><span class="dot" style="background:#ea580c"></span>间距不足</span><span class="item"><span class="dot" style="background:#9ca3af"></span>同网接触（可豁免）</span><span class="item"><span class="dot" style="background:#6b7280"></span>引擎噪声（可豁免）</span><span class="item"><span class="dot" style="background:#eab308"></span>未裁定</span><span class="item"><span class="dot" style="background:#2563eb"></span>连通性（非几何）</span><span class="item"><span class="dot" style="background:#7c3aed"></span>网表不一致（非几何）</span></div></div>
+    </div>
+  </section>
+  <section>
+    <h2>板图与判词分布<span class="hint">悬停标记看坐标与证据；蓝框是未连接网络的分段位置</span></h2>
+    <div class="svgbox"><svg viewBox="0 0 1000 700" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="板图与判词分布">
+  <rect x="0" y="0" width="1000" height="700" fill="#ffffff" />
+  <line x1="517.3" y1="470.3" x2="517.3" y2="547.4" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="517.3" y1="547.4" x2="520.3" y2="550.4" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="520.3" y1="550.4" x2="520.3" y2="556.6" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="560.6" y1="401.3" x2="560.6" y2="418.1" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="581.3" y1="438.9" x2="581.3" y2="463.0" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="560.6" y1="418.1" x2="581.3" y2="438.9" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="618.1" y1="384.2" x2="601.0" y2="401.3" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="601.0" y1="401.3" x2="594.3" y2="401.3" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="484.9" y1="509.8" x2="477.0" y2="501.9" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="484.9" y1="538.4" x2="484.9" y2="509.8" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="720.2" y1="527.0" x2="729.7" y2="527.0" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="729.7" y1="527.0" x2="731.6" y2="528.9" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="477.0" y1="501.9" x2="364.5" y2="501.9" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="719.5" y1="534.4" x2="720.2" y2="533.8" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="499.2" y1="552.7" x2="484.9" y2="538.4" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="482.6" y1="511.5" x2="474.6" y2="503.5" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="482.6" y1="543.5" x2="482.6" y2="511.5" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="415.0" y1="624.5" x2="434.1" y2="605.3" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="434.1" y1="605.3" x2="434.1" y2="569.8" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="381.2" y1="611.0" x2="381.2" y2="584.4" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="381.2" y1="584.4" x2="366.7" y2="569.8" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="342.9" y1="548.1" x2="360.4" y2="548.1" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="366.1" y1="570.4" x2="366.7" y2="569.8" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="366.7" y1="569.8" x2="371.2" y2="565.3" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="371.2" y1="565.3" x2="371.2" y2="522.6" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="434.1" y1="569.8" x2="434.1" y2="527.1" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="434.1" y1="527.1" x2="429.6" y2="522.6" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="474.6" y1="503.5" x2="363.8" y2="503.5" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="517.5" y1="578.3" x2="482.6" y2="543.5" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="479.0" y1="512.5" x2="479.0" y2="543.0" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="479.0" y1="543.0" x2="506.6" y2="570.6" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="472.2" y1="505.7" x2="479.0" y2="512.5" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="362.9" y1="505.7" x2="472.2" y2="505.7" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="548.9" y1="619.5" x2="548.9" y2="612.6" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="548.9" y1="612.6" x2="547.5" y2="611.3" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="478.0" y1="141.5" x2="475.2" y2="144.3" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="589.9" y1="620.0" x2="582.4" y2="612.5" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="582.4" y1="612.5" x2="581.8" y2="612.5" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="596.8" y1="620.8" x2="596.8" y2="615.2" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="596.8" y1="615.2" x2="594.4" y2="612.7" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="278.7" y1="573.8" x2="285.3" y2="573.8" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="285.3" y1="573.8" x2="303.6" y2="592.1" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="729.9" y1="543.5" x2="715.0" y2="543.5" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="715.0" y1="565.7" x2="715.0" y2="543.5" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="707.5" y1="587.4" x2="707.5" y2="578.6" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="707.5" y1="578.6" x2="707.3" y2="578.3" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="761.9" y1="543.8" x2="732.2" y2="543.8" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="278.7" y1="573.8" x2="258.8" y2="573.8" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="242.2" y1="643.0" x2="252.7" y2="653.5" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="258.8" y1="573.8" x2="242.2" y2="590.3" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="729.6" y1="671.2" x2="747.3" y2="653.5" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="398.5" y1="599.5" x2="410.3" y2="599.5" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="707.5" y1="624.0" x2="754.4" y2="624.0" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="335.9" y1="616.6" x2="337.3" y2="616.6" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="272.5" y1="482.4" x2="272.5" y2="474.6" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="272.5" y1="474.6" x2="272.2" y2="474.3" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="279.9" y1="482.4" x2="272.5" y2="482.4" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="280.7" y1="474.3" x2="285.0" y2="474.3" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="285.0" y1="474.3" x2="286.7" y2="476.1" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="286.7" y1="476.1" x2="286.7" y2="488.1" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="286.7" y1="488.1" x2="285.6" y2="489.3" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="285.6" y1="489.3" x2="279.9" y2="489.3" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="279.9" y1="489.3" x2="279.9" y2="489.2" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="261.0" y1="452.9" x2="273.5" y2="465.4" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="273.5" y1="465.4" x2="276.5" y2="465.4" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="261.0" y1="433.1" x2="263.4" y2="430.7" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="263.4" y1="430.7" x2="277.7" y2="430.7" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="277.7" y1="451.9" x2="276.5" y2="453.1" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="276.5" y1="453.1" x2="276.5" y2="465.4" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="272.5" y1="493.3" x2="272.5" y2="489.2" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="274.2" y1="495.0" x2="272.5" y2="493.3" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="355.3" y1="495.0" x2="274.2" y2="495.0" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="363.8" y1="503.5" x2="355.3" y2="495.0" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="538.9" y1="648.7" x2="538.9" y2="635.8" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="538.9" y1="635.8" x2="517.5" y2="614.3" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="429.6" y1="477.6" x2="459.7" y2="477.6" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="459.7" y1="477.6" x2="460.1" y2="478.0" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="261.0" y1="433.1" x2="250.8" y2="443.4" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="250.8" y1="443.4" x2="250.8" y2="480.1" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="371.2" y1="477.6" x2="379.0" y2="477.6" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="379.0" y1="477.6" x2="390.9" y2="489.5" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="390.9" y1="489.5" x2="460.1" y2="489.5" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="250.8" y1="480.1" x2="267.8" y2="497.1" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="267.8" y1="497.1" x2="354.4" y2="497.1" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="354.4" y1="497.1" x2="362.9" y2="505.7" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="279.9" y1="492.2" x2="279.9" y2="489.2" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="281.0" y1="493.4" x2="279.9" y2="492.2" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="355.9" y1="493.4" x2="281.0" y2="493.4" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="364.5" y1="501.9" x2="355.9" y2="493.4" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="242.2" y1="507.3" x2="235.0" y2="500.1" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="235.0" y1="500.1" x2="235.0" y2="64.2" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="235.0" y1="64.2" x2="252.7" y2="46.5" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="242.2" y1="590.3" x2="242.2" y2="507.3" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="242.2" y1="590.3" x2="242.2" y2="643.0" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="555.1" y1="116.9" x2="555.1" y2="112.0" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="559.7" y1="122.1" x2="555.1" y2="117.5" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="583.1" y1="130.1" x2="575.1" y2="122.1" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="575.1" y1="122.1" x2="559.7" y2="122.1" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="583.1" y1="130.1" x2="583.1" y2="145.5" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="555.1" y1="92.2" x2="571.2" y2="92.2" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="571.2" y1="92.2" x2="572.0" y2="92.9" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="571.3" y1="111.3" x2="571.3" y2="93.6" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="571.3" y1="93.6" x2="572.0" y2="92.9" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="586.3" y1="92.9" x2="599.4" y2="92.9" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="584.6" y1="111.3" x2="598.8" y2="111.3" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="612.1" y1="111.3" x2="635.9" y2="111.3" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="635.9" y1="92.9" x2="635.9" y2="111.3" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="649.2" y1="92.9" x2="661.0" y2="92.9" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="613.7" y1="92.9" x2="613.7" y2="84.6" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="613.7" y1="84.6" x2="616.2" y2="82.1" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="616.2" y1="82.1" x2="673.4" y2="82.1" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="673.4" y1="82.1" x2="675.1" y2="83.8" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="675.1" y1="83.8" x2="675.1" y2="92.1" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="675.1" y1="92.1" x2="674.3" y2="92.9" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="649.2" y1="111.3" x2="661.0" y2="111.3" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="711.6" y1="534.4" x2="713.9" y2="534.4" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="713.9" y1="534.4" x2="719.5" y2="534.4" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="581.3" y1="463.0" x2="581.3" y2="469.9" stroke="#93c5fd" stroke-width="1.00" opacity="0.35" />
+  <line x1="568.3" y1="483.0" x2="568.3" y2="493.8" stroke="#93c5fd" stroke-width="1.00" opacity="0.35" />
+  <line x1="568.3" y1="493.8" x2="556.3" y2="505.8" stroke="#93c5fd" stroke-width="1.00" opacity="0.35" />
+  <line x1="556.3" y1="505.8" x2="553.4" y2="505.8" stroke="#93c5fd" stroke-width="1.00" opacity="0.35" />
+  <line x1="581.3" y1="469.9" x2="568.3" y2="483.0" stroke="#93c5fd" stroke-width="1.00" opacity="0.35" />
+  <line x1="494.0" y1="661.1" x2="496.9" y2="664.0" stroke="#93c5fd" stroke-width="1.00" opacity="0.35" />
+  <line x1="496.9" y1="664.0" x2="595.1" y2="664.0" stroke="#93c5fd" stroke-width="1.00" opacity="0.35" />
+  <line x1="595.1" y1="664.0" x2="625.1" y2="634.0" stroke="#93c5fd" stroke-width="1.00" opacity="0.35" />
+  <line x1="516.9" y1="552.1" x2="492.3" y2="576.6" stroke="#93c5fd" stroke-width="1.00" opacity="0.35" />
+  <line x1="492.3" y1="576.6" x2="492.3" y2="580.6" stroke="#93c5fd" stroke-width="1.00" opacity="0.35" />
+  <line x1="492.3" y1="580.6" x2="476.0" y2="597.0" stroke="#93c5fd" stroke-width="1.00" opacity="0.35" />
+  <line x1="507.5" y1="596.9" x2="507.7" y2="596.6" stroke="#93c5fd" stroke-width="1.00" opacity="0.35" />
+  <line x1="507.5" y1="653.1" x2="507.5" y2="596.9" stroke="#93c5fd" stroke-width="1.00" opacity="0.35" />
+  <line x1="574.6" y1="613.2" x2="574.6" y2="610.4" stroke="#93c5fd" stroke-width="1.00" opacity="0.35" />
+  <line x1="574.6" y1="610.4" x2="555.1" y2="590.9" stroke="#93c5fd" stroke-width="1.00" opacity="0.35" />
+  <line x1="540.9" y1="571.5" x2="540.9" y2="576.6" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="540.9" y1="576.6" x2="555.1" y2="590.9" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="595.7" y1="597.2" x2="582.6" y2="584.1" stroke="#93c5fd" stroke-width="1.00" opacity="0.35" />
+  <line x1="582.6" y1="584.1" x2="522.6" y2="584.1" stroke="#93c5fd" stroke-width="1.00" opacity="0.35" />
+  <line x1="522.6" y1="584.1" x2="511.2" y2="595.5" stroke="#93c5fd" stroke-width="1.00" opacity="0.35" />
+  <line x1="507.7" y1="596.6" x2="522.0" y2="582.3" stroke="#93c5fd" stroke-width="1.00" opacity="0.35" />
+  <line x1="522.0" y1="582.3" x2="585.8" y2="582.3" stroke="#93c5fd" stroke-width="1.00" opacity="0.35" />
+  <line x1="585.8" y1="582.3" x2="604.8" y2="563.3" stroke="#93c5fd" stroke-width="1.00" opacity="0.35" />
+  <line x1="506.6" y1="573.8" x2="524.4" y2="573.8" stroke="#93c5fd" stroke-width="1.00" opacity="0.35" />
+  <line x1="506.6" y1="570.6" x2="506.6" y2="573.8" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="539.9" y1="527.6" x2="522.6" y2="527.6" stroke="#93c5fd" stroke-width="1.00" opacity="0.35" />
+  <line x1="518.9" y1="469.7" x2="518.9" y2="528.4" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="518.9" y1="528.4" x2="520.3" y2="529.8" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="496.3" y1="553.8" x2="520.3" y2="529.8" stroke="#93c5fd" stroke-width="1.00" opacity="0.35" />
+  <line x1="520.3" y1="529.8" x2="522.6" y2="527.6" stroke="#93c5fd" stroke-width="1.00" opacity="0.35" />
+  <line x1="747.6" y1="494.4" x2="730.5" y2="477.3" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="730.5" y1="477.3" x2="730.0" y2="477.3" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="252.7" y1="653.5" x2="262.0" y2="653.5" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="262.0" y1="653.5" x2="279.7" y2="671.2" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="279.7" y1="671.2" x2="445.9" y2="671.2" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="498.9" y1="293.7" x2="498.9" y2="455.3" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="498.9" y1="455.3" x2="491.2" y2="463.0" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="491.2" y1="463.0" x2="491.2" y2="521.1" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="491.2" y1="521.1" x2="497.2" y2="527.1" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="563.5" y1="215.3" x2="572.8" y2="206.0" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="516.9" y1="251.1" x2="516.9" y2="240.5" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="516.9" y1="240.5" x2="516.7" y2="240.3" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="563.5" y1="228.3" x2="563.5" y2="215.3" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="639.1" y1="145.5" x2="639.1" y2="126.6" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="639.1" y1="126.6" x2="635.7" y2="123.2" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="635.7" y1="123.2" x2="635.7" y2="111.5" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="635.7" y1="111.5" x2="635.9" y2="111.3" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="508.3" y1="230.9" x2="511.0" y2="233.5" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="511.0" y1="233.5" x2="516.7" y2="233.5" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="516.7" y1="226.4" x2="516.7" y2="233.5" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="499.8" y1="251.1" x2="499.8" y2="239.6" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="499.8" y1="239.6" x2="500.2" y2="239.2" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="500.2" y1="239.2" x2="500.2" y2="227.5" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="500.2" y1="227.5" x2="499.4" y2="226.6" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="592.3" y1="200.3" x2="592.3" y2="192.8" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="645.8" y1="438.3" x2="645.8" y2="463.0" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="640.6" y1="433.1" x2="645.8" y2="438.3" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="640.6" y1="384.2" x2="640.6" y2="433.1" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="618.1" y1="384.2" x2="625.6" y2="391.6" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="625.6" y1="391.6" x2="625.6" y2="460.2" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="625.6" y1="460.2" x2="625.6" y2="463.0" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="684.2" y1="139.8" x2="678.5" y2="145.5" stroke="#93c5fd" stroke-width="1.00" opacity="0.35" />
+  <line x1="678.5" y1="145.5" x2="661.9" y2="145.5" stroke="#93c5fd" stroke-width="1.00" opacity="0.35" />
+  <line x1="684.2" y1="88.9" x2="684.2" y2="139.8" stroke="#93c5fd" stroke-width="1.00" opacity="0.35" />
+  <line x1="678.5" y1="83.2" x2="684.2" y2="88.9" stroke="#93c5fd" stroke-width="1.00" opacity="0.35" />
+  <line x1="286.5" y1="145.1" x2="348.4" y2="83.2" stroke="#93c5fd" stroke-width="1.00" opacity="0.35" />
+  <line x1="348.4" y1="83.2" x2="678.5" y2="83.2" stroke="#93c5fd" stroke-width="1.00" opacity="0.35" />
+  <line x1="674.3" y1="92.9" x2="674.3" y2="102.0" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="674.3" y1="102.0" x2="674.3" y2="111.3" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="674.3" y1="102.0" x2="639.2" y2="102.0" stroke="#93c5fd" stroke-width="1.00" opacity="0.35" />
+  <line x1="623.1" y1="168.9" x2="608.2" y2="183.7" stroke="#93c5fd" stroke-width="1.00" opacity="0.35" />
+  <line x1="639.2" y1="102.0" x2="623.1" y2="118.1" stroke="#93c5fd" stroke-width="1.00" opacity="0.35" />
+  <line x1="623.1" y1="118.1" x2="623.1" y2="168.9" stroke="#93c5fd" stroke-width="1.00" opacity="0.35" />
+  <line x1="505.5" y1="275.3" x2="511.2" y2="275.3" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="511.3" y1="284.8" x2="511.3" y2="275.3" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="511.3" y1="275.3" x2="511.2" y2="275.3" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="517.6" y1="284.8" x2="517.6" y2="275.9" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="517.6" y1="275.9" x2="516.9" y2="275.3" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="516.6" y1="293.9" x2="517.6" y2="292.9" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="517.6" y1="292.9" x2="517.6" y2="284.8" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="495.7" y1="251.1" x2="499.8" y2="251.1" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="494.6" y1="284.8" x2="492.3" y2="282.5" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="492.3" y1="282.5" x2="492.3" y2="254.6" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="492.3" y1="254.6" x2="495.7" y2="251.1" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="498.9" y1="293.7" x2="499.1" y2="293.5" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="499.1" y1="293.5" x2="499.1" y2="284.8" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="511.3" y1="284.8" x2="499.1" y2="284.8" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="499.1" y1="284.8" x2="494.6" y2="284.8" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="547.1" y1="296.0" x2="550.8" y2="296.0" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="550.8" y1="296.0" x2="556.8" y2="290.0" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="556.8" y1="290.0" x2="557.1" y2="289.6" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="557.1" y1="289.6" x2="557.1" y2="282.0" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="557.1" y1="282.0" x2="557.1" y2="270.9" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="557.1" y1="270.9" x2="557.1" y2="270.9" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="548.2" y1="282.0" x2="557.1" y2="282.0" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="551.4" y1="270.9" x2="545.7" y2="270.9" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="545.7" y1="270.9" x2="537.6" y2="270.9" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="537.6" y1="270.9" x2="537.4" y2="271.1" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="532.8" y1="295.4" x2="532.8" y2="275.7" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="532.8" y1="275.7" x2="537.4" y2="271.1" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="557.1" y1="246.8" x2="557.1" y2="235.6" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="557.1" y1="235.6" x2="556.5" y2="235.1" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="551.4" y1="246.8" x2="551.4" y2="237.1" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="551.4" y1="237.1" x2="549.4" y2="235.1" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="549.4" y1="235.1" x2="549.4" y2="235.1" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="549.4" y1="235.1" x2="542.0" y2="235.1" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="556.5" y1="235.1" x2="549.8" y2="228.3" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="549.8" y1="228.3" x2="549.4" y2="228.3" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="534.6" y1="228.6" x2="541.8" y2="228.6" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="541.8" y1="228.6" x2="542.0" y2="228.3" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="537.4" y1="245.7" x2="537.4" y2="242.0" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="534.6" y1="239.1" x2="534.6" y2="234.9" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="537.4" y1="242.0" x2="534.6" y2="239.1" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="556.5" y1="228.3" x2="556.5" y2="223.1" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="534.6" y1="234.9" x2="529.4" y2="234.9" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="537.4" y1="252.0" x2="532.3" y2="252.0" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="537.4" y1="252.0" x2="538.3" y2="252.0" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="543.5" y1="246.8" x2="545.7" y2="246.8" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="538.3" y1="252.0" x2="543.5" y2="246.8" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="499.4" y1="226.6" x2="499.4" y2="221.5" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="506.5" y1="239.2" x2="511.1" y2="239.2" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="506.5" y1="239.2" x2="506.5" y2="242.5" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="506.5" y1="242.5" x2="511.2" y2="247.2" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="511.2" y1="247.2" x2="511.2" y2="251.1" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="592.3" y1="220.4" x2="592.3" y2="211.7" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="556.5" y1="216.6" x2="556.5" y2="223.1" stroke="#93c5fd" stroke-width="1.00" opacity="0.35" />
+  <line x1="586.5" y1="206.0" x2="592.3" y2="200.3" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="572.8" y1="206.0" x2="586.5" y2="206.0" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="592.3" y1="211.7" x2="586.5" y2="206.0" stroke="#93c5fd" stroke-width="1.00" opacity="0.35" />
+  <line x1="586.5" y1="206.0" x2="567.1" y2="206.0" stroke="#93c5fd" stroke-width="1.00" opacity="0.35" />
+  <line x1="567.1" y1="206.0" x2="556.5" y2="216.6" stroke="#93c5fd" stroke-width="1.00" opacity="0.35" />
+  <line x1="537.4" y1="264.3" x2="555.6" y2="264.3" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="562.8" y1="257.2" x2="562.8" y2="246.8" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="555.6" y1="264.3" x2="562.8" y2="257.2" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="562.8" y1="246.8" x2="562.8" y2="240.4" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="562.8" y1="240.4" x2="563.5" y2="239.7" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="563.5" y1="239.7" x2="563.5" y2="235.1" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="541.3" y1="282.0" x2="536.1" y2="282.0" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="516.6" y1="293.9" x2="510.6" y2="299.9" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="562.8" y1="270.9" x2="563.4" y2="271.5" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="563.4" y1="271.5" x2="563.4" y2="282.0" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="563.6" y1="290.0" x2="563.6" y2="282.1" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="563.6" y1="282.1" x2="563.4" y2="282.0" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="499.4" y1="221.5" x2="523.8" y2="221.5" stroke="#93c5fd" stroke-width="1.00" opacity="0.35" />
+  <line x1="529.4" y1="227.1" x2="529.4" y2="234.9" stroke="#93c5fd" stroke-width="1.00" opacity="0.35" />
+  <line x1="523.8" y1="221.5" x2="529.4" y2="227.1" stroke="#93c5fd" stroke-width="1.00" opacity="0.35" />
+  <line x1="544.8" y1="234.9" x2="529.4" y2="234.9" stroke="#93c5fd" stroke-width="1.00" opacity="0.35" />
+  <line x1="511.1" y1="239.2" x2="505.5" y2="244.8" stroke="#93c5fd" stroke-width="1.00" opacity="0.35" />
+  <line x1="505.5" y1="244.8" x2="505.5" y2="323.7" stroke="#93c5fd" stroke-width="1.00" opacity="0.35" />
+  <line x1="536.1" y1="282.0" x2="532.3" y2="278.1" stroke="#93c5fd" stroke-width="1.00" opacity="0.35" />
+  <line x1="532.3" y1="278.1" x2="532.3" y2="252.0" stroke="#93c5fd" stroke-width="1.00" opacity="0.35" />
+  <line x1="532.3" y1="252.0" x2="525.4" y2="258.8" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="525.4" y1="258.8" x2="525.4" y2="321.4" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="562.8" y1="270.9" x2="568.0" y2="270.9" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="568.0" y1="270.9" x2="568.0" y2="258.0" stroke="#93c5fd" stroke-width="1.00" opacity="0.35" />
+  <line x1="568.0" y1="258.0" x2="544.8" y2="234.9" stroke="#93c5fd" stroke-width="1.00" opacity="0.35" />
+  <line x1="534.6" y1="228.6" x2="530.9" y2="228.6" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="530.9" y1="228.6" x2="523.7" y2="235.7" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="523.7" y1="235.7" x2="523.7" y2="317.9" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="661.7" y1="307.7" x2="645.7" y2="291.7" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="594.4" y1="310.1" x2="594.4" y2="357.9" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="645.7" y1="291.7" x2="612.8" y2="291.7" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="612.8" y1="291.7" x2="594.4" y2="310.1" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="581.1" y1="357.9" x2="573.6" y2="357.9" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="473.4" y1="489.5" x2="483.8" y2="489.5" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="473.4" y1="478.0" x2="483.8" y2="478.0" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="497.1" y1="489.5" x2="507.2" y2="499.6" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="497.1" y1="478.0" x2="504.0" y2="478.0" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="504.0" y1="478.0" x2="511.1" y2="485.2" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="511.1" y1="485.2" x2="511.1" y2="557.9" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="714.3" y1="477.3" x2="707.6" y2="477.3" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="707.6" y1="477.3" x2="690.5" y2="494.4" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="603.3" y1="536.7" x2="575.5" y2="536.7" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="575.5" y1="536.7" x2="568.3" y2="529.5" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="568.3" y1="529.5" x2="561.4" y2="529.5" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="561.4" y1="529.5" x2="550.0" y2="529.5" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="550.0" y1="529.5" x2="542.8" y2="529.5" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="540.9" y1="527.6" x2="533.3" y2="527.6" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="542.8" y1="529.5" x2="540.9" y2="527.6" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="533.3" y1="527.6" x2="533.3" y2="517.1" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="533.3" y1="517.1" x2="532.9" y2="516.7" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="533.7" y1="540.9" x2="533.7" y2="534.7" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="533.7" y1="534.7" x2="533.3" y2="534.3" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="645.4" y1="578.3" x2="635.8" y2="578.3" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="635.8" y1="578.3" x2="633.9" y2="576.4" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="645.4" y1="566.9" x2="641.9" y2="563.3" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="641.9" y1="563.3" x2="631.9" y2="563.3" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="617.4" y1="563.3" x2="617.4" y2="568.6" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="620.9" y1="572.1" x2="624.9" y2="572.1" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="617.4" y1="568.6" x2="620.9" y2="572.1" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="685.4" y1="601.2" x2="697.0" y2="601.2" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="697.0" y1="601.2" x2="700.6" y2="604.7" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="685.4" y1="578.3" x2="700.5" y2="578.3" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="700.5" y1="578.3" x2="700.6" y2="578.3" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="685.4" y1="566.9" x2="685.4" y2="558.8" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="700.6" y1="624.0" x2="700.6" y2="619.7" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="735.0" y1="590.3" x2="741.9" y2="590.3" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="685.4" y1="624.0" x2="700.6" y2="624.0" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="700.6" y1="619.7" x2="704.2" y2="616.0" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="704.2" y1="616.0" x2="724.7" y2="616.0" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="724.7" y1="616.0" x2="732.7" y2="608.0" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="732.7" y1="608.0" x2="732.7" y2="592.6" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="716.2" y1="604.7" x2="716.2" y2="597.8" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="714.3" y1="595.9" x2="707.5" y2="595.9" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="716.2" y1="597.8" x2="714.3" y2="595.9" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="704.2" y1="612.6" x2="707.3" y2="609.5" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="707.3" y1="609.5" x2="707.3" y2="604.7" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="645.3" y1="612.6" x2="631.9" y2="612.6" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="633.9" y1="624.0" x2="645.3" y2="624.0" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="624.9" y1="619.8" x2="618.3" y2="619.8" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="618.3" y1="619.8" x2="617.4" y2="618.9" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="617.4" y1="618.9" x2="617.4" y2="612.6" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="597.2" y1="628.0" x2="597.2" y2="621.1" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="597.2" y1="621.1" x2="596.8" y2="620.8" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="603.6" y1="620.8" x2="610.1" y2="620.8" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="610.1" y1="620.8" x2="610.5" y2="621.2" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="589.9" y1="620.0" x2="589.9" y2="627.2" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="589.9" y1="627.2" x2="589.1" y2="628.0" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="574.6" y1="620.4" x2="582.8" y2="620.4" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="582.8" y1="620.4" x2="583.2" y2="620.0" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="563.2" y1="620.6" x2="556.8" y2="620.6" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="556.8" y1="620.6" x2="555.7" y2="619.5" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="610.6" y1="563.3" x2="604.8" y2="563.3" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="625.1" y1="563.3" x2="625.1" y2="558.4" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="685.4" y1="612.6" x2="695.8" y2="612.6" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="695.8" y1="612.6" x2="704.2" y2="612.6" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="730.5" y1="544.1" x2="729.9" y2="543.5" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="741.3" y1="578.3" x2="741.9" y2="578.9" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="715.0" y1="577.9" x2="714.6" y2="578.3" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="707.3" y1="578.3" x2="714.6" y2="578.3" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="714.6" y1="578.3" x2="741.3" y2="578.3" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="707.3" y1="623.8" x2="707.5" y2="624.0" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="517.5" y1="614.3" x2="517.5" y2="578.3" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="555.7" y1="608.6" x2="555.7" y2="619.5" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="507.2" y1="499.6" x2="507.2" y2="560.1" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="507.2" y1="560.1" x2="555.7" y2="608.6" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="603.6" y1="612.6" x2="603.6" y2="620.8" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="558.9" y1="605.8" x2="596.8" y2="605.8" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="596.8" y1="605.8" x2="603.6" y2="612.6" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="511.1" y1="557.9" x2="558.9" y2="605.8" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="560.3" y1="357.9" x2="547.9" y2="357.9" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="574.6" y1="620.4" x2="574.6" y2="613.2" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="583.7" y1="573.8" x2="610.5" y2="546.9" stroke="#93c5fd" stroke-width="1.00" opacity="0.35" />
+  <line x1="610.5" y1="546.9" x2="641.4" y2="546.9" stroke="#93c5fd" stroke-width="1.00" opacity="0.35" />
+  <line x1="662.5" y1="525.8" x2="662.5" y2="495.5" stroke="#93c5fd" stroke-width="1.00" opacity="0.35" />
+  <line x1="641.4" y1="546.9" x2="662.5" y2="525.8" stroke="#93c5fd" stroke-width="1.00" opacity="0.35" />
+  <line x1="503.0" y1="657.7" x2="507.5" y2="653.1" stroke="#93c5fd" stroke-width="1.00" opacity="0.35" />
+  <line x1="511.2" y1="595.5" x2="511.2" y2="638.9" stroke="#93c5fd" stroke-width="1.00" opacity="0.35" />
+  <line x1="503.0" y1="648.7" x2="503.0" y2="647.1" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="503.0" y1="647.1" x2="511.2" y2="638.9" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="549.2" y1="627.2" x2="559.8" y2="637.7" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="629.2" y1="637.7" x2="640.2" y2="648.7" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="559.8" y1="637.7" x2="629.2" y2="637.7" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="640.2" y1="648.7" x2="640.2" y2="657.7" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="589.1" y1="628.0" x2="589.1" y2="630.7" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="589.1" y1="630.7" x2="594.5" y2="636.1" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="594.5" y1="636.1" x2="670.0" y2="636.1" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="676.1" y1="642.2" x2="676.1" y2="648.7" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="670.0" y1="636.1" x2="676.1" y2="642.2" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="597.2" y1="628.0" x2="603.7" y2="634.5" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="603.7" y1="634.5" x2="679.3" y2="634.5" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="685.1" y1="640.4" x2="685.1" y2="648.7" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="679.3" y1="634.5" x2="685.1" y2="640.4" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="696.7" y1="589.8" x2="698.5" y2="591.7" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="685.4" y1="589.8" x2="696.7" y2="589.8" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="631.2" y1="657.7" x2="631.2" y2="648.7" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="649.2" y1="657.7" x2="649.2" y2="648.7" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="549.2" y1="627.2" x2="549.2" y2="619.8" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="549.2" y1="619.8" x2="548.9" y2="619.5" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="625.1" y1="589.8" x2="619.7" y2="589.8" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="645.4" y1="601.2" x2="628.8" y2="601.2" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="625.1" y1="604.9" x2="625.1" y2="612.6" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="628.8" y1="601.2" x2="625.1" y2="604.9" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="610.6" y1="612.6" x2="610.6" y2="607.5" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="510.6" y1="465.8" x2="515.7" y2="471.0" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="510.6" y1="299.9" x2="510.6" y2="465.8" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="547.9" y1="357.9" x2="524.3" y2="381.5" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="524.3" y1="381.5" x2="524.3" y2="554.9" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="512.3" y1="465.3" x2="517.3" y2="470.3" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="512.3" y1="329.4" x2="512.3" y2="465.3" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="523.7" y1="317.9" x2="512.3" y2="329.4" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="525.4" y1="321.4" x2="513.9" y2="332.9" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="513.9" y1="464.6" x2="518.9" y2="469.7" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="513.9" y1="332.9" x2="513.9" y2="464.6" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="505.5" y1="323.7" x2="509.0" y2="327.2" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="509.0" y1="327.2" x2="509.0" y2="466.5" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="509.0" y1="466.5" x2="513.8" y2="471.3" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="513.8" y1="471.3" x2="513.8" y2="555.3" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="524.3" y1="554.9" x2="540.9" y2="571.5" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="536.3" y1="572.6" x2="536.3" y2="576.6" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="536.3" y1="576.6" x2="560.9" y2="601.2" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="560.9" y1="601.2" x2="578.6" y2="601.2" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="513.8" y1="555.3" x2="524.3" y2="565.8" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="524.3" y1="565.8" x2="524.3" y2="565.8" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="520.3" y1="556.6" x2="536.3" y2="572.6" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="515.7" y1="471.0" x2="515.7" y2="550.9" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="515.7" y1="550.9" x2="516.9" y2="552.1" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="467.0" y1="657.7" x2="467.0" y2="648.7" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="458.0" y1="657.7" x2="458.0" y2="648.7" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="467.0" y1="648.7" x2="467.0" y2="598.0" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="467.0" y1="598.0" x2="496.3" y2="568.6" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="496.3" y1="568.6" x2="496.3" y2="553.8" stroke="#93c5fd" stroke-width="1.00" opacity="0.35" />
+  <line x1="476.0" y1="597.0" x2="476.0" y2="648.7" stroke="#93c5fd" stroke-width="1.00" opacity="0.35" />
+  <line x1="524.3" y1="565.8" x2="524.3" y2="573.7" stroke="#93c5fd" stroke-width="1.00" opacity="0.35" />
+  <line x1="524.3" y1="573.7" x2="524.4" y2="573.8" stroke="#93c5fd" stroke-width="1.00" opacity="0.35" />
+  <line x1="524.4" y1="573.8" x2="583.7" y2="573.8" stroke="#93c5fd" stroke-width="1.00" opacity="0.35" />
+  <line x1="614.7" y1="597.2" x2="595.7" y2="597.2" stroke="#93c5fd" stroke-width="1.00" opacity="0.35" />
+  <line x1="625.1" y1="558.4" x2="625.1" y2="573.5" stroke="#93c5fd" stroke-width="1.00" opacity="0.35" />
+  <line x1="625.1" y1="600.3" x2="625.1" y2="604.9" stroke="#93c5fd" stroke-width="1.00" opacity="0.35" />
+  <line x1="625.1" y1="573.5" x2="616.8" y2="581.8" stroke="#93c5fd" stroke-width="1.00" opacity="0.35" />
+  <line x1="616.8" y1="581.8" x2="616.8" y2="592.1" stroke="#93c5fd" stroke-width="1.00" opacity="0.35" />
+  <line x1="616.8" y1="592.1" x2="625.1" y2="600.3" stroke="#93c5fd" stroke-width="1.00" opacity="0.35" />
+  <line x1="631.9" y1="589.8" x2="631.9" y2="595.3" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="631.9" y1="595.3" x2="630.0" y2="597.2" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="630.0" y1="597.2" x2="614.7" y2="597.2" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="538.9" y1="657.7" x2="589.5" y2="657.7" stroke="#93c5fd" stroke-width="1.00" opacity="0.35" />
+  <line x1="610.6" y1="636.5" x2="610.6" y2="607.5" stroke="#93c5fd" stroke-width="1.00" opacity="0.35" />
+  <line x1="589.5" y1="657.7" x2="610.6" y2="636.5" stroke="#93c5fd" stroke-width="1.00" opacity="0.35" />
+  <line x1="494.0" y1="657.7" x2="494.0" y2="661.1" stroke="#93c5fd" stroke-width="1.00" opacity="0.35" />
+  <line x1="625.1" y1="634.0" x2="625.1" y2="604.9" stroke="#93c5fd" stroke-width="1.00" opacity="0.35" />
+  <line x1="649.2" y1="648.7" x2="649.2" y2="642.1" stroke="#93c5fd" stroke-width="1.00" opacity="0.35" />
+  <line x1="649.2" y1="642.1" x2="646.5" y2="639.5" stroke="#93c5fd" stroke-width="1.00" opacity="0.35" />
+  <line x1="646.5" y1="639.5" x2="633.4" y2="639.5" stroke="#93c5fd" stroke-width="1.00" opacity="0.35" />
+  <line x1="631.2" y1="641.7" x2="631.2" y2="648.7" stroke="#93c5fd" stroke-width="1.00" opacity="0.35" />
+  <line x1="633.4" y1="639.5" x2="631.2" y2="641.7" stroke="#93c5fd" stroke-width="1.00" opacity="0.35" />
+  <line x1="578.6" y1="601.2" x2="614.5" y2="601.2" stroke="#93c5fd" stroke-width="1.00" opacity="0.35" />
+  <line x1="614.5" y1="601.2" x2="618.0" y2="604.6" stroke="#93c5fd" stroke-width="1.00" opacity="0.35" />
+  <line x1="618.0" y1="604.6" x2="618.0" y2="635.5" stroke="#93c5fd" stroke-width="1.00" opacity="0.35" />
+  <line x1="618.0" y1="635.5" x2="611.7" y2="641.7" stroke="#93c5fd" stroke-width="1.00" opacity="0.35" />
+  <line x1="611.7" y1="641.7" x2="618.6" y2="648.7" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="618.6" y1="648.7" x2="631.2" y2="648.7" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="645.4" y1="589.8" x2="637.1" y2="589.8" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="637.1" y1="589.8" x2="631.9" y2="589.8" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="637.1" y1="589.8" x2="642.8" y2="584.1" stroke="#93c5fd" stroke-width="1.00" opacity="0.35" />
+  <line x1="727.6" y1="601.8" x2="741.9" y2="601.8" stroke="#93c5fd" stroke-width="1.00" opacity="0.35" />
+  <line x1="642.8" y1="584.1" x2="709.9" y2="584.1" stroke="#93c5fd" stroke-width="1.00" opacity="0.35" />
+  <line x1="709.9" y1="584.1" x2="727.6" y2="601.8" stroke="#93c5fd" stroke-width="1.00" opacity="0.35" />
+  <line x1="695.8" y1="612.6" x2="715.6" y2="612.6" stroke="#93c5fd" stroke-width="1.00" opacity="0.35" />
+  <line x1="723.6" y1="620.6" x2="746.4" y2="620.6" stroke="#93c5fd" stroke-width="1.00" opacity="0.35" />
+  <line x1="746.4" y1="620.6" x2="753.3" y2="613.8" stroke="#93c5fd" stroke-width="1.00" opacity="0.35" />
+  <line x1="753.3" y1="613.8" x2="753.3" y2="613.2" stroke="#93c5fd" stroke-width="1.00" opacity="0.35" />
+  <line x1="715.6" y1="612.6" x2="723.6" y2="620.6" stroke="#93c5fd" stroke-width="1.00" opacity="0.35" />
+  <line x1="753.3" y1="601.8" x2="758.4" y2="601.8" stroke="#93c5fd" stroke-width="1.00" opacity="0.35" />
+  <line x1="758.4" y1="601.8" x2="762.4" y2="597.8" stroke="#93c5fd" stroke-width="1.00" opacity="0.35" />
+  <line x1="762.4" y1="597.8" x2="762.4" y2="491.0" stroke="#93c5fd" stroke-width="1.00" opacity="0.35" />
+  <line x1="762.4" y1="491.0" x2="756.2" y2="484.7" stroke="#93c5fd" stroke-width="1.00" opacity="0.35" />
+  <line x1="756.2" y1="484.7" x2="700.2" y2="484.7" stroke="#93c5fd" stroke-width="1.00" opacity="0.35" />
+  <line x1="700.2" y1="484.7" x2="690.5" y2="494.4" stroke="#93c5fd" stroke-width="1.00" opacity="0.35" />
+  <line x1="753.3" y1="590.3" x2="759.1" y2="584.5" stroke="#93c5fd" stroke-width="1.00" opacity="0.35" />
+  <line x1="759.1" y1="505.9" x2="747.6" y2="494.4" stroke="#93c5fd" stroke-width="1.00" opacity="0.35" />
+  <line x1="759.1" y1="584.5" x2="759.1" y2="505.9" stroke="#93c5fd" stroke-width="1.00" opacity="0.35" />
+  <line x1="697.9" y1="586.5" x2="724.6" y2="613.2" stroke="#93c5fd" stroke-width="1.00" opacity="0.35" />
+  <line x1="724.6" y1="613.2" x2="741.9" y2="613.2" stroke="#93c5fd" stroke-width="1.00" opacity="0.35" />
+  <line x1="700.6" y1="578.3" x2="700.6" y2="583.8" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="700.6" y1="583.8" x2="697.9" y2="586.5" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="685.4" y1="558.8" x2="738.4" y2="558.8" stroke="#93c5fd" stroke-width="1.00" opacity="0.35" />
+  <line x1="738.4" y1="558.8" x2="747.6" y2="568.1" stroke="#93c5fd" stroke-width="1.00" opacity="0.35" />
+  <line x1="747.6" y1="568.1" x2="747.6" y2="607.5" stroke="#93c5fd" stroke-width="1.00" opacity="0.35" />
+  <line x1="747.6" y1="607.5" x2="753.3" y2="613.2" stroke="#93c5fd" stroke-width="1.00" opacity="0.35" />
+  <line x1="252.7" y1="46.5" x2="270.4" y2="28.8" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="729.6" y1="28.8" x2="747.3" y2="46.5" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="270.4" y1="28.8" x2="729.6" y2="28.8" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="560.4" y1="378.5" x2="510.6" y2="378.5" stroke="#93c5fd" stroke-width="1.00" opacity="0.35" />
+  <line x1="486.0" y1="572.6" x2="464.3" y2="594.3" stroke="#93c5fd" stroke-width="1.00" opacity="0.35" />
+  <line x1="464.3" y1="594.3" x2="464.3" y2="628.0" stroke="#93c5fd" stroke-width="1.00" opacity="0.35" />
+  <line x1="464.3" y1="628.0" x2="446.1" y2="646.3" stroke="#93c5fd" stroke-width="1.00" opacity="0.35" />
+  <line x1="446.1" y1="646.3" x2="446.1" y2="671.4" stroke="#93c5fd" stroke-width="1.00" opacity="0.35" />
+  <line x1="510.6" y1="378.5" x2="486.0" y2="403.0" stroke="#93c5fd" stroke-width="1.00" opacity="0.35" />
+  <line x1="486.0" y1="403.0" x2="486.0" y2="572.6" stroke="#93c5fd" stroke-width="1.00" opacity="0.35" />
+  <line x1="445.9" y1="671.2" x2="729.6" y2="671.2" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="754.4" y1="624.0" x2="761.3" y2="617.2" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="761.3" y1="617.2" x2="761.3" y2="573.2" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="715.7" y1="566.4" x2="715.0" y2="565.7" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="715.0" y1="565.7" x2="715.0" y2="577.9" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="754.4" y1="566.4" x2="715.7" y2="566.4" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="761.3" y1="573.2" x2="754.4" y2="566.4" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="685.1" y1="657.7" x2="685.1" y2="648.7" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="676.1" y1="657.7" x2="676.1" y2="648.7" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="594.1" y1="378.5" x2="597.0" y2="378.5" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="597.0" y1="378.5" x2="614.0" y2="361.5" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="719.6" y1="590.9" x2="734.5" y2="590.9" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="734.5" y1="590.9" x2="735.0" y2="590.3" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="732.7" y1="592.6" x2="734.5" y2="590.9" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="303.6" y1="592.1" x2="311.3" y2="592.1" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="311.3" y1="592.1" x2="335.9" y2="616.6" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <path d="M271.2,549.8 L268.5,547.1 L268.5,530.4 L273.6,525.2 L300.4,525.2 L305.0,529.8 L305.0,552.6 L301.9,555.8 L292.7,555.8 L286.7,549.8 L271.2,549.8 Z" fill="#86efac" fill-opacity="0.12" fill-rule="evenodd" stroke="#16a34a" stroke-width="0.8" stroke-opacity="0.5" />
+  <path d="M271.2,549.8 L268.5,547.1 L268.5,530.4 L273.6,525.2 L300.4,525.2 L305.0,529.8 L305.0,552.6 L301.9,555.8 L292.7,555.8 L286.7,549.8 L271.2,549.8 Z" fill="#86efac" fill-opacity="0.12" fill-rule="evenodd" stroke="#16a34a" stroke-width="0.8" stroke-opacity="0.5" />
+  <path d="M386.8,615.4 L371.2,615.4 L370.7,614.9 L364.1,601.0 L338.0,601.0 L331.3,594.3 L331.3,586.3 L337.0,580.6 L337.0,543.5 L362.1,518.4 L376.4,518.4 L378.1,520.1 L378.1,572.1 L389.0,582.9 L389.0,613.2 L386.8,615.4 Z" fill="#86efac" fill-opacity="0.12" fill-rule="evenodd" stroke="#16a34a" stroke-width="0.8" stroke-opacity="0.5" />
+  <path d="M424.4,518.4 L438.6,518.4 L443.2,523.0 L443.2,625.2 L419.7,648.7 L299.6,650.3 L271.3,622.0 L271.3,604.6 L275.3,600.6 L282.2,600.6 L292.5,610.9 L305.0,610.9 L310.2,616.0 L310.2,632.0 L316.4,638.3 L399.5,638.3 L410.0,627.9 L410.0,617.8 L419.7,608.0 L419.7,523.1 L424.4,518.4 Z" fill="#86efac" fill-opacity="0.12" fill-rule="evenodd" stroke="#16a34a" stroke-width="0.8" stroke-opacity="0.5" />
+  <path d="M424.4,518.4 L438.6,518.4 L443.2,523.0 L443.2,625.2 L419.7,648.7 L299.6,650.3 L271.3,622.0 L271.3,604.6 L275.3,600.6 L282.2,600.6 L292.5,610.9 L305.0,610.9 L310.2,616.0 L310.2,632.0 L316.4,638.3 L399.5,638.3 L410.0,627.9 L410.0,617.8 L419.7,608.0 L419.7,523.1 L424.4,518.4 Z" fill="#86efac" fill-opacity="0.12" fill-rule="evenodd" stroke="#16a34a" stroke-width="0.8" stroke-opacity="0.5" />
+  <path d="M386.8,615.4 L371.2,615.4 L370.7,614.9 L364.1,601.0 L338.0,601.0 L331.3,594.3 L331.3,586.3 L337.0,580.6 L337.0,543.5 L362.1,518.4 L376.4,518.4 L378.1,520.1 L378.1,572.1 L389.0,582.9 L389.0,613.2 L386.8,615.4 Z" fill="#86efac" fill-opacity="0.12" fill-rule="evenodd" stroke="#16a34a" stroke-width="0.8" stroke-opacity="0.5" />
+  <path d="M367.8,481.8 L355.8,469.8 L355.8,425.9 L353.0,423.0 L353.0,412.7 L354.1,411.6 L382.7,411.6 L384.4,413.3 L384.4,470.4 L373.0,481.8 L367.8,481.8 Z" fill="#86efac" fill-opacity="0.12" fill-rule="evenodd" stroke="#16a34a" stroke-width="0.8" stroke-opacity="0.5" />
+  <path d="M676.2,423.6 L676.2,341.4 L656.2,321.4 L656.2,216.9 L633.9,194.6 L633.9,142.1 L636.2,139.8 L644.2,139.8 L649.2,144.7 L649.2,164.1 L660.2,175.2 L743.6,175.2 L766.4,198.0 L766.4,242.1 L757.9,250.6 L696.8,250.6 L683.6,263.7 L683.6,299.7 L699.0,315.1 L699.0,462.4 L692.8,468.7 L681.3,468.7 L678.5,465.8 L678.5,460.1 L681.9,456.7 L681.9,429.3 L676.2,423.6 Z" fill="#86efac" fill-opacity="0.12" fill-rule="evenodd" stroke="#16a34a" stroke-width="0.8" stroke-opacity="0.5" />
+  <path d="M574.0,129.2 L569.1,124.4 L540.3,124.4 L535.5,129.2 L535.5,150.1 L532.4,153.2 L513.1,153.2 L510.6,150.7 L510.6,103.8 L518.6,95.8 L583.1,95.8 L588.8,101.5 L588.8,150.1 L585.4,153.5 L577.4,153.5 L574.0,150.1 L574.0,129.2 Z" fill="#86efac" fill-opacity="0.12" fill-rule="evenodd" stroke="#16a34a" stroke-width="0.8" stroke-opacity="0.5" />
+  <path d="M425.5,481.8 L420.4,476.7 L420.4,400.7 L400.4,380.8 L400.4,147.4 L402.9,144.9 L409.5,144.9 L412.4,147.8 L412.4,341.9 L450.0,379.6 L450.0,440.8 L434.3,456.5 L434.3,478.8 L431.3,481.8 L425.5,481.8 Z" fill="#86efac" fill-opacity="0.12" fill-rule="evenodd" stroke="#16a34a" stroke-width="0.8" stroke-opacity="0.5" />
+  <path d="M607.7,222.6 L586.0,200.9 L457.5,200.9 L429.5,172.9 L429.5,143.2 L434.1,138.6 L446.6,138.6 L452.4,144.3 L452.4,156.3 L461.5,165.5 L598.5,165.5 L613.4,180.3 L613.4,196.9 L632.2,215.7 L632.2,335.6 L663.6,367.1 L663.6,446.4 L673.9,456.7 L673.9,465.3 L670.5,468.7 L662.5,468.7 L657.9,464.1 L657.9,453.9 L651.1,447.0 L651.1,375.6 L643.7,368.2 L615.7,368.2 L607.7,360.2 L607.7,222.6 Z" fill="#86efac" fill-opacity="0.12" fill-rule="evenodd" stroke="#16a34a" stroke-width="0.8" stroke-opacity="0.5" />
+  <path d="M250.8,138.6 L289.6,138.6 L296.5,145.5 L296.5,179.7 L335.9,219.2 L335.9,228.9 L322.1,242.6 L273.6,242.6 L247.3,216.3 L247.3,142.1 L250.8,138.6 Z" fill="#86efac" fill-opacity="0.12" fill-rule="evenodd" stroke="#16a34a" stroke-width="0.8" stroke-opacity="0.5" />
+  <path d="M521.5,500.1 L559.7,500.1 L563.7,504.1 L563.7,519.0 L561.4,521.2 L528.9,521.2 L527.7,522.4 L527.7,535.5 L531.2,538.9 L564.8,538.9 L566.6,540.7 L566.6,546.4 L568.3,548.1 L591.7,548.1 L596.8,542.9 L607.7,542.9 L610.5,540.1 L636.8,540.1 L640.8,536.1 L640.8,522.4 L628.8,510.4 L628.8,503.5 L631.1,501.3 L693.9,501.3 L697.3,497.8 L697.3,490.4 L699.6,488.1 L704.8,488.1 L706.5,489.8 L706.5,502.4 L704.2,504.7 L704.2,554.4 L702.5,556.1 L644.2,556.1 L639.1,561.2 L639.1,627.5 L651.7,640.0 L717.9,640.0 L722.5,644.6 L722.5,659.4 L717.3,664.6 L453.5,664.6 L451.0,662.1 L451.0,641.4 L454.6,637.7 L461.5,637.7 L468.3,630.9 L468.3,593.2 L492.3,569.2 L492.3,529.2 L521.5,500.1 Z" fill="#86efac" fill-opacity="0.12" fill-rule="evenodd" stroke="#16a34a" stroke-width="0.8" stroke-opacity="0.5" />
+  <path d="M247.9,116.9 L247.9,87.8 L251.3,84.4 L322.7,84.4 L337.6,99.2 L337.6,154.6 L335.9,156.3 L319.9,156.3 L317.6,154.0 L317.6,135.8 L302.2,120.4 L251.3,120.4 L247.9,116.9 Z" fill="#86efac" fill-opacity="0.12" fill-rule="evenodd" stroke="#16a34a" stroke-width="0.8" stroke-opacity="0.5" />
+  <path d="M721.3,489.3 L762.4,489.3 L767.6,494.4 L767.6,550.4 L764.1,553.8 L764.1,625.7 L758.4,631.5 L695.6,631.5 L693.3,629.2 L693.3,565.2 L696.8,561.8 L704.8,561.8 L710.5,556.1 L710.5,500.1 L721.3,489.3 Z" fill="#86efac" fill-opacity="0.12" fill-rule="evenodd" stroke="#16a34a" stroke-width="0.8" stroke-opacity="0.5" />
+  <path d="M475.2,204.9 L475.2,229.4 L470.6,234.0 L435.8,234.0 L430.1,228.3 L430.1,201.4 L456.9,174.6 L502.6,174.6 L510.6,166.6 L510.6,136.3 L512.3,134.6 L532.9,134.6 L535.7,137.5 L535.7,179.2 L523.2,191.7 L488.3,191.7 L475.2,204.9 Z" fill="#86efac" fill-opacity="0.12" fill-rule="evenodd" stroke="#16a34a" stroke-width="0.8" stroke-opacity="0.5" />
+  <path d="M367.8,481.8 L355.8,469.8 L355.8,425.9 L353.0,423.0 L353.0,412.7 L354.1,411.6 L382.7,411.6 L384.4,413.3 L384.4,470.4 L373.0,481.8 L367.8,481.8 Z" fill="#86efac" fill-opacity="0.12" fill-rule="evenodd" stroke="#16a34a" stroke-width="0.8" stroke-opacity="0.5" />
+  <path d="M460.9,144.2 L460.9,144.2 L460.9,65.0 L488.3,37.6 L712.8,37.6 L720.2,45.0 L720.2,58.1 L736.2,74.1 L750.4,74.1 L766.4,90.1 L766.4,242.0 L757.9,250.6 L700.2,250.6 L693.9,244.3 L693.9,80.4 L687.1,73.5 L516.3,73.5 L492.3,97.5 L492.3,154.6 L488.9,158.0 L467.2,158.0 L460.9,151.8 L460.9,144.2 Z" fill="#86efac" fill-opacity="0.12" fill-rule="evenodd" stroke="#16a34a" stroke-width="0.8" stroke-opacity="0.5" />
+  <path d="M332.8,457.5 L321.1,457.5 L311.3,447.7 L311.3,384.2 L366.1,329.4 L366.1,147.8 L369.0,144.9 L375.3,144.9 L378.1,147.8 L378.1,353.8 L329.0,402.9 L329.0,439.6 L337.0,447.6 L337.0,453.3 L332.8,457.5 Z" fill="#86efac" fill-opacity="0.12" fill-rule="evenodd" stroke="#16a34a" stroke-width="0.8" stroke-opacity="0.5" />
+  <path d="M602.0,138.6 L609.9,138.6 L613.4,142.1 L613.4,178.0 L602.5,188.9 L602.5,196.3 L600.8,198.0 L579.1,198.0 L576.3,195.2 L576.3,187.2 L598.5,164.9 L598.5,142.1 L602.0,138.6 Z" fill="#86efac" fill-opacity="0.12" fill-rule="evenodd" stroke="#16a34a" stroke-width="0.8" stroke-opacity="0.5" />
+  <path d="M425.5,481.8 L420.4,476.7 L420.4,400.7 L400.4,380.8 L400.4,147.4 L402.9,144.9 L409.5,144.9 L412.4,147.8 L412.4,341.9 L450.0,379.6 L450.0,440.8 L434.3,456.5 L434.3,478.8 L431.3,481.8 L425.5,481.8 Z" fill="#86efac" fill-opacity="0.12" fill-rule="evenodd" stroke="#16a34a" stroke-width="0.8" stroke-opacity="0.5" />
+  <path d="M584.8,215.7 L629.4,215.7 L631.7,218.0 L631.7,242.6 L627.1,247.1 L592.8,247.1 L584.8,239.1 L584.8,215.7 Z" fill="#86efac" fill-opacity="0.12" fill-rule="evenodd" stroke="#16a34a" stroke-width="0.8" stroke-opacity="0.5" />
+  <path d="M726.5,288.8 L756.2,288.8 L765.9,298.5 L765.9,350.5 L748.2,368.2 L615.7,368.2 L607.7,360.2 L607.7,324.1 L613.2,318.5 L696.8,318.5 L726.5,288.8 Z" fill="#86efac" fill-opacity="0.12" fill-rule="evenodd" stroke="#16a34a" stroke-width="0.8" stroke-opacity="0.5" />
+  <path d="M567.6,456.1 L571.1,459.7 L571.1,483.6 L576.8,489.3 L583.7,489.3 L586.5,492.1 L586.5,504.7 L584.8,506.4 L570.0,506.4 L562.0,498.4 L551.1,498.4 L544.9,492.1 L544.9,465.3 L554.0,456.1 L567.6,456.1 Z" fill="#86efac" fill-opacity="0.12" fill-rule="evenodd" stroke="#16a34a" stroke-width="0.8" stroke-opacity="0.5" />
+  <path d="M601.4,511.5 L601.4,490.8 L604.1,488.1 L691.1,488.1 L693.9,491.0 L693.9,497.8 L692.8,499.0 L628.2,499.0 L624.8,502.4 L624.8,516.1 L633.7,525.0 L633.7,530.7 L631.9,532.5 L602.4,532.5 L598.5,528.7 L598.5,514.4 L601.4,511.5 Z" fill="#86efac" fill-opacity="0.12" fill-rule="evenodd" stroke="#16a34a" stroke-width="0.8" stroke-opacity="0.5" />
+  <path d="M743.6,501.8 L743.6,489.8 L745.3,488.1 L751.0,488.1 L752.7,489.8 L752.7,504.1 L767.0,518.4 L767.0,532.1 L765.9,533.2 L726.5,533.2 L725.9,532.7 L725.9,519.5 L743.6,501.8 Z" fill="#86efac" fill-opacity="0.12" fill-rule="evenodd" stroke="#16a34a" stroke-width="0.8" stroke-opacity="0.5" />
+  <path d="M521.5,500.1 L559.7,500.1 L563.7,504.1 L563.7,519.0 L561.4,521.2 L528.9,521.2 L527.7,522.4 L527.7,535.5 L531.2,538.9 L564.8,538.9 L566.6,540.7 L566.6,546.4 L568.3,548.1 L591.7,548.1 L596.8,542.9 L607.7,542.9 L610.5,540.1 L636.8,540.1 L640.8,536.1 L640.8,522.4 L628.8,510.4 L628.8,503.5 L631.1,501.3 L693.9,501.3 L697.3,497.8 L697.3,490.4 L699.6,488.1 L704.8,488.1 L706.5,489.8 L706.5,502.4 L704.2,504.7 L704.2,554.4 L702.5,556.1 L644.2,556.1 L639.1,561.2 L639.1,627.5 L651.7,640.0 L717.9,640.0 L722.5,644.6 L722.5,659.4 L717.3,664.6 L453.5,664.6 L451.0,662.1 L451.0,641.4 L454.6,637.7 L461.5,637.7 L468.3,630.9 L468.3,593.2 L492.3,569.2 L492.3,529.2 L521.5,500.1 Z" fill="#86efac" fill-opacity="0.12" fill-rule="evenodd" stroke="#16a34a" stroke-width="0.8" stroke-opacity="0.5" />
+  <path d="M721.3,489.3 L762.4,489.3 L767.6,494.4 L767.6,550.4 L764.1,553.8 L764.1,625.7 L758.4,631.5 L695.6,631.5 L693.3,629.2 L693.3,565.2 L696.8,561.8 L704.8,561.8 L710.5,556.1 L710.5,500.1 L721.3,489.3 Z" fill="#86efac" fill-opacity="0.12" fill-rule="evenodd" stroke="#16a34a" stroke-width="0.8" stroke-opacity="0.5" />
+  <path d="M506.0,228.3 L510.1,228.3 L514.6,223.8 L519.8,223.8 L520.3,224.3 L520.3,234.0 L519.2,235.1 L506.5,235.1 L504.9,233.5 L504.9,229.4 L506.0,228.3 Z" fill="#86efac" fill-opacity="0.12" fill-rule="evenodd" stroke="#16a34a" stroke-width="0.8" stroke-opacity="0.5" />
+  <path d="M566.0,140.3 L566.0,175.7 L572.8,182.6 L572.8,196.3 L570.0,199.2 L562.0,199.2 L550.6,210.6 L537.4,210.6 L526.6,221.4 L514.0,221.4 L511.2,224.3 L505.5,224.3 L503.9,222.8 L503.9,212.7 L516.3,200.3 L540.3,200.3 L549.4,191.2 L549.4,138.6 L550.6,137.5 L563.1,137.5 L566.0,140.3 Z" fill="#86efac" fill-opacity="0.12" fill-rule="evenodd" stroke="#16a34a" stroke-width="0.8" stroke-opacity="0.5" />
+  <path d="M332.8,457.5 L321.1,457.5 L311.3,447.7 L311.3,384.2 L366.1,329.4 L366.1,147.8 L369.0,144.9 L375.3,144.9 L378.1,147.8 L378.1,353.8 L329.0,402.9 L329.0,439.6 L337.0,447.6 L337.0,453.3 L332.8,457.5 Z" fill="#86efac" fill-opacity="0.12" fill-rule="evenodd" stroke="#16a34a" stroke-width="0.8" stroke-opacity="0.5" />
+  <path d="M230.2,676.0 L769.8,676.0 L769.8,24.0 L230.2,24.0 Z" fill="none" stroke="#111827" stroke-width="1.6" />
+  <rect x="496.2" y="438.5" width="8" height="8" fill="none" stroke="#2563eb" stroke-width="1.6"><title>未连接 PGND（该网络被拆成 2 段）</title></rect>
+  <rect x="593.7" y="270.8" width="8" height="8" fill="none" stroke="#2563eb" stroke-width="1.6"><title>未连接 PGND（该网络被拆成 2 段）</title></rect>
+  <rect x="502.9" y="416.3" width="8" height="8" fill="none" stroke="#2563eb" stroke-width="1.6"><title>未连接 P12V（该网络被拆成 3 段）</title></rect>
+  <rect x="613.4" y="525.5" width="8" height="8" fill="none" stroke="#2563eb" stroke-width="1.6"><title>未连接 P12V（该网络被拆成 3 段）</title></rect>
+  <rect x="624.8" y="525.5" width="8" height="8" fill="none" stroke="#2563eb" stroke-width="1.6"><title>未连接 P12V（该网络被拆成 3 段）</title></rect>
+  <rect x="563.5" y="123.1" width="8" height="8" fill="none" stroke="#2563eb" stroke-width="1.6"><title>未连接 D_PFC（该网络被拆成 2 段）</title></rect>
+  <rect x="505.3" y="160.9" width="8" height="8" fill="none" stroke="#2563eb" stroke-width="1.6"><title>未连接 D_PFC（该网络被拆成 2 段）</title></rect>
+  <rect x="583.5" y="180.4" width="8" height="8" fill="none" stroke="#2563eb" stroke-width="1.6"><title>未连接 IS（该网络被拆成 2 段）</title></rect>
+  <rect x="573.4" y="188.3" width="8" height="8" fill="none" stroke="#2563eb" stroke-width="1.6"><title>未连接 IS（该网络被拆成 2 段）</title></rect>
+</svg></div>
+    <p class="note">图上只标几何判词（0 条）。
+    67 条连通性 / 网表判词不画点——
+    它们是"某个焊盘没连上"这类逐点条目，画出来会把真正的几何问题盖掉，逐条见下方明细表。</p>
+  </section>
+  <section>
+    <details>
+      <summary>逐条判词明细（67 条，按严重度排序）</summary>
+      <table>
+  <thead><tr><th>类别</th><th>坐标 (mm)</th><th>图元对</th><th>证据</th></tr></thead>
+  <tbody><tr>
+      <td><span class="dot" style="background:#2563eb"></span> connectivity</td>
+      <td class="mono">51.6571, 5.08</td>
+      <td class="mono"><span class="muted">—</span></td>
+      <td>未连接类判词（Copper Region(Filled)），需由连通重建裁决</td>
+    </tr>
+<tr>
+      <td><span class="dot" style="background:#2563eb"></span> connectivity</td>
+      <td class="mono">53.6571, 5.08</td>
+      <td class="mono"><span class="muted">—</span></td>
+      <td>未连接类判词（Copper Region(Filled)），需由连通重建裁决</td>
+    </tr>
+<tr>
+      <td><span class="dot" style="background:#2563eb"></span> connectivity</td>
+      <td class="mono">91.171, 7.1138</td>
+      <td class="mono"><span class="muted">—</span></td>
+      <td>未连接类判词（Copper Region(Filled)），需由连通重建裁决</td>
+    </tr>
+<tr>
+      <td><span class="dot" style="background:#2563eb"></span> connectivity</td>
+      <td class="mono">90.171, 5.08</td>
+      <td class="mono"><span class="muted">—</span></td>
+      <td>未连接类判词（Copper Region(Filled)），需由连通重建裁决</td>
+    </tr>
+<tr>
+      <td><span class="dot" style="background:#2563eb"></span> connectivity</td>
+      <td class="mono">92.171, 5.08</td>
+      <td class="mono"><span class="muted">—</span></td>
+      <td>未连接类判词（Copper Region(Filled)），需由连通重建裁决</td>
+    </tr>
+<tr>
+      <td><span class="dot" style="background:#2563eb"></span> connectivity</td>
+      <td class="mono">94.171, 5.08</td>
+      <td class="mono"><span class="muted">—</span></td>
+      <td>未连接类判词（Copper Region(Filled)），需由连通重建裁决</td>
+    </tr>
+<tr>
+      <td><span class="dot" style="background:#2563eb"></span> connectivity</td>
+      <td class="mono">96.171, 5.08</td>
+      <td class="mono"><span class="muted">—</span></td>
+      <td>未连接类判词（Copper Region(Filled)），需由连通重建裁决</td>
+    </tr>
+<tr>
+      <td><span class="dot" style="background:#2563eb"></span> connectivity</td>
+      <td class="mono">98.171, 5.08</td>
+      <td class="mono"><span class="muted">—</span></td>
+      <td>未连接类判词（Copper Region(Filled)），需由连通重建裁决</td>
+    </tr>
+<tr>
+      <td><span class="dot" style="background:#2563eb"></span> connectivity</td>
+      <td class="mono">100.171, 5.08</td>
+      <td class="mono"><span class="muted">—</span></td>
+      <td>未连接类判词（Copper Region(Filled)），需由连通重建裁决</td>
+    </tr>
+<tr>
+      <td><span class="dot" style="background:#2563eb"></span> connectivity</td>
+      <td class="mono">102.171, 5.08</td>
+      <td class="mono"><span class="muted">—</span></td>
+      <td>未连接类判词（Copper Region(Filled)），需由连通重建裁决</td>
+    </tr>
+<tr>
+      <td><span class="dot" style="background:#2563eb"></span> connectivity</td>
+      <td class="mono">104.171, 5.08</td>
+      <td class="mono"><span class="muted">—</span></td>
+      <td>未连接类判词（Copper Region(Filled)），需由连通重建裁决</td>
+    </tr>
+<tr>
+      <td><span class="dot" style="background:#2563eb"></span> connectivity</td>
+      <td class="mono">106.0767, 4.9857</td>
+      <td class="mono"><span class="muted">—</span></td>
+      <td>未连接类判词（Copper Region(Filled)），需由连通重建裁决</td>
+    </tr>
+<tr>
+      <td><span class="dot" style="background:#2563eb"></span> connectivity</td>
+      <td class="mono">55.6571, 5.08</td>
+      <td class="mono"><span class="muted">—</span></td>
+      <td>未连接类判词（Copper Region(Filled)），需由连通重建裁决</td>
+    </tr>
+<tr>
+      <td><span class="dot" style="background:#2563eb"></span> connectivity</td>
+      <td class="mono">57.6571, 5.08</td>
+      <td class="mono"><span class="muted">—</span></td>
+      <td>未连接类判词（Copper Region(Filled)），需由连通重建裁决</td>
+    </tr>
+<tr>
+      <td><span class="dot" style="background:#2563eb"></span> connectivity</td>
+      <td class="mono">59.6571, 5.08</td>
+      <td class="mono"><span class="muted">—</span></td>
+      <td>未连接类判词（Copper Region(Filled)），需由连通重建裁决</td>
+    </tr>
+<tr>
+      <td><span class="dot" style="background:#2563eb"></span> connectivity</td>
+      <td class="mono">59.7201, 3.3637</td>
+      <td class="mono"><span class="muted">—</span></td>
+      <td>未连接类判词（Copper Region(Filled)），需由连通重建裁决</td>
+    </tr>
+<tr>
+      <td><span class="dot" style="background:#2563eb"></span> connectivity</td>
+      <td class="mono">61.6571, 3.3637</td>
+      <td class="mono"><span class="muted">—</span></td>
+      <td>未连接类判词（Copper Region(Filled)），需由连通重建裁决</td>
+    </tr>
+<tr>
+      <td><span class="dot" style="background:#2563eb"></span> connectivity</td>
+      <td class="mono">62.1259, 5.0795</td>
+      <td class="mono"><span class="muted">—</span></td>
+      <td>未连接类判词（Copper Region(Filled)），需由连通重建裁决</td>
+    </tr>
+<tr>
+      <td><span class="dot" style="background:#2563eb"></span> connectivity</td>
+      <td class="mono">63.657, 5.08</td>
+      <td class="mono"><span class="muted">—</span></td>
+      <td>未连接类判词（Copper Region(Filled)），需由连通重建裁决</td>
+    </tr>
+<tr>
+      <td><span class="dot" style="background:#2563eb"></span> connectivity</td>
+      <td class="mono">63.657, 3.3637</td>
+      <td class="mono"><span class="muted">—</span></td>
+      <td>未连接类判词（Copper Region(Filled)），需由连通重建裁决</td>
+    </tr>
+<tr>
+      <td><span class="dot" style="background:#2563eb"></span> connectivity</td>
+      <td class="mono">65.657, 5.08</td>
+      <td class="mono"><span class="muted">—</span></td>
+      <td>未连接类判词（Copper Region(Filled)），需由连通重建裁决</td>
+    </tr>
+<tr>
+      <td><span class="dot" style="background:#2563eb"></span> connectivity</td>
+      <td class="mono">65.657, 3.3637</td>
+      <td class="mono"><span class="muted">—</span></td>
+      <td>未连接类判词（Copper Region(Filled)），需由连通重建裁决</td>
+    </tr>
+<tr>
+      <td><span class="dot" style="background:#2563eb"></span> connectivity</td>
+      <td class="mono">67.5628, 4.9857</td>
+      <td class="mono"><span class="muted">—</span></td>
+      <td>未连接类判词（Copper Region(Filled)），需由连通重建裁决</td>
+    </tr>
+<tr>
+      <td><span class="dot" style="background:#2563eb"></span> connectivity</td>
+      <td class="mono">67.657, 3.3637</td>
+      <td class="mono"><span class="muted">—</span></td>
+      <td>未连接类判词（Copper Region(Filled)），需由连通重建裁决</td>
+    </tr>
+<tr>
+      <td><span class="dot" style="background:#2563eb"></span> connectivity</td>
+      <td class="mono">51.6571, 5.08</td>
+      <td class="mono"><span class="muted">—</span></td>
+      <td>未连接类判词（Copper Region(Filled)），需由连通重建裁决</td>
+    </tr>
+<tr>
+      <td><span class="dot" style="background:#2563eb"></span> connectivity</td>
+      <td class="mono">53.6571, 5.08</td>
+      <td class="mono"><span class="muted">—</span></td>
+      <td>未连接类判词（Copper Region(Filled)），需由连通重建裁决</td>
+    </tr>
+<tr>
+      <td><span class="dot" style="background:#2563eb"></span> connectivity</td>
+      <td class="mono">55.6571, 5.08</td>
+      <td class="mono"><span class="muted">—</span></td>
+      <td>未连接类判词（Copper Region(Filled)），需由连通重建裁决</td>
+    </tr>
+<tr>
+      <td><span class="dot" style="background:#2563eb"></span> connectivity</td>
+      <td class="mono">57.6571, 5.08</td>
+      <td class="mono"><span class="muted">—</span></td>
+      <td>未连接类判词（Copper Region(Filled)），需由连通重建裁决</td>
+    </tr>
+<tr>
+      <td><span class="dot" style="background:#2563eb"></span> connectivity</td>
+      <td class="mono">59.6571, 5.08</td>
+      <td class="mono"><span class="muted">—</span></td>
+      <td>未连接类判词（Copper Region(Filled)），需由连通重建裁决</td>
+    </tr>
+<tr>
+      <td><span class="dot" style="background:#2563eb"></span> connectivity</td>
+      <td class="mono">61.6571, 5.08</td>
+      <td class="mono"><span class="muted">—</span></td>
+      <td>未连接类判词（Copper Region(Filled)），需由连通重建裁决</td>
+    </tr>
+<tr>
+      <td><span class="dot" style="background:#2563eb"></span> connectivity</td>
+      <td class="mono">63.657, 5.08</td>
+      <td class="mono"><span class="muted">—</span></td>
+      <td>未连接类判词（Copper Region(Filled)），需由连通重建裁决</td>
+    </tr>
+<tr>
+      <td><span class="dot" style="background:#2563eb"></span> connectivity</td>
+      <td class="mono">63.841, 26.7944</td>
+      <td class="mono"><span class="muted">—</span></td>
+      <td>未连接类判词（Copper Region(Filled)），需由连通重建裁决</td>
+    </tr>
+<tr>
+      <td><span class="dot" style="background:#2563eb"></span> connectivity</td>
+      <td class="mono">64.5035, 30.2008</td>
+      <td class="mono"><span class="muted">—</span></td>
+      <td>未连接类判词（Copper Region(Filled)），需由连通重建裁决</td>
+    </tr>
+<tr>
+      <td><span class="dot" style="background:#2563eb"></span> connectivity</td>
+      <td class="mono">65.657, 5.08</td>
+      <td class="mono"><span class="muted">—</span></td>
+      <td>未连接类判词（Copper Region(Filled)），需由连通重建裁决</td>
+    </tr>
+<tr>
+      <td><span class="dot" style="background:#2563eb"></span> connectivity</td>
+      <td class="mono">66.6728, 23.2776</td>
+      <td class="mono"><span class="muted">—</span></td>
+      <td>未连接类判词（Copper Region(Filled)），需由连通重建裁决</td>
+    </tr>
+<tr>
+      <td><span class="dot" style="background:#2563eb"></span> connectivity</td>
+      <td class="mono">67.5628, 4.9857</td>
+      <td class="mono"><span class="muted">—</span></td>
+      <td>未连接类判词（Copper Region(Filled)），需由连通重建裁决</td>
+    </tr>
+<tr>
+      <td><span class="dot" style="background:#2563eb"></span> connectivity</td>
+      <td class="mono">71.501, 13.5132</td>
+      <td class="mono"><span class="muted">—</span></td>
+      <td>未连接类判词（Copper Region(Filled)），需由连通重建裁决</td>
+    </tr>
+<tr>
+      <td><span class="dot" style="background:#2563eb"></span> connectivity</td>
+      <td class="mono">77.4262, 13.2609</td>
+      <td class="mono"><span class="muted">—</span></td>
+      <td>未连接类判词（Copper Region(Filled)），需由连通重建裁决</td>
+    </tr>
+<tr>
+      <td><span class="dot" style="background:#2563eb"></span> connectivity</td>
+      <td class="mono">79.6299, 14.059</td>
+      <td class="mono"><span class="muted">—</span></td>
+      <td>未连接类判词（Copper Region(Filled)），需由连通重建裁决</td>
+    </tr>
+<tr>
+      <td><span class="dot" style="background:#2563eb"></span> connectivity</td>
+      <td class="mono">81.3712, 11.143</td>
+      <td class="mono"><span class="muted">—</span></td>
+      <td>未连接类判词（Copper Region(Filled)），需由连通重建裁决</td>
+    </tr>
+<tr>
+      <td><span class="dot" style="background:#2563eb"></span> connectivity</td>
+      <td class="mono">82.164, 13.3744</td>
+      <td class="mono"><span class="muted">—</span></td>
+      <td>未连接类判词（Copper Region(Filled)），需由连通重建裁决</td>
+    </tr>
+<tr>
+      <td><span class="dot" style="background:#2563eb"></span> connectivity</td>
+      <td class="mono">82.3405, 11.5459</td>
+      <td class="mono"><span class="muted">—</span></td>
+      <td>未连接类判词（Copper Region(Filled)），需由连通重建裁决</td>
+    </tr>
+<tr>
+      <td><span class="dot" style="background:#2563eb"></span> connectivity</td>
+      <td class="mono">87.3408, 7.2945</td>
+      <td class="mono"><span class="muted">—</span></td>
+      <td>未连接类判词（Copper Region(Filled)），需由连通重建裁决</td>
+    </tr>
+<tr>
+      <td><span class="dot" style="background:#2563eb"></span> connectivity</td>
+      <td class="mono">89.9996, 17.907</td>
+      <td class="mono"><span class="muted">—</span></td>
+      <td>未连接类判词（Copper Region(Filled)），需由连通重建裁决</td>
+    </tr>
+<tr>
+      <td><span class="dot" style="background:#2563eb"></span> connectivity</td>
+      <td class="mono">94.1216, 7.4823</td>
+      <td class="mono"><span class="muted">—</span></td>
+      <td>未连接类判词（Copper Region(Filled)），需由连通重建裁决</td>
+    </tr>
+<tr>
+      <td><span class="dot" style="background:#2563eb"></span> connectivity</td>
+      <td class="mono">90.171, 5.08</td>
+      <td class="mono"><span class="muted">—</span></td>
+      <td>未连接类判词（Copper Region(Filled)），需由连通重建裁决</td>
+    </tr>
+<tr>
+      <td><span class="dot" style="background:#2563eb"></span> connectivity</td>
+      <td class="mono">92.171, 5.08</td>
+      <td class="mono"><span class="muted">—</span></td>
+      <td>未连接类判词（Copper Region(Filled)），需由连通重建裁决</td>
+    </tr>
+<tr>
+      <td><span class="dot" style="background:#2563eb"></span> connectivity</td>
+      <td class="mono">94.171, 5.08</td>
+      <td class="mono"><span class="muted">—</span></td>
+      <td>未连接类判词（Copper Region(Filled)），需由连通重建裁决</td>
+    </tr>
+<tr>
+      <td><span class="dot" style="background:#2563eb"></span> connectivity</td>
+      <td class="mono">96.171, 5.08</td>
+      <td class="mono"><span class="muted">—</span></td>
+      <td>未连接类判词（Copper Region(Filled)），需由连通重建裁决</td>
+    </tr>
+<tr>
+      <td><span class="dot" style="background:#2563eb"></span> connectivity</td>
+      <td class="mono">98.171, 5.08</td>
+      <td class="mono"><span class="muted">—</span></td>
+      <td>未连接类判词（Copper Region(Filled)），需由连通重建裁决</td>
+    </tr>
+<tr>
+      <td><span class="dot" style="background:#2563eb"></span> connectivity</td>
+      <td class="mono">100.0763, 7.242</td>
+      <td class="mono"><span class="muted">—</span></td>
+      <td>未连接类判词（Copper Region(Filled)），需由连通重建裁决</td>
+    </tr>
+<tr>
+      <td><span class="dot" style="background:#2563eb"></span> connectivity</td>
+      <td class="mono">100.171, 5.08</td>
+      <td class="mono"><span class="muted">—</span></td>
+      <td>未连接类判词（Copper Region(Filled)），需由连通重建裁决</td>
+    </tr>
+<tr>
+      <td><span class="dot" style="background:#2563eb"></span> connectivity</td>
+      <td class="mono">102.171, 5.08</td>
+      <td class="mono"><span class="muted">—</span></td>
+      <td>未连接类判词（Copper Region(Filled)），需由连通重建裁决</td>
+    </tr>
+<tr>
+      <td><span class="dot" style="background:#2563eb"></span> connectivity</td>
+      <td class="mono">104.171, 5.08</td>
+      <td class="mono"><span class="muted">—</span></td>
+      <td>未连接类判词（Copper Region(Filled)），需由连通重建裁决</td>
+    </tr>
+<tr>
+      <td><span class="dot" style="background:#2563eb"></span> connectivity</td>
+      <td class="mono">106.0767, 4.9857</td>
+      <td class="mono"><span class="muted">—</span></td>
+      <td>未连接类判词（Copper Region(Filled)），需由连通重建裁决</td>
+    </tr>
+<tr>
+      <td><span class="dot" style="background:#2563eb"></span> connectivity</td>
+      <td class="mono">116.281, 20.32</td>
+      <td class="mono"><span class="muted">—</span></td>
+      <td>未连接类判词（Copper Region(Filled)），需由连通重建裁决</td>
+    </tr>
+<tr>
+      <td><span class="dot" style="background:#2563eb"></span> connectivity</td>
+      <td class="mono">116.586, 18.3644</td>
+      <td class="mono"><span class="muted">—</span></td>
+      <td>未连接类判词（Copper Region(Filled)），需由连通重建裁决</td>
+    </tr>
+<tr>
+      <td><span class="dot" style="background:#2563eb"></span> connectivity</td>
+      <td class="mono">116.5968, 40.0581</td>
+      <td class="mono"><span class="muted">—</span></td>
+      <td>未连接类判词（Copper Region(Filled)），需由连通重建裁决</td>
+    </tr>
+<tr>
+      <td><span class="dot" style="background:#2563eb"></span> connectivity</td>
+      <td class="mono">119.2543, 34.163</td>
+      <td class="mono"><span class="muted">—</span></td>
+      <td>未连接类判词（Copper Region(Filled)），需由连通重建裁决</td>
+    </tr>
+<tr>
+      <td><span class="dot" style="background:#2563eb"></span> connectivity</td>
+      <td class="mono">103.9862, 12.7635</td>
+      <td class="mono"><span class="muted">—</span></td>
+      <td>未连接类判词（Copper Region(Filled)），需由连通重建裁决</td>
+    </tr>
+<tr>
+      <td><span class="dot" style="background:#2563eb"></span> connectivity</td>
+      <td class="mono">104.2973, 15.4305</td>
+      <td class="mono"><span class="muted">—</span></td>
+      <td>未连接类判词（Copper Region(Filled)），需由连通重建裁决</td>
+    </tr>
+<tr>
+      <td><span class="dot" style="background:#2563eb"></span> connectivity</td>
+      <td class="mono">103.6074, 20.4548</td>
+      <td class="mono"><span class="muted">—</span></td>
+      <td>未连接类判词（Copper Region(Filled)），需由连通重建裁决</td>
+    </tr>
+<tr>
+      <td><span class="dot" style="background:#2563eb"></span> connectivity</td>
+      <td class="mono">109.8661, 32.3354</td>
+      <td class="mono"><span class="muted">—</span></td>
+      <td>未连接类判词（Copper Region(Filled)），需由连通重建裁决</td>
+    </tr>
+<tr>
+      <td><span class="dot" style="background:#2563eb"></span> connectivity</td>
+      <td class="mono">117.9838, 38.4802</td>
+      <td class="mono"><span class="muted">—</span></td>
+      <td>未连接类判词（Copper Region(Filled)），需由连通重建裁决</td>
+    </tr>
+<tr>
+      <td><span class="dot" style="background:#2563eb"></span> connectivity</td>
+      <td class="mono">67.6843, 98.1074</td>
+      <td class="mono"><span class="muted">—</span></td>
+      <td>未连接类判词（SMD Pad），需由连通重建裁决</td>
+    </tr>
+<tr>
+      <td><span class="dot" style="background:#2563eb"></span> connectivity</td>
+      <td class="mono">72.5718, 99.5677</td>
+      <td class="mono"><span class="muted">—</span></td>
+      <td>未连接类判词（SMD Pad），需由连通重建裁决</td>
+    </tr>
+<tr>
+      <td><span class="dot" style="background:#7c3aed"></span> netlist-mismatch</td>
+      <td class="mono">0, 0</td>
+      <td class="mono"><span class="muted">—</span></td>
+      <td>原理图网表与 PCB 网表不一致，属非几何类判词，需人工比对</td>
+    </tr></tbody>
+</table>
+    </details>
+  </section>
+  <section>
+    <h2>制造对账（版图 ↔ Gerber）<span class="hint">你在版图里判成两个网络的铜，厂里会不会连成一体</span></h2>
+    <div class="card">
+      <p><span class="pill ok">pass</span>
+       · 覆盖率 <b>100.000%</b>（2393 图元 / 54083 采样点）</p>
+      <table><thead><tr><th>结果</th><th>检查项</th><th>说明</th></tr></thead><tbody>
+      <tr><td><span class="pill ok">ok</span></td><td>板框尺寸（Gerber .GKO ↔ IR outline，双向）</td><td class="mono">Gerber 120.00×145.00mm @0.0,0.0 vs IR 120.00×145.00mm @0.0,0.0；Δ宽 0 Δ高 0 mm，原点偏移 0.000 mm（容差 ±0.5）</td></tr>
+<tr><td><span class="pill ok">ok</span></td><td>层 1：焊盘+过孔 ↔ Gerber flash</td><td class="mono">IR 1915（焊盘 329 + 过孔 1586） vs Gerber 1915，差 0</td></tr>
+<tr><td><span class="pill ok">ok</span></td><td>层 1：Gerber 铜落在 IR 铜范围内</td><td class="mono">Gerber 118.34×142.88mm @1.1,1.1 vs IR 118.45×142.88mm @1.1,1.1；Δ宽 -0.1016 Δ高 0 mm</td></tr>
+<tr><td><span class="pill ok">ok</span></td><td>层 2：焊盘+过孔 ↔ Gerber flash</td><td class="mono">IR 1718（焊盘 132 + 过孔 1586） vs Gerber 1718，差 0</td></tr>
+<tr><td><span class="pill ok">ok</span></td><td>层 2：Gerber 铜落在 IR 铜范围内</td><td class="mono">Gerber 114.41×138.98mm @5.0,1.0 vs IR 115.67×140.58mm @3.8,1.0；Δ宽 -1.2611 Δ高 -1.5999 mm</td></tr>
+<tr><td><span class="pill ok">ok</span></td><td>对账：版图铜都能在 Gerber 里找到对应</td><td class="mono">有网络的版图图元 2393，配上 2393（100.00%），配不上 0；按 F15 排除覆铜轮廓 31 个</td></tr>
+<tr><td><span class="pill ok">ok</span></td><td>对账：制造输出里没有多余的跨网连接</td><td class="mono">Gerber 侧 156 个连通体，贴到网络的 68 个，没有一个同时含两个网络</td></tr>
+<tr><td><span class="pill ok">ok</span></td><td>对账：版图铜被 Gerber 铜完整覆盖</td><td class="mono">2393 个有网络的版图图元、54083 个采样点，覆盖率 100.000%（阈值 98.0%），覆盖不足的图元 0 个</td></tr>
+<tr><td><span class="pill ok">ok</span></td><td>对账：覆盖率范围</td><td class="mono">覆铜轮廓 31 个（编辑器通道的覆铜不是真实铜形状，不参与覆盖率）</td></tr>
+      </tbody></table>
+    </div>
+  </section>
+  <section>
+    <details >
+      <summary>期望值断言（19/19）</summary>
+      <table><thead><tr><th>结果</th><th>断言</th><th>详情</th></tr></thead><tbody><tr>
+    <td><span class="pill ok">ok</span></td>
+    <td>引擎判词数</td>
+    <td class="mono">期望 67，实际 67</td>
+  </tr>
+<tr>
+    <td><span class="pill ok">ok</span></td>
+    <td>计数 real-short</td>
+    <td class="mono">期望 0，实际 0</td>
+  </tr>
+<tr>
+    <td><span class="pill ok">ok</span></td>
+    <td>计数 real-clearance</td>
+    <td class="mono">期望 0，实际 0</td>
+  </tr>
+<tr>
+    <td><span class="pill ok">ok</span></td>
+    <td>计数 same-net-contact</td>
+    <td class="mono">期望 0，实际 0</td>
+  </tr>
+<tr>
+    <td><span class="pill ok">ok</span></td>
+    <td>计数 engine-noise</td>
+    <td class="mono">期望 0，实际 0</td>
+  </tr>
+<tr>
+    <td><span class="pill ok">ok</span></td>
+    <td>计数 unexplained</td>
+    <td class="mono">期望 0，实际 0</td>
+  </tr>
+<tr>
+    <td><span class="pill ok">ok</span></td>
+    <td>计数 connectivity</td>
+    <td class="mono">期望 66，实际 66</td>
+  </tr>
+<tr>
+    <td><span class="pill ok">ok</span></td>
+    <td>计数 netlist-mismatch</td>
+    <td class="mono">期望 1，实际 1</td>
+  </tr>
+<tr>
+    <td><span class="pill ok">ok</span></td>
+    <td>真实违规数</td>
+    <td class="mono">期望 0，实际 0</td>
+  </tr>
+<tr>
+    <td><span class="pill ok">ok</span></td>
+    <td>连通 components</td>
+    <td class="mono">期望 76，实际 76</td>
+  </tr>
+<tr>
+    <td><span class="pill ok">ok</span></td>
+    <td>连通 shorts</td>
+    <td class="mono">期望 0，实际 0</td>
+  </tr>
+<tr>
+    <td><span class="pill ok">ok</span></td>
+    <td>连通 openNets</td>
+    <td class="mono">期望 4，实际 4</td>
+  </tr>
+<tr>
+    <td><span class="pill ok">ok</span></td>
+    <td>连通 floating</td>
+    <td class="mono">期望 0，实际 0</td>
+  </tr>
+<tr>
+    <td><span class="pill ok">ok</span></td>
+    <td>连通 contactPairs</td>
+    <td class="mono">期望 4293，实际 4293</td>
+  </tr>
+<tr>
+    <td><span class="pill ok">ok</span></td>
+    <td>对账结论</td>
+    <td class="mono">期望 pass，实际 pass（未通过 0 项）</td>
+  </tr>
+<tr>
+    <td><span class="pill ok">ok</span></td>
+    <td>对账项数</td>
+    <td class="mono">期望 9，实际 9</td>
+  </tr>
+<tr>
+    <td><span class="pill ok">ok</span></td>
+    <td>对账覆盖率下限</td>
+    <td class="mono">期望 ≥99.0%，实际 100.000%（2393 图元 / 54083 采样点，覆盖不足 0 个）</td>
+  </tr>
+<tr>
+    <td><span class="pill ok">ok</span></td>
+    <td>对账 flash 数（层 1）</td>
+    <td class="mono">期望 Gerber=IR=1915；实际 Gerber 1915 / IR 1915</td>
+  </tr>
+<tr>
+    <td><span class="pill ok">ok</span></td>
+    <td>对账 flash 数（层 2）</td>
+    <td class="mono">期望 Gerber=IR=1718；实际 Gerber 1718 / IR 1718</td>
+  </tr></tbody></table>
+    </details>
+  </section>
+</main>
+<footer><span class="tag">图元 2448</span><span class="tag">网络 67</span> · 由 <code>copperledger site</code> 生成</footer>
+</body>
+</html>

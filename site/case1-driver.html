@@ -1,0 +1,1655 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>case1-driver · 四层驱动板（原始备份，未布通）</title>
+<style>
+:root { color-scheme: light; --ink:#111827; --muted:#6b7280; --line:#e5e7eb; --bg:#f9fafb; --card:#ffffff; }
+* { box-sizing: border-box; }
+body { margin:0; font:14px/1.65 -apple-system,"Segoe UI","Microsoft YaHei",sans-serif; color:var(--ink); background:var(--bg); }
+a { color:#1d4ed8; text-decoration:none; }
+a:hover { text-decoration:underline; }
+header.top { padding:26px 32px 10px; }
+header.top h1 { font-size:21px; margin:0 0 6px; letter-spacing:.2px; }
+header.top .sub { color:var(--muted); font-size:13px; }
+main { padding:6px 32px 40px; max-width:1180px; }
+section { margin:22px 0 0; }
+h2 { font-size:15px; margin:0 0 10px; font-weight:600; }
+h2 .hint { font-weight:400; color:var(--muted); font-size:12.5px; margin-left:8px; }
+.card { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:16px 18px; }
+.grid { display:grid; gap:14px; }
+.grid.cards { grid-template-columns:repeat(auto-fill,minmax(280px,1fr)); }
+.grid.kpi { grid-template-columns:repeat(auto-fill,minmax(150px,1fr)); }
+.kpi .card { padding:12px 14px; }
+.kpi .n { font-size:24px; font-weight:650; line-height:1.2; }
+.kpi .l { color:var(--muted); font-size:12.5px; }
+.kpi .n small { font-size:12px; color:var(--muted); font-weight:500; margin-left:3px; }
+.pill { display:inline-flex; align-items:center; gap:6px; font-size:12px; padding:2px 9px; border-radius:999px; border:1px solid var(--line); background:#fff; color:var(--muted); }
+.pill.ok { color:#166534; border-color:#bbf7d0; background:#f0fdf4; }
+.pill.bad { color:#991b1b; border-color:#fecaca; background:#fef2f2; }
+.dot { width:9px; height:9px; border-radius:50%; display:inline-block; flex:none; }
+.legend { display:flex; flex-wrap:wrap; gap:16px; font-size:12.5px; color:#374151; }
+.legend .item { display:flex; align-items:center; gap:7px; }
+table { width:100%; border-collapse:collapse; font-size:12.5px; }
+th, td { text-align:left; padding:6px 8px; border-bottom:1px solid var(--line); vertical-align:top; }
+th { color:var(--muted); font-weight:600; background:#fbfbfc; position:sticky; top:0; }
+td.num { text-align:right; font-variant-numeric:tabular-nums; }
+tbody tr:hover { background:#f8fafc; }
+.mono { font-family:ui-monospace,SFMono-Regular,Consolas,monospace; font-size:12px; }
+.muted { color:var(--muted); }
+.svgbox { background:#fff; border:1px solid var(--line); border-radius:10px; padding:10px; }
+svg { display:block; max-width:100%; height:auto; }
+details { border:1px solid var(--line); border-radius:10px; background:#fff; padding:10px 14px; }
+details > summary { cursor:pointer; font-weight:600; font-size:13.5px; }
+details[open] > summary { margin-bottom:10px; }
+footer { padding:0 32px 32px; color:var(--muted); font-size:12px; }
+code { background:#f3f4f6; padding:1px 5px; border-radius:4px; font-family:ui-monospace,SFMono-Regular,Consolas,monospace; font-size:12px; }
+.casecard h3 { margin:0 0 2px; font-size:15px; }
+.casecard .meta { color:var(--muted); font-size:12.5px; margin-bottom:10px; }
+.casecard .rows { display:grid; grid-template-columns:1fr auto; gap:3px 10px; font-size:12.5px; margin-bottom:10px; }
+.casecard .rows b { font-variant-numeric:tabular-nums; }
+.tag { font-size:11.5px; color:var(--muted); border:1px solid var(--line); border-radius:6px; padding:1px 6px; margin-right:5px; }
+.note { font-size:12.5px; color:var(--muted); margin-top:8px; }
+</style>
+</head>
+<body>
+<header class="top">
+  <h1>case1-driver · 四层驱动板（原始备份，未布通）</h1>
+  <div class="sub">四层驱动板（原始备份，未布通） · 期望值全部满足</div>
+</header>
+<main>
+  <p><a href="index.html">← 返回总览</a></p>
+  <section><div class="grid kpi"><div class="card">
+  <div class="n">428</div>
+  <div class="l">判词条数</div>
+</div>
+<div class="card">
+  <div class="n">0</div>
+  <div class="l">真实违规</div>
+</div>
+<div class="card">
+  <div class="n">0</div>
+  <div class="l">未裁定</div>
+</div>
+<div class="card">
+  <div class="n">0</div>
+  <div class="l">连通短路</div>
+</div>
+<div class="card">
+  <div class="n">91</div>
+  <div class="l">未连接网络</div>
+</div>
+<div class="card">
+  <div class="n">16/16</div>
+  <div class="l">本案例断言</div>
+</div></div></section>
+  <section>
+    <h2>判词构成</h2>
+    <div class="card" style="padding:12px 14px">
+      <svg viewBox="0 0 862 38" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="几何判词分类堆叠条">
+  <text x="0" y="17" font-size="12.5" fill="#111827">case1-driver</text>
+  <rect x="130" y="4" width="640" height="16" fill="#f3f4f6" rx="3" />
+  <text x="138" y="16.5" font-size="11.5" fill="#9ca3af">没有几何判词（另有 428 条非几何）</text>
+  <text x="778.0" y="17" font-size="11.5" fill="#6b7280"></text>
+</svg>
+      <div style="margin-top:10px"><div class="legend"><span class="item"><span class="dot" style="background:#dc2626"></span>真实短路</span><span class="item"><span class="dot" style="background:#ea580c"></span>间距不足</span><span class="item"><span class="dot" style="background:#9ca3af"></span>同网接触（可豁免）</span><span class="item"><span class="dot" style="background:#6b7280"></span>引擎噪声（可豁免）</span><span class="item"><span class="dot" style="background:#eab308"></span>未裁定</span><span class="item"><span class="dot" style="background:#2563eb"></span>连通性（非几何）</span><span class="item"><span class="dot" style="background:#7c3aed"></span>网表不一致（非几何）</span></div></div>
+    </div>
+  </section>
+  <section>
+    <h2>板图与判词分布<span class="hint">悬停标记看坐标与证据；蓝框是未连接网络的分段位置</span></h2>
+    <div class="svgbox"><svg viewBox="0 0 1000 700" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="板图与判词分布">
+  <rect x="0" y="0" width="1000" height="700" fill="#ffffff" />
+  <line x1="354.4" y1="124.5" x2="355.0" y2="125.1" stroke="#1d4ed8" stroke-width="1.01" opacity="0.35" />
+  <line x1="326.2" y1="178.9" x2="326.2" y2="171.5" stroke="#1d4ed8" stroke-width="1.01" opacity="0.35" />
+  <line x1="326.2" y1="200.4" x2="326.2" y2="206.4" stroke="#1d4ed8" stroke-width="1.01" opacity="0.35" />
+  <line x1="326.2" y1="206.4" x2="326.2" y2="171.7" stroke="#93c5fd" stroke-width="1.01" opacity="0.35" />
+  <line x1="326.2" y1="171.7" x2="326.5" y2="171.5" stroke="#93c5fd" stroke-width="1.01" opacity="0.35" />
+  <line x1="318.5" y1="183.2" x2="326.2" y2="183.2" stroke="#1d4ed8" stroke-width="1.01" opacity="0.35" />
+  <line x1="309.5" y1="174.2" x2="318.5" y2="183.2" stroke="#1d4ed8" stroke-width="1.01" opacity="0.35" />
+  <line x1="319.2" y1="187.5" x2="326.2" y2="187.5" stroke="#1d4ed8" stroke-width="1.01" opacity="0.35" />
+  <line x1="306.7" y1="189.0" x2="317.7" y2="189.0" stroke="#1d4ed8" stroke-width="1.01" opacity="0.35" />
+  <line x1="317.7" y1="189.0" x2="319.2" y2="187.5" stroke="#1d4ed8" stroke-width="1.01" opacity="0.35" />
+  <line x1="306.3" y1="203.2" x2="309.6" y2="206.4" stroke="#1d4ed8" stroke-width="1.01" opacity="0.35" />
+  <line x1="309.6" y1="206.4" x2="326.2" y2="206.4" stroke="#1d4ed8" stroke-width="1.01" opacity="0.35" />
+  <line x1="350.7" y1="171.6" x2="350.7" y2="162.9" stroke="#1d4ed8" stroke-width="1.01" opacity="0.35" />
+  <line x1="343.4" y1="155.6" x2="343.4" y2="144.2" stroke="#1d4ed8" stroke-width="1.01" opacity="0.35" />
+  <line x1="350.7" y1="162.9" x2="343.4" y2="155.6" stroke="#1d4ed8" stroke-width="1.01" opacity="0.35" />
+  <line x1="346.4" y1="171.6" x2="346.4" y2="166.3" stroke="#1d4ed8" stroke-width="1.01" opacity="0.35" />
+  <line x1="346.4" y1="166.3" x2="331.2" y2="151.1" stroke="#1d4ed8" stroke-width="1.01" opacity="0.35" />
+  <line x1="331.2" y1="151.1" x2="331.2" y2="144.2" stroke="#1d4ed8" stroke-width="1.01" opacity="0.35" />
+  <line x1="342.1" y1="171.6" x2="342.1" y2="167.0" stroke="#1d4ed8" stroke-width="1.01" opacity="0.35" />
+  <line x1="324.0" y1="148.8" x2="324.0" y2="144.2" stroke="#1d4ed8" stroke-width="1.01" opacity="0.35" />
+  <line x1="324.0" y1="148.8" x2="342.1" y2="167.0" stroke="#1d4ed8" stroke-width="1.01" opacity="0.35" />
+  <line x1="423.7" y1="172.6" x2="423.7" y2="144.0" stroke="#1d4ed8" stroke-width="1.01" opacity="0.35" />
+  <line x1="423.7" y1="144.0" x2="433.8" y2="133.9" stroke="#1d4ed8" stroke-width="1.01" opacity="0.35" />
+  <line x1="363.6" y1="124.5" x2="354.4" y2="124.5" stroke="#1d4ed8" stroke-width="1.01" opacity="0.35" />
+  <line x1="355.0" y1="171.6" x2="355.0" y2="125.1" stroke="#1d4ed8" stroke-width="1.01" opacity="0.35" />
+  <line x1="384.4" y1="111.1" x2="377.1" y2="111.1" stroke="#1d4ed8" stroke-width="1.01" opacity="0.35" />
+  <line x1="377.1" y1="111.1" x2="363.6" y2="124.5" stroke="#1d4ed8" stroke-width="1.01" opacity="0.35" />
+  <line x1="400.9" y1="110.3" x2="400.1" y2="111.1" stroke="#1d4ed8" stroke-width="1.01" opacity="0.35" />
+  <line x1="400.1" y1="111.1" x2="384.4" y2="111.1" stroke="#1d4ed8" stroke-width="1.01" opacity="0.35" />
+  <line x1="385.6" y1="87.4" x2="385.6" y2="55.9" stroke="#1d4ed8" stroke-width="1.01" opacity="0.35" />
+  <line x1="385.6" y1="55.9" x2="385.3" y2="55.7" stroke="#1d4ed8" stroke-width="1.01" opacity="0.35" />
+  <line x1="351.1" y1="87.3" x2="336.3" y2="87.3" stroke="#1d4ed8" stroke-width="1.01" opacity="0.35" />
+  <line x1="336.3" y1="87.3" x2="336.2" y2="87.4" stroke="#1d4ed8" stroke-width="1.01" opacity="0.35" />
+  <line x1="363.8" y1="55.7" x2="363.8" y2="64.2" stroke="#1d4ed8" stroke-width="1.01" opacity="0.35" />
+  <line x1="351.1" y1="77.0" x2="351.1" y2="87.3" stroke="#1d4ed8" stroke-width="1.01" opacity="0.35" />
+  <line x1="363.8" y1="64.2" x2="351.1" y2="77.0" stroke="#1d4ed8" stroke-width="1.01" opacity="0.35" />
+  <line x1="362.3" y1="200.4" x2="368.6" y2="200.4" stroke="#1d4ed8" stroke-width="1.01" opacity="0.35" />
+  <line x1="421.5" y1="174.7" x2="423.7" y2="172.6" stroke="#1d4ed8" stroke-width="1.01" opacity="0.35" />
+  <line x1="362.3" y1="178.9" x2="369.3" y2="178.9" stroke="#1d4ed8" stroke-width="1.01" opacity="0.35" />
+  <line x1="369.3" y1="178.9" x2="373.5" y2="174.7" stroke="#1d4ed8" stroke-width="1.01" opacity="0.35" />
+  <line x1="373.5" y1="174.7" x2="421.5" y2="174.7" stroke="#1d4ed8" stroke-width="1.01" opacity="0.35" />
+  <line x1="362.3" y1="183.2" x2="370.5" y2="183.2" stroke="#1d4ed8" stroke-width="1.01" opacity="0.35" />
+  <line x1="433.8" y1="172.3" x2="433.8" y2="166.7" stroke="#1d4ed8" stroke-width="1.01" opacity="0.35" />
+  <line x1="362.3" y1="187.5" x2="371.6" y2="187.5" stroke="#1d4ed8" stroke-width="1.01" opacity="0.35" />
+  <line x1="498.3" y1="178.8" x2="498.3" y2="173.2" stroke="#1d4ed8" stroke-width="1.01" opacity="0.35" />
+  <line x1="371.6" y1="187.5" x2="375.6" y2="183.5" stroke="#1d4ed8" stroke-width="1.01" opacity="0.35" />
+  <line x1="375.6" y1="183.5" x2="493.6" y2="183.5" stroke="#1d4ed8" stroke-width="1.01" opacity="0.35" />
+  <line x1="493.6" y1="183.5" x2="498.3" y2="178.8" stroke="#1d4ed8" stroke-width="1.01" opacity="0.35" />
+  <line x1="370.5" y1="183.2" x2="374.6" y2="179.1" stroke="#1d4ed8" stroke-width="1.01" opacity="0.35" />
+  <line x1="374.6" y1="179.1" x2="427.0" y2="179.1" stroke="#1d4ed8" stroke-width="1.01" opacity="0.35" />
+  <line x1="427.0" y1="179.1" x2="433.8" y2="172.3" stroke="#1d4ed8" stroke-width="1.01" opacity="0.35" />
+  <line x1="368.6" y1="200.4" x2="381.1" y2="187.9" stroke="#1d4ed8" stroke-width="1.01" opacity="0.35" />
+  <line x1="381.1" y1="187.9" x2="461.9" y2="187.9" stroke="#1d4ed8" stroke-width="1.01" opacity="0.35" />
+  <line x1="461.9" y1="187.9" x2="465.2" y2="191.2" stroke="#1d4ed8" stroke-width="1.01" opacity="0.35" />
+  <line x1="350.7" y1="207.6" x2="350.7" y2="216.3" stroke="#1d4ed8" stroke-width="1.01" opacity="0.35" />
+  <line x1="350.7" y1="216.3" x2="352.3" y2="217.8" stroke="#1d4ed8" stroke-width="1.01" opacity="0.35" />
+  <line x1="352.3" y1="217.8" x2="365.8" y2="217.8" stroke="#1d4ed8" stroke-width="1.01" opacity="0.35" />
+  <line x1="355.0" y1="207.6" x2="367.9" y2="207.6" stroke="#1d4ed8" stroke-width="1.01" opacity="0.35" />
+  <line x1="481.6" y1="220.6" x2="481.6" y2="221.7" stroke="#1d4ed8" stroke-width="1.01" opacity="0.35" />
+  <line x1="367.9" y1="207.6" x2="383.3" y2="192.2" stroke="#1d4ed8" stroke-width="1.01" opacity="0.35" />
+  <line x1="383.3" y1="192.2" x2="453.2" y2="192.2" stroke="#1d4ed8" stroke-width="1.01" opacity="0.35" />
+  <line x1="453.2" y1="192.2" x2="481.6" y2="220.6" stroke="#1d4ed8" stroke-width="1.01" opacity="0.35" />
+  <line x1="365.8" y1="217.8" x2="387.0" y2="196.6" stroke="#1d4ed8" stroke-width="1.01" opacity="0.35" />
+  <line x1="387.0" y1="196.6" x2="433.5" y2="196.6" stroke="#1d4ed8" stroke-width="1.01" opacity="0.35" />
+  <line x1="437.1" y1="208.2" x2="437.1" y2="200.2" stroke="#1d4ed8" stroke-width="1.01" opacity="0.35" />
+  <line x1="437.1" y1="200.2" x2="433.5" y2="196.6" stroke="#1d4ed8" stroke-width="1.01" opacity="0.35" />
+  <path d="M456.5,142.0 L456.5,119.0 L503.5,119.0 L503.5,167.1 L429.2,167.1 L429.2,142.0 L456.5,142.0 Z" fill="#86efac" fill-opacity="0.12" fill-rule="evenodd" stroke="#16a34a" stroke-width="0.8" stroke-opacity="0.5" />
+  <path d="M823.4,676.0 L825.7,675.9 L827.9,675.4 L830.0,674.7 L832.0,673.7 L833.9,672.4 L835.6,671.0 L837.1,669.3 L838.3,667.4 L839.3,665.4 L840.1,663.2 L840.5,661.0 L840.6,658.8 L840.6,41.2 L840.5,39.0 L840.1,36.8 L839.3,34.6 L838.3,32.6 L837.1,30.7 L835.6,29.0 L833.9,27.6 L832.0,26.3 L830.0,25.3 L827.9,24.6 L825.7,24.1 L823.4,24.0 L176.6,24.0 L174.3,24.1 L172.1,24.6 L170.0,25.3 L168.0,26.3 L166.1,27.6 L164.4,29.0 L162.9,30.7 L161.7,32.6 L160.7,34.6 L159.9,36.8 L159.5,39.0 L159.4,41.2 L159.4,658.8 L159.5,661.0 L159.9,663.2 L160.7,665.4 L161.7,667.4 L162.9,669.3 L164.4,671.0 L166.1,672.4 L168.0,673.7 L170.0,674.7 L172.1,675.4 L174.3,675.9 L176.6,676.0 Z" fill="none" stroke="#111827" stroke-width="1.6" />
+  <rect x="203.4" y="534.0" width="8" height="8" fill="none" stroke="#2563eb" stroke-width="1.6"><title>未连接 GND（该网络被拆成 114 段）</title></rect>
+  <rect x="338.3" y="51.7" width="8" height="8" fill="none" stroke="#2563eb" stroke-width="1.6"><title>未连接 GND（该网络被拆成 114 段）</title></rect>
+  <rect x="319.8" y="637.2" width="8" height="8" fill="none" stroke="#2563eb" stroke-width="1.6"><title>未连接 GND（该网络被拆成 114 段）</title></rect>
+  <rect x="571.0" y="51.7" width="8" height="8" fill="none" stroke="#2563eb" stroke-width="1.6"><title>未连接 GND（该网络被拆成 114 段）</title></rect>
+  <rect x="536.1" y="639.4" width="8" height="8" fill="none" stroke="#2563eb" stroke-width="1.6"><title>未连接 GND（该网络被拆成 114 段）</title></rect>
+  <rect x="171.7" y="588.0" width="8" height="8" fill="none" stroke="#2563eb" stroke-width="1.6"><title>未连接 GND（该网络被拆成 114 段）</title></rect>
+  <rect x="203.4" y="521.9" width="8" height="8" fill="none" stroke="#2563eb" stroke-width="1.6"><title>未连接 VCC_3.3V（该网络被拆成 30 段）</title></rect>
+  <rect x="217.5" y="567.3" width="8" height="8" fill="none" stroke="#2563eb" stroke-width="1.6"><title>未连接 VCC_3.3V（该网络被拆成 30 段）</title></rect>
+  <rect x="517.3" y="359.9" width="8" height="8" fill="none" stroke="#2563eb" stroke-width="1.6"><title>未连接 VCC_3.3V（该网络被拆成 30 段）</title></rect>
+  <rect x="747.5" y="412.2" width="8" height="8" fill="none" stroke="#2563eb" stroke-width="1.6"><title>未连接 VCC_3.3V（该网络被拆成 30 段）</title></rect>
+  <rect x="192.5" y="421.6" width="8" height="8" fill="none" stroke="#2563eb" stroke-width="1.6"><title>未连接 VCC_3.3V（该网络被拆成 30 段）</title></rect>
+  <rect x="192.5" y="472.7" width="8" height="8" fill="none" stroke="#2563eb" stroke-width="1.6"><title>未连接 VCC_3.3V（该网络被拆成 30 段）</title></rect>
+  <rect x="402.8" y="51.7" width="8" height="8" fill="none" stroke="#2563eb" stroke-width="1.6"><title>未连接 +5V（该网络被拆成 18 段）</title></rect>
+  <rect x="255.3" y="637.2" width="8" height="8" fill="none" stroke="#2563eb" stroke-width="1.6"><title>未连接 +5V（该网络被拆成 18 段）</title></rect>
+  <rect x="635.5" y="51.7" width="8" height="8" fill="none" stroke="#2563eb" stroke-width="1.6"><title>未连接 +5V（该网络被拆成 18 段）</title></rect>
+  <rect x="471.6" y="639.4" width="8" height="8" fill="none" stroke="#2563eb" stroke-width="1.6"><title>未连接 +5V（该网络被拆成 18 段）</title></rect>
+  <rect x="247.6" y="488.6" width="8" height="8" fill="none" stroke="#2563eb" stroke-width="1.6"><title>未连接 +5V（该网络被拆成 18 段）</title></rect>
+  <rect x="198.0" y="352.3" width="8" height="8" fill="none" stroke="#2563eb" stroke-width="1.6"><title>未连接 +5V（该网络被拆成 18 段）</title></rect>
+  <rect x="217.5" y="588.0" width="8" height="8" fill="none" stroke="#2563eb" stroke-width="1.6"><title>未连接 VM（该网络被拆成 18 段）</title></rect>
+  <rect x="399.1" y="220.6" width="8" height="8" fill="none" stroke="#2563eb" stroke-width="1.6"><title>未连接 VM（该网络被拆成 18 段）</title></rect>
+  <rect x="395.9" y="146.3" width="8" height="8" fill="none" stroke="#2563eb" stroke-width="1.6"><title>未连接 VM（该网络被拆成 18 段）</title></rect>
+  <rect x="381.6" y="431.8" width="8" height="8" fill="none" stroke="#2563eb" stroke-width="1.6"><title>未连接 VM（该网络被拆成 18 段）</title></rect>
+  <rect x="381.6" y="501.7" width="8" height="8" fill="none" stroke="#2563eb" stroke-width="1.6"><title>未连接 VM（该网络被拆成 18 段）</title></rect>
+  <rect x="647.9" y="216.6" width="8" height="8" fill="none" stroke="#2563eb" stroke-width="1.6"><title>未连接 VM（该网络被拆成 18 段）</title></rect>
+  <rect x="312.7" y="185.0" width="8" height="8" fill="none" stroke="#2563eb" stroke-width="1.6"><title>未连接 $1N847（该网络被拆成 2 段）</title></rect>
+  <rect x="329.5" y="167.6" width="8" height="8" fill="none" stroke="#2563eb" stroke-width="1.6"><title>未连接 $1N847（该网络被拆成 2 段）</title></rect>
+  <rect x="426.7" y="147.8" width="8" height="8" fill="none" stroke="#2563eb" stroke-width="1.6"><title>未连接 L_A（该网络被拆成 2 段）</title></rect>
+  <rect x="424.3" y="51.7" width="8" height="8" fill="none" stroke="#2563eb" stroke-width="1.6"><title>未连接 L_A（该网络被拆成 2 段）</title></rect>
+  <rect x="423.2" y="213.9" width="8" height="8" fill="none" stroke="#2563eb" stroke-width="1.6"><title>未连接 L_B（该网络被拆成 5 段）</title></rect>
+  <rect x="316.8" y="51.7" width="8" height="8" fill="none" stroke="#2563eb" stroke-width="1.6"><title>未连接 L_B（该网络被拆成 5 段）</title></rect>
+  <rect x="433.1" y="237.0" width="8" height="8" fill="none" stroke="#2563eb" stroke-width="1.6"><title>未连接 L_B（该网络被拆成 5 段）</title></rect>
+  <rect x="433.1" y="226.0" width="8" height="8" fill="none" stroke="#2563eb" stroke-width="1.6"><title>未连接 L_B（该网络被拆成 5 段）</title></rect>
+  <rect x="433.1" y="215.1" width="8" height="8" fill="none" stroke="#2563eb" stroke-width="1.6"><title>未连接 L_B（该网络被拆成 5 段）</title></rect>
+  <rect x="312.7" y="185.0" width="8" height="8" fill="none" stroke="#2563eb" stroke-width="1.6"><title>未连接 FAULT_ALL_N（该网络被拆成 5 段）</title></rect>
+  <rect x="463.4" y="444.8" width="8" height="8" fill="none" stroke="#2563eb" stroke-width="1.6"><title>未连接 FAULT_ALL_N（该网络被拆成 5 段）</title></rect>
+  <rect x="574.3" y="213.4" width="8" height="8" fill="none" stroke="#2563eb" stroke-width="1.6"><title>未连接 FAULT_ALL_N（该网络被拆成 5 段）</title></rect>
+  <rect x="724.3" y="478.6" width="8" height="8" fill="none" stroke="#2563eb" stroke-width="1.6"><title>未连接 FAULT_ALL_N（该网络被拆成 5 段）</title></rect>
+  <rect x="448.0" y="290.5" width="8" height="8" fill="none" stroke="#2563eb" stroke-width="1.6"><title>未连接 FAULT_ALL_N（该网络被拆成 5 段）</title></rect>
+  <rect x="341.3" y="637.2" width="8" height="8" fill="none" stroke="#2563eb" stroke-width="1.6"><title>未连接 R_B（该网络被拆成 6 段）</title></rect>
+  <rect x="434.6" y="424.6" width="8" height="8" fill="none" stroke="#2563eb" stroke-width="1.6"><title>未连接 R_B（该网络被拆成 6 段）</title></rect>
+  <rect x="347.6" y="415.4" width="8" height="8" fill="none" stroke="#2563eb" stroke-width="1.6"><title>未连接 R_B（该网络被拆成 6 段）</title></rect>
+  <rect x="347.6" y="426.4" width="8" height="8" fill="none" stroke="#2563eb" stroke-width="1.6"><title>未连接 R_B（该网络被拆成 6 段）</title></rect>
+  <rect x="347.6" y="437.3" width="8" height="8" fill="none" stroke="#2563eb" stroke-width="1.6"><title>未连接 R_B（该网络被拆成 6 段）</title></rect>
+  <rect x="307.5" y="421.4" width="8" height="8" fill="none" stroke="#2563eb" stroke-width="1.6"><title>未连接 R_B（该网络被拆成 6 段）</title></rect>
+  <rect x="233.8" y="637.2" width="8" height="8" fill="none" stroke="#2563eb" stroke-width="1.6"><title>未连接 R_A（该网络被拆成 6 段）</title></rect>
+  <rect x="427.3" y="449.1" width="8" height="8" fill="none" stroke="#2563eb" stroke-width="1.6"><title>未连接 R_A（该网络被拆成 6 段）</title></rect>
+  <rect x="347.6" y="485.4" width="8" height="8" fill="none" stroke="#2563eb" stroke-width="1.6"><title>未连接 R_A（该网络被拆成 6 段）</title></rect>
+  <rect x="347.6" y="496.3" width="8" height="8" fill="none" stroke="#2563eb" stroke-width="1.6"><title>未连接 R_A（该网络被拆成 6 段）</title></rect>
+  <rect x="347.6" y="507.2" width="8" height="8" fill="none" stroke="#2563eb" stroke-width="1.6"><title>未连接 R_A（该网络被拆成 6 段）</title></rect>
+  <rect x="305.4" y="514.1" width="8" height="8" fill="none" stroke="#2563eb" stroke-width="1.6"><title>未连接 R_A（该网络被拆成 6 段）</title></rect>
+  <rect x="549.5" y="51.7" width="8" height="8" fill="none" stroke="#2563eb" stroke-width="1.6"><title>未连接 L_D（该网络被拆成 6 段）</title></rect>
+  <rect x="603.1" y="233.5" width="8" height="8" fill="none" stroke="#2563eb" stroke-width="1.6"><title>未连接 L_D（该网络被拆成 6 段）</title></rect>
+  <rect x="681.9" y="233.0" width="8" height="8" fill="none" stroke="#2563eb" stroke-width="1.6"><title>未连接 L_D（该网络被拆成 6 段）</title></rect>
+  <rect x="681.9" y="222.1" width="8" height="8" fill="none" stroke="#2563eb" stroke-width="1.6"><title>未连接 L_D（该网络被拆成 6 段）</title></rect>
+  <rect x="681.9" y="211.2" width="8" height="8" fill="none" stroke="#2563eb" stroke-width="1.6"><title>未连接 L_D（该网络被拆成 6 段）</title></rect>
+  <rect x="723.6" y="226.4" width="8" height="8" fill="none" stroke="#2563eb" stroke-width="1.6"><title>未连接 L_D（该网络被拆成 6 段）</title></rect>
+  <rect x="657.0" y="51.7" width="8" height="8" fill="none" stroke="#2563eb" stroke-width="1.6"><title>未连接 L_C（该网络被拆成 6 段）</title></rect>
+  <rect x="610.4" y="209.1" width="8" height="8" fill="none" stroke="#2563eb" stroke-width="1.6"><title>未连接 L_C（该网络被拆成 6 段）</title></rect>
+  <rect x="682.3" y="170.9" width="8" height="8" fill="none" stroke="#2563eb" stroke-width="1.6"><title>未连接 L_C（该网络被拆成 6 段）</title></rect>
+  <rect x="682.3" y="160.0" width="8" height="8" fill="none" stroke="#2563eb" stroke-width="1.6"><title>未连接 L_C（该网络被拆成 6 段）</title></rect>
+  <rect x="682.3" y="149.1" width="8" height="8" fill="none" stroke="#2563eb" stroke-width="1.6"><title>未连接 L_C（该网络被拆成 6 段）</title></rect>
+  <rect x="723.4" y="142.2" width="8" height="8" fill="none" stroke="#2563eb" stroke-width="1.6"><title>未连接 L_C（该网络被拆成 6 段）</title></rect>
+  <rect x="557.6" y="639.4" width="8" height="8" fill="none" stroke="#2563eb" stroke-width="1.6"><title>未连接 R_D（该网络被拆成 6 段）</title></rect>
+  <rect x="695.5" y="458.4" width="8" height="8" fill="none" stroke="#2563eb" stroke-width="1.6"><title>未连接 R_D（该网络被拆成 6 段）</title></rect>
+  <rect x="617.8" y="420.9" width="8" height="8" fill="none" stroke="#2563eb" stroke-width="1.6"><title>未连接 R_D（该网络被拆成 6 段）</title></rect>
+  <rect x="617.8" y="431.8" width="8" height="8" fill="none" stroke="#2563eb" stroke-width="1.6"><title>未连接 R_D（该网络被拆成 6 段）</title></rect>
+  <rect x="617.8" y="442.8" width="8" height="8" fill="none" stroke="#2563eb" stroke-width="1.6"><title>未连接 R_D（该网络被拆成 6 段）</title></rect>
+  <rect x="578.1" y="430.3" width="8" height="8" fill="none" stroke="#2563eb" stroke-width="1.6"><title>未连接 R_D（该网络被拆成 6 段）</title></rect>
+  <rect x="450.1" y="639.4" width="8" height="8" fill="none" stroke="#2563eb" stroke-width="1.6"><title>未连接 R_C（该网络被拆成 6 段）</title></rect>
+  <rect x="688.2" y="482.9" width="8" height="8" fill="none" stroke="#2563eb" stroke-width="1.6"><title>未连接 R_C（该网络被拆成 6 段）</title></rect>
+  <rect x="617.5" y="486.4" width="8" height="8" fill="none" stroke="#2563eb" stroke-width="1.6"><title>未连接 R_C（该网络被拆成 6 段）</title></rect>
+  <rect x="617.5" y="497.4" width="8" height="8" fill="none" stroke="#2563eb" stroke-width="1.6"><title>未连接 R_C（该网络被拆成 6 段）</title></rect>
+  <rect x="617.5" y="508.3" width="8" height="8" fill="none" stroke="#2563eb" stroke-width="1.6"><title>未连接 R_C（该网络被拆成 6 段）</title></rect>
+  <rect x="577.5" y="514.3" width="8" height="8" fill="none" stroke="#2563eb" stroke-width="1.6"><title>未连接 R_C（该网络被拆成 6 段）</title></rect>
+  <rect x="329.5" y="203.6" width="8" height="8" fill="none" stroke="#2563eb" stroke-width="1.6"><title>未连接 DRV_SLEEP（该网络被拆成 6 段）</title></rect>
+  <rect x="456.1" y="424.6" width="8" height="8" fill="none" stroke="#2563eb" stroke-width="1.6"><title>未连接 DRV_SLEEP（该网络被拆成 6 段）</title></rect>
+  <rect x="581.6" y="233.5" width="8" height="8" fill="none" stroke="#2563eb" stroke-width="1.6"><title>未连接 DRV_SLEEP（该网络被拆成 6 段）</title></rect>
+  <rect x="717.0" y="458.4" width="8" height="8" fill="none" stroke="#2563eb" stroke-width="1.6"><title>未连接 DRV_SLEEP（该网络被拆成 6 段）</title></rect>
+  <rect x="636.1" y="271.2" width="8" height="8" fill="none" stroke="#2563eb" stroke-width="1.6"><title>未连接 DRV_SLEEP（该网络被拆成 6 段）</title></rect>
+  <rect x="668.5" y="348.3" width="8" height="8" fill="none" stroke="#2563eb" stroke-width="1.6"><title>未连接 DRV_SLEEP（该网络被拆成 6 段）</title></rect>
+  <rect x="381.5" y="66.1" width="8" height="8" fill="none" stroke="#2563eb" stroke-width="1.6"><title>未连接 ENC1_A（该网络被拆成 2 段）</title></rect>
+  <rect x="363.4" y="83.3" width="8" height="8" fill="none" stroke="#2563eb" stroke-width="1.6"><title>未连接 ENC1_A（该网络被拆成 2 段）</title></rect>
+  <rect x="434.6" y="460.6" width="8" height="8" fill="none" stroke="#2563eb" stroke-width="1.6"><title>未连接 $1N880（该网络被拆成 5 段）</title></rect>
+  <rect x="489.3" y="494.1" width="8" height="8" fill="none" stroke="#2563eb" stroke-width="1.6"><title>未连接 $1N880（该网络被拆成 5 段）</title></rect>
+  <rect x="486.9" y="477.7" width="8" height="8" fill="none" stroke="#2563eb" stroke-width="1.6"><title>未连接 $1N880（该网络被拆成 5 段）</title></rect>
+  <rect x="524.6" y="492.5" width="8" height="8" fill="none" stroke="#2563eb" stroke-width="1.6"><title>未连接 $1N880（该网络被拆成 5 段）</title></rect>
+  <rect x="505.9" y="512.7" width="8" height="8" fill="none" stroke="#2563eb" stroke-width="1.6"><title>未连接 $1N880（该网络被拆成 5 段）</title></rect>
+  <rect x="603.1" y="197.5" width="8" height="8" fill="none" stroke="#2563eb" stroke-width="1.6"><title>未连接 $1N919（该网络被拆成 5 段）</title></rect>
+  <rect x="554.4" y="135.8" width="8" height="8" fill="none" stroke="#2563eb" stroke-width="1.6"><title>未连接 $1N919（该网络被拆成 5 段）</title></rect>
+  <rect x="603.8" y="178.4" width="8" height="8" fill="none" stroke="#2563eb" stroke-width="1.6"><title>未连接 $1N919（该网络被拆成 5 段）</title></rect>
+  <rect x="601.6" y="154.4" width="8" height="8" fill="none" stroke="#2563eb" stroke-width="1.6"><title>未连接 $1N919（该网络被拆成 5 段）</title></rect>
+  <rect x="580.3" y="117.1" width="8" height="8" fill="none" stroke="#2563eb" stroke-width="1.6"><title>未连接 $1N919（该网络被拆成 5 段）</title></rect>
+  <rect x="695.5" y="494.4" width="8" height="8" fill="none" stroke="#2563eb" stroke-width="1.6"><title>未连接 $1N958（该网络被拆成 5 段）</title></rect>
+  <rect x="749.3" y="517.0" width="8" height="8" fill="none" stroke="#2563eb" stroke-width="1.6"><title>未连接 $1N958（该网络被拆成 5 段）</title></rect>
+  <rect x="746.9" y="485.4" width="8" height="8" fill="none" stroke="#2563eb" stroke-width="1.6"><title>未连接 $1N958（该网络被拆成 5 段）</title></rect>
+  <rect x="738.1" y="552.6" width="8" height="8" fill="none" stroke="#2563eb" stroke-width="1.6"><title>未连接 $1N958（该网络被拆成 5 段）</title></rect>
+  <rect x="769.1" y="578.2" width="8" height="8" fill="none" stroke="#2563eb" stroke-width="1.6"><title>未连接 $1N958（该网络被拆成 5 段）</title></rect>
+  <rect x="463.4" y="431.9" width="8" height="8" fill="none" stroke="#2563eb" stroke-width="1.6"><title>未连接 $1N886（该网络被拆成 4 段）</title></rect>
+  <rect x="463.4" y="453.4" width="8" height="8" fill="none" stroke="#2563eb" stroke-width="1.6"><title>未连接 $1N886（该网络被拆成 4 段）</title></rect>
+  <rect x="456.1" y="460.6" width="8" height="8" fill="none" stroke="#2563eb" stroke-width="1.6"><title>未连接 $1N886（该网络被拆成 4 段）</title></rect>
+  <rect x="488.0" y="446.8" width="8" height="8" fill="none" stroke="#2563eb" stroke-width="1.6"><title>未连接 $1N886（该网络被拆成 4 段）</title></rect>
+  <rect x="574.3" y="226.3" width="8" height="8" fill="none" stroke="#2563eb" stroke-width="1.6"><title>未连接 $1N925（该网络被拆成 4 段）</title></rect>
+  <rect x="574.3" y="204.8" width="8" height="8" fill="none" stroke="#2563eb" stroke-width="1.6"><title>未连接 $1N925（该网络被拆成 4 段）</title></rect>
+  <rect x="581.6" y="197.5" width="8" height="8" fill="none" stroke="#2563eb" stroke-width="1.6"><title>未连接 $1N925（该网络被拆成 4 段）</title></rect>
+  <rect x="532.2" y="208.5" width="8" height="8" fill="none" stroke="#2563eb" stroke-width="1.6"><title>未连接 $1N925（该网络被拆成 4 段）</title></rect>
+  <rect x="724.3" y="465.7" width="8" height="8" fill="none" stroke="#2563eb" stroke-width="1.6"><title>未连接 $1N964（该网络被拆成 4 段）</title></rect>
+  <rect x="724.3" y="487.2" width="8" height="8" fill="none" stroke="#2563eb" stroke-width="1.6"><title>未连接 $1N964（该网络被拆成 4 段）</title></rect>
+  <rect x="717.0" y="494.4" width="8" height="8" fill="none" stroke="#2563eb" stroke-width="1.6"><title>未连接 $1N964（该网络被拆成 4 段）</title></rect>
+  <rect x="747.4" y="449.0" width="8" height="8" fill="none" stroke="#2563eb" stroke-width="1.6"><title>未连接 $1N964（该网络被拆成 4 段）</title></rect>
+  <rect x="511.2" y="366.0" width="8" height="8" fill="none" stroke="#2563eb" stroke-width="1.6"><title>未连接 NRST（该网络被拆成 4 段）</title></rect>
+  <rect x="747.0" y="467.3" width="8" height="8" fill="none" stroke="#2563eb" stroke-width="1.6"><title>未连接 NRST（该网络被拆成 4 段）</title></rect>
+  <rect x="760.4" y="412.2" width="8" height="8" fill="none" stroke="#2563eb" stroke-width="1.6"><title>未连接 NRST（该网络被拆成 4 段）</title></rect>
+  <rect x="808.6" y="403.3" width="8" height="8" fill="none" stroke="#2563eb" stroke-width="1.6"><title>未连接 NRST（该网络被拆成 4 段）</title></rect>
+  <rect x="254.8" y="291.0" width="8" height="8" fill="none" stroke="#2563eb" stroke-width="1.6"><title>未连接 $1N399（该网络被拆成 4 段）</title></rect>
+  <rect x="218.2" y="266.9" width="8" height="8" fill="none" stroke="#2563eb" stroke-width="1.6"><title>未连接 $1N399（该网络被拆成 4 段）</title></rect>
+  <rect x="255.9" y="325.7" width="8" height="8" fill="none" stroke="#2563eb" stroke-width="1.6"><title>未连接 $1N399（该网络被拆成 4 段）</title></rect>
+  <rect x="247.6" y="413.3" width="8" height="8" fill="none" stroke="#2563eb" stroke-width="1.6"><title>未连接 $1N399（该网络被拆成 4 段）</title></rect>
+  <rect x="806.5" y="208.8" width="8" height="8" fill="none" stroke="#2563eb" stroke-width="1.6"><title>未连接 CANH（该网络被拆成 4 段）</title></rect>
+  <rect x="745.4" y="258.7" width="8" height="8" fill="none" stroke="#2563eb" stroke-width="1.6"><title>未连接 CANH（该网络被拆成 4 段）</title></rect>
+  <rect x="794.4" y="84.5" width="8" height="8" fill="none" stroke="#2563eb" stroke-width="1.6"><title>未连接 CANH（该网络被拆成 4 段）</title></rect>
+  <rect x="697.2" y="262.4" width="8" height="8" fill="none" stroke="#2563eb" stroke-width="1.6"><title>未连接 CANH（该网络被拆成 4 段）</title></rect>
+  <rect x="806.5" y="230.3" width="8" height="8" fill="none" stroke="#2563eb" stroke-width="1.6"><title>未连接 CANL（该网络被拆成 4 段）</title></rect>
+  <rect x="745.4" y="275.1" width="8" height="8" fill="none" stroke="#2563eb" stroke-width="1.6"><title>未连接 CANL（该网络被拆成 4 段）</title></rect>
+  <rect x="707.0" y="104.0" width="8" height="8" fill="none" stroke="#2563eb" stroke-width="1.6"><title>未连接 CANL（该网络被拆成 4 段）</title></rect>
+  <rect x="708.1" y="262.4" width="8" height="8" fill="none" stroke="#2563eb" stroke-width="1.6"><title>未连接 CANL（该网络被拆成 4 段）</title></rect>
+  <rect x="276.8" y="637.2" width="8" height="8" fill="none" stroke="#2563eb" stroke-width="1.6"><title>未连接 ENC2_A（该网络被拆成 3 段）</title></rect>
+  <rect x="407.7" y="589.1" width="8" height="8" fill="none" stroke="#2563eb" stroke-width="1.6"><title>未连接 ENC2_A（该网络被拆成 3 段）</title></rect>
+  <rect x="431.8" y="552.5" width="8" height="8" fill="none" stroke="#2563eb" stroke-width="1.6"><title>未连接 ENC2_A（该网络被拆成 3 段）</title></rect>
+  <rect x="298.3" y="637.2" width="8" height="8" fill="none" stroke="#2563eb" stroke-width="1.6"><title>未连接 ENC2_B（该网络被拆成 3 段）</title></rect>
+  <rect x="424.1" y="588.8" width="8" height="8" fill="none" stroke="#2563eb" stroke-width="1.6"><title>未连接 ENC2_B（该网络被拆成 3 段）</title></rect>
+  <rect x="431.8" y="536.2" width="8" height="8" fill="none" stroke="#2563eb" stroke-width="1.6"><title>未连接 ENC2_B（该网络被拆成 3 段）</title></rect>
+  <rect x="614.0" y="51.7" width="8" height="8" fill="none" stroke="#2563eb" stroke-width="1.6"><title>未连接 ENC3_A（该网络被拆成 3 段）</title></rect>
+  <rect x="617.5" y="108.3" width="8" height="8" fill="none" stroke="#2563eb" stroke-width="1.6"><title>未连接 ENC3_A（该网络被拆成 3 段）</title></rect>
+  <rect x="674.8" y="91.0" width="8" height="8" fill="none" stroke="#2563eb" stroke-width="1.6"><title>未连接 ENC3_A（该网络被拆成 3 段）</title></rect>
+  <rect x="592.5" y="51.7" width="8" height="8" fill="none" stroke="#2563eb" stroke-width="1.6"><title>未连接 ENC3_B（该网络被拆成 3 段）</title></rect>
+  <rect x="602.1" y="108.4" width="8" height="8" fill="none" stroke="#2563eb" stroke-width="1.6"><title>未连接 ENC3_B（该网络被拆成 3 段）</title></rect>
+  <rect x="658.4" y="91.0" width="8" height="8" fill="none" stroke="#2563eb" stroke-width="1.6"><title>未连接 ENC3_B（该网络被拆成 3 段）</title></rect>
+  <rect x="493.1" y="639.4" width="8" height="8" fill="none" stroke="#2563eb" stroke-width="1.6"><title>未连接 ENC4_A（该网络被拆成 3 段）</title></rect>
+  <rect x="462.3" y="589.1" width="8" height="8" fill="none" stroke="#2563eb" stroke-width="1.6"><title>未连接 ENC4_A（该网络被拆成 3 段）</title></rect>
+  <rect x="467.8" y="552.5" width="8" height="8" fill="none" stroke="#2563eb" stroke-width="1.6"><title>未连接 ENC4_A（该网络被拆成 3 段）</title></rect>
+  <rect x="514.6" y="639.4" width="8" height="8" fill="none" stroke="#2563eb" stroke-width="1.6"><title>未连接 ENC4_B（该网络被拆成 3 段）</title></rect>
+  <rect x="475.4" y="588.8" width="8" height="8" fill="none" stroke="#2563eb" stroke-width="1.6"><title>未连接 ENC4_B（该网络被拆成 3 段）</title></rect>
+  <rect x="467.8" y="536.2" width="8" height="8" fill="none" stroke="#2563eb" stroke-width="1.6"><title>未连接 ENC4_B（该网络被拆成 3 段）</title></rect>
+  <rect x="460.1" y="278.4" width="8" height="8" fill="none" stroke="#2563eb" stroke-width="1.6"><title>未连接 CAN_TX（该网络被拆成 3 段）</title></rect>
+  <rect x="746.4" y="379.4" width="8" height="8" fill="none" stroke="#2563eb" stroke-width="1.6"><title>未连接 CAN_TX（该网络被拆成 3 段）</title></rect>
+  <rect x="686.3" y="308.5" width="8" height="8" fill="none" stroke="#2563eb" stroke-width="1.6"><title>未连接 CAN_TX（该网络被拆成 3 段）</title></rect>
+  <rect x="451.0" y="287.5" width="8" height="8" fill="none" stroke="#2563eb" stroke-width="1.6"><title>未连接 PERMIT_CLEAN（该网络被拆成 3 段）</title></rect>
+  <rect x="706.7" y="349.4" width="8" height="8" fill="none" stroke="#2563eb" stroke-width="1.6"><title>未连接 PERMIT_CLEAN（该网络被拆成 3 段）</title></rect>
+  <rect x="690.9" y="364.6" width="8" height="8" fill="none" stroke="#2563eb" stroke-width="1.6"><title>未连接 PERMIT_CLEAN（该网络被拆成 3 段）</title></rect>
+  <rect x="432.8" y="305.7" width="8" height="8" fill="none" stroke="#2563eb" stroke-width="1.6"><title>未连接 CAN_STB（该网络被拆成 3 段）</title></rect>
+  <rect x="649.0" y="256.0" width="8" height="8" fill="none" stroke="#2563eb" stroke-width="1.6"><title>未连接 CAN_STB（该网络被拆成 3 段）</title></rect>
+  <rect x="686.3" y="262.4" width="8" height="8" fill="none" stroke="#2563eb" stroke-width="1.6"><title>未连接 CAN_STB（该网络被拆成 3 段）</title></rect>
+  <rect x="523.4" y="353.8" width="8" height="8" fill="none" stroke="#2563eb" stroke-width="1.6"><title>未连接 MCU_RUN（该网络被拆成 3 段）</title></rect>
+  <rect x="649.0" y="285.4" width="8" height="8" fill="none" stroke="#2563eb" stroke-width="1.6"><title>未连接 MCU_RUN（该网络被拆成 3 段）</title></rect>
+  <rect x="690.9" y="356.5" width="8" height="8" fill="none" stroke="#2563eb" stroke-width="1.6"><title>未连接 MCU_RUN（该网络被拆成 3 段）</title></rect>
+  <rect x="532.5" y="344.7" width="8" height="8" fill="none" stroke="#2563eb" stroke-width="1.6"><title>未连接 PA5_HFXIN（该网络被拆成 3 段）</title></rect>
+  <rect x="630.9" y="387.6" width="8" height="8" fill="none" stroke="#2563eb" stroke-width="1.6"><title>未连接 PA5_HFXIN（该网络被拆成 3 段）</title></rect>
+  <rect x="636.5" y="334.6" width="8" height="8" fill="none" stroke="#2563eb" stroke-width="1.6"><title>未连接 PA5_HFXIN（该网络被拆成 3 段）</title></rect>
+  <rect x="535.5" y="341.6" width="8" height="8" fill="none" stroke="#2563eb" stroke-width="1.6"><title>未连接 PA6_HFXOUT（该网络被拆成 3 段）</title></rect>
+  <rect x="649.8" y="371.2" width="8" height="8" fill="none" stroke="#2563eb" stroke-width="1.6"><title>未连接 PA6_HFXOUT（该网络被拆成 3 段）</title></rect>
+  <rect x="648.6" y="301.8" width="8" height="8" fill="none" stroke="#2563eb" stroke-width="1.6"><title>未连接 PA6_HFXOUT（该网络被拆成 3 段）</title></rect>
+  <rect x="247.2" y="453.7" width="8" height="8" fill="none" stroke="#2563eb" stroke-width="1.6"><title>未连接 BUCK5_FB（该网络被拆成 3 段）</title></rect>
+  <rect x="247.2" y="470.1" width="8" height="8" fill="none" stroke="#2563eb" stroke-width="1.6"><title>未连接 BUCK5_FB（该网络被拆成 3 段）</title></rect>
+  <rect x="288.6" y="371.9" width="8" height="8" fill="none" stroke="#2563eb" stroke-width="1.6"><title>未连接 BUCK5_FB（该网络被拆成 3 段）</title></rect>
+  <rect x="759.4" y="361.9" width="8" height="8" fill="none" stroke="#2563eb" stroke-width="1.6"><title>未连接 PERMIT_FILTER（该网络被拆成 3 段）</title></rect>
+  <rect x="746.9" y="310.6" width="8" height="8" fill="none" stroke="#2563eb" stroke-width="1.6"><title>未连接 PERMIT_FILTER（该网络被拆成 3 段）</title></rect>
+  <rect x="729.1" y="357.5" width="8" height="8" fill="none" stroke="#2563eb" stroke-width="1.6"><title>未连接 PERMIT_FILTER（该网络被拆成 3 段）</title></rect>
+</svg></div>
+    <p class="note">图上只标几何判词（0 条）。
+    428 条连通性 / 网表判词不画点——
+    它们是"某个焊盘没连上"这类逐点条目，画出来会把真正的几何问题盖掉，逐条见下方明细表。</p>
+  </section>
+  <section>
+    <details>
+      <summary>逐条判词明细（428 条，按严重度排序）</summary>
+      <table>
+  <thead><tr><th>类别</th><th>坐标 (mm)</th><th>图元对</th><th>证据</th></tr></thead>
+  <tbody><tr>
+      <td><span class="dot" style="background:#2563eb"></span> connectivity</td>
+      <td class="mono">89.5619, -8.382</td>
+      <td class="mono"><span class="muted">—</span></td>
+      <td>未连接类判词（TH Pad），需由连通重建裁决</td>
+    </tr>
+<tr>
+      <td><span class="dot" style="background:#2563eb"></span> connectivity</td>
+      <td class="mono">90.204, -18.7469</td>
+      <td class="mono"><span class="muted">—</span></td>
+      <td>未连接类判词（SMD Pad），需由连通重建裁决</td>
+    </tr>
+<tr>
+      <td><span class="dot" style="background:#2563eb"></span> connectivity</td>
+      <td class="mono">77.724, -21.844</td>
+      <td class="mono"><span class="muted">—</span></td>
+      <td>未连接类判词（Via），需由连通重建裁决</td>
+    </tr>
+<tr>
+      <td><span class="dot" style="background:#2563eb"></span> connectivity</td>
+      <td class="mono">78.543, -21.8635</td>
+      <td class="mono"><span class="muted">—</span></td>
+      <td>未连接类判词（SMD Pad），需由连通重建裁决</td>
+    </tr>
+<tr>
+      <td><span class="dot" style="background:#2563eb"></span> connectivity</td>
+      <td class="mono">92.3128, -36.1513</td>
+      <td class="mono"><span class="muted">—</span></td>
+      <td>未连接类判词（SMD Pad），需由连通重建裁决</td>
+    </tr>
+<tr>
+      <td><span class="dot" style="background:#2563eb"></span> connectivity</td>
+      <td class="mono">106.995, -27.182</td>
+      <td class="mono"><span class="muted">—</span></td>
+      <td>未连接类判词（SMD Pad），需由连通重建裁决</td>
+    </tr>
+<tr>
+      <td><span class="dot" style="background:#2563eb"></span> connectivity</td>
+      <td class="mono">94.1037, -54.0829</td>
+      <td class="mono"><span class="muted">—</span></td>
+      <td>未连接类判词（SMD Pad），需由连通重建裁决</td>
+    </tr>
+<tr>
+      <td><span class="dot" style="background:#2563eb"></span> connectivity</td>
+      <td class="mono">77.6949, -23.7055</td>
+      <td class="mono"><span class="muted">—</span></td>
+      <td>未连接类判词（SMD Pad），需由连通重建裁决</td>
+    </tr>
+<tr>
+      <td><span class="dot" style="background:#2563eb"></span> connectivity</td>
+      <td class="mono">124.4385, -58.0135</td>
+      <td class="mono"><span class="muted">—</span></td>
+      <td>未连接类判词（SMD Pad），需由连通重建裁决</td>
+    </tr>
+<tr>
+      <td><span class="dot" style="background:#2563eb"></span> connectivity</td>
+      <td class="mono">82.484, -12.0589</td>
+      <td class="mono"><span class="muted">—</span></td>
+      <td>未连接类判词（SMD Pad），需由连通重建裁决</td>
+    </tr>
+<tr>
+      <td><span class="dot" style="background:#2563eb"></span> connectivity</td>
+      <td class="mono">84.5906, -12.065</td>
+      <td class="mono"><span class="muted">—</span></td>
+      <td>未连接类判词（SMD Pad），需由连通重建裁决</td>
+    </tr>
+<tr>
+      <td><span class="dot" style="background:#2563eb"></span> connectivity</td>
+      <td class="mono">90.585, -28.6529</td>
+      <td class="mono"><span class="muted">—</span></td>
+      <td>未连接类判词（SMD Pad），需由连通重建裁决</td>
+    </tr>
+<tr>
+      <td><span class="dot" style="background:#2563eb"></span> connectivity</td>
+      <td class="mono">90.585, -27.3829</td>
+      <td class="mono"><span class="muted">—</span></td>
+      <td>未连接类判词（SMD Pad），需由连通重建裁决</td>
+    </tr>
+<tr>
+      <td><span class="dot" style="background:#2563eb"></span> connectivity</td>
+      <td class="mono">90.585, -29.9229</td>
+      <td class="mono"><span class="muted">—</span></td>
+      <td>未连接类判词（SMD Pad），需由连通重建裁决</td>
+    </tr>
+<tr>
+      <td><span class="dot" style="background:#2563eb"></span> connectivity</td>
+      <td class="mono">95.758, -28.083</td>
+      <td class="mono"><span class="muted">—</span></td>
+      <td>未连接类判词（SMD Pad），需由连通重建裁决</td>
+    </tr>
+<tr>
+      <td><span class="dot" style="background:#2563eb"></span> connectivity</td>
+      <td class="mono">77.0621, -8.382</td>
+      <td class="mono"><span class="muted">—</span></td>
+      <td>未连接类判词（TH Pad），需由连通重建裁决</td>
+    </tr>
+<tr>
+      <td><span class="dot" style="background:#2563eb"></span> connectivity</td>
+      <td class="mono">81.0428, -26.0475</td>
+      <td class="mono"><span class="muted">—</span></td>
+      <td>未连接类判词（SMD Pad），需由连通重建裁决</td>
+    </tr>
+<tr>
+      <td><span class="dot" style="background:#2563eb"></span> connectivity</td>
+      <td class="mono">120.2425, -57.5136</td>
+      <td class="mono"><span class="muted">—</span></td>
+      <td>未连接类判词（SMD Pad），需由连通重建裁决</td>
+    </tr>
+<tr>
+      <td><span class="dot" style="background:#2563eb"></span> connectivity</td>
+      <td class="mono">120.2425, -57.0135</td>
+      <td class="mono"><span class="muted">—</span></td>
+      <td>未连接类判词（SMD Pad），需由连通重建裁决</td>
+    </tr>
+<tr>
+      <td><span class="dot" style="background:#2563eb"></span> connectivity</td>
+      <td class="mono">81.8909, -24.7055</td>
+      <td class="mono"><span class="muted">—</span></td>
+      <td>未连接类判词（SMD Pad），需由连通重建裁决</td>
+    </tr>
+<tr>
+      <td><span class="dot" style="background:#2563eb"></span> connectivity</td>
+      <td class="mono">81.8909, -24.2054</td>
+      <td class="mono"><span class="muted">—</span></td>
+      <td>未连接类判词（SMD Pad），需由连通重建裁决</td>
+    </tr>
+<tr>
+      <td><span class="dot" style="background:#2563eb"></span> connectivity</td>
+      <td class="mono">111.191, -28.182</td>
+      <td class="mono"><span class="muted">—</span></td>
+      <td>未连接类判词（SMD Pad），需由连通重建裁决</td>
+    </tr>
+<tr>
+      <td><span class="dot" style="background:#2563eb"></span> connectivity</td>
+      <td class="mono">111.191, -27.6818</td>
+      <td class="mono"><span class="muted">—</span></td>
+      <td>未连接类判词（SMD Pad），需由连通重建裁决</td>
+    </tr>
+<tr>
+      <td><span class="dot" style="background:#2563eb"></span> connectivity</td>
+      <td class="mono">89.9077, -53.5831</td>
+      <td class="mono"><span class="muted">—</span></td>
+      <td>未连接类判词（SMD Pad），需由连通重建裁决</td>
+    </tr>
+<tr>
+      <td><span class="dot" style="background:#2563eb"></span> connectivity</td>
+      <td class="mono">89.9077, -53.0829</td>
+      <td class="mono"><span class="muted">—</span></td>
+      <td>未连接类判词（SMD Pad），需由连通重建裁决</td>
+    </tr>
+<tr>
+      <td><span class="dot" style="background:#2563eb"></span> connectivity</td>
+      <td class="mono">75.3505, -55.3175</td>
+      <td class="mono"><span class="muted">—</span></td>
+      <td>未连接类判词（SMD Pad），需由连通重建裁决</td>
+    </tr>
+<tr>
+      <td><span class="dot" style="background:#2563eb"></span> connectivity</td>
+      <td class="mono">76.6205, -55.3175</td>
+      <td class="mono"><span class="muted">—</span></td>
+      <td>未连接类判词（SMD Pad），需由连通重建裁决</td>
+    </tr>
+<tr>
+      <td><span class="dot" style="background:#2563eb"></span> connectivity</td>
+      <td class="mono">108.0045, -58.2156</td>
+      <td class="mono"><span class="muted">—</span></td>
+      <td>未连接类判词（SMD Pad），需由连通重建裁决</td>
+    </tr>
+<tr>
+      <td><span class="dot" style="background:#2563eb"></span> connectivity</td>
+      <td class="mono">109.2745, -58.2156</td>
+      <td class="mono"><span class="muted">—</span></td>
+      <td>未连接类判词（SMD Pad），需由连通重建裁决</td>
+    </tr>
+<tr>
+      <td><span class="dot" style="background:#2563eb"></span> connectivity</td>
+      <td class="mono">96.3929, -24.133</td>
+      <td class="mono"><span class="muted">—</span></td>
+      <td>未连接类判词（SMD Pad），需由连通重建裁决</td>
+    </tr>
+<tr>
+      <td><span class="dot" style="background:#2563eb"></span> connectivity</td>
+      <td class="mono">97.6629, -24.133</td>
+      <td class="mono"><span class="muted">—</span></td>
+      <td>未连接类判词（SMD Pad），需由连通重建裁决</td>
+    </tr>
+<tr>
+      <td><span class="dot" style="background:#2563eb"></span> connectivity</td>
+      <td class="mono">123.6981, -22.857</td>
+      <td class="mono"><span class="muted">—</span></td>
+      <td>未连接类判词（SMD Pad），需由连通重建裁决</td>
+    </tr>
+<tr>
+      <td><span class="dot" style="background:#2563eb"></span> connectivity</td>
+      <td class="mono">124.9681, -22.857</td>
+      <td class="mono"><span class="muted">—</span></td>
+      <td>未连接类判词（SMD Pad），需由连通重建裁决</td>
+    </tr>
+<tr>
+      <td><span class="dot" style="background:#2563eb"></span> connectivity</td>
+      <td class="mono">93.89, -22.0459</td>
+      <td class="mono"><span class="muted">—</span></td>
+      <td>未连接类判词（SMD Pad），需由连通重建裁决</td>
+    </tr>
+<tr>
+      <td><span class="dot" style="background:#2563eb"></span> connectivity</td>
+      <td class="mono">95.16, -22.0459</td>
+      <td class="mono"><span class="muted">—</span></td>
+      <td>未连接类判词（SMD Pad），需由连通重建裁决</td>
+    </tr>
+<tr>
+      <td><span class="dot" style="background:#2563eb"></span> connectivity</td>
+      <td class="mono">106.7345, -58.2156</td>
+      <td class="mono"><span class="muted">—</span></td>
+      <td>未连接类判词（SMD Pad），需由连通重建裁决</td>
+    </tr>
+<tr>
+      <td><span class="dot" style="background:#2563eb"></span> connectivity</td>
+      <td class="mono">76.3775, -58.1941</td>
+      <td class="mono"><span class="muted">—</span></td>
+      <td>未连接类判词（SMD Pad），需由连通重建裁决</td>
+    </tr>
+<tr>
+      <td><span class="dot" style="background:#2563eb"></span> connectivity</td>
+      <td class="mono">77.6475, -58.1941</td>
+      <td class="mono"><span class="muted">—</span></td>
+      <td>未连接类判词（SMD Pad），需由连通重建裁决</td>
+    </tr>
+<tr>
+      <td><span class="dot" style="background:#2563eb"></span> connectivity</td>
+      <td class="mono">124.9933, -24.7495</td>
+      <td class="mono"><span class="muted">—</span></td>
+      <td>未连接类判词（SMD Pad），需由连通重建裁决</td>
+    </tr>
+<tr>
+      <td><span class="dot" style="background:#2563eb"></span> connectivity</td>
+      <td class="mono">126.2633, -24.7495</td>
+      <td class="mono"><span class="muted">—</span></td>
+      <td>未连接类判词（SMD Pad），需由连通重建裁决</td>
+    </tr>
+<tr>
+      <td><span class="dot" style="background:#2563eb"></span> connectivity</td>
+      <td class="mono">74.0805, -55.3175</td>
+      <td class="mono"><span class="muted">—</span></td>
+      <td>未连接类判词（SMD Pad），需由连通重建裁决</td>
+    </tr>
+<tr>
+      <td><span class="dot" style="background:#2563eb"></span> connectivity</td>
+      <td class="mono">122.4281, -22.857</td>
+      <td class="mono"><span class="muted">—</span></td>
+      <td>未连接类判词（SMD Pad），需由连通重建裁决</td>
+    </tr>
+<tr>
+      <td><span class="dot" style="background:#2563eb"></span> connectivity</td>
+      <td class="mono">96.43, -22.0459</td>
+      <td class="mono"><span class="muted">—</span></td>
+      <td>未连接类判词（SMD Pad），需由连通重建裁决</td>
+    </tr>
+<tr>
+      <td><span class="dot" style="background:#2563eb"></span> connectivity</td>
+      <td class="mono">123.7233, -24.7495</td>
+      <td class="mono"><span class="muted">—</span></td>
+      <td>未连接类判词（SMD Pad），需由连通重建裁决</td>
+    </tr>
+<tr>
+      <td><span class="dot" style="background:#2563eb"></span> connectivity</td>
+      <td class="mono">75.1075, -58.1941</td>
+      <td class="mono"><span class="muted">—</span></td>
+      <td>未连接类判词（SMD Pad），需由连通重建裁决</td>
+    </tr>
+<tr>
+      <td><span class="dot" style="background:#2563eb"></span> connectivity</td>
+      <td class="mono">105.5364, -56.3507</td>
+      <td class="mono"><span class="muted">—</span></td>
+      <td>未连接类判词（SMD Pad），需由连通重建裁决</td>
+    </tr>
+<tr>
+      <td><span class="dot" style="background:#2563eb"></span> connectivity</td>
+      <td class="mono">106.8064, -56.3507</td>
+      <td class="mono"><span class="muted">—</span></td>
+      <td>未连接类判词（SMD Pad），需由连通重建裁决</td>
+    </tr>
+<tr>
+      <td><span class="dot" style="background:#2563eb"></span> connectivity</td>
+      <td class="mono">108.0764, -56.3507</td>
+      <td class="mono"><span class="muted">—</span></td>
+      <td>未连接类判词（SMD Pad），需由连通重建裁决</td>
+    </tr>
+<tr>
+      <td><span class="dot" style="background:#2563eb"></span> connectivity</td>
+      <td class="mono">95.1229, -24.133</td>
+      <td class="mono"><span class="muted">—</span></td>
+      <td>未连接类判词（SMD Pad），需由连通重建裁决</td>
+    </tr>
+<tr>
+      <td><span class="dot" style="background:#2563eb"></span> connectivity</td>
+      <td class="mono">98.365, -52.459</td>
+      <td class="mono"><span class="muted">—</span></td>
+      <td>未连接类判词（SMD Pad），需由连通重建裁决</td>
+    </tr>
+<tr>
+      <td><span class="dot" style="background:#2563eb"></span> connectivity</td>
+      <td class="mono">98.406, -50.667</td>
+      <td class="mono"><span class="muted">—</span></td>
+      <td>未连接类判词（SMD Pad），需由连通重建裁决</td>
+    </tr>
+<tr>
+      <td><span class="dot" style="background:#2563eb"></span> connectivity</td>
+      <td class="mono">98.365, -54.316</td>
+      <td class="mono"><span class="muted">—</span></td>
+      <td>未连接类判词（SMD Pad），需由连通重建裁决</td>
+    </tr>
+<tr>
+      <td><span class="dot" style="background:#2563eb"></span> connectivity</td>
+      <td class="mono">114.235, -39.37</td>
+      <td class="mono"><span class="muted">—</span></td>
+      <td>未连接类判词（SMD Pad），需由连通重建裁决</td>
+    </tr>
+<tr>
+      <td><span class="dot" style="background:#2563eb"></span> connectivity</td>
+      <td class="mono">114.235, -37.465</td>
+      <td class="mono"><span class="muted">—</span></td>
+      <td>未连接类判词（SMD Pad），需由连通重建裁决</td>
+    </tr>
+<tr>
+      <td><span class="dot" style="background:#2563eb"></span> connectivity</td>
+      <td class="mono">128.462, -40.386</td>
+      <td class="mono"><span class="muted">—</span></td>
+      <td>未连接类判词（SMD Pad），需由连通重建裁决</td>
+    </tr>
+<tr>
+      <td><span class="dot" style="background:#2563eb"></span> connectivity</td>
+      <td class="mono">128.462, -38.481</td>
+      <td class="mono"><span class="muted">—</span></td>
+      <td>未连接类判词（SMD Pad），需由连通重建裁决</td>
+    </tr>
+<tr>
+      <td><span class="dot" style="background:#2563eb"></span> connectivity</td>
+      <td class="mono">115.635, -43.18</td>
+      <td class="mono"><span class="muted">—</span></td>
+      <td>未连接类判词（SMD Pad），需由连通重建裁决</td>
+    </tr>
+<tr>
+      <td><span class="dot" style="background:#2563eb"></span> connectivity</td>
+      <td class="mono">115.635, -41.275</td>
+      <td class="mono"><span class="muted">—</span></td>
+      <td>未连接类判词（SMD Pad），需由连通重建裁决</td>
+    </tr>
+<tr>
+      <td><span class="dot" style="background:#2563eb"></span> connectivity</td>
+      <td class="mono">114.1816, -35.56</td>
+      <td class="mono"><span class="muted">—</span></td>
+      <td>未连接类判词（SMD Pad），需由连通重建裁决</td>
+    </tr>
+<tr>
+      <td><span class="dot" style="background:#2563eb"></span> connectivity</td>
+      <td class="mono">127.189, -64.135</td>
+      <td class="mono"><span class="muted">—</span></td>
+      <td>未连接类判词（SMD Pad），需由连通重建裁决</td>
+    </tr>
+<tr>
+      <td><span class="dot" style="background:#2563eb"></span> connectivity</td>
+      <td class="mono">128.1821, -62.484</td>
+      <td class="mono"><span class="muted">—</span></td>
+      <td>未连接类判词（SMD Pad），需由连通重建裁决</td>
+    </tr>
+<tr>
+      <td><span class="dot" style="background:#2563eb"></span> connectivity</td>
+      <td class="mono">128.462, -36.449</td>
+      <td class="mono"><span class="muted">—</span></td>
+      <td>未连接类判词（SMD Pad），需由连通重建裁决</td>
+    </tr>
+<tr>
+      <td><span class="dot" style="background:#2563eb"></span> connectivity</td>
+      <td class="mono">102.108, -28.0081</td>
+      <td class="mono"><span class="muted">—</span></td>
+      <td>未连接类判词（SMD Pad），需由连通重建裁决</td>
+    </tr>
+<tr>
+      <td><span class="dot" style="background:#2563eb"></span> connectivity</td>
+      <td class="mono">104.14, -28.005</td>
+      <td class="mono"><span class="muted">—</span></td>
+      <td>未连接类判词（SMD Pad），需由连通重建裁决</td>
+    </tr>
+<tr>
+      <td><span class="dot" style="background:#2563eb"></span> connectivity</td>
+      <td class="mono">128.459, -42.418</td>
+      <td class="mono"><span class="muted">—</span></td>
+      <td>未连接类判词（SMD Pad），需由连通重建裁决</td>
+    </tr>
+<tr>
+      <td><span class="dot" style="background:#2563eb"></span> connectivity</td>
+      <td class="mono">79.7921, -23.9547</td>
+      <td class="mono"><span class="muted">—</span></td>
+      <td>未连接类判词（SMD Pad），需由连通重建裁决</td>
+    </tr>
+<tr>
+      <td><span class="dot" style="background:#2563eb"></span> connectivity</td>
+      <td class="mono">80.0428, -26.0475</td>
+      <td class="mono"><span class="muted">—</span></td>
+      <td>未连接类判词（SMD Pad），需由连通重建裁决</td>
+    </tr>
+<tr>
+      <td><span class="dot" style="background:#2563eb"></span> connectivity</td>
+      <td class="mono">122.0905, -55.6714</td>
+      <td class="mono"><span class="muted">—</span></td>
+      <td>未连接类判词（SMD Pad），需由连通重建裁决</td>
+    </tr>
+<tr>
+      <td><span class="dot" style="background:#2563eb"></span> connectivity</td>
+      <td class="mono">122.3412, -57.7643</td>
+      <td class="mono"><span class="muted">—</span></td>
+      <td>未连接类判词（SMD Pad），需由连通重建裁决</td>
+    </tr>
+<tr>
+      <td><span class="dot" style="background:#2563eb"></span> connectivity</td>
+      <td class="mono">109.0923, -27.4311</td>
+      <td class="mono"><span class="muted">—</span></td>
+      <td>未连接类判词（SMD Pad），需由连通重建裁决</td>
+    </tr>
+<tr>
+      <td><span class="dot" style="background:#2563eb"></span> connectivity</td>
+      <td class="mono">109.343, -29.524</td>
+      <td class="mono"><span class="muted">—</span></td>
+      <td>未连接类判词（SMD Pad），需由连通重建裁决</td>
+    </tr>
+<tr>
+      <td><span class="dot" style="background:#2563eb"></span> connectivity</td>
+      <td class="mono">91.7558, -51.7409</td>
+      <td class="mono"><span class="muted">—</span></td>
+      <td>未连接类判词（SMD Pad），需由连通重建裁决</td>
+    </tr>
+<tr>
+      <td><span class="dot" style="background:#2563eb"></span> connectivity</td>
+      <td class="mono">92.0065, -53.8338</td>
+      <td class="mono"><span class="muted">—</span></td>
+      <td>未连接类判词（SMD Pad），需由连通重建裁决</td>
+    </tr>
+<tr>
+      <td><span class="dot" style="background:#2563eb"></span> connectivity</td>
+      <td class="mono">128.519, -54.571</td>
+      <td class="mono"><span class="muted">—</span></td>
+      <td>未连接类判词（SMD Pad），需由连通重建裁决</td>
+    </tr>
+<tr>
+      <td><span class="dot" style="background:#2563eb"></span> connectivity</td>
+      <td class="mono">128.623, -52.46</td>
+      <td class="mono"><span class="muted">—</span></td>
+      <td>未连接类判词（SMD Pad），需由连通重建裁决</td>
+    </tr>
+<tr>
+      <td><span class="dot" style="background:#2563eb"></span> connectivity</td>
+      <td class="mono">128.479, -56.704</td>
+      <td class="mono"><span class="muted">—</span></td>
+      <td>未连接类判词（SMD Pad），需由连通重建裁决</td>
+    </tr>
+<tr>
+      <td><span class="dot" style="background:#2563eb"></span> connectivity</td>
+      <td class="mono">70.423, -59.182</td>
+      <td class="mono"><span class="muted">—</span></td>
+      <td>未连接类判词（SMD Pad），需由连通重建裁决</td>
+    </tr>
+<tr>
+      <td><span class="dot" style="background:#2563eb"></span> connectivity</td>
+      <td class="mono">70.4764, -57.023</td>
+      <td class="mono"><span class="muted">—</span></td>
+      <td>未连接类判词（SMD Pad），需由连通重建裁决</td>
+    </tr>
+<tr>
+      <td><span class="dot" style="background:#2563eb"></span> connectivity</td>
+      <td class="mono">92.7558, -55.9249</td>
+      <td class="mono"><span class="muted">—</span></td>
+      <td>未连接类判词（SMD Pad），需由连通重建裁决</td>
+    </tr>
+<tr>
+      <td><span class="dot" style="background:#2563eb"></span> connectivity</td>
+      <td class="mono">123.0905, -59.8554</td>
+      <td class="mono"><span class="muted">—</span></td>
+      <td>未连接类判词（SMD Pad），需由连通重建裁决</td>
+    </tr>
+<tr>
+      <td><span class="dot" style="background:#2563eb"></span> connectivity</td>
+      <td class="mono">108.343, -25.34</td>
+      <td class="mono"><span class="muted">—</span></td>
+      <td>未连接类判词（SMD Pad），需由连通重建裁决</td>
+    </tr>
+<tr>
+      <td><span class="dot" style="background:#2563eb"></span> connectivity</td>
+      <td class="mono">79.0428, -21.8635</td>
+      <td class="mono"><span class="muted">—</span></td>
+      <td>未连接类判词（SMD Pad），需由连通重建裁决</td>
+    </tr>
+<tr>
+      <td><span class="dot" style="background:#2563eb"></span> connectivity</td>
+      <td class="mono">115.6884, -33.909</td>
+      <td class="mono"><span class="muted">—</span></td>
+      <td>未连接类判词（SMD Pad），需由连通重建裁决</td>
+    </tr>
+<tr>
+      <td><span class="dot" style="background:#2563eb"></span> connectivity</td>
+      <td class="mono">61.719, -65.0749</td>
+      <td class="mono"><span class="muted">—</span></td>
+      <td>未连接类判词（SMD Pad），需由连通重建裁决</td>
+    </tr>
+<tr>
+      <td><span class="dot" style="background:#2563eb"></span> connectivity</td>
+      <td class="mono">63.881, -64.454</td>
+      <td class="mono"><span class="muted">—</span></td>
+      <td>未连接类判词（SMD Pad），需由连通重建裁决</td>
+    </tr>
+<tr>
+      <td><span class="dot" style="background:#2563eb"></span> connectivity</td>
+      <td class="mono">80.456, -30.48</td>
+      <td class="mono"><span class="muted">—</span></td>
+      <td>未连接类判词（SMD Pad），需由连通重建裁决</td>
+    </tr>
+<tr>
+      <td><span class="dot" style="background:#2563eb"></span> connectivity</td>
+      <td class="mono">82.677, -30.923</td>
+      <td class="mono"><span class="muted">—</span></td>
+      <td>未连接类判词（SMD Pad），需由连通重建裁决</td>
+    </tr>
+<tr>
+      <td><span class="dot" style="background:#2563eb"></span> connectivity</td>
+      <td class="mono">101.219, -56.4464</td>
+      <td class="mono"><span class="muted">—</span></td>
+      <td>未连接类判词（SMD Pad），需由连通重建裁决</td>
+    </tr>
+<tr>
+      <td><span class="dot" style="background:#2563eb"></span> connectivity</td>
+      <td class="mono">101.219, -54.0436</td>
+      <td class="mono"><span class="muted">—</span></td>
+      <td>未连接类判词（SMD Pad），需由连通重建裁决</td>
+    </tr>
+<tr>
+      <td><span class="dot" style="background:#2563eb"></span> connectivity</td>
+      <td class="mono">60.1894, -70.739</td>
+      <td class="mono"><span class="muted">—</span></td>
+      <td>未连接类判词（SMD Pad），需由连通重建裁决</td>
+    </tr>
+<tr>
+      <td><span class="dot" style="background:#2563eb"></span> connectivity</td>
+      <td class="mono">60.3336, -68.326</td>
+      <td class="mono"><span class="muted">—</span></td>
+      <td>未连接类判词（SMD Pad），需由连通重建裁决</td>
+    </tr>
+<tr>
+      <td><span class="dot" style="background:#2563eb"></span> connectivity</td>
+      <td class="mono">71.8819, -42.926</td>
+      <td class="mono"><span class="muted">—</span></td>
+      <td>未连接类判词（SMD Pad），需由连通重建裁决</td>
+    </tr>
+<tr>
+      <td><span class="dot" style="background:#2563eb"></span> connectivity</td>
+      <td class="mono">72.5169, -40.2435</td>
+      <td class="mono"><span class="muted">—</span></td>
+      <td>未连接类判词（SMD Pad），需由连通重建裁决</td>
+    </tr>
+<tr>
+      <td><span class="dot" style="background:#2563eb"></span> connectivity</td>
+      <td class="mono">113.5809, -45.532</td>
+      <td class="mono"><span class="muted">—</span></td>
+      <td>未连接类判词（SMD Pad），需由连通重建裁决</td>
+    </tr>
+<tr>
+      <td><span class="dot" style="background:#2563eb"></span> connectivity</td>
+      <td class="mono">115.7811, -47.432</td>
+      <td class="mono"><span class="muted">—</span></td>
+      <td>未连接类判词（SMD Pad），需由连通重建裁决</td>
+    </tr>
+<tr>
+      <td><span class="dot" style="background:#2563eb"></span> connectivity</td>
+      <td class="mono">128.889, -33.401</td>
+      <td class="mono"><span class="muted">—</span></td>
+      <td>未连接类判词（SMD Pad），需由连通重建裁决</td>
+    </tr>
+<tr>
+      <td><span class="dot" style="background:#2563eb"></span> connectivity</td>
+      <td class="mono">129.2282, -66.6246</td>
+      <td class="mono"><span class="muted">—</span></td>
+      <td>未连接类判词（SMD Pad），需由连通重建裁决</td>
+    </tr>
+<tr>
+      <td><span class="dot" style="background:#2563eb"></span> connectivity</td>
+      <td class="mono">114.451, -13.308</td>
+      <td class="mono"><span class="muted">—</span></td>
+      <td>未连接类判词（SMD Pad），需由连通重建裁决</td>
+    </tr>
+<tr>
+      <td><span class="dot" style="background:#2563eb"></span> connectivity</td>
+      <td class="mono">117.729, -12.9479</td>
+      <td class="mono"><span class="muted">—</span></td>
+      <td>未连接类判词（SMD Pad），需由连通重建裁决</td>
+    </tr>
+<tr>
+      <td><span class="dot" style="background:#2563eb"></span> connectivity</td>
+      <td class="mono">73.976, -25.527</td>
+      <td class="mono"><span class="muted">—</span></td>
+      <td>未连接类判词（SMD Pad），需由连通重建裁决</td>
+    </tr>
+<tr>
+      <td><span class="dot" style="background:#2563eb"></span> connectivity</td>
+      <td class="mono">73.976, -22.16</td>
+      <td class="mono"><span class="muted">—</span></td>
+      <td>未连接类判词（SMD Pad），需由连通重建裁决</td>
+    </tr>
+<tr>
+      <td><span class="dot" style="background:#2563eb"></span> connectivity</td>
+      <td class="mono">124.9981, -42.992</td>
+      <td class="mono"><span class="muted">—</span></td>
+      <td>未连接类判词（SMD Pad），需由连通重建裁决</td>
+    </tr>
+<tr>
+      <td><span class="dot" style="background:#2563eb"></span> connectivity</td>
+      <td class="mono">103.8469, -18.161</td>
+      <td class="mono"><span class="muted">—</span></td>
+      <td>未连接类判词（SMD Pad），需由连通重建裁决</td>
+    </tr>
+<tr>
+      <td><span class="dot" style="background:#2563eb"></span> connectivity</td>
+      <td class="mono">106.9924, -20.32</td>
+      <td class="mono"><span class="muted">—</span></td>
+      <td>未连接类判词（SMD Pad），需由连通重建裁决</td>
+    </tr>
+<tr>
+      <td><span class="dot" style="background:#2563eb"></span> connectivity</td>
+      <td class="mono">90.4301, -65.659</td>
+      <td class="mono"><span class="muted">—</span></td>
+      <td>未连接类判词（SMD Pad），需由连通重建裁决</td>
+    </tr>
+<tr>
+      <td><span class="dot" style="background:#2563eb"></span> connectivity</td>
+      <td class="mono">91.821, -69.404</td>
+      <td class="mono"><span class="muted">—</span></td>
+      <td>未连接类判词（SMD Pad），需由连通重建裁决</td>
+    </tr>
+<tr>
+      <td><span class="dot" style="background:#2563eb"></span> connectivity</td>
+      <td class="mono">128.5154, -48.387</td>
+      <td class="mono"><span class="muted">—</span></td>
+      <td>未连接类判词（SMD Pad），需由连通重建裁决</td>
+    </tr>
+<tr>
+      <td><span class="dot" style="background:#2563eb"></span> connectivity</td>
+      <td class="mono">79.5619, -8.382</td>
+      <td class="mono"><span class="muted">—</span></td>
+      <td>未连接类判词（TH Pad），需由连通重建裁决</td>
+    </tr>
+<tr>
+      <td><span class="dot" style="background:#2563eb"></span> connectivity</td>
+      <td class="mono">81.534, -12.0589</td>
+      <td class="mono"><span class="muted">—</span></td>
+      <td>未连接类判词（SMD Pad），需由连通重建裁决</td>
+    </tr>
+<tr>
+      <td><span class="dot" style="background:#2563eb"></span> connectivity</td>
+      <td class="mono">94.6211, -65.659</td>
+      <td class="mono"><span class="muted">—</span></td>
+      <td>未连接类判词（SMD Pad），需由连通重建裁决</td>
+    </tr>
+<tr>
+      <td><span class="dot" style="background:#2563eb"></span> connectivity</td>
+      <td class="mono">70.423, -52.705</td>
+      <td class="mono"><span class="muted">—</span></td>
+      <td>未连接类判词（SMD Pad），需由连通重建裁决</td>
+    </tr>
+<tr>
+      <td><span class="dot" style="background:#2563eb"></span> connectivity</td>
+      <td class="mono">74.159, -36.1856</td>
+      <td class="mono"><span class="muted">—</span></td>
+      <td>未连接类判词（SMD Pad），需由连通重建裁决</td>
+    </tr>
+<tr>
+      <td><span class="dot" style="background:#2563eb"></span> connectivity</td>
+      <td class="mono">120.5531, -42.865</td>
+      <td class="mono"><span class="muted">—</span></td>
+      <td>未连接类判词（SMD Pad），需由连通重建裁决</td>
+    </tr>
+<tr>
+      <td><span class="dot" style="background:#2563eb"></span> connectivity</td>
+      <td class="mono">84.455, -15.6601</td>
+      <td class="mono"><span class="muted">—</span></td>
+      <td>未连接类判词（SMD Pad），需由连通重建裁决</td>
+    </tr>
+<tr>
+      <td><span class="dot" style="background:#2563eb"></span> connectivity</td>
+      <td class="mono">121.2851, -38.2426</td>
+      <td class="mono"><span class="muted">—</span></td>
+      <td>未连接类判词（SMD Pad），需由连通重建裁决</td>
+    </tr>
+<tr>
+      <td><span class="dot" style="background:#2563eb"></span> connectivity</td>
+      <td class="mono">97.9561, -59.817</td>
+      <td class="mono"><span class="muted">—</span></td>
+      <td>未连接类判词（SMD Pad），需由连通重建裁决</td>
+    </tr>
+<tr>
+      <td><span class="dot" style="background:#2563eb"></span> connectivity</td>
+      <td class="mono">73.5904, -31.403</td>
+      <td class="mono"><span class="muted">—</span></td>
+      <td>未连接类判词（SMD Pad），需由连通重建裁决</td>
+    </tr>
+<tr>
+      <td><span class="dot" style="background:#2563eb"></span> connectivity</td>
+      <td class="mono">133.4, -41.949</td>
+      <td class="mono"><span class="muted">—</span></td>
+      <td>未连接类判词（TH Pad），需由连通重建裁决</td>
+    </tr>
+<tr>
+      <td><span class="dot" style="background:#2563eb"></span> connectivity</td>
+      <td class="mono">134, -31.65</td>
+      <td class="mono"><span class="muted">—</span></td>
+      <td>未连接类判词（TH Pad），需由连通重建裁决</td>
+    </tr>
+<tr>
+      <td><span class="dot" style="background:#2563eb"></span> connectivity</td>
+      <td class="mono">77.7824, -16.383</td>
+      <td class="mono"><span class="muted">—</span></td>
+      <td>未连接类判词（SMD Pad），需由连通重建裁决</td>
+    </tr>
+<tr>
+      <td><span class="dot" style="background:#2563eb"></span> connectivity</td>
+      <td class="mono">64.911, -51.3861</td>
+      <td class="mono"><span class="muted">—</span></td>
+      <td>未连接类判词（SMD Pad），需由连通重建裁决</td>
+    </tr>
+<tr>
+      <td><span class="dot" style="background:#2563eb"></span> connectivity</td>
+      <td class="mono">134.239, -56.659</td>
+      <td class="mono"><span class="muted">—</span></td>
+      <td>未连接类判词（SMD Pad），需由连通重建裁决</td>
+    </tr>
+<tr>
+      <td><span class="dot" style="background:#2563eb"></span> connectivity</td>
+      <td class="mono">63.246, -45.8269</td>
+      <td class="mono"><span class="muted">—</span></td>
+      <td>未连接类判词（TH Pad），需由连通重建裁决</td>
+    </tr>
+<tr>
+      <td><span class="dot" style="background:#2563eb"></span> connectivity</td>
+      <td class="mono">100.7272, -43.8587</td>
+      <td class="mono"><span class="muted">—</span></td>
+      <td>未连接类判词（SMD Pad），需由连通重建裁决</td>
+    </tr>
+<tr>
+      <td><span class="dot" style="background:#2563eb"></span> connectivity</td>
+      <td class="mono">133.35, -73.2191</td>
+      <td class="mono"><span class="muted">—</span></td>
+      <td>未连接类判词（TH Pad），需由连通重建裁决</td>
+    </tr>
+<tr>
+      <td><span class="dot" style="background:#2563eb"></span> connectivity</td>
+      <td class="mono">126.0511, -77.216</td>
+      <td class="mono"><span class="muted">—</span></td>
+      <td>未连接类判词（TH Pad），需由连通重建裁决</td>
+    </tr>
+<tr>
+      <td><span class="dot" style="background:#2563eb"></span> connectivity</td>
+      <td class="mono">64.008, -18.288</td>
+      <td class="mono"><span class="muted">—</span></td>
+      <td>未连接类判词（TH Pad），需由连通重建裁决</td>
+    </tr>
+<tr>
+      <td><span class="dot" style="background:#2563eb"></span> connectivity</td>
+      <td class="mono">65.7659, -9.652</td>
+      <td class="mono"><span class="muted">—</span></td>
+      <td>未连接类判词（TH Pad），需由连通重建裁决</td>
+    </tr>
+<tr>
+      <td><span class="dot" style="background:#2563eb"></span> connectivity</td>
+      <td class="mono">106.6129, -8.382</td>
+      <td class="mono"><span class="muted">—</span></td>
+      <td>未连接类判词（TH Pad），需由连通重建裁决</td>
+    </tr>
+<tr>
+      <td><span class="dot" style="background:#2563eb"></span> connectivity</td>
+      <td class="mono">102.5561, -76.708</td>
+      <td class="mono"><span class="muted">—</span></td>
+      <td>未连接类判词（TH Pad），需由连通重建裁决</td>
+    </tr>
+<tr>
+      <td><span class="dot" style="background:#2563eb"></span> connectivity</td>
+      <td class="mono">77.4101, -76.454</td>
+      <td class="mono"><span class="muted">—</span></td>
+      <td>未连接类判词（TH Pad），需由连通重建裁决</td>
+    </tr>
+<tr>
+      <td><span class="dot" style="background:#2563eb"></span> connectivity</td>
+      <td class="mono">127.0589, -42.418</td>
+      <td class="mono"><span class="muted">—</span></td>
+      <td>未连接类判词（SMD Pad），需由连通重建裁决</td>
+    </tr>
+<tr>
+      <td><span class="dot" style="background:#2563eb"></span> connectivity</td>
+      <td class="mono">127.062, -40.386</td>
+      <td class="mono"><span class="muted">—</span></td>
+      <td>未连接类判词（SMD Pad），需由连通重建裁决</td>
+    </tr>
+<tr>
+      <td><span class="dot" style="background:#2563eb"></span> connectivity</td>
+      <td class="mono">61.719, -62.6751</td>
+      <td class="mono"><span class="muted">—</span></td>
+      <td>未连接类判词（SMD Pad），需由连通重建裁决</td>
+    </tr>
+<tr>
+      <td><span class="dot" style="background:#2563eb"></span> connectivity</td>
+      <td class="mono">63.881, -63.054</td>
+      <td class="mono"><span class="muted">—</span></td>
+      <td>未连接类判词（SMD Pad），需由连通重建裁决</td>
+    </tr>
+<tr>
+      <td><span class="dot" style="background:#2563eb"></span> connectivity</td>
+      <td class="mono">114.451, -14.708</td>
+      <td class="mono"><span class="muted">—</span></td>
+      <td>未连接类判词（SMD Pad），需由连通重建裁决</td>
+    </tr>
+<tr>
+      <td><span class="dot" style="background:#2563eb"></span> connectivity</td>
+      <td class="mono">117.729, -15.2461</td>
+      <td class="mono"><span class="muted">—</span></td>
+      <td>未连接类判词（SMD Pad），需由连通重建裁决</td>
+    </tr>
+<tr>
+      <td><span class="dot" style="background:#2563eb"></span> connectivity</td>
+      <td class="mono">127.062, -36.449</td>
+      <td class="mono"><span class="muted">—</span></td>
+      <td>未连接类判词（SMD Pad），需由连通重建裁决</td>
+    </tr>
+<tr>
+      <td><span class="dot" style="background:#2563eb"></span> connectivity</td>
+      <td class="mono">114.235, -43.18</td>
+      <td class="mono"><span class="muted">—</span></td>
+      <td>未连接类判词（SMD Pad），需由连通重建裁决</td>
+    </tr>
+<tr>
+      <td><span class="dot" style="background:#2563eb"></span> connectivity</td>
+      <td class="mono">117.9529, -44.765</td>
+      <td class="mono"><span class="muted">—</span></td>
+      <td>未连接类判词（SMD Pad），需由连通重建裁决</td>
+    </tr>
+<tr>
+      <td><span class="dot" style="background:#2563eb"></span> connectivity</td>
+      <td class="mono">127.133, -50.2966</td>
+      <td class="mono"><span class="muted">—</span></td>
+      <td>未连接类判词（SMD Pad），需由连通重建裁决</td>
+    </tr>
+<tr>
+      <td><span class="dot" style="background:#2563eb"></span> connectivity</td>
+      <td class="mono">128.5154, -46.482</td>
+      <td class="mono"><span class="muted">—</span></td>
+      <td>未连接类判词（SMD Pad），需由连通重建裁决</td>
+    </tr>
+<tr>
+      <td><span class="dot" style="background:#2563eb"></span> connectivity</td>
+      <td class="mono">115.635, -39.37</td>
+      <td class="mono"><span class="muted">—</span></td>
+      <td>未连接类判词（SMD Pad），需由连通重建裁决</td>
+    </tr>
+<tr>
+      <td><span class="dot" style="background:#2563eb"></span> connectivity</td>
+      <td class="mono">88.1319, -65.659</td>
+      <td class="mono"><span class="muted">—</span></td>
+      <td>未连接类判词（SMD Pad），需由连通重建裁决</td>
+    </tr>
+<tr>
+      <td><span class="dot" style="background:#2563eb"></span> connectivity</td>
+      <td class="mono">92.3229, -65.659</td>
+      <td class="mono"><span class="muted">—</span></td>
+      <td>未连接类判词（SMD Pad），需由连通重建裁决</td>
+    </tr>
+<tr>
+      <td><span class="dot" style="background:#2563eb"></span> connectivity</td>
+      <td class="mono">122.3979, -44.892</td>
+      <td class="mono"><span class="muted">—</span></td>
+      <td>未连接类判词（SMD Pad），需由连通重建裁决</td>
+    </tr>
+<tr>
+      <td><span class="dot" style="background:#2563eb"></span> connectivity</td>
+      <td class="mono">123.8251, -32.8776</td>
+      <td class="mono"><span class="muted">—</span></td>
+      <td>未连接类判词（SMD Pad），需由连通重建裁决</td>
+    </tr>
+<tr>
+      <td><span class="dot" style="background:#2563eb"></span> connectivity</td>
+      <td class="mono">122.5551, -38.2426</td>
+      <td class="mono"><span class="muted">—</span></td>
+      <td>未连接类判词（SMD Pad），需由连通重建裁决</td>
+    </tr>
+<tr>
+      <td><span class="dot" style="background:#2563eb"></span> connectivity</td>
+      <td class="mono">128.589, -64.135</td>
+      <td class="mono"><span class="muted">—</span></td>
+      <td>未连接类判词（SMD Pad），需由连通重建裁决</td>
+    </tr>
+<tr>
+      <td><span class="dot" style="background:#2563eb"></span> connectivity</td>
+      <td class="mono">133.35, -65.7189</td>
+      <td class="mono"><span class="muted">—</span></td>
+      <td>未连接类判词（TH Pad），需由连通重建裁决</td>
+    </tr>
+<tr>
+      <td><span class="dot" style="background:#2563eb"></span> connectivity</td>
+      <td class="mono">91.821, -70.804</td>
+      <td class="mono"><span class="muted">—</span></td>
+      <td>未连接类判词（SMD Pad），需由连通重建裁决</td>
+    </tr>
+<tr>
+      <td><span class="dot" style="background:#2563eb"></span> connectivity</td>
+      <td class="mono">62.611, -57.326</td>
+      <td class="mono"><span class="muted">—</span></td>
+      <td>未连接类判词（SMD Pad），需由连通重建裁决</td>
+    </tr>
+<tr>
+      <td><span class="dot" style="background:#2563eb"></span> connectivity</td>
+      <td class="mono">65.519, -68.3259</td>
+      <td class="mono"><span class="muted">—</span></td>
+      <td>未连接类判词（SMD Pad），需由连通重建裁决</td>
+    </tr>
+<tr>
+      <td><span class="dot" style="background:#2563eb"></span> connectivity</td>
+      <td class="mono">62.611, -51.3861</td>
+      <td class="mono"><span class="muted">—</span></td>
+      <td>未连接类判词（SMD Pad），需由连通重建裁决</td>
+    </tr>
+<tr>
+      <td><span class="dot" style="background:#2563eb"></span> connectivity</td>
+      <td class="mono">100.3737, -44.2122</td>
+      <td class="mono"><span class="muted">—</span></td>
+      <td>未连接类判词（SMD Pad），需由连通重建裁决</td>
+    </tr>
+<tr>
+      <td><span class="dot" style="background:#2563eb"></span> connectivity</td>
+      <td class="mono">101.219, -50.8584</td>
+      <td class="mono"><span class="muted">—</span></td>
+      <td>未连接类判词（SMD Pad），需由连通重建裁决</td>
+    </tr>
+<tr>
+      <td><span class="dot" style="background:#2563eb"></span> connectivity</td>
+      <td class="mono">114.1816, -32.131</td>
+      <td class="mono"><span class="muted">—</span></td>
+      <td>未连接类判词（SMD Pad），需由连通重建裁决</td>
+    </tr>
+<tr>
+      <td><span class="dot" style="background:#2563eb"></span> connectivity</td>
+      <td class="mono">73.867, -23.876</td>
+      <td class="mono"><span class="muted">—</span></td>
+      <td>未连接类判词（SMD Pad），需由连通重建裁决</td>
+    </tr>
+<tr>
+      <td><span class="dot" style="background:#2563eb"></span> connectivity</td>
+      <td class="mono">82.677, -32.323</td>
+      <td class="mono"><span class="muted">—</span></td>
+      <td>未连接类判词（SMD Pad），需由连通重建裁决</td>
+    </tr>
+<tr>
+      <td><span class="dot" style="background:#2563eb"></span> connectivity</td>
+      <td class="mono">81.534, -14.3571</td>
+      <td class="mono"><span class="muted">—</span></td>
+      <td>未连接类判词（SMD Pad），需由连通重建裁决</td>
+    </tr>
+<tr>
+      <td><span class="dot" style="background:#2563eb"></span> connectivity</td>
+      <td class="mono">118.5509, -77.216</td>
+      <td class="mono"><span class="muted">—</span></td>
+      <td>未连接类判词（TH Pad），需由连通重建裁决</td>
+    </tr>
+<tr>
+      <td><span class="dot" style="background:#2563eb"></span> connectivity</td>
+      <td class="mono">93.98, -69.3506</td>
+      <td class="mono"><span class="muted">—</span></td>
+      <td>未连接类判词（SMD Pad），需由连通重建裁决</td>
+    </tr>
+<tr>
+      <td><span class="dot" style="background:#2563eb"></span> connectivity</td>
+      <td class="mono">95.503, -69.3196</td>
+      <td class="mono"><span class="muted">—</span></td>
+      <td>未连接类判词（SMD Pad），需由连通重建裁决</td>
+    </tr>
+<tr>
+      <td><span class="dot" style="background:#2563eb"></span> connectivity</td>
+      <td class="mono">110.236, -13.4706</td>
+      <td class="mono"><span class="muted">—</span></td>
+      <td>未连接类判词（SMD Pad），需由连通重建裁决</td>
+    </tr>
+<tr>
+      <td><span class="dot" style="background:#2563eb"></span> connectivity</td>
+      <td class="mono">112.016, -13.4546</td>
+      <td class="mono"><span class="muted">—</span></td>
+      <td>未连接类判词（SMD Pad），需由连通重建裁决</td>
+    </tr>
+<tr>
+      <td><span class="dot" style="background:#2563eb"></span> connectivity</td>
+      <td class="mono">87.63, -69.3506</td>
+      <td class="mono"><span class="muted">—</span></td>
+      <td>未连接类判词（SMD Pad），需由连通重建裁决</td>
+    </tr>
+<tr>
+      <td><span class="dot" style="background:#2563eb"></span> connectivity</td>
+      <td class="mono">89.539, -69.3196</td>
+      <td class="mono"><span class="muted">—</span></td>
+      <td>未连接类判词（SMD Pad），需由连通重建裁决</td>
+    </tr>
+<tr>
+      <td><span class="dot" style="background:#2563eb"></span> connectivity</td>
+      <td class="mono">69.023, -52.705</td>
+      <td class="mono"><span class="muted">—</span></td>
+      <td>未连接类判词（SMD Pad），需由连通重建裁决</td>
+    </tr>
+<tr>
+      <td><span class="dot" style="background:#2563eb"></span> connectivity</td>
+      <td class="mono">70.4764, -55.118</td>
+      <td class="mono"><span class="muted">—</span></td>
+      <td>未连接类判词（SMD Pad），需由连通重建裁决</td>
+    </tr>
+<tr>
+      <td><span class="dot" style="background:#2563eb"></span> connectivity</td>
+      <td class="mono">86.0974, -12.065</td>
+      <td class="mono"><span class="muted">—</span></td>
+      <td>未连接类判词（SMD Pad），需由连通重建裁决</td>
+    </tr>
+<tr>
+      <td><span class="dot" style="background:#2563eb"></span> connectivity</td>
+      <td class="mono">87.0621, -8.382</td>
+      <td class="mono"><span class="muted">—</span></td>
+      <td>未连接类判词（TH Pad），需由连通重建裁决</td>
+    </tr>
+<tr>
+      <td><span class="dot" style="background:#2563eb"></span> connectivity</td>
+      <td class="mono">69.023, -59.182</td>
+      <td class="mono"><span class="muted">—</span></td>
+      <td>未连接类判词（SMD Pad），需由连通重建裁决</td>
+    </tr>
+<tr>
+      <td><span class="dot" style="background:#2563eb"></span> connectivity</td>
+      <td class="mono">114.1131, -8.382</td>
+      <td class="mono"><span class="muted">—</span></td>
+      <td>未连接类判词（TH Pad），需由连通重建裁决</td>
+    </tr>
+<tr>
+      <td><span class="dot" style="background:#2563eb"></span> connectivity</td>
+      <td class="mono">95.0559, -76.708</td>
+      <td class="mono"><span class="muted">—</span></td>
+      <td>未连接类判词（TH Pad），需由连通重建裁决</td>
+    </tr>
+<tr>
+      <td><span class="dot" style="background:#2563eb"></span> connectivity</td>
+      <td class="mono">60.311, -51.3861</td>
+      <td class="mono"><span class="muted">—</span></td>
+      <td>未连接类判词（SMD Pad），需由连通重建裁决</td>
+    </tr>
+<tr>
+      <td><span class="dot" style="background:#2563eb"></span> connectivity</td>
+      <td class="mono">63.246, -43.3271</td>
+      <td class="mono"><span class="muted">—</span></td>
+      <td>未连接类判词（TH Pad），需由连通重建裁决</td>
+    </tr>
+<tr>
+      <td><span class="dot" style="background:#2563eb"></span> connectivity</td>
+      <td class="mono">77.3516, -12.065</td>
+      <td class="mono"><span class="muted">—</span></td>
+      <td>未连接类判词（SMD Pad），需由连通重建裁决</td>
+    </tr>
+<tr>
+      <td><span class="dot" style="background:#2563eb"></span> connectivity</td>
+      <td class="mono">60, -33.4</td>
+      <td class="mono"><span class="muted">—</span></td>
+      <td>未连接类判词（SMD Pad），需由连通重建裁决</td>
+    </tr>
+<tr>
+      <td><span class="dot" style="background:#2563eb"></span> connectivity</td>
+      <td class="mono">69.9099, -76.454</td>
+      <td class="mono"><span class="muted">—</span></td>
+      <td>未连接类判词（TH Pad），需由连通重建裁决</td>
+    </tr>
+<tr>
+      <td><span class="dot" style="background:#2563eb"></span> connectivity</td>
+      <td class="mono">87.63, -70.8574</td>
+      <td class="mono"><span class="muted">—</span></td>
+      <td>未连接类判词（SMD Pad），需由连通重建裁决</td>
+    </tr>
+<tr>
+      <td><span class="dot" style="background:#2563eb"></span> connectivity</td>
+      <td class="mono">90.4301, -66.609</td>
+      <td class="mono"><span class="muted">—</span></td>
+      <td>未连接类判词（SMD Pad），需由连通重建裁决</td>
+    </tr>
+<tr>
+      <td><span class="dot" style="background:#2563eb"></span> connectivity</td>
+      <td class="mono">72.4101, -76.454</td>
+      <td class="mono"><span class="muted">—</span></td>
+      <td>未连接类判词（TH Pad），需由连通重建裁决</td>
+    </tr>
+<tr>
+      <td><span class="dot" style="background:#2563eb"></span> connectivity</td>
+      <td class="mono">89.539, -70.8264</td>
+      <td class="mono"><span class="muted">—</span></td>
+      <td>未连接类判词（SMD Pad），需由连通重建裁决</td>
+    </tr>
+<tr>
+      <td><span class="dot" style="background:#2563eb"></span> connectivity</td>
+      <td class="mono">90.4301, -64.709</td>
+      <td class="mono"><span class="muted">—</span></td>
+      <td>未连接类判词（SMD Pad），需由连通重建裁决</td>
+    </tr>
+<tr>
+      <td><span class="dot" style="background:#2563eb"></span> connectivity</td>
+      <td class="mono">74.9099, -76.454</td>
+      <td class="mono"><span class="muted">—</span></td>
+      <td>未连接类判词（TH Pad），需由连通重建裁决</td>
+    </tr>
+<tr>
+      <td><span class="dot" style="background:#2563eb"></span> connectivity</td>
+      <td class="mono">80.648, -51.9431</td>
+      <td class="mono"><span class="muted">—</span></td>
+      <td>未连接类判词（SMD Pad），需由连通重建裁决</td>
+    </tr>
+<tr>
+      <td><span class="dot" style="background:#2563eb"></span> connectivity</td>
+      <td class="mono">80.648, -50.6731</td>
+      <td class="mono"><span class="muted">—</span></td>
+      <td>未连接类判词（SMD Pad），需由连通重建裁决</td>
+    </tr>
+<tr>
+      <td><span class="dot" style="background:#2563eb"></span> connectivity</td>
+      <td class="mono">80.648, -53.2131</td>
+      <td class="mono"><span class="muted">—</span></td>
+      <td>未连接类判词（SMD Pad），需由连通重建裁决</td>
+    </tr>
+<tr>
+      <td><span class="dot" style="background:#2563eb"></span> connectivity</td>
+      <td class="mono">75.9854, -51.3675</td>
+      <td class="mono"><span class="muted">—</span></td>
+      <td>未连接类判词（SMD Pad），需由连通重建裁决</td>
+    </tr>
+<tr>
+      <td><span class="dot" style="background:#2563eb"></span> connectivity</td>
+      <td class="mono">90.7558, -51.7409</td>
+      <td class="mono"><span class="muted">—</span></td>
+      <td>未连接类判词（SMD Pad），需由连通重建裁决</td>
+    </tr>
+<tr>
+      <td><span class="dot" style="background:#2563eb"></span> connectivity</td>
+      <td class="mono">79.9099, -76.454</td>
+      <td class="mono"><span class="muted">—</span></td>
+      <td>未连接类判词（TH Pad），需由连通重建裁决</td>
+    </tr>
+<tr>
+      <td><span class="dot" style="background:#2563eb"></span> connectivity</td>
+      <td class="mono">80.648, -61.3411</td>
+      <td class="mono"><span class="muted">—</span></td>
+      <td>未连接类判词（SMD Pad），需由连通重建裁决</td>
+    </tr>
+<tr>
+      <td><span class="dot" style="background:#2563eb"></span> connectivity</td>
+      <td class="mono">80.648, -60.0711</td>
+      <td class="mono"><span class="muted">—</span></td>
+      <td>未连接类判词（SMD Pad），需由连通重建裁决</td>
+    </tr>
+<tr>
+      <td><span class="dot" style="background:#2563eb"></span> connectivity</td>
+      <td class="mono">80.648, -58.8011</td>
+      <td class="mono"><span class="muted">—</span></td>
+      <td>未连接类判词（SMD Pad），需由连通重建裁决</td>
+    </tr>
+<tr>
+      <td><span class="dot" style="background:#2563eb"></span> connectivity</td>
+      <td class="mono">75.7426, -62.1441</td>
+      <td class="mono"><span class="muted">—</span></td>
+      <td>未连接类判词（SMD Pad），需由连通重建裁决</td>
+    </tr>
+<tr>
+      <td><span class="dot" style="background:#2563eb"></span> connectivity</td>
+      <td class="mono">89.9077, -54.5828</td>
+      <td class="mono"><span class="muted">—</span></td>
+      <td>未连接类判词（SMD Pad），需由连通重建裁决</td>
+    </tr>
+<tr>
+      <td><span class="dot" style="background:#2563eb"></span> connectivity</td>
+      <td class="mono">67.4101, -76.454</td>
+      <td class="mono"><span class="muted">—</span></td>
+      <td>未连接类判词（TH Pad），需由连通重建裁决</td>
+    </tr>
+<tr>
+      <td><span class="dot" style="background:#2563eb"></span> connectivity</td>
+      <td class="mono">111.6129, -8.382</td>
+      <td class="mono"><span class="muted">—</span></td>
+      <td>未连接类判词（TH Pad），需由连通重建裁决</td>
+    </tr>
+<tr>
+      <td><span class="dot" style="background:#2563eb"></span> connectivity</td>
+      <td class="mono">112.016, -14.9614</td>
+      <td class="mono"><span class="muted">—</span></td>
+      <td>未连接类判词（SMD Pad），需由连通重建裁决</td>
+    </tr>
+<tr>
+      <td><span class="dot" style="background:#2563eb"></span> connectivity</td>
+      <td class="mono">118.679, -12.9479</td>
+      <td class="mono"><span class="muted">—</span></td>
+      <td>未连接类判词（SMD Pad），需由连通重建裁决</td>
+    </tr></tbody>
+</table><p class="note">仅列出前 200 条（共 428 条）。完整数据在 <code>verdict.json</code>。</p>
+    </details>
+  </section>
+  <section>
+    <h2>电气：电源域隔离<span class="hint">域与要求距离由配置声明，工具不推断</span></h2>
+    <div class="card"><table><thead><tr><th>域对</th><th class="num">最近距离</th><th class="num">要求</th><th>结论</th></tr></thead><tbody>
+    <tr><td>POWER ↔ GND</td><td class="num">0.1996 mm</td><td class="num">0.102 mm</td><td><span class="pill bad">pass</span></td></tr>
+    </tbody></table>
+    
+    </div>
+  </section>
+<section>
+    <h2>载流（IPC-2221 温升估算）</h2>
+    <div class="card"><table><thead><tr><th>网络</th><th class="num">电流</th><th class="num">温升</th><th class="num">允许</th><th>结论</th></tr></thead><tbody>
+    <tr><td>L_A</td><td class="num">— A</td><td class="num">0.854 ℃</td><td class="num">— ℃</td><td><span class="pill bad">pass</span></td></tr>
+<tr><td>$1N850</td><td class="num">— A</td><td class="num">13.183 ℃</td><td class="num">— ℃</td><td><span class="pill bad">over</span></td></tr>
+<tr><td>+5V</td><td class="num">— A</td><td class="num">n/a ℃</td><td class="num">— ℃</td><td><span class="pill bad">unknown</span></td></tr>
+    </tbody></table></div>
+  </section>
+  <section>
+    <details >
+      <summary>期望值断言（16/16）</summary>
+      <table><thead><tr><th>结果</th><th>断言</th><th>详情</th></tr></thead><tbody><tr>
+    <td><span class="pill ok">ok</span></td>
+    <td>引擎判词数</td>
+    <td class="mono">期望 428，实际 428</td>
+  </tr>
+<tr>
+    <td><span class="pill ok">ok</span></td>
+    <td>计数 real-short</td>
+    <td class="mono">期望 0，实际 0</td>
+  </tr>
+<tr>
+    <td><span class="pill ok">ok</span></td>
+    <td>计数 real-clearance</td>
+    <td class="mono">期望 0，实际 0</td>
+  </tr>
+<tr>
+    <td><span class="pill ok">ok</span></td>
+    <td>计数 same-net-contact</td>
+    <td class="mono">期望 0，实际 0</td>
+  </tr>
+<tr>
+    <td><span class="pill ok">ok</span></td>
+    <td>计数 engine-noise</td>
+    <td class="mono">期望 0，实际 0</td>
+  </tr>
+<tr>
+    <td><span class="pill ok">ok</span></td>
+    <td>计数 unexplained</td>
+    <td class="mono">期望 0，实际 0</td>
+  </tr>
+<tr>
+    <td><span class="pill ok">ok</span></td>
+    <td>计数 connectivity</td>
+    <td class="mono">期望 427，实际 427</td>
+  </tr>
+<tr>
+    <td><span class="pill ok">ok</span></td>
+    <td>计数 netlist-mismatch</td>
+    <td class="mono">期望 1，实际 1</td>
+  </tr>
+<tr>
+    <td><span class="pill ok">ok</span></td>
+    <td>真实违规数</td>
+    <td class="mono">期望 0，实际 0</td>
+  </tr>
+<tr>
+    <td><span class="pill ok">ok</span></td>
+    <td>电气 POWER↔GND 结论</td>
+    <td class="mono">期望 pass，实际 pass</td>
+  </tr>
+<tr>
+    <td><span class="pill ok">ok</span></td>
+    <td>电气 POWER↔GND 距离</td>
+    <td class="mono">期望 0.1996±0.01，实际 0.1996</td>
+  </tr>
+<tr>
+    <td><span class="pill ok">ok</span></td>
+    <td>载流 L_A 结论</td>
+    <td class="mono">期望 pass，实际 pass</td>
+  </tr>
+<tr>
+    <td><span class="pill ok">ok</span></td>
+    <td>载流 L_A 温升</td>
+    <td class="mono">期望 0.854±0.005℃，实际 0.854</td>
+  </tr>
+<tr>
+    <td><span class="pill ok">ok</span></td>
+    <td>载流 $1N850 结论</td>
+    <td class="mono">期望 over，实际 over</td>
+  </tr>
+<tr>
+    <td><span class="pill ok">ok</span></td>
+    <td>载流 $1N850 温升</td>
+    <td class="mono">期望 13.183±0.005℃，实际 13.183</td>
+  </tr>
+<tr>
+    <td><span class="pill ok">ok</span></td>
+    <td>载流 +5V 结论</td>
+    <td class="mono">期望 unknown，实际 unknown</td>
+  </tr></tbody></table>
+    </details>
+  </section>
+</main>
+<footer><span class="tag">图元 573</span><span class="tag">网络 101</span> · 由 <code>copperledger site</code> 生成</footer>
+</body>
+</html>

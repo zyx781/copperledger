@@ -23,6 +23,7 @@ import { cmdCurrent } from './current.js';
 import { cmdReport } from './report.js';
 import { cmdImport } from './import.js';
 import { cmdReconcile } from './reconcile.js';
+import { cmdSite } from './site.js';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(HERE, '..', '..');
@@ -48,6 +49,7 @@ const COMMANDS = [
   { name: 'elec', status: 'ready', args: '<ir.json> --config elec.json', desc: '电源域隔离距离与跨域直连检测' },
   { name: 'current', status: 'ready', args: '<ir.json> --config cur.json', desc: '载流能力（IPC-2221 温升估算）' },
   { name: 'report', status: 'ready', args: '<ir.json> [--verdict V] [--conn C]', desc: '生成单文件 HTML 报告（可直接给评委看）' },
+  { name: 'site', status: 'ready', args: '[--dir cases] [--out site]', desc: '把全部案例渲染成静态网页（总览 + 每案例一页）' },
   { name: 'cases', status: 'ready', args: '[--dir cases] [-v]', desc: '跑全部案例并对照期望值（不需要 EDA）' },
   { name: 'selftest', status: 'ready', args: '', desc: '几何与单位核心自检（不需要工程文件）' },
   { name: 'regress', status: 'ready', args: '--before A --after B', desc: '两版工程判词对照，证明修复未引入回归' },
@@ -184,6 +186,8 @@ export async function main(argv) {
       return cmdCurrent(rest);
     case 'report':
       return cmdReport(rest);
+    case 'site':
+      return cmdSite(rest);
     case 'import':
       return cmdImport(rest);
     case 'reconcile':

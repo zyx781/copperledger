@@ -44,22 +44,19 @@ function nearest(items, pos) {
  * @param {string[]} argv
  * @returns {number}
  */
-export function cmdCases(argv) {
-  const a = { _: [] };
-  for (let i = 0; i < argv.length; i++) {
-    const t = argv[i];
-    if (!t.startsWith('--')) { a._.push(t); continue; }
-    const k = t.slice(2);
-    const next = argv[i + 1];
-    if (next === undefined || next.startsWith('--')) a[k] = true;
-    else { a[k] = next; i++; }
-  }
-
+/**
+ * 跑全部案例，返回结构化结果（不打印）。
+ *
+ * 抽出来是为了让 `site` 命令复用同一份判定——网页上的"断言 88/88"
+ * 必须和命令行跑出来的是同一个数，不能在网页里另算一套。
+ *
+ * @param {{dir?:string}} [opts]
+ * @returns {{root:string, results:any[], reports:Record<string,any>, allOk:boolean, passed:number, total:number}}
+ */
+export function evaluateCases(opts = {}) {
+  const a = { dir: opts.dir };
   const root = resolve(String(a.dir ?? 'cases'));
-  if (!existsSync(root)) {
-    console.error(`案例目录不存在：${root}`);
-    return 2;
-  }
+  if (!existsSync(root)) throw new Error(`案例目录不存在：${root}`);
 
   const dirs = readdirSync(root)
     .map((n) => join(root, n))
@@ -68,10 +65,7 @@ export function cmdCases(argv) {
     })
     .sort();
 
-  if (!dirs.length) {
-    console.error(`在 ${root} 下没找到任何 case.json`);
-    return 2;
-  }
+  if (!dirs.length) throw new Error(`在 ${root} 下没找到任何 case.json`);
 
   const results = [];
   /** @type {Record<string, any>} */
@@ -367,6 +361,36 @@ export function cmdCases(argv) {
   }
 
   const allOk = results.every((r) => r.ok);
+  const total = results.reduce((n, r) => n + r.checks.length, 0);
+  const passed = results.reduce((n, r) => n + r.checks.filter((c) => c.ok).length, 0);
+
+  return { root, results, reports, allOk, passed, total };
+}
+
+/**
+ * `copperledger cases` —— 打印案例结果，并用退出码表达结论。
+ * @param {string[]} argv
+ * @returns {number}
+ */
+export function cmdCases(argv) {
+  const a = { _: [] };
+  for (let i = 0; i < argv.length; i++) {
+    const t = argv[i];
+    if (!t.startsWith('--')) { a._.push(t); continue; }
+    const k = t.slice(2);
+    const next = argv[i + 1];
+    if (next === undefined || next.startsWith('--')) a[k] = true;
+    else { a[k] = next; i++; }
+  }
+
+  let ev;
+  try {
+    ev = evaluateCases({ dir: a.dir ? String(a.dir) : undefined });
+  } catch (e) {
+    console.error(e?.message ?? e);
+    return 2;
+  }
+  const { results, allOk, passed, total } = ev;
 
   if (a.json) {
     console.log(JSON.stringify({ ok: allOk, results }, null, 2));
@@ -379,8 +403,6 @@ export function cmdCases(argv) {
         }
       }
     }
-    const total = results.reduce((n, r) => n + r.checks.length, 0);
-    const passed = results.reduce((n, r) => n + r.checks.filter((c) => c.ok).length, 0);
     console.log(`\n${results.filter((r) => r.ok).length}/${results.length} 个案例通过；断言 ${passed}/${total}`);
   }
 
