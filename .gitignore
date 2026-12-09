@@ -20,6 +20,9 @@ cases/**/raw/
 # CI 脚本的临时文件（一律用相对路径，见 F56）
 .ci-*
 .site-out/
+# 编辑器内联脚本片段（需要在 GUI 会话里 invoke，不入库；用法写在 docs/findings.md F59）
+.probe-*
+.cl-*
 
 # 外部板卡语料：只提交清单与扫描报告，板文件按需下载（见 docs/datasets.md）
 datasets/cache/

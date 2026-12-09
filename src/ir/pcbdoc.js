@@ -732,6 +732,18 @@ export function docToBoard(doc, docsByUuid, opts = {}) {
     }
   }
 
+  // 焊盘绑定解析失败必须说出来（F59）：以前 padInstanceUnresolved 只进 meta，
+  // 焊盘数照样打印成 0，读者无从判断"这块板没有焊盘"还是"我们没读到焊盘"。
+  if (instMeta.padInstanceUnresolved > 0) {
+    warnings.push(
+      `${instMeta.padInstanceUnresolved} 个焊盘绑定在封装文档里找不到对应 PAD（封装文档版本不符或 uuid 重复）`
+      + '——受影响的焊盘**没有进 IR**，不要把焊盘数当"这块板就是这么多"',
+    );
+  }
+  if (instMeta.missingFootprintDocs > 0) {
+    warnings.push(`${instMeta.missingFootprintDocs} 个器件引用的封装文档不在包里——这些器件的焊盘一个都没收（不是"没有焊盘"）`);
+  }
+
   const prims = [...copper, ...padPrims];
   // 重新编号 uid，保证全板唯一且连续
   prims.sort((a, b) => (a.kind === 'pad' ? 1 : 0) - (b.kind === 'pad' ? 1 : 0));

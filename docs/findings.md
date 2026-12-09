@@ -1828,6 +1828,105 @@ F52 的微缝隙也栽在同一处（当时是漏配 `MICROGAP_MM` 外扩）。
 - 空间热点是**统计**，不是"这块区域设计有问题"：元件密集区天然判词多；
 - 没有 `requiredMm` 的判词单列计数，**不塞进直方图**（当 0 算会造出假的"已接触"）。
 
+## F59 · oshwhub 真实用户工程：通道其实存在，但"uuid 重复"把焊盘吃掉了
+
+**状态：已验证（通道打通；解析缺陷已修 + 4 项单测）**
+
+语料一直是"官方样本 + KiCad demo"，缺真实用户分布。文档里挂了很久一句
+"oshwhub 下载接口没打通"——这一轮把它查到底。
+
+### 一、网页端确实没有下载端点（不是没找到，是没有）
+
+抓详情页引用的 **40 个前端 chunk**，正则捞出全部 `/api/...` 路径（55 个）：
+
+- 工程相关只有 3 个：`/api/spark/getSparkProjectsByTrack`、`/api/competition/getActivitiesProjects`、
+  `/api/collections/random/projects` —— 全是活动/集合；
+- 文件相关只有 `/api/common/{?}/{?}/attachments/{?}/addDownloadCount` —— 那是**附件**下载，
+  而 pro 工程的 `attachments` 字段实测是空数组；
+- 详情 API（`/api/project/{uuid}`）里 `attachments / archive / version_documents` 全空。
+
+结论：**pro 工程的工程文件不在网页端分发**。前端 HTML 里连 `.epro2` 字样都没有
+（只有 UI 文案 `downloadFile`）。
+
+### 二、通道在客户端 API 里
+
+`lceda-pro doc api SYS_FileManager` 有：
+
+```
+getProjectFileByProjectUuid(projectUuid, fileName?, password?, fileType?) → File
+```
+
+备注原文：需要 **工程管理 > 下载工程** 权限，没有权限会 `throw`。本机权限已开。
+对 oshwhub 上**别人的公开工程**直接调用，返回 `type: 'zip'` 的 `.epro2`：
+
+| uuid | 工程 | 体积 |
+|---|---|---|
+| `2507dcb6…` | 立创·泰山派3M（RK3576） | 15.9 MB |
+| `0c467598…` | 立创·梁山派 | 5.2 MB |
+| `d6f7528f…` | EDA-Pager 寻呼机 | 3.1 MB |
+| `42ad306f…` | HTXStudio 手机床 | 1.6 MB |
+| `50698810…` | Moji 2.0 小智 AI 桌面机器人 | 2.1 MB |
+| `2ebcd483…` | 数字生命卡 USB3.0 | 1.2 MB |
+| `dff8db20…` | SW3538 彩屏桌面充电站 | 1.6 MB |
+| `4990d61f…` | Mocintosh 桌面小副屏扩展坞 | 3.1 MB |
+
+**落盘坑**：`SYS_FileSystem.saveFileToFileSystem(uri, file, fileName)` 的 `uri`
+**必须用正斜杠**。同一目录写 `...\projects\_cl-dl\` 一律返回 `false`，
+写 `.../projects/_cl-dl/` 就成功（四种写法实测矩阵：反斜杠 0/1，正斜杠 3/3）。
+
+### 三、真实用户工程当场打出一个真缺陷：文档 uuid 重复
+
+拉下来的板子里，有两块**焊盘几乎归零**：
+
+```
+liangshan-pai     器件 85、走线 2438、过孔 429、焊盘 0
+mocintosh-dock    图元 6897、焊盘 14
+```
+
+而封装文档是齐的（`FOOTPRINT=573`，`missingFootprintDocs=0`）。逐层挖下去：
+
+```
+文档 1094 份，uuid 重复 688 个          ← --list 早就打印过这行
+map size 406
+instance { components: 85, componentsWithFootprint: 62,
+           missingFootprintDocs: 0, padInstanceUnresolved: 303 }
+```
+
+`padInstanceUnresolved = 303`：303 个焊盘绑定在封装文档里找不到对应的 `PAD` 记录。
+原因是 `indexDocs` **无条件保留第一份同 uuid 文档**，而重复的往往是一个空壳副本
+和一个真身——器件于是引用到空封装，焊盘一个都没生成。
+
+这跟 F50（NaN 坐标）、F32（空 DRC 当"没有违规"）是同一类错误的第三次复发：
+**把"我没读到"打印成"没有"**。这次的表现是"这块板焊盘 0"，而且 `--list`
+把重复数写在同一屏上，却没人把它和焊盘数联系起来。
+
+**修法两处**：
+
+1. `indexDocs`：uuid 重复时保留**记录数最多**的那份（不是猜语义，只是"取内容更全的"），
+   并把 `replacedWithRicher` 一起返回；
+2. `docToBoard`：`padInstanceUnresolved > 0` 或 `missingFootprintDocs > 0` 时进 `warnings`，
+   明写"受影响的焊盘没有进 IR，不要把焊盘数当'这块板就是这么多'"。
+
+**修后**：
+
+| 板 | uuid 重复 | 焊盘（修前→修后） | padInstanceUnresolved |
+|---|---|---|---|
+| `liangshan-pai` | 688（替换 675） | **0 → 303** | 303 → **0** |
+| `mocintosh-dock` | 443（替换 437） | **14 → 713** | 0 |
+| `moji2` | 0 | 284 → 284 | 0 |
+| `jlc-x86`（官方） | 0 | 6488 → 6488 | 0 |
+
+官方样本一块都没变（它们的 uuid 不重复）——**这条缺陷只有真实用户工程能打出来**，
+这正是扩语料到 oshwhub 的意义。
+
+### 四、还没解决的两件事（写下来，别当没有）
+
+- `moji2` 的**板框面积 0 mm² / 包围盒 n/a**：图元 1235 正常，板框没解析出来。
+  与 F46 同族（板框写法），待查；
+- `liangshan-pai` 的 `PAD_NET` 是 4 段式 `["PAD_NET", 器件, 焊盘号, 封装内 padId]`，
+  而官方 x86 是 3 段式 + `body.padId`。两种并存，**现在是靠第 4 段/body 兜住**，
+  没有系统验证过两种形态的等价性。
+
 **状态：已验证（已修复；用 Windows 的 Git bash 本地复跑同一段脚本）**
 
 现象：push 之后 CI 6 个 job——ubuntu 3 个绿、windows 3 个红，全红在「证据包打包与复算」

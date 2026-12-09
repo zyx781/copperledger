@@ -50,17 +50,34 @@ export function readProjectFile(filePath) {
 }
 
 /**
- * 文档按 uuid 建索引（同名重复时保留第一份并计入重复数）。
+ * 文档按 uuid 建索引。
+ *
+ * **重复 uuid 在真实工程里是常态**（实测 oshwhub 的 `liangshan-pai` 有 688 个），
+ * 而且重复的往往是一个"空壳 / 截断副本"和一个真身。原来无条件保留第一份，
+ * 于是器件引用到空封装 → 焊盘实例全部 unresolved → 整板焊盘数归零，且不报错（F59）。
+ *
+ * 现在保留**记录数最多**的那份：空壳天然记录少。这不是猜语义，只是"两份同名文档里
+ * 取内容更全的那个"，并如实把重复数返回给调用方。
+ *
  * @param {import('./epru.js').Doc[]} docs
  */
 export function indexDocs(docs) {
   /** @type {Map<string,import('./epru.js').Doc>} */
   const map = new Map();
   let duplicates = 0;
+  let replacedWithRicher = 0;
   for (const d of docs) {
     if (!d.uuid) continue;
-    if (map.has(d.uuid)) { duplicates++; continue; }
+    const prev = map.get(d.uuid);
+    if (prev) {
+      duplicates++;
+      if ((d.records?.length ?? 0) > (prev.records?.length ?? 0)) {
+        map.set(d.uuid, d);
+        replacedWithRicher++;
+      }
+      continue;
+    }
     map.set(d.uuid, d);
   }
-  return { map, duplicates };
+  return { map, duplicates, replacedWithRicher };
 }
