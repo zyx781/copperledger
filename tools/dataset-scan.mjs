@@ -34,6 +34,7 @@ import { readProjectFile, indexDocs } from '../src/ir/project.js';
 import { docToBoard, pickBoardDoc } from '../src/ir/pcbdoc.js';
 import { boardStats, validateIR } from '../src/ir/schema.js';
 import { buildConnectivity } from '../src/verdict/connect.js';
+import { netRoutability } from '../src/verdict/intent.js';
 import { sweepClearance } from '../src/verdict/sweep.js';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -200,11 +201,12 @@ function scanOneInner(src) {
   }
   const splits = [];
   const splitsPourDependent = [];
+  const pourDepNets = new Set();
   let pourDependentNets = 0;
   for (const [net, pads] of netPads) {
     const dependsOnPour = (netPrims.get(net) ?? []).some((p) => p.kind === 'pour')
       || pads.some((p) => compHasPour.has(compOf.get(p.uid)));
-    if (dependsOnPour) { pourDependentNets++; }
+    if (dependsOnPour) { pourDependentNets++; pourDepNets.add(net); }
     const groups = new Map();
     for (const p of pads) {
       const cid = compOf.get(p.uid);
@@ -226,42 +228,27 @@ function scanOneInner(src) {
   }
   const crossNet = (conn.components ?? []).filter((c) => c.nets.length >= 2);
 
-  // "焊盘孤儿率"：设计者到底有没有把这块板布通。
-  // 判据：某个焊盘附近 0.05mm 内找不到**同网**走线/过孔 → 该焊盘没被连上。
+  // "焊盘孤儿率"：设计者到底有没有把这块板布通。判据在 src/verdict/intent.js（有单测）。
   // 用途不是给我打分，而是判断"这块板的网表一致率能不能用"——未布通的板子
   // 本来就会给出很多"不连通"，把它算成我们的分歧等于往自己身上泼脏水。
-  const segDist = (p, a, b) => {
-    const dx = b.x - a.x;
-    const dy = b.y - a.y;
-    const L = dx * dx + dy * dy;
-    if (L <= 1e-18) return Math.hypot(p.x - a.x, p.y - a.y);
-    const t = Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / L));
-    return Math.hypot(p.x - (a.x + dx * t), p.y - (a.y + dy * t));
-  };
-  const wires = ir.prims.filter((p) => p.kind === 'track' || p.kind === 'via');
-  const wireByNet = new Map();
-  for (const w of wires) {
-    if (!w.net) continue;
-    if (!wireByNet.has(w.net)) wireByNet.set(w.net, []);
-    wireByNet.get(w.net).push(w);
-  }
-  let orphanPads = 0;
-  let countedPads = 0;
-  for (const pad of ir.prims) {
-    if (pad.kind !== 'pad' || !pad.net) continue;
-    countedPads++;
-    const half = Math.max(pad.shapeMm?.[1] ?? 0, pad.shapeMm?.[2] ?? 0) / 2;
-    let best = Infinity;
-    for (const w of wireByNet.get(pad.net) ?? []) {
-      const d = w.kind === 'via'
-        ? Math.hypot(pad.x - w.x, pad.y - w.y) - w.diameter / 2 - half
-        : segDist({ x: pad.x, y: pad.y }, w.points[0], w.points[1]) - w.width / 2 - half;
-      if (d < best) best = d;
-      if (best <= 0.05) break;
-    }
-    if (!(best <= 0.05)) orphanPads++;
-  }
-  const orphanRate = countedPads ? +(orphanPads / countedPads).toFixed(4) : null;
+  const rout = netRoutability(ir);
+  const { orphanPads, countedPads, orphanRate } = rout;
+
+  // 分歧分桶：这个分歧落在"已布通的网络"上，还是落在"根本没布完的网络"上。
+  //
+  // 这是本项目最容易被误读的一个数：一块没布完的板子，每个没连上的网络都会变成一条分歧，
+  // 于是"一致率"同时被两件事拉动——我们判得准不准，和设计者布完了没有。
+  // 分成两套分母才说得清楚：
+  //   agreementAll     分母 = 全部纯走线网络（历史口径，保留可比性）
+  //   agreementRouted  分母 = 其中"设计者真的布通了"的那些网络（判据见 src/verdict/intent.js）
+  // 后者才是"在我们有能力判的范围内，我们判对了吗"。
+  const routableOf = (net) => rout.perNet.get(net)?.routed === true;
+  const routedNets = [...netPads.keys()].filter(routableOf);
+  const routedPourFree = routedNets.filter((n) => !pourDepNets.has(n)).length;
+  const pourFreeNets = netPads.size - pourDependentNets;
+  const splitsInRouted = splits.filter((s) => routableOf(s.net)).length;
+  const splitsInUnrouted = splits.length - splitsInRouted;
+  for (const s of splits) s.routedNet = routableOf(s.net);
 
   // 几何接触（异网）：没有 DRC 判词 → 没有要求值 → 只可能出 contact 与 unresolved
   let sweep;
@@ -315,9 +302,19 @@ function scanOneInner(src) {
       pourDependentNets,
       netsSplit: splits.length,
       netsSplitPourDependent: splitsPourDependent.length,
-      agreement: totalNets - pourDependentNets > 0
-        ? +(1 - splits.length / (totalNets - pourDependentNets)).toFixed(4)
+      agreement: pourFreeNets > 0
+        ? +(1 - splits.length / pourFreeNets).toFixed(4)
         : null,
+      // 两套分母：全部纯走线网络 / 其中"设计者真的布通了"的网络
+      agreementRouted: routedPourFree > 0
+        ? +(1 - splitsInRouted / routedPourFree).toFixed(4)
+        : null,
+      pourFreeNets,
+      routedPourFreeNets: routedPourFree,
+      netsRouted: routedNets.length,
+      netsUnrouted: totalNets - routedNets.length,
+      splitsInRouted,
+      splitsInUnrouted,
       crossNetMerges: crossNet.length,
       orphanPads,
       countedPads,
@@ -363,7 +360,7 @@ if (jsonPath) {
 // 控制台表（也用于 docs/datasets.md）
 const pad = (s, n) => String(s).padEnd(n);
 const lines = [];
-const header = `${pad('board', 22)} ${pad('层', 3)} ${pad('图元', 6)} ${pad('连接体', 7)} ${pad('短路', 5)} ${pad('断网', 5)} ${pad('网表一致', 9)} ${pad('接触对', 6)} ${pad('解析ms', 7)} ${pad('扫描ms', 7)}`;
+const header = `${pad('board', 22)} ${pad('层', 3)} ${pad('图元', 6)} ${pad('连接体', 7)} ${pad('短路', 5)} ${pad('断网', 5)} ${pad('网表一致', 9)} ${pad('布通网一致', 10)} ${pad('接触对', 6)} ${pad('解析ms', 7)} ${pad('扫描ms', 7)}`;
 
 let curFamily = null;
 for (const r of results) {
@@ -376,22 +373,28 @@ for (const r of results) {
   }
   if (r.error) { lines.push(`${pad(r.id, 22)} 解析失败：${r.error}`); continue; }
   if (r.notApplicable) { lines.push(`${pad(r.id, 22)} 不适用：${r.notApplicable}`); continue; }
-  lines.push(`${pad(r.id, 22)} ${pad(r.copperLayers, 3)} ${pad(r.prims, 6)} ${pad(r.connectivity.components, 7)} ${pad(r.connectivity.shorts, 5)} ${pad(r.connectivity.openNets, 5)} ${pad(r.designIntent.agreement === null ? '-' : (r.designIntent.agreement * 100).toFixed(1) + '%', 9)} ${pad(r.geometryContacts.contact ?? 'skip', 6)} ${pad(r.parseMs, 7)} ${pad(r.sweepMs ?? 'skip', 7)}`);
+  lines.push(`${pad(r.id, 22)} ${pad(r.copperLayers, 3)} ${pad(r.prims, 6)} ${pad(r.connectivity.components, 7)} ${pad(r.connectivity.shorts, 5)} ${pad(r.connectivity.openNets, 5)} ${pad(r.designIntent.agreement === null ? '-' : (r.designIntent.agreement * 100).toFixed(1) + '%', 9)} ${pad(r.designIntent.agreementRouted === null ? '-' : (r.designIntent.agreementRouted * 100).toFixed(1) + '%', 10)} ${pad(r.geometryContacts.contact ?? 'skip', 6)} ${pad(r.parseMs, 7)} ${pad(r.sweepMs ?? 'skip', 7)}`);
 }
 
 const sumOf = (rows) => rows.reduce((a, r) => ({
   prims: a.prims + r.prims,
   split: a.split + r.designIntent.netsSplit,
-  nets: a.nets + (r.designIntent.netsWithPads - r.designIntent.pourDependentNets),
+  splitRouted: a.splitRouted + (r.designIntent.splitsInRouted ?? 0),
+  nets: a.nets + r.designIntent.pourFreeNets,
+  netsRouted: a.netsRouted + (r.designIntent.routedPourFreeNets ?? 0),
   pour: a.pour + r.designIntent.pourDependentNets,
-}), { prims: 0, split: 0, nets: 0, pour: 0 });
+  netsUnrouted: a.netsUnrouted + (r.designIntent.netsUnrouted ?? 0),
+}), { prims: 0, split: 0, splitRouted: 0, nets: 0, netsRouted: 0, pour: 0, netsUnrouted: 0 });
 
 lines.push('');
 for (const fam of [...new Set(ok.map((r) => r.family))]) {
   const rows = ok.filter((r) => r.family === fam);
   const t = sumOf(rows);
+  const pct = (bad, n) => (n > 0 ? (100 - (bad / n) * 100).toFixed(1) + '%' : '-');
   lines.push(`${fam}：${rows.length} 块板、${t.prims} 个图元；纯走线网络 ${t.nets} 个（另 ${t.pour} 个依赖覆铜、单独计），`
-    + `其中几何连通与设计网表不一致 ${t.split} 个（${(100 - (t.split / Math.max(1, t.nets)) * 100).toFixed(1)}% 一致）`);
+    + `其中几何连通与设计网表不一致 ${t.split} 个（${pct(t.split, t.nets)} 一致）`);
+  lines.push(`${' '.repeat(fam.length)}  只算"设计者真的布通了"的 ${t.netsRouted} 个网络（其余 ${t.netsUnrouted} 个网有焊盘没连线）：`
+    + `分歧 ${t.splitRouted} 个 → ${pct(t.splitRouted, t.netsRouted)} 一致`);
 }
 lines.push('注意：分歧未逐条复核前，不能当作"本工具的准确率"，也不能当作"板子有缺陷"。');
 const mdPath = argOf('--md');

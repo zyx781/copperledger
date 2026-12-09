@@ -7,7 +7,7 @@
 
 | 状态 | 条数 | 含义 |
 |---|---|---|
-| supported | 7 | 已实现，且有测试/案例证明 |
+| supported | 8 | 已实现，且有测试/案例证明 |
 | partial | 8 | 实现了但有限制（限制见下表 limits 列） |
 | unsupported | 5 | 明确没做 |
 | unresolved | 0 | 当前输入/证据不足，无法可靠裁定 |
@@ -24,6 +24,7 @@
 | `arc.analytic-geometry` | 解析弧距（点/线/圆/弧） | **supported** | 与一维极小化参考实现双向对拍通过（1200 组随机） | 尚未接入生产判定路径（性能与积分路径未评估） | `src/geom/arc.js` `test/arc.test.js` |
 | `connectivity.geometric` | 几何连通重建（pad/via 端子级） | **partial** | 对象级比较：同一网络端子的连通关系集合、跨网合并 | 覆铜只有轮廓（outline）时不参与合并 → 涉及它的连接关系为 unresolved；过孔视为贯通全部铜层；接触判定用 1e-6 容差，未把图元近似误差并入接触判定（保守方向偏"算接触"） | `src/verdict/connsig.js` `src/verdict/connect.js` `test/connsig.test.js` |
 | `connectivity.split-attribution` | 连通分歧的逐条归因 | **supported** | 对每个"同一网络被拆成两组"的网络，量最近同网铜的净间隙，分五类：未布线 / 走线没走到焊盘 / 微米级缝隙 / 可疑间隙 / 引擎缺陷 | 只覆盖"连通重建 ↔ 设计者网表"这一条链，不涉及间距规则；microgap 判据是几何量级（≤10µm）；它说明"铜没连上"，不说明设计者是否有意；三族 57 块板的 435 个焊盘级分歧已全部归因（0 例 contact-separated）；但归因不等于准确率；跨层断口（同层无可比形状对）只能报 null，不能当成 0 mm 或"已排除" | `tools/attribute-splits.mjs` `datasets/split-attribution.json` `docs/findings.md F52` `docs/findings.md F54` |
+| `connectivity.routed-subset` | 布通率门槛（一致率的两套分母） | **supported** | 判"设计者是否真的布通了这个网络"（该网全部焊盘 0.05mm 内都有同网走线/过孔），据此把一致率分成 agreementAll 与 agreementRouted 两套分母，避免把半成品板算成我们的分歧 | 只看同网走线/过孔，不看覆铜——靠覆铜连通的网络不参与这条判定；只回答"有没有走线够到焊盘"，不回答"布得对不对"（间距/串扰/回流都不在内）；判据偏保守（焊盘半边长取形状最大尺寸的一半）：宁可判"未布通"，也不把半成品算成"已布通却断网" | `src/verdict/intent.js` `test/intent.test.js` `tools/dataset-scan.mjs` `docs/findings.md F55` |
 | `repair.minimal-edit` | 受约束修复（平移 / 收窄） | **partial** | G1–G7 七道闸，任何一闸失败即拒绝并记录原因 | 只搜索质心方向与四个轴向、固定步长；搜索空间内没找到不等于不存在解；不改变布线拓扑（不拆线、不加过孔）；规则要求值未知的对象对无法规划（unrepairable） | `src/verdict/repair.js` `test/repair-gates.test.js` |
 | `evidence.integrity` | 证据包完整性校验 | **supported** | 逐段 SHA-256 + 清单摘要 + 输入指纹 | — | `src/evidence/pack.js` `src/evidence/hash.js` `test/evidence.test.js` |
 | `evidence.recomputation` | 证据包独立复算 | **supported** | 包内嵌规范化输入，任何机器可重跑判定（可选连修复规划）并逐条比对 | 复算复现的是"同一份输入下的同一套算法"，不验证输入本身是否正确 | `src/evidence/pack.js` `test/evidence.test.js` |

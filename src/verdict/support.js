@@ -101,6 +101,18 @@ export const SUPPORT = [
     evidence: ['tools/attribute-splits.mjs', 'datasets/split-attribution.json', 'docs/findings.md F52', 'docs/findings.md F54'],
   },
   {
+    id: 'connectivity.routed-subset',
+    area: '布通率门槛（一致率的两套分母）',
+    status: 'supported',
+    note: '判"设计者是否真的布通了这个网络"（该网全部焊盘 0.05mm 内都有同网走线/过孔），据此把一致率分成 agreementAll 与 agreementRouted 两套分母，避免把半成品板算成我们的分歧',
+    limits: [
+      '只看同网走线/过孔，不看覆铜——靠覆铜连通的网络不参与这条判定',
+      '只回答"有没有走线够到焊盘"，不回答"布得对不对"（间距/串扰/回流都不在内）',
+      '判据偏保守（焊盘半边长取形状最大尺寸的一半）：宁可判"未布通"，也不把半成品算成"已布通却断网"',
+    ],
+    evidence: ['src/verdict/intent.js', 'test/intent.test.js', 'tools/dataset-scan.mjs', 'docs/findings.md F55'],
+  },
+  {
     id: 'repair.minimal-edit',
     area: '受约束修复（平移 / 收窄）',
     status: 'partial',

@@ -17,6 +17,9 @@
  *   pad-unreached   ≤ nearMissMm，但最近的那一侧是**孤立焊盘**（它自己就是一个连通体，
  *                   旁边没有任何同网走线/过孔）
  *                   → 走线根本没走到焊盘：未布通的子类，不占用 near-miss 的警示名额
+ *   missing-via     同层量不出断口（或断口 > nearMissMm），但两条走线的**端点坐标重合**
+ *                   且分属不同层、中间没有过孔
+ *                   → 少放了一个过孔。分层判据会把它误报成"另一处同层差 1.8 mm"
  *   contact-separated  两块铜几何上已经接触，却被判成两个连通体
  *                   → 这是引擎缺陷（同一连通体被拆开），必须当场点名
  *   unmodeled-near  最近间隙很大，但组里有"未建模"的东西（泪滴、覆铜无语义、REGION 禁布区）
@@ -37,6 +40,7 @@ import { kicadPcbToIr } from '../src/ir/kicadpcb.js';
 import { readProjectFile, indexDocs } from '../src/ir/project.js';
 import { docToBoard, pickBoardDoc } from '../src/ir/pcbdoc.js';
 import { buildConnectivity } from '../src/verdict/connect.js';
+import { netRoutability } from '../src/verdict/intent.js';
 import { realizePrim, shapeDist, primLayers, CONTACT_TOL } from '../src/verdict/shapes.js';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -49,12 +53,16 @@ const argOf = (k) => {
   return i >= 0 ? args[i + 1] : null;
 };
 const family = argOf('--family');
+const onlyArg = argOf('--only');
+const onlyIds = onlyArg ? new Set(onlyArg.split(',').map((s) => s.trim())) : null;
 const nearMissMm = Number(argOf('--near-miss') ?? 0.2);
 const microGapMm = Number(argOf('--micro-gap') ?? 0.01);
+const routedOnly = args.includes('--routed-only');
 const verbose = args.includes('--verbose');
 
 const manifest = JSON.parse(readFileSync(join(ROOT, 'datasets/manifest.json'), 'utf8'));
-const sources = manifest.sources.filter((s) => !family || (s.family ?? 'kicad-demo') === family);
+const sources = manifest.sources.filter((s) => (!family || (s.family ?? 'kicad-demo') === family)
+  && (!onlyIds || onlyIds.has(s.id)));
 
 function loadIr(src) {
   const file = join(CACHE, `${src.id}.${src.format ?? 'kicad_pcb'}`);
@@ -97,6 +105,46 @@ function groupDistance(gA, gB, copper) {
 
 const out = { generatedAt: new Date().toISOString(), nearMissMm, boards: [] };
 
+/**
+ * 跨层端点重合：两条走线的**端点坐标完全相同**却分属两个组、且不在同一层。
+ *
+ * 这是"缺一个过孔"的教科书形态（实测 `kicad-qa-issue16182`）：
+ *
+ *   seg53 (L1) (182.750,106.500) → (182.750,105.575)
+ *   seg56 (L2) (182.712,106.538) → (182.750,106.500)   ← 端点与 seg53 完全重合
+ *
+ * 设计者显然认为这里连上了（在别的工具里两端点重合就"连"，层是后来才加的），
+ * 但铜在不同层、中间没有任何过孔，做出来就是开路。分层判据（同层最近距离）
+ * 会把它量成"另一对同层图元差 1.8 mm"——把真正的原因遮住，所以单列一类。
+ *
+ * 只比**端点/中心**（track 的折点、via 中心），不比铜块投影：
+ * 不同层的铜在同一区块投影重叠是常态（本来就不该连），会造成大量假 missing-via。
+ */
+const VIA_ENDPOINT_TOL_MM = 0.001;
+
+function crossLayerEndpointGap(gl, copper) {
+  const eps = [];
+  gl.forEach((g, gi) => {
+    for (const p of g) {
+      const ls = primLayers(p, copper);
+      if (p.kind === 'track') for (const pt of p.points) eps.push({ p, pt, ls, gi });
+      else if (p.kind === 'via') eps.push({ p, pt: { x: p.x, y: p.y }, ls, gi });
+    }
+  });
+  let best = { d: Infinity, a: null, b: null };
+  for (let i = 0; i < eps.length; i++) {
+    for (let j = i + 1; j < eps.length; j++) {
+      const A = eps[i];
+      const B = eps[j];
+      if (A.gi === B.gi) continue; // 同一个连通体：它本来就连着（漏这一条会报出成片的假 missing-via）
+      if (A.ls.some((l) => B.ls.includes(l))) continue; // 同层交给同层判据
+      const d = Math.hypot(A.pt.x - B.pt.x, A.pt.y - B.pt.y);
+      if (d < best.d) best = { d, a: A.p, b: B.p, at: A.pt, la: A.ls, lb: B.ls };
+    }
+  }
+  return best;
+}
+
 for (const src of sources) {
   let ir;
   try { ir = loadIr(src); } catch (e) {
@@ -123,6 +171,11 @@ for (const src of sources) {
     if (!byNet.has(p.net)) byNet.set(p.net, []);
     byNet.get(p.net).push(p);
   }
+
+  // 这个网络"设计者到底有没有布通"（判据见 src/verdict/intent.js）。
+  // 分歧落在已布通网络上，才是**真正需要人看**的那一类：设计者布完了、我们却说没连。
+  const rout = netRoutability(ir);
+  const routedOf = (net) => rout.perNet.get(net)?.routed === true;
 
   const splits = [];
   for (const [net, prims] of byNet) {
@@ -163,9 +216,17 @@ for (const src of sources) {
       && groups.get(compOf.get(p.uid)).every((q) => q.kind === 'pad');
     const nearestIsLonePad = lone(minD.a) || lone(minD.b);
 
+    // 跨层端点重合（缺过孔）：只有在"同层量不出东西"时才有意义——
+    // 若同层已经有 2.0mm 的断口，说明这块网断在同层上，缺不缺孔是另一回事。
+    const xLayer = crossLayerEndpointGap(gl, copper);
+    const missingVia = Number.isFinite(minD.d) === false
+      ? xLayer.d <= VIA_ENDPOINT_TOL_MM
+      : (minD.d > nearMissMm && xLayer.d <= VIA_ENDPOINT_TOL_MM);
+
     let verdict;
     if (minD.d <= CONTACT_TOL) verdict = 'contact-separated';
     else if (minD.d <= microGapMm) verdict = 'microgap';
+    else if (missingVia) verdict = 'missing-via';
     else if (minD.d <= nearMissMm && nearestIsLonePad) verdict = 'pad-unreached';
     else if (minD.d <= nearMissMm) verdict = 'near-miss';
     else if (unmodeled) verdict = 'unmodeled-near';
@@ -180,26 +241,36 @@ for (const src of sources) {
       padGroups: padComps.size,
       groups: gl.length,
       minGapMm: Number.isFinite(minD.d) ? +minD.d.toFixed(6) : null,
-      where: minD.a ? { x: +(minD.a.x ?? minD.a.points?.[0]?.x ?? 0).toFixed(2), y: +(minD.a.y ?? minD.a.points?.[0]?.y ?? 0).toFixed(2) } : null,
+      where: verdict === 'missing-via' && xLayer.at
+        ? { x: +xLayer.at.x.toFixed(2), y: +xLayer.at.y.toFixed(2) }
+        : (minD.a ? { x: +(minD.a.x ?? minD.a.points?.[0]?.x ?? 0).toFixed(2), y: +(minD.a.y ?? minD.a.points?.[0]?.y ?? 0).toFixed(2) } : null),
       pairKinds: minD.a ? [minD.a.kind, minD.b.kind].join('↔') : null,
+      crossLayerEndpointMm: Number.isFinite(xLayer.d) ? +xLayer.d.toFixed(6) : null,
       groupSizes: gl.map((g) => g.length),
       groupsWithoutWire: gl.filter((g) => g.every((p) => p.kind === 'pad')).length,
+      routedNet: routedOf(net),
       verdict,
-      note: unreachable ? '有整组只有焊盘、没有任何走线/过孔' : '',
+      note: verdict === 'missing-via'
+        ? `跨层端点重合：${xLayer.a?.kind}#${xLayer.a?.id}[L${(xLayer.la ?? []).join(',')}] ↔ ${xLayer.b?.kind}#${xLayer.b?.id}[L${(xLayer.lb ?? []).join(',')}]`
+        : (unreachable ? '有整组只有焊盘、没有任何走线/过孔' : ''),
     });
   }
 
+  const kept = routedOnly ? splits.filter((s) => s.routedNet) : splits;
   const counts = {};
-  for (const s of splits) counts[s.verdict] = (counts[s.verdict] ?? 0) + 1;
-  const padSplits = splits.filter((s) => s.padGroups > 1).length;
+  for (const s of kept) counts[s.verdict] = (counts[s.verdict] ?? 0) + 1;
+  const padSplits = kept.filter((s) => s.padGroups > 1).length;
   out.boards.push({
     id: src.id, family: src.family, nets: byNet.size,
-    splits: splits.length, padSplits, objectSplits: splits.length, counts, detail: splits,
+    splits: kept.length, padSplits, objectSplits: kept.length,
+    splitsInRouted: splits.filter((s) => s.routedNet).length,
+    counts, detail: kept,
   });
   if (verbose) {
-    console.log(`${src.id}: 焊盘级分歧 ${padSplits} / 铜图元级 ${splits.length}  ${JSON.stringify(counts)}`);
-    for (const s of splits) {
-      console.log(`  ${s.verdict.padEnd(18)} ${String(s.minGapMm).padStart(10)}mm  ${String(s.pairKinds).padEnd(14)} ${s.net}  @${s.where?.x},${s.where?.y}  组 ${s.groupSizes.join('+')}${s.note ? '  ' + s.note : ''}`);
+    console.log(`${src.id}: 焊盘级分歧 ${padSplits} / 铜图元级 ${kept.length}  ${JSON.stringify(counts)}`
+      + `（落在已布通网络上 ${splits.filter((s) => s.routedNet).length} 个）`);
+    for (const s of kept) {
+      console.log(`  ${s.verdict.padEnd(18)} ${String(s.minGapMm).padStart(10)}mm  ${String(s.pairKinds).padEnd(14)} ${s.net}  @${s.where?.x},${s.where?.y}  组 ${s.groupSizes.join('+')}${s.routedNet ? '  [已布通]' : ''}${s.note ? '  ' + s.note : ''}`);
     }
   }
 }

@@ -1,5 +1,5 @@
 {
- "generatedAt": "2026-12-09T12:29:54.422Z",
+ "generatedAt": "2026-12-09T13:08:14.505Z",
  "nearMissMm": 0.2,
  "boards": [
   {
@@ -9,6 +9,7 @@
    "splits": 15,
    "padSplits": 11,
    "objectSplits": 15,
+   "splitsInRouted": 4,
    "counts": {
     "not-routed": 14,
     "microgap": 1
@@ -25,11 +26,13 @@
       "y": -87.86
      },
      "pairKinds": "pad↔track",
+     "crossLayerEndpointMm": 0.72817,
      "groupSizes": [
       37,
       1
      ],
      "groupsWithoutWire": 0,
+     "routedNet": true,
      "verdict": "not-routed",
      "note": ""
     },
@@ -44,11 +47,13 @@
       "y": -86.56
      },
      "pairKinds": "track↔track",
+     "crossLayerEndpointMm": 1.156124,
      "groupSizes": [
       30,
       1
      ],
      "groupsWithoutWire": 0,
+     "routedNet": true,
      "verdict": "microgap",
      "note": ""
     },
@@ -63,11 +68,13 @@
       "y": -87.06
      },
      "pairKinds": "pad↔track",
+     "crossLayerEndpointMm": 0.100781,
      "groupSizes": [
       25,
       1
      ],
      "groupsWithoutWire": 0,
+     "routedNet": true,
      "verdict": "not-routed",
      "note": ""
     },
@@ -82,11 +89,13 @@
       "y": -87.06
      },
      "pairKinds": "pad↔track",
+     "crossLayerEndpointMm": 0.412766,
      "groupSizes": [
       25,
       1
      ],
      "groupsWithoutWire": 0,
+     "routedNet": true,
      "verdict": "not-routed",
      "note": ""
     },
@@ -101,11 +110,13 @@
       "y": -175.51
      },
      "pairKinds": "track↔pad",
+     "crossLayerEndpointMm": null,
      "groupSizes": [
       88,
       1
      ],
      "groupsWithoutWire": 1,
+     "routedNet": false,
      "verdict": "not-routed",
      "note": "有整组只有焊盘、没有任何走线/过孔"
     },
@@ -120,11 +131,13 @@
       "y": -172.89
      },
      "pairKinds": "track↔pad",
+     "crossLayerEndpointMm": null,
      "groupSizes": [
       92,
       1
      ],
      "groupsWithoutWire": 1,
+     "routedNet": false,
      "verdict": "not-routed",
      "note": "有整组只有焊盘、没有任何走线/过孔"
     },
@@ -139,11 +152,13 @@
       "y": -164.08
      },
      "pairKinds": "track↔pad",
+     "crossLayerEndpointMm": null,
      "groupSizes": [
       101,
       1
      ],
      "groupsWithoutWire": 1,
+     "routedNet": false,
      "verdict": "not-routed",
      "note": "有整组只有焊盘、没有任何走线/过孔"
     },
@@ -158,11 +173,13 @@
       "y": -154.89
      },
      "pairKinds": "track↔pad",
+     "crossLayerEndpointMm": null,
      "groupSizes": [
       73,
       1
      ],
      "groupsWithoutWire": 1,
+     "routedNet": false,
      "verdict": "not-routed",
      "note": "有整组只有焊盘、没有任何走线/过孔"
     },
@@ -177,11 +194,13 @@
       "y": -184.53
      },
      "pairKinds": "track↔pad",
+     "crossLayerEndpointMm": null,
      "groupSizes": [
       30,
       1
      ],
      "groupsWithoutWire": 1,
+     "routedNet": false,
      "verdict": "not-routed",
      "note": "有整组只有焊盘、没有任何走线/过孔"
     },
@@ -196,11 +215,13 @@
       "y": -176.04
      },
      "pairKinds": "track↔pad",
+     "crossLayerEndpointMm": null,
      "groupSizes": [
       46,
       1
      ],
      "groupsWithoutWire": 1,
+     "routedNet": false,
      "verdict": "not-routed",
      "note": "有整组只有焊盘、没有任何走线/过孔"
     },
@@ -215,11 +236,13 @@
       "y": -175.64
      },
      "pairKinds": "track↔pad",
+     "crossLayerEndpointMm": null,
      "groupSizes": [
       35,
       1
      ],
      "groupsWithoutWire": 1,
+     "routedNet": false,
      "verdict": "not-routed",
      "note": "有整组只有焊盘、没有任何走线/过孔"
     },
@@ -234,11 +257,13 @@
       "y": -174.85
      },
      "pairKinds": "track↔pad",
+     "crossLayerEndpointMm": null,
      "groupSizes": [
       35,
       1
      ],
      "groupsWithoutWire": 1,
+     "routedNet": false,
      "verdict": "not-routed",
      "note": "有整组只有焊盘、没有任何走线/过孔"
     },
@@ -253,11 +278,13 @@
       "y": -176.87
      },
      "pairKinds": "track↔pad",
+     "crossLayerEndpointMm": null,
      "groupSizes": [
       39,
       1
      ],
      "groupsWithoutWire": 1,
+     "routedNet": false,
      "verdict": "not-routed",
      "note": "有整组只有焊盘、没有任何走线/过孔"
     },
@@ -272,11 +299,13 @@
       "y": -180.72
      },
      "pairKinds": "track↔pad",
+     "crossLayerEndpointMm": null,
      "groupSizes": [
       10,
       1
      ],
      "groupsWithoutWire": 1,
+     "routedNet": false,
      "verdict": "not-routed",
      "note": "有整组只有焊盘、没有任何走线/过孔"
     },
@@ -291,11 +320,13 @@
       "y": -179.8
      },
      "pairKinds": "track↔pad",
+     "crossLayerEndpointMm": null,
      "groupSizes": [
       10,
       1
      ],
      "groupsWithoutWire": 1,
+     "routedNet": false,
      "verdict": "not-routed",
      "note": "有整组只有焊盘、没有任何走线/过孔"
     }
@@ -308,6 +339,7 @@
    "splits": 16,
    "padSplits": 16,
    "objectSplits": 16,
+   "splitsInRouted": 0,
    "counts": {
     "not-routed": 16
    },
@@ -323,11 +355,13 @@
       "y": 27.9
      },
      "pairKinds": "via↔pad",
+     "crossLayerEndpointMm": null,
      "groupSizes": [
       22,
       1
      ],
      "groupsWithoutWire": 1,
+     "routedNet": false,
      "verdict": "not-routed",
      "note": "有整组只有焊盘、没有任何走线/过孔"
     },
@@ -342,11 +376,13 @@
       "y": 33.94
      },
      "pairKinds": "track↔pad",
+     "crossLayerEndpointMm": null,
      "groupSizes": [
       104,
       1
      ],
      "groupsWithoutWire": 1,
+     "routedNet": false,
      "verdict": "not-routed",
      "note": "有整组只有焊盘、没有任何走线/过孔"
     },
@@ -361,11 +397,13 @@
       "y": 29.33
      },
      "pairKinds": "pad↔pad",
+     "crossLayerEndpointMm": null,
      "groupSizes": [
       26,
       1
      ],
      "groupsWithoutWire": 1,
+     "routedNet": false,
      "verdict": "not-routed",
      "note": "有整组只有焊盘、没有任何走线/过孔"
     },
@@ -380,11 +418,13 @@
       "y": 28.46
      },
      "pairKinds": "via↔pad",
+     "crossLayerEndpointMm": null,
      "groupSizes": [
       21,
       1
      ],
      "groupsWithoutWire": 1,
+     "routedNet": false,
      "verdict": "not-routed",
      "note": "有整组只有焊盘、没有任何走线/过孔"
     },
@@ -399,11 +439,13 @@
       "y": 29.33
      },
      "pairKinds": "pad↔pad",
+     "crossLayerEndpointMm": null,
      "groupSizes": [
       45,
       1
      ],
      "groupsWithoutWire": 1,
+     "routedNet": false,
      "verdict": "not-routed",
      "note": "有整组只有焊盘、没有任何走线/过孔"
     },
@@ -418,11 +460,13 @@
       "y": 29.33
      },
      "pairKinds": "pad↔pad",
+     "crossLayerEndpointMm": null,
      "groupSizes": [
       2,
       1
      ],
      "groupsWithoutWire": 1,
+     "routedNet": false,
      "verdict": "not-routed",
      "note": "有整组只有焊盘、没有任何走线/过孔"
     },
@@ -437,11 +481,13 @@
       "y": 29.33
      },
      "pairKinds": "pad↔pad",
+     "crossLayerEndpointMm": null,
      "groupSizes": [
       2,
       1
      ],
      "groupsWithoutWire": 1,
+     "routedNet": false,
      "verdict": "not-routed",
      "note": "有整组只有焊盘、没有任何走线/过孔"
     },
@@ -456,11 +502,13 @@
       "y": 29.33
      },
      "pairKinds": "pad↔pad",
+     "crossLayerEndpointMm": null,
      "groupSizes": [
       2,
       1
      ],
      "groupsWithoutWire": 1,
+     "routedNet": false,
      "verdict": "not-routed",
      "note": "有整组只有焊盘、没有任何走线/过孔"
     },
@@ -475,11 +523,13 @@
       "y": 29.33
      },
      "pairKinds": "pad↔pad",
+     "crossLayerEndpointMm": null,
      "groupSizes": [
       3,
       1
      ],
      "groupsWithoutWire": 1,
+     "routedNet": false,
      "verdict": "not-routed",
      "note": "有整组只有焊盘、没有任何走线/过孔"
     },
@@ -494,11 +544,13 @@
       "y": 30.86
      },
      "pairKinds": "track↔pad",
+     "crossLayerEndpointMm": null,
      "groupSizes": [
       5,
       1
      ],
      "groupsWithoutWire": 1,
+     "routedNet": false,
      "verdict": "not-routed",
      "note": "有整组只有焊盘、没有任何走线/过孔"
     },
@@ -513,11 +565,13 @@
       "y": 35.86
      },
      "pairKinds": "pad↔pad",
+     "crossLayerEndpointMm": null,
      "groupSizes": [
       4,
       1
      ],
      "groupsWithoutWire": 1,
+     "routedNet": false,
      "verdict": "not-routed",
      "note": "有整组只有焊盘、没有任何走线/过孔"
     },
@@ -532,11 +586,13 @@
       "y": 35.33
      },
      "pairKinds": "track↔pad",
+     "crossLayerEndpointMm": null,
      "groupSizes": [
       4,
       1
      ],
      "groupsWithoutWire": 1,
+     "routedNet": false,
      "verdict": "not-routed",
      "note": "有整组只有焊盘、没有任何走线/过孔"
     },
@@ -551,11 +607,13 @@
       "y": 35.86
      },
      "pairKinds": "track↔pad",
+     "crossLayerEndpointMm": null,
      "groupSizes": [
       2,
       1
      ],
      "groupsWithoutWire": 1,
+     "routedNet": false,
      "verdict": "not-routed",
      "note": "有整组只有焊盘、没有任何走线/过孔"
     },
@@ -570,11 +628,13 @@
       "y": 35.86
      },
      "pairKinds": "pad↔pad",
+     "crossLayerEndpointMm": null,
      "groupSizes": [
       3,
       1
      ],
      "groupsWithoutWire": 1,
+     "routedNet": false,
      "verdict": "not-routed",
      "note": "有整组只有焊盘、没有任何走线/过孔"
     },
@@ -589,11 +649,13 @@
       "y": 35.86
      },
      "pairKinds": "pad↔pad",
+     "crossLayerEndpointMm": null,
      "groupSizes": [
       5,
       1
      ],
      "groupsWithoutWire": 1,
+     "routedNet": false,
      "verdict": "not-routed",
      "note": "有整组只有焊盘、没有任何走线/过孔"
     },
@@ -608,11 +670,13 @@
       "y": 30.68
      },
      "pairKinds": "track↔pad",
+     "crossLayerEndpointMm": null,
      "groupSizes": [
       4,
       1
      ],
      "groupsWithoutWire": 1,
+     "routedNet": false,
      "verdict": "not-routed",
      "note": "有整组只有焊盘、没有任何走线/过孔"
     }
@@ -625,6 +689,7 @@
    "splits": 0,
    "padSplits": 0,
    "objectSplits": 0,
+   "splitsInRouted": 0,
    "counts": {},
    "detail": []
   },
@@ -635,6 +700,7 @@
    "splits": 1,
    "padSplits": 1,
    "objectSplits": 1,
+   "splitsInRouted": 1,
    "counts": {
     "microgap": 1
    },
@@ -650,11 +716,13 @@
       "y": -64.57
      },
      "pairKinds": "track↔pad",
+     "crossLayerEndpointMm": null,
      "groupSizes": [
       59,
       1
      ],
      "groupsWithoutWire": 1,
+     "routedNet": true,
      "verdict": "microgap",
      "note": "有整组只有焊盘、没有任何走线/过孔"
     }
@@ -667,6 +735,7 @@
    "splits": 0,
    "padSplits": 0,
    "objectSplits": 0,
+   "splitsInRouted": 0,
    "counts": {},
    "detail": []
   },
@@ -677,6 +746,7 @@
    "splits": 0,
    "padSplits": 0,
    "objectSplits": 0,
+   "splitsInRouted": 0,
    "counts": {},
    "detail": []
   },
