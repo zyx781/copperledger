@@ -43,17 +43,27 @@ jobs:
       - name: 支撑矩阵一致性
         run: node tools/gen-support.mjs --check
       # 证据包：打包 → 校验（完整性 + 独立复算），并证明篡改会被抓出来（W4）
+      #
+      # 临时文件一律用**相对路径**，不要写 /tmp。理由（F56）：
+      #   ubuntu 上 /tmp 是真的，windows-latest 的 bash 里 /tmp 由 Git 映射，
+      #   但**我们的 CLI 会把 /tmp/x 规范化到 %TEMP%\x**，而裸 `node -e` 用原生 fs
+      #   会把 /tmp/x 解析成 `<当前盘>:\tmp\x` —— 于是 pack 写到了 TEMP、读却去 D:\tmp 找，
+      #   ENOENT。同一段脚本在两种 OS 上"写"和"读"指向了不同文件，这是 CI 自身的问题，
+      #   不是产品缺陷（同一 step 里 pack/verify 都是"通过 / 一致"）。
       - name: 证据包打包与复算
         shell: bash
         run: |
-          node bin/copperledger.js pack cases/case3-seeded/ir.json --drc cases/case3-seeded/drc.json --with-repair --out /tmp/ev.json
-          node bin/copperledger.js verify /tmp/ev.json
+          EV=.ci-ev.json
+          BAD=.ci-ev-bad.json
+          node bin/copperledger.js pack cases/case3-seeded/ir.json --drc cases/case3-seeded/drc.json --with-repair --out "$EV"
+          node bin/copperledger.js verify "$EV"
           # 篡改任一结论数字后必须失败（只改内容、不改摘要）
-          node -e "const fs=require('fs');const p=JSON.parse(fs.readFileSync('/tmp/ev.json','utf8'));p.parts['results.verdict'].realCount+=1;fs.writeFileSync('/tmp/ev-bad.json',JSON.stringify(p));"
-          if node bin/copperledger.js verify /tmp/ev-bad.json >/dev/null 2>&1; then
+          node -e "const fs=require('fs');const p=JSON.parse(fs.readFileSync(process.argv[1],'utf8'));p.parts['results.verdict'].realCount+=1;fs.writeFileSync(process.argv[2],JSON.stringify(p));" "$EV" "$BAD"
+          if node bin/copperledger.js verify "$BAD" >/dev/null 2>&1; then
             echo "::error::被篡改的证据包竟然通过了校验"
             exit 1
           fi
+          rm -f "$EV" "$BAD"
           echo "ok: 篡改被拒绝"
       # 门禁必须对错误输入报警，而不是安静地 PASS（findings F25）
       - name: 回归门禁对错误输入应报错
@@ -68,11 +78,12 @@ jobs:
       - name: verdict 对空 DRC 输入应退出 2
         shell: bash
         run: |
-          echo '{}' > /tmp/empty-drc.json
+          echo '{}' > .ci-empty-drc.json
           set +e
-          node bin/copperledger.js verdict cases/case1-driver/ir.json --drc /tmp/empty-drc.json --fail-on real
+          node bin/copperledger.js verdict cases/case1-driver/ir.json --drc .ci-empty-drc.json --fail-on real
           code=$?
           set -e
+          rm -f .ci-empty-drc.json
           if [ "$code" != "2" ]; then
             echo "::error::verdict 对空 DRC 返回 $code，应为 2"
             exit 1

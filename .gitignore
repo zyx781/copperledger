@@ -17,6 +17,9 @@ cases/**/raw/
 /tmp/
 /out/
 *.tmp
+# CI 脚本的临时文件（一律用相对路径，见 F56）
+.ci-*
+.site-out/
 
 # 外部板卡语料：只提交清单与扫描报告，板文件按需下载（见 docs/datasets.md）
 datasets/cache/

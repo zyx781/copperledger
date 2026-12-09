@@ -1610,3 +1610,57 @@ KiCad 两族的分歧是官方族的 14.5 倍，但 **`contact-separated` 在 43
 所以补了 `tools/_cmp-splits.mjs`：把两套判据**各抄一遍**（刻意不共享代码，
 否则就成了自己和自己比），逐板逐网报"哪些网络只有一边算"。实测 57 块 **0 块漂移**。
 调归因判据或改一致率口径时，先跑它。
+
+## F56 · CI 在 Windows runner 上红了 3 个：bash 里写 `/tmp`，"写"和"读"不是同一个文件
+
+**状态：已验证（已修复；用 Windows 的 Git bash 本地复跑同一段脚本）**
+
+现象：push 之后 CI 6 个 job——ubuntu 3 个绿、windows 3 个红，全红在「证据包打包与复算」
+这一个 step，退出码 1，后面 4 个 step 因此被跳过（不是它们错了）。
+
+日志里最有意思的是：**同一个 step 的前两行是绿的**。
+
+```
+证据包已写出：C:\Users\RUNNER~1\AppData\Local\Temp\ev.json
+① 完整性验证  通过（10 段比对）   ② 独立复算  一致（5 项比对）   结论  通过
+...
+Error: ENOENT: no such file or directory, open 'D:\tmp\ev.json'
+    at Object.readFileSync (node:fs:448:20)
+    at [eval]:1:46
+```
+
+原因：一段 bash 里出现了**三种路径语义**。
+
+| 行 | 谁在解析 `/tmp/ev.json` | 实际落到哪 |
+|---|---|---|
+| `pack --out /tmp/ev.json` | 我们的 CLI（把 `/tmp` 规范化到 `%TEMP%`） | `C:\Users\…\Temp\ev.json` ✅ |
+| `verify /tmp/ev.json` | 同上 | 读到同一个文件 ✅ |
+| `node -e "readFileSync('/tmp/ev.json')"` | **原生 fs**，不认 Posix 根 | `<当前盘>:\tmp\ev.json` = `D:\tmp\ev.json` ❌ |
+
+也就是说不是判定/打包坏了，而是**CI 脚本自身在两种 OS 上"写"和"读"指向了两个文件**。
+Linux 上 `/tmp` 是真的，所以 ubuntu 三个 job 一直绿——问题只在 `windows-latest` 显形。
+
+**修法**：bash step 里的临时文件一律用**仓库内的相对路径**（`.ci-ev.json`），step 末尾清理；
+`.gitignore` 补 `.ci-*` 与 `.site-out/`。不用 `$RUNNER_TEMP` 也能跨平台，且不依赖 runner 约定。
+
+**验证**：新增 `tools/ci-sim.sh`，把 workflow 里三段 `shell: bash` 的 step 原样抄下来，
+用 **Windows 的 Git bash** 跑（正是当初红掉的环境）。三段全通过：
+
+```
+ok: 篡改被拒绝
+ok: 空 DRC 被拒绝（退出 2）
+ok: 5 个页面、零外部引用
+ALL OK
+```
+
+**两条教训**：
+
+1. CI 里只要出现"临时文件 + 多平台 matrix"，就必须在**会挂的那个平台**上本地复跑那条命令。
+   `node --test`（244 项）在 Windows 上绿，不代表 `shell: bash` 的 step 绿——它们根本不是同一个 shell。
+2. 这跟 F51 是同一类错误的镜像：F51 是"一块坏板带走整轮扫描"，
+   这次是"一条环境相关的命令把整轮 CI 一直染红，而门禁本身是好的"。
+   红久了就没人看门禁了，等于把门禁关掉——所以**门禁的可用性和门禁的严格性一样重要**。
+
+这轮之前 CI 从 `ab159e4` 起连续 5 次红，全被这一个路径问题挡着；其余 11 个 step
+（244 项单测、cases 5/5（88/88）、selftest 22 项、facts / support 一致性、bench、
+字数上限、站点自包含）在两种 OS 上都是绿的。
