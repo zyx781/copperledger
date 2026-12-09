@@ -88,6 +88,18 @@ export const SUPPORT = [
     evidence: ['src/verdict/connsig.js', 'src/verdict/connect.js', 'test/connsig.test.js'],
   },
   {
+    id: 'connectivity.split-attribution',
+    area: '连通分歧的逐条归因',
+    status: 'supported',
+    note: '对每个"同一网络被拆成两组"的网络，量最近同网铜的净间隙，分四类：未布线 / 微米级缝隙 / 可疑间隙 / 引擎缺陷',
+    limits: [
+      '只覆盖"连通重建 ↔ 设计者网表"这一条链，不涉及间距规则',
+      'microgap 判据是几何量级（≤10µm）；它说明"铜没连上"，不说明设计者是否有意',
+      '官方 6 块板的 28 个焊盘级分歧已全部归因；KiCad 两族的 407 个尚未归因',
+    ],
+    evidence: ['tools/attribute-splits.mjs', 'datasets/split-attribution.json', 'docs/findings.md F52'],
+  },
+  {
     id: 'repair.minimal-edit',
     area: '受约束修复（平移 / 收窄）',
     status: 'partial',

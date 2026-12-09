@@ -1,0 +1,651 @@
+{
+ "generatedAt": "2026-12-09T12:07:36.887Z",
+ "nearMissMm": 0.2,
+ "boards": [
+  {
+   "id": "jlc-x86",
+   "family": "jlc-official",
+   "nets": 1104,
+   "splits": 13,
+   "padSplits": 11,
+   "objectSplits": 13,
+   "counts": {
+    "not-routed": 12,
+    "microgap": 1
+   },
+   "detail": [
+    {
+     "net": "CPU_PRDY#",
+     "pads": 2,
+     "padGroups": 1,
+     "groups": 2,
+     "minGapMm": 0.313552,
+     "where": {
+      "x": 76.77,
+      "y": -87.86
+     },
+     "pairKinds": "pad↔track",
+     "groupSizes": [
+      37,
+      1
+     ],
+     "groupsWithoutWire": 0,
+     "verdict": "not-routed",
+     "note": ""
+    },
+    {
+     "net": "EXP_A_RX_4_DP",
+     "pads": 2,
+     "padGroups": 1,
+     "groups": 2,
+     "minGapMm": 0.005613,
+     "where": {
+      "x": 70.14,
+      "y": -86.56
+     },
+     "pairKinds": "track↔track",
+     "groupSizes": [
+      30,
+      1
+     ],
+     "groupsWithoutWire": 0,
+     "verdict": "microgap",
+     "note": ""
+    },
+    {
+     "net": "SMB_CLK",
+     "pads": 7,
+     "padGroups": 2,
+     "groups": 2,
+     "minGapMm": 96.941401,
+     "where": {
+      "x": 47.03,
+      "y": -175.51
+     },
+     "pairKinds": "track↔pad",
+     "groupSizes": [
+      88,
+      1
+     ],
+     "groupsWithoutWire": 1,
+     "verdict": "not-routed",
+     "note": "有整组只有焊盘、没有任何走线/过孔"
+    },
+    {
+     "net": "SMB_DATA",
+     "pads": 7,
+     "padGroups": 2,
+     "groups": 2,
+     "minGapMm": 96.404786,
+     "where": {
+      "x": 47.49,
+      "y": -172.89
+     },
+     "pairKinds": "track↔pad",
+     "groupSizes": [
+      92,
+      1
+     ],
+     "groupsWithoutWire": 1,
+     "verdict": "not-routed",
+     "note": "有整组只有焊盘、没有任何走线/过孔"
+    },
+    {
+     "net": "PCIE_RST#",
+     "pads": 6,
+     "padGroups": 2,
+     "groups": 2,
+     "minGapMm": 69.087183,
+     "where": {
+      "x": 27.6,
+      "y": -164.08
+     },
+     "pairKinds": "track↔pad",
+     "groupSizes": [
+      101,
+      1
+     ],
+     "groupsWithoutWire": 1,
+     "verdict": "not-routed",
+     "note": "有整组只有焊盘、没有任何走线/过孔"
+    },
+    {
+     "net": "PCIE_WAKE#",
+     "pads": 5,
+     "padGroups": 2,
+     "groups": 2,
+     "minGapMm": 70.55218,
+     "where": {
+      "x": 25.45,
+      "y": -154.89
+     },
+     "pairKinds": "track↔pad",
+     "groupSizes": [
+      73,
+      1
+     ],
+     "groupsWithoutWire": 1,
+     "verdict": "not-routed",
+     "note": "有整组只有焊盘、没有任何走线/过孔"
+    },
+    {
+     "net": "SRCCLKREQ3#",
+     "pads": 3,
+     "padGroups": 2,
+     "groups": 2,
+     "minGapMm": 98.982499,
+     "where": {
+      "x": 62.52,
+      "y": -184.53
+     },
+     "pairKinds": "track↔pad",
+     "groupSizes": [
+      30,
+      1
+     ],
+     "groupsWithoutWire": 1,
+     "verdict": "not-routed",
+     "note": "有整组只有焊盘、没有任何走线/过孔"
+    },
+    {
+     "net": "PCIE2_RXN",
+     "pads": 2,
+     "padGroups": 2,
+     "groups": 2,
+     "minGapMm": 98.744661,
+     "where": {
+      "x": 62.72,
+      "y": -176.04
+     },
+     "pairKinds": "track↔pad",
+     "groupSizes": [
+      46,
+      1
+     ],
+     "groupsWithoutWire": 1,
+     "verdict": "not-routed",
+     "note": "有整组只有焊盘、没有任何走线/过孔"
+    },
+    {
+     "net": "PCIE2_RXP",
+     "pads": 2,
+     "padGroups": 2,
+     "groups": 2,
+     "minGapMm": 99.301818,
+     "where": {
+      "x": 62.23,
+      "y": -175.64
+     },
+     "pairKinds": "track↔pad",
+     "groupSizes": [
+      35,
+      1
+     ],
+     "groupsWithoutWire": 1,
+     "verdict": "not-routed",
+     "note": "有整组只有焊盘、没有任何走线/过孔"
+    },
+    {
+     "net": "CLK_PCIE3#",
+     "pads": 2,
+     "padGroups": 2,
+     "groups": 2,
+     "minGapMm": 99.202921,
+     "where": {
+      "x": 60.23,
+      "y": -174.85
+     },
+     "pairKinds": "track↔pad",
+     "groupSizes": [
+      35,
+      1
+     ],
+     "groupsWithoutWire": 1,
+     "verdict": "not-routed",
+     "note": "有整组只有焊盘、没有任何走线/过孔"
+    },
+    {
+     "net": "CLK_PCIE3",
+     "pads": 2,
+     "padGroups": 2,
+     "groups": 2,
+     "minGapMm": 99.301818,
+     "where": {
+      "x": 59.23,
+      "y": -176.87
+     },
+     "pairKinds": "track↔pad",
+     "groupSizes": [
+      39,
+      1
+     ],
+     "groupsWithoutWire": 1,
+     "verdict": "not-routed",
+     "note": "有整组只有焊盘、没有任何走线/过孔"
+    },
+    {
+     "net": "$YC59_2",
+     "pads": 2,
+     "padGroups": 2,
+     "groups": 2,
+     "minGapMm": 98.348111,
+     "where": {
+      "x": 59.31,
+      "y": -180.72
+     },
+     "pairKinds": "track↔pad",
+     "groupSizes": [
+      10,
+      1
+     ],
+     "groupsWithoutWire": 1,
+     "verdict": "not-routed",
+     "note": "有整组只有焊盘、没有任何走线/过孔"
+    },
+    {
+     "net": "$YC60_2",
+     "pads": 2,
+     "padGroups": 2,
+     "groups": 2,
+     "minGapMm": 97.226354,
+     "where": {
+      "x": 59.88,
+      "y": -179.8
+     },
+     "pairKinds": "track↔pad",
+     "groupSizes": [
+      10,
+      1
+     ],
+     "groupsWithoutWire": 1,
+     "verdict": "not-routed",
+     "note": "有整组只有焊盘、没有任何走线/过孔"
+    }
+   ]
+  },
+  {
+   "id": "jlc-esp32s31",
+   "family": "jlc-official",
+   "nets": 207,
+   "splits": 16,
+   "padSplits": 16,
+   "objectSplits": 16,
+   "counts": {
+    "not-routed": 16
+   },
+   "detail": [
+    {
+     "net": "CAM_I2C_SDA",
+     "pads": 3,
+     "padGroups": 2,
+     "groups": 2,
+     "minGapMm": 2.003704,
+     "where": {
+      "x": 22.38,
+      "y": 27.9
+     },
+     "pairKinds": "via↔pad",
+     "groupSizes": [
+      22,
+      1
+     ],
+     "groupsWithoutWire": 1,
+     "verdict": "not-routed",
+     "note": "有整组只有焊盘、没有任何走线/过孔"
+    },
+    {
+     "net": "CAM_DOVDD_2V8_SW",
+     "pads": 10,
+     "padGroups": 2,
+     "groups": 2,
+     "minGapMm": 2.328249,
+     "where": {
+      "x": 17.28,
+      "y": 33.94
+     },
+     "pairKinds": "track↔pad",
+     "groupSizes": [
+      104,
+      1
+     ],
+     "groupsWithoutWire": 1,
+     "verdict": "not-routed",
+     "note": "有整组只有焊盘、没有任何走线/过孔"
+    },
+    {
+     "net": "CAM_RST_N",
+     "pads": 3,
+     "padGroups": 2,
+     "groups": 2,
+     "minGapMm": 6.327605,
+     "where": {
+      "x": 14.44,
+      "y": 29.33
+     },
+     "pairKinds": "pad↔pad",
+     "groupSizes": [
+      26,
+      1
+     ],
+     "groupsWithoutWire": 1,
+     "verdict": "not-routed",
+     "note": "有整组只有焊盘、没有任何走线/过孔"
+    },
+    {
+     "net": "CAM_I2C_SCL",
+     "pads": 3,
+     "padGroups": 2,
+     "groups": 2,
+     "minGapMm": 1.483411,
+     "where": {
+      "x": 22.38,
+      "y": 28.46
+     },
+     "pairKinds": "via↔pad",
+     "groupSizes": [
+      21,
+      1
+     ],
+     "groupsWithoutWire": 1,
+     "verdict": "not-routed",
+     "note": "有整组只有焊盘、没有任何走线/过孔"
+    },
+    {
+     "net": "CAM_PWDN",
+     "pads": 3,
+     "padGroups": 2,
+     "groups": 2,
+     "minGapMm": 4.473918,
+     "where": {
+      "x": 15.3,
+      "y": 29.33
+     },
+     "pairKinds": "pad↔pad",
+     "groupSizes": [
+      45,
+      1
+     ],
+     "groupsWithoutWire": 1,
+     "verdict": "not-routed",
+     "note": "有整组只有焊盘、没有任何走线/过孔"
+    },
+    {
+     "net": "CAM_D2",
+     "pads": 2,
+     "padGroups": 2,
+     "groups": 2,
+     "minGapMm": 9.038107,
+     "where": {
+      "x": 22.73,
+      "y": 29.33
+     },
+     "pairKinds": "pad↔pad",
+     "groupSizes": [
+      2,
+      1
+     ],
+     "groupsWithoutWire": 1,
+     "verdict": "not-routed",
+     "note": "有整组只有焊盘、没有任何走线/过孔"
+    },
+    {
+     "net": "CAM_D3",
+     "pads": 2,
+     "padGroups": 2,
+     "groups": 2,
+     "minGapMm": 7.038111,
+     "where": {
+      "x": 21.73,
+      "y": 29.33
+     },
+     "pairKinds": "pad↔pad",
+     "groupSizes": [
+      2,
+      1
+     ],
+     "groupsWithoutWire": 1,
+     "verdict": "not-routed",
+     "note": "有整组只有焊盘、没有任何走线/过孔"
+    },
+    {
+     "net": "CAM_D4",
+     "pads": 2,
+     "padGroups": 2,
+     "groups": 2,
+     "minGapMm": 5.037861,
+     "where": {
+      "x": 20.73,
+      "y": 29.33
+     },
+     "pairKinds": "pad↔pad",
+     "groupSizes": [
+      2,
+      1
+     ],
+     "groupsWithoutWire": 1,
+     "verdict": "not-routed",
+     "note": "有整组只有焊盘、没有任何走线/过孔"
+    },
+    {
+     "net": "CAM_D5",
+     "pads": 2,
+     "padGroups": 2,
+     "groups": 2,
+     "minGapMm": 3.604324,
+     "where": {
+      "x": 19.76,
+      "y": 29.33
+     },
+     "pairKinds": "pad↔pad",
+     "groupSizes": [
+      3,
+      1
+     ],
+     "groupsWithoutWire": 1,
+     "verdict": "not-routed",
+     "note": "有整组只有焊盘、没有任何走线/过孔"
+    },
+    {
+     "net": "CAM_D7",
+     "pads": 2,
+     "padGroups": 2,
+     "groups": 2,
+     "minGapMm": 2.158256,
+     "where": {
+      "x": 17.76,
+      "y": 30.86
+     },
+     "pairKinds": "track↔pad",
+     "groupSizes": [
+      5,
+      1
+     ],
+     "groupsWithoutWire": 1,
+     "verdict": "not-routed",
+     "note": "有整组只有焊盘、没有任何走线/过孔"
+    },
+    {
+     "net": "CAM_VSYNC",
+     "pads": 2,
+     "padGroups": 2,
+     "groups": 2,
+     "minGapMm": 5.425803,
+     "where": {
+      "x": 14.85,
+      "y": 35.86
+     },
+     "pairKinds": "pad↔pad",
+     "groupSizes": [
+      4,
+      1
+     ],
+     "groupsWithoutWire": 1,
+     "verdict": "not-routed",
+     "note": "有整组只有焊盘、没有任何走线/过孔"
+    },
+    {
+     "net": "CAM_HSYNC",
+     "pads": 2,
+     "padGroups": 2,
+     "groups": 2,
+     "minGapMm": 3.832385,
+     "where": {
+      "x": 16.23,
+      "y": 35.33
+     },
+     "pairKinds": "track↔pad",
+     "groupSizes": [
+      4,
+      1
+     ],
+     "groupsWithoutWire": 1,
+     "verdict": "not-routed",
+     "note": "有整组只有焊盘、没有任何走线/过孔"
+    },
+    {
+     "net": "CAM_MCLK",
+     "pads": 2,
+     "padGroups": 2,
+     "groups": 2,
+     "minGapMm": 2.158256,
+     "where": {
+      "x": 18.23,
+      "y": 35.86
+     },
+     "pairKinds": "track↔pad",
+     "groupSizes": [
+      2,
+      1
+     ],
+     "groupsWithoutWire": 1,
+     "verdict": "not-routed",
+     "note": "有整组只有焊盘、没有任何走线/过孔"
+    },
+    {
+     "net": "CAM_D0",
+     "pads": 2,
+     "padGroups": 2,
+     "groups": 2,
+     "minGapMm": 6.030664,
+     "where": {
+      "x": 21.23,
+      "y": 35.86
+     },
+     "pairKinds": "pad↔pad",
+     "groupSizes": [
+      3,
+      1
+     ],
+     "groupsWithoutWire": 1,
+     "verdict": "not-routed",
+     "note": "有整组只有焊盘、没有任何走线/过孔"
+    },
+    {
+     "net": "CAM_PCLK",
+     "pads": 2,
+     "padGroups": 2,
+     "groups": 2,
+     "minGapMm": 4.030668,
+     "where": {
+      "x": 20.23,
+      "y": 35.86
+     },
+     "pairKinds": "pad↔pad",
+     "groupSizes": [
+      5,
+      1
+     ],
+     "groupsWithoutWire": 1,
+     "verdict": "not-routed",
+     "note": "有整组只有焊盘、没有任何走线/过孔"
+    },
+    {
+     "net": "CAM_D6",
+     "pads": 2,
+     "padGroups": 2,
+     "groups": 2,
+     "minGapMm": 2.455249,
+     "where": {
+      "x": 18.53,
+      "y": 30.68
+     },
+     "pairKinds": "track↔pad",
+     "groupSizes": [
+      4,
+      1
+     ],
+     "groupsWithoutWire": 1,
+     "verdict": "not-routed",
+     "note": "有整组只有焊盘、没有任何走线/过孔"
+    }
+   ]
+  },
+  {
+   "id": "jlc-h610",
+   "family": "jlc-official",
+   "nets": 1046,
+   "splits": 0,
+   "padSplits": 0,
+   "objectSplits": 0,
+   "counts": {},
+   "detail": []
+  },
+  {
+   "id": "jlc-ra6e2",
+   "family": "jlc-official",
+   "nets": 46,
+   "splits": 1,
+   "padSplits": 1,
+   "objectSplits": 1,
+   "counts": {
+    "microgap": 1
+   },
+   "detail": [
+    {
+     "net": "P212",
+     "pads": 4,
+     "padGroups": 2,
+     "groups": 2,
+     "minGapMm": 0.000853,
+     "where": {
+      "x": 137.36,
+      "y": -64.57
+     },
+     "pairKinds": "track↔pad",
+     "groupSizes": [
+      59,
+      1
+     ],
+     "groupsWithoutWire": 1,
+     "verdict": "microgap",
+     "note": "有整组只有焊盘、没有任何走线/过孔"
+    }
+   ]
+  },
+  {
+   "id": "jlc-full-objects",
+   "family": "jlc-official",
+   "nets": 5,
+   "splits": 0,
+   "padSplits": 0,
+   "objectSplits": 0,
+   "counts": {},
+   "detail": []
+  },
+  {
+   "id": "jlc-viewer-fulltest",
+   "family": "jlc-official",
+   "nets": 5,
+   "splits": 0,
+   "padSplits": 0,
+   "objectSplits": 0,
+   "counts": {},
+   "detail": []
+  },
+  {
+   "id": "jlc-reuseblock-a3967",
+   "family": "jlc-official",
+   "notApplicable": true
+  }
+ ]
+}

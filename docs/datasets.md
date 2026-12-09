@@ -149,7 +149,36 @@ kicad-demo-tinytapeout                   19 / 35
 未布线版 2.0%——同一个解析器、同一套判定，差异完全来自"设计者有没有布线"。
 这条比任何自证都更能说明：**一致率低不自动等于我们错**。
 
-### 3.4 怎么读这些数（口径）
+### 3.4 官方 28 个分歧：逐条归因完了（这是"数字"变成"结论"的那一步）
+
+`tools/attribute-splits.mjs` 对每个分歧网络量一遍"最近的两块同网铜之间净间隙"，据此分类：
+
+| 板 | 焊盘级分歧（与一致率同口径） | 铜图元级（更严） | 归因 |
+|---|---|---|---|
+| `jlc-x86` | 11 | 13 | 12 `not-routed` + 1 `microgap` |
+| `jlc-esp32s31` | 16 | 16 | 16 `not-routed`（**全部是"整组只有焊盘、一条走线都没有"**：摄像头接口那 16 个网络没布线） |
+| `jlc-ra6e2` | 1 | 1 | 1 `microgap` |
+| `jlc-h610` / `jlc-full-objects` / `jlc-viewer-fulltest` | 0 | 0 | — |
+| **合计** | **28** | **30** | `not-routed` 28 / `microgap` 2 / `near-miss` 0 / `contact-separated` **0** |
+
+**28 个焊盘级分歧 = 26 个"版图上没连" + 2 个"只差一点没连"，没有一个是我们判错。**
+（`contact-separated = 0` 是这里最要紧的一格：没有任何"几何已接触却被拆成两组"的情况。）
+
+两处 `microgap` 是"编辑器认为连通、打样却是开路"的实证：
+
+| 板 / 网络 | 净间隙 | 现场 |
+|---|---|---|
+| `jlc-x86` / `EXP_A_RX_4_DP` | **0.005613 mm**（0.221 mil） | 两段同网**直走线**并行：中心线距 0.100863 − 半宽和 0.09525 |
+| `jlc-ra6e2` / `P212` | **0.000853 mm**（0.0336 mil） | 焊盘 `RECT 0.65×0.60` 上边缘 −64.670269 vs 走线下边缘 −64.669416 |
+
+两处图元都是精确几何（capsule / RECT），**不含圆弧折线化**，所以这不是我们的 ε。
+而 DRC 只查**异网**间距——同网铜之间差 0.9 µm 不违反任何规则，编辑器里"连通"来自网表声明、
+不是几何计算。这类缝隙在常规流程里一路绿灯走到打样。
+细节与复现命令见 [docs/findings.md](findings.md) F52。
+
+> 边界：这只覆盖"连通重建 ↔ 设计者网表"一条链。KiCad 两族的 407 个分歧**尚未**归因。
+
+### 3.5 怎么读这些数（口径）
 
 - **网表一致**：只统计"不依赖覆铜"的网络。靠覆铜连通的网络单列（官方 167 个、KiCad 两族 1146 个）——
   覆铜的填充语义我们只做保守处理（没有计算结果的覆铜按"未建模"跳过；KiCad 里多边形含异网焊盘中心就降级 `unknown`），
@@ -164,8 +193,9 @@ kicad-demo-tinytapeout                   19 / 35
 
 ## 4. 这份语料**不能**证明什么
 
-1. **不能当准确率**：435 个分歧**一项都还没逐条归因**。它们带坐标写进 `scan-report.json`
-   （`designIntent.splits` / `splitsPourDependent`），复核之前任何"准确率 X%"都不成立。
+1. **不能当准确率**：官方 28 个分歧已逐条归因（§3.4），但 **KiCad 两族的 407 个分歧一项都还没归因**。
+   它们带坐标写进 `scan-report.json`（`designIntent.splits` / `splitsPourDependent`），
+   在归因之前任何"整体准确率 / 召回率"都不成立。
 2. **没有 DRC 判词** → 五类判词归因那条链在这份语料上完全没被检验；被检验的是几何侧。
 3. **不能相加**：官方 98.7% 与 KiCad 55.2% 是不同问题（不同来源、不同工艺、不同"布通率"），
    加成一个总数只会制造一个没意义的好看数字。
@@ -184,6 +214,7 @@ node tools/dataset-scan.mjs --json datasets/scan-report.json --md datasets/scan-
 node tools/dataset-scan.mjs --family jlc-official   # 只跑官方原生语料
 node tools/dataset-scan.mjs --only jlc-h610         # 单块
 node tools/probe-nan.mjs                            # 复扫"非有限坐标"的图元（F50 的守门人）
+node tools/attribute-splits.mjs --family jlc-official --json datasets/split-attribution.json --verbose   # 分歧逐条归因（F52）
 node bin/copperledger.js import datasets/cache/jlc-h610.epro2 --list   # 单块调试（原生通道）
 node bin/copperledger.js kicad datasets/cache/kicad-demo-video.kicad_pcb --out /tmp/v.json
 ```
@@ -196,7 +227,8 @@ F50/F51 的性质都已钉成合成用例；语料扫描属于人工复核环节
 
 ## 6. 下一步（按价值排序）
 
-1. **归因官方 28 个分歧**（比 KiCad 的 407 个值钱：官方板是"能打样出货"的设计）。
+1. ~~归因官方 28 个分歧~~ ✅ 已完成（§3.4）：26 个未布通 + 2 个微米级缝隙 + 0 个引擎缺陷。
+   **下一批要归因的是 KiCad 两族的 407 个**（其中 `kicad-demo` 218 个、`kicad-qa` 189 个）。
 2. **把"布通率"做成门槛**：用孤儿率 + 未布线对照版（`*-unrouted`）把"板子没布通"的分歧单独分桶，
    让一致率只在"已布通"的子集上统计。
 3. **补真实用户工程**：`oshwhub.com` 的 pro 工程有 1358 个可列（列表接口已验证可用），
@@ -205,3 +237,5 @@ F50/F51 的性质都已钉成合成用例；语料扫描属于人工复核环节
 4. **禁布区（REGION）建模**：官方板 137/35/21 个，QA 语料里也有 `keepout-disallow` 专门板。
 5. **压耗时**：44550 图元连通 101 s。网格 cell 与候选裁剪是最直接的杠杆。
 6. **考虑纳入两块巨板**（jetson 80.9 MB / vme-wren 66.4 MB）：需要先解决耗时，否则单块就会把整轮扫描拖到不可用。
+7. **微米级缝隙做成一等公民**：既然已经证明"网表说连通、铜差 0.85 µm"真实存在（F52），
+   下一步应该在 `conn` 的结果里**主动报**这类近接触对（不只是语料工具里），并给出量级分档。
