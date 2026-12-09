@@ -113,6 +113,19 @@ export const SUPPORT = [
     evidence: ['src/verdict/connect.js', 'test/gapdiag.test.js', 'docs/findings.md F57'],
   },
   {
+    id: 'verdict.quantification',
+    area: '判词的量化画像（构成 / 余量 / 空间）',
+    status: 'supported',
+    note: 'drcstats 把判词做成三个维度的分布：按类别·errorType·规则·网络计数、按"实测÷要求值"的余量分档、按网格的空间热点与每 1000mm² 密度',
+    limits: [
+      '量化不引入新判定：全部数字来自 classifyViolations 已算好的本地实测间距',
+      '统计不是门禁：退出码恒 0（输入错误才 2），失败判定要用 verdict --fail-on real',
+      '空间热点只是统计，元件密集区天然判词多，不能当作"这块区域设计有问题"的结论',
+      '密度需要板框面积（IR outline 多边形鞋带公式），IR 没有板框时 per1000mm² 为 null',
+    ],
+    evidence: ['src/verdict/drcstats.js', 'src/cli/drcstats.js', 'test/drcstats.test.js', 'docs/findings.md F58'],
+  },
+  {
     id: 'connectivity.routed-subset',
     area: '布通率门槛（一致率的两套分母）',
     status: 'supported',

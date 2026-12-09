@@ -14,6 +14,7 @@ import { drcUnitsToMm, mmToDrcUnits, inferDrcBase, fmtMm } from '../ir/units.js'
 import { runSelftest } from './selftest.js';
 import { cmdIr } from './ir.js';
 import { cmdConn } from './conn.js';
+import { cmdDrcStats } from './drcstats.js';
 import { cmdKeepout } from './keepout.js';
 import { cmdDrc } from './drc.js';
 import { cmdVerdict } from './verdict.js';
@@ -50,6 +51,7 @@ const COMMANDS = [
   { name: 'conn', status: 'ready', args: '<ir.json> [--out F] [--full]', desc: '从铜几何独立重建连通性，与声明网表比对' },
   { name: 'keepout', status: 'ready', args: '<ir.json> [--step 0.05] [--out F]', desc: '禁布区检查：铜有没有落在"禁止铺铜"区域里' },
   { name: 'verdict', status: 'ready', args: '<ir.json> --drc drc.json [--fail-on real]', desc: '判词归因与豁免，可作 CI 门禁' },
+  { name: 'drcstats', status: 'ready', args: '<ir.json> --drc drc.json [--grid 10] [--top 10]', desc: 'DRC 判词的量化画像：构成 / 余量分档 / 空间热点' },
   { name: 'units', status: 'ready', args: '[--drc N] [--mm N] [--check]', desc: 'DRC 报告值的单位归一化 + 换算回归自检（不检测版本漂移）' },
   { name: 'elec', status: 'ready', args: '<ir.json> --config elec.json', desc: '电源域隔离距离与跨域直连检测' },
   { name: 'current', status: 'ready', args: '<ir.json> --config cur.json', desc: '载流能力（IPC-2221 温升估算）' },
@@ -187,6 +189,8 @@ export async function main(argv) {
       return cmdDrc(rest);
     case 'verdict':
       return cmdVerdict(rest);
+    case 'drcstats':
+      return cmdDrcStats(rest);
     case 'regress':
       return cmdRegress(rest);
     case 'cases':
