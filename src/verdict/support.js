@@ -161,14 +161,16 @@ export const SUPPORT = [
   },
   {
     id: 'geom.keepout',
-    area: '禁布区 / 约束区（REGION）',
-    status: 'unsupported',
-    note: 'REGION（regionType = PROHIBIT / CONSTRAINT）完全没建模',
+    area: '禁布区 / 禁铺铜区（REGION）',
+    status: 'partial',
+    note: 'PROHIBIT + COPPER 的区域已建模，`keepout` 命令判"覆铜有没有落进去"（在区域内部打网格采样判定）',
     limits: [
-      '无法判断铜是否侵入禁布区，也无法判断覆铜是否正确绕开禁铺区',
-      '实测官方样本里 REGION 很多：ESP32S31 137 个、RA6E2 35 个、H610 21 个',
-      '覆铜连通用的是编辑器算好的填充结果（已避开禁布区），所以连通结论不受此影响；受影响的是"禁布区违规"这一类判定',
+      '只认 PROHIBIT 且 prohibitType 含 COPPER；实测该语义是"禁止铺铜"——走线/过孔/焊盘默认不判（--scope all 可判，但语义未确认）',
+      '约束区（CONSTRAINT）、禁过孔/禁器件语义未建模',
+      '采样判定不是精确多边形求交：小于步长（默认 0.05mm）的擦边可能漏判 → 只能用于"发现违规"，不能反证"没有违规"',
+      '实测官方 ESP32S31 报 10 处覆铜落在禁铺区内（GND×5 等），RA6E2 为 0',
     ],
+    evidence: ['src/ir/pcbdoc.js', 'src/verdict/keepout.js', 'test/keepout.test.js', 'docs/findings.md F53'],
   },
   {
     id: 'format.kicad-pcb',

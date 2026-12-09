@@ -381,6 +381,39 @@ node tools/probe-nan.mjs                                         # 复扫"非有
 
 ---
 
+## 4D. 禁布区检查（`keepout`）：铜有没有落进禁铺区
+
+```bash
+node bin/copperledger.js import board.epro2 --out ir.json   # 或 ir --session …
+node bin/copperledger.js keepout ir.json                    # 默认只判覆铜（语义=禁铺铜）
+node bin/copperledger.js keepout ir.json --scope all        # 连走线/过孔/焊盘一起判（语义未确认）
+node bin/copperledger.js keepout ir.json --out keepout.json --step 0.02
+```
+
+实测（官方 `jlc-esp32s31`）：
+
+```
+禁布区检查：jlc-esp32s31（6790 ms）
+  区域      99（声明 99 个，含多边形可判 99）
+  受检图元  137（无几何 0）
+  违规      10  按类型 {"pour":10}
+  涉及网络  GND×5  TG28_VSYS×3  $15N74×1  TG28_VBUS×1
+
+违规明细（铜落在禁布区内）:
+  pour  GND    区域 PROHIBIT  层 [2]  98/658 点在内  @ 15.858,28.979
+  …
+```
+
+三条使用纪律：
+
+1. **默认只判覆铜**。`prohibitType=COPPER` 实测语义是"禁止铺铜"——改成"全铜"判，
+   同一块正常出货的板会报 181 条违规且其中 31 条是整颗焊盘在区域内，那是语义误读，不是板子坏了。
+2. **结论只能往"发现违规"方向用**。判定是在区域内部打网格采样（默认步长 0.05mm），
+   小于步长的擦边可能漏判，所以"0 违规"不等于"一定合规"。
+3. 区域来自工程里的 `PROHIBIT` 记录；`CONSTRAINT` 约束区尚未建模，别把它当成禁布区已覆盖。
+
+---
+
 ## 5. 工作流 C：制造对账（版图 ↔ Gerber）
 
 **第 0 步：从客户端导出 Gerber**

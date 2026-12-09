@@ -541,6 +541,44 @@ export function docToBoard(doc, docsByUuid, opts = {}) {
   // 泪滴：依附于焊盘/走线端部的小块铜，本版不建模（数量如实上报）
   for (const _r of picks(doc, 'TEARDROP')) teardrops++;
 
+  // ---- 禁布区 / 约束区（REGION）----
+  //
+  // 2026-12-09：官方样本里 REGION 很多（ESP32S31 137 / RA6E2 35 / H610 21），
+  // 但解析器一个都没读，于是"铜有没有侵入禁布区"完全不可判（F48）。
+  // 这里先把 `PROHIBIT`（且禁铜）的区域收成几何；`CONSTRAINT` 只计数，不冒充支持。
+  /** @type {any[]} */
+  const keepouts = [];
+  const regionMeta = { prohibit: 0, prohibitCopper: 0, constraint: 0, other: 0, withPoly: 0, skippedNoPath: 0 };
+  for (const r of picks(doc, 'REGION')) {
+    const b = r.body;
+    const type = String(b.regionType ?? '').toUpperCase();
+    if (type === 'CONSTRAINT') { regionMeta.constraint++; continue; }
+    if (type !== 'PROHIBIT') { regionMeta.other++; continue; }
+    regionMeta.prohibit++;
+    const prohibits = (b.prohibitType ?? []).map((x) => String(x).toUpperCase());
+    // 只关心"禁铜"；禁过孔/禁器件等其它语义本版不判
+    if (prohibits.length && !prohibits.includes('COPPER')) continue;
+    regionMeta.prohibitCopper++;
+    const lid = Number(b.layerId ?? 0);
+    // layerId 12 = MULTI（多层伪层）→ 对所有铜层生效；否则只对该层生效
+    const layerIds = lid === 12 ? copperLayers.slice() : [lid];
+    const parsed = parsePath(b.path, { scale: MIL, arcSense });
+    unparsedTokens.push(...parsed.unparsed);
+    const rings = parsed.rings.filter((x) => x.length >= 3);
+    if (!rings.length) { regionMeta.skippedNoPath++; continue; }
+    regionMeta.withPoly++;
+    keepouts.push({
+      id: String(r.hdr.id),
+      name: String(b.name ?? ''),
+      regionType: type,
+      prohibits,
+      layerIds,
+      polys: rings,
+      approxErrMm: parsed.approxErrMm ?? 0,
+      raw: { from: 'REGION', unit: 'mil', widthMil: b.width, regionType: type },
+    });
+  }
+
   // ---- 器件与焊盘实例化 ----
   const comps = picks(doc, 'COMPONENT');
   const attrsByParent = new Map();
@@ -709,10 +747,13 @@ export function docToBoard(doc, docsByUuid, opts = {}) {
     rules: [],
   });
 
+  board.keepouts = keepouts;
+
   board.exportMeta = {
     channel: 'epro2-offline',
     docUuid: doc.uuid,
     copperLayers,
+    regions: regionMeta,
     arcSense,
     transform,
     transformSearch,

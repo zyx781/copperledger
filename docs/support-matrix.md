@@ -8,8 +8,8 @@
 | 状态 | 条数 | 含义 |
 |---|---|---|
 | supported | 7 | 已实现，且有测试/案例证明 |
-| partial | 7 | 实现了但有限制（限制见下表 limits 列） |
-| unsupported | 6 | 明确没做 |
+| partial | 8 | 实现了但有限制（限制见下表 limits 列） |
+| unsupported | 5 | 明确没做 |
 | unresolved | 0 | 当前输入/证据不足，无法可靠裁定 |
 
 ## 明细
@@ -30,7 +30,7 @@
 | `format.epro2-native` | 嘉立创EDA 原生离线工程（.epro2 / .epru） | **supported** | 专业版导出包直接读，没有格式转换这一层；官方样本 6 块板实测通过 | 只认 .epro2/.epru；编辑器私有工程（.eprj2，SQLite + 加密历史）不碰；包内没有 PCB 文档的工程（例如只含复用模块）解析结果为 0 图元，按"不适用"处理，不算通过 | `src/ir/project.js` `src/ir/pcbdoc.js` `tools/dataset-scan.mjs` `docs/datasets.md` |
 | `format.eprj3` | V3 离线工程格式（.eprj3） | **partial** | eprj3 目录里的文档源文件（pcb/*.epcb2、sch/*.esch2）就是记录流，可直接读；单文件 .eprj3（folder 清单）与目录索引不解析 | 把 .eprj3 当记录流读会得到 0 份文档（坏行 126–385）——这不是"零违规"，是"没读"；必须明确报错；实测官方 X86 主板：epro2 打包版与 eprj3 目录里的 pcb/PCB.epcb2 给出完全一致的图元构成（48910 个图元 / 1104 个网络）；样本与 sha256 记在 datasets/manifest.json 的 knownGaps.eprj3 | — |
 | `geom.copper-poly` | 铜层多边形（POLY） | **supported** | 铜层上的 POLY 按带网络的铜多边形建模（与覆铜结果同一实化路径） | 板框层/丝印层/机械层的 POLY 不参与铜几何（板框由 outline 单独处理）；POLY 的拓扑（自相交、挖洞）未做修复，按原始顶点序闭合 | `src/ir/pcbdoc.js` `test/pcbdoc.test.js` `docs/findings.md F47` |
-| `geom.keepout` | 禁布区 / 约束区（REGION） | **unsupported** | REGION（regionType = PROHIBIT / CONSTRAINT）完全没建模 | 无法判断铜是否侵入禁布区，也无法判断覆铜是否正确绕开禁铺区；实测官方样本里 REGION 很多：ESP32S31 137 个、RA6E2 35 个、H610 21 个；覆铜连通用的是编辑器算好的填充结果（已避开禁布区），所以连通结论不受此影响；受影响的是"禁布区违规"这一类判定 | — |
+| `geom.keepout` | 禁布区 / 禁铺铜区（REGION） | **partial** | PROHIBIT + COPPER 的区域已建模，`keepout` 命令判"覆铜有没有落进去"（在区域内部打网格采样判定） | 只认 PROHIBIT 且 prohibitType 含 COPPER；实测该语义是"禁止铺铜"——走线/过孔/焊盘默认不判（--scope all 可判，但语义未确认）；约束区（CONSTRAINT）、禁过孔/禁器件语义未建模；采样判定不是精确多边形求交：小于步长（默认 0.05mm）的擦边可能漏判 → 只能用于"发现违规"，不能反证"没有违规"；实测官方 ESP32S31 报 10 处覆铜落在禁铺区内（GND×5 等），RA6E2 为 0 | `src/ir/pcbdoc.js` `src/verdict/keepout.js` `test/keepout.test.js` `docs/findings.md F53` |
 | `format.kicad-pcb` | KiCad .kicad_pcb（转换通道） | **partial** | 走线/弧/过孔/焊盘/filled_polygon 都能读；器件位置两种写法（(at …) 与 2026 起的 (transform …)）都支持 | trapezoid / custom 焊盘未支持（计数见 stats.padsUnsupported）；(transform … (scale …)) 镜像/缩放器件整器件跳过并计数（镜像轴语义未验证，不许猜）；不含非铜层图形、多板框拼接、盲埋孔区分（过孔按贯通处理） | `src/ir/kicadpcb.js` `test/kicadpcb.test.js` `docs/findings.md F50` |
 | `scale.large-board` | 万级图元的规模表现 | **partial** | 44550 图元（官方 H610）连通重建 101 s，仍未达到交互可用 | 连通重建近似随图元数超线性增长；网格 cell 与候选裁剪是主要杠杆；间距扫描在 44550 图元上未在可接受时间内完成，扫描表按 skip 记录而不是报 0 | `tools/dataset-scan.mjs` `docs/datasets.md` |
 | `verdict.engine-judgement` | 对引擎判词的归因（五类） | **partial** | 关联靠类型 + 共层 + 引擎 minDistance 确认对象对 | 召回上界 = 引擎判词范围（本工具不替代发现，自建内核只做第一级）；多个对象对给出不同分类时保持 unexplained | `src/verdict/classify.js` `test/classify.test.js` |
