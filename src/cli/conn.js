@@ -67,6 +67,19 @@ export function cmdConn(argv) {
     if (s.microgaps) {
       console.log(`  同网微缝隙 ${s.microgaps}（≤10µm：网表说连通、铜没连上，见 F52）`);
     }
+    if (s.openNets) {
+      const g = s.openGaps ?? {};
+      const order = ['microgap', 'missing-via', 'pad-unreached', 'near-miss', 'not-routed', 'contact-separated'];
+      const label = {
+        microgap: '微米级缝隙',
+        'missing-via': '缺过孔',
+        'pad-unreached': '走线没走到焊盘',
+        'near-miss': '可疑间隙',
+        'not-routed': '未布线',
+        'contact-separated': '已接触却拆开(引擎缺陷)',
+      };
+      console.log(`  断网分类   ${order.filter((k) => g[k]).map((k) => `${label[k]} ${g[k]}`).join(' / ') || '—'}`);
+    }
 
     if (report.microgaps?.length) {
       console.log('\n同网微缝隙（同一网络的两块铜只差几微米，DRC 不查同网间距 → 会一路绿灯到打样）:');
@@ -86,12 +99,21 @@ export function cmdConn(argv) {
       }
     }
     if (report.opens.length) {
-      console.log('\n未连接网络（同一网络被拆成多个连通体，按规模排序）:');
+      console.log('\n未连接网络（同一网络被拆成多个连通体，按规模排序；每条带断口诊断）:');
+      const gapText = (g) => {
+        if (!g) return '';
+        const d = g.gapMm === null ? '同层无可比形状对' : `${g.gapMm} mm`;
+        const x = g.verdict === 'missing-via' ? `（端点重合 ${g.crossLayerEndpointMm ?? '?'} mm，不同层）` : '';
+        return `${String(g.verdict).padEnd(16)} ${d.padEnd(18)}${x}`;
+      };
       for (const x of report.opens.slice(0, 12)) {
         const cs = x.components.map((c) => `${c.size}@${c.position.x},${c.position.y}`).join('  ');
-        console.log(`  ${x.net.padEnd(14)} ${String(x.parts).padStart(3)} 段 / ${String(x.prims).padStart(4)} 图元   ${cs}`);
+        console.log(`  ${x.net.padEnd(14)} ${String(x.parts).padStart(3)} 段 / ${String(x.prims).padStart(4)} 图元   `
+          + `${gapText(x.gap)}${x.gap?.where ? `@ ${x.gap.where.x},${x.gap.where.y}  ` : ''}${cs}`);
       }
       if (report.opens.length > 12) console.log(`  … 其余 ${report.opens.length - 12} 条见输出文件`);
+      console.log('  断口类别：microgap=铜只差几微米（打样即开路）/ missing-via=换层处少了过孔 /');
+      console.log('            pad-unreached=走线没走到焊盘 / near-miss=可疑带需人工看 / not-routed=版图上没连');
     }
     if (report.floating.length) {
       console.log('\n悬空图元（孤立单图元，非焊盘）:');

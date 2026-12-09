@@ -21,7 +21,7 @@
  */
 
 import { UniformGrid, suggestCellSize } from '../geom/grid.js';
-import { realizePrim, regionContainsPoint, shapeDist, pourGeometrySource, boardPourSource, CONTACT_TOL, MICROGAP_MM } from './shapes.js';
+import { realizePrim, regionContainsPoint, shapeDist, pourGeometrySource, boardPourSource, CONTACT_TOL, MICROGAP_MM, NEAR_MISS_MM, MISSING_VIA_TOL_MM } from './shapes.js';
 import { pointInPolygon } from '../geom/poly.js';
 
 /** @typedef {ReturnType<typeof realizePrim>} Realized */
@@ -102,6 +102,114 @@ function layerHit(a, b) {
   const s = new Set(a);
   for (const l of b) if (s.has(l)) return true;
   return false;
+}
+
+/** 包围盒之间的间隙（相交为 0）：只用来给"精确量距"挑候选，避免对毫米级断口做全组合 */
+function bboxGap(a, b) {
+  const dx = Math.max(0, a.minX - b.maxX, b.minX - a.maxX);
+  const dy = Math.max(0, a.minY - b.maxY, b.minY - a.maxY);
+  return Math.hypot(dx, dy);
+}
+
+const MAX_GROUP_MEMBERS = 150;
+const MAX_GROUPS = 12;
+const MAX_DIST_CANDIDATES = 80;
+
+/** 最近的那一侧是不是"孤立焊盘"（它自己就是一个完整连通体） */
+function isLonePad(e, sizeOfUid) {
+  return !!e && e.kind === 'pad' && sizeOfUid.get(e.uid) === 1;
+}
+
+/**
+ * 断口诊断（F57）：一个被拆开的网络，**差多少、属于哪一类、现场在哪**。
+ *
+ * 语料归因工具（`tools/attribute-splits.mjs`）早就按这套分类在跑，但那只在扫语料时用；
+ * 日常判一块板的人看到的仍然只有"断网 32 个"。这里把同一套判据搬进连通重建本身。
+ *
+ * 分类与判据（常量统一在 `shapes.js`，与归因工具同源）：
+ *
+ * | 类别 | 判据 | 含义 |
+ * |---|---|---|
+ * | `contact-separated` | 同层最近距离 ≤ CONTACT_TOL | **引擎缺陷**：几何已接触却被拆成两组 |
+ * | `microgap` | 同层最近距离 ≤ MICROGAP_MM | 网表说连通、铜只差几微米 → 打样就是开路 |
+ * | `missing-via` | 同层量不出断口，但两条走线**端点坐标重合**（≤1µm）且分属不同层 | 少放了一个过孔 |
+ * | `pad-unreached` | ≤ NEAR_MISS_MM，且最近一侧是孤立焊盘 | 走线没走到焊盘（未布通的子类） |
+ * | `near-miss` | ≤ NEAR_MISS_MM | 可疑带：可能我们算错，也可能设计者故意留空隙 |
+ * | `not-routed` | 其余 | 版图上这两处之间没有可连的铜（未布线 / 靠覆铜 / 待飞线） |
+ *
+ * `gapMm` 对毫米级断口也是**精确**量出来的（先按包围盒间隙挑 80 对候选再实算形状距离），
+ * 不是包围盒近似；`null` 只出现在"同层没有任何可比形状对"的时候（纯跨层断口）。
+ *
+ * @returns {{verdict:string, gapMm:number|null, crossLayerEndpointMm:number|null,
+ *            where:{x:number,y:number}|null, pair:{a:string,b:string}|null,
+ *            layers:[number[],number[]]|null}}
+ */
+function diagnoseOpenGap(comps, entryByUid, entries) {
+  const groups = comps
+    .slice()
+    .sort((a, b) => b.size - a.size)
+    .slice(0, MAX_GROUPS);
+  const members = groups.map((c) => c.uids
+    .slice(0, MAX_GROUP_MEMBERS)
+    .map((u) => entries[entryByUid.get(u)])
+    .filter(Boolean));
+  const sizeOfUid = new Map();
+  for (const c of comps) for (const u of c.uids) sizeOfUid.set(u, c.size);
+
+  let best = { d: Infinity, a: null, b: null };
+  let cross = { d: Infinity, a: null, b: null, at: null };
+
+  for (let i = 0; i < members.length; i++) {
+    for (let j = i + 1; j < members.length; j++) {
+      const cand = [];
+      for (const ea of members[i]) {
+        for (const eb of members[j]) {
+          if (layerHit(ea.layers, eb.layers)) cand.push({ k: bboxGap(ea.bbox, eb.bbox), ea, eb });
+          // 跨层端点（缺过孔）：只比 track 折点与 via 中心，不比铜块投影——
+          // 不同层的铜在同一区块投影重叠是常态，比投影会造出一大批假 missing-via（F55 坑二）
+          else {
+            for (const pt of ea.ends ?? []) {
+              for (const qt of eb.ends ?? []) {
+                const d = Math.hypot(pt.x - qt.x, pt.y - qt.y);
+                if (d < cross.d) cross = { d, a: ea, b: eb, at: pt };
+              }
+            }
+          }
+        }
+      }
+      cand.sort((x, y) => x.k - y.k);
+      for (const c of cand.slice(0, MAX_DIST_CANDIDATES)) {
+        // 这里**不能**用带包围盒剪枝的 pairDistance：断口大于 0 时两块铜的包围盒本就不相交，
+        // 剪枝会把"差 5 µm"这类最要紧的候选整对丢掉（microgaps 当年就踩过一次，见 F52）。
+        let d = Infinity;
+        for (const s1 of c.ea.shapes) {
+          for (const s2 of c.eb.shapes) {
+            const dd = shapeDist(s1, s2);
+            if (dd < d) d = dd;
+          }
+        }
+        if (d < best.d) best = { d, a: c.ea, b: c.eb };
+      }
+    }
+  }
+
+  let verdict;
+  if (best.d <= CONTACT_TOL) verdict = 'contact-separated';
+  else if (best.d <= MICROGAP_MM) verdict = 'microgap';
+  else if (cross.d <= MISSING_VIA_TOL_MM && !(best.d <= NEAR_MISS_MM)) verdict = 'missing-via';
+  else if (best.d <= NEAR_MISS_MM && (isLonePad(best.a, sizeOfUid) || isLonePad(best.b, sizeOfUid))) verdict = 'pad-unreached';
+  else if (best.d <= NEAR_MISS_MM) verdict = 'near-miss';
+  else verdict = 'not-routed';
+
+  const at = verdict === 'missing-via' ? (cross.at ?? null) : (best.a ? centerOf(best.a.bbox) : null);
+  return {
+    verdict,
+    gapMm: Number.isFinite(best.d) ? +best.d.toFixed(6) : null,
+    crossLayerEndpointMm: Number.isFinite(cross.d) ? +cross.d.toFixed(6) : null,
+    where: at ? { x: +at.x.toFixed(4), y: +at.y.toFixed(4) } : null,
+    pair: best.a ? { a: `${best.a.kind}#${best.a.id}`, b: `${best.b.kind}#${best.b.id}` } : null,
+    layers: best.a ? [best.a.layers, best.b.layers] : null,
+  };
 }
 
 const centerOf = (bb) => ({ x: (bb.minX + bb.maxX) / 2, y: (bb.minY + bb.maxY) / 2 });
@@ -188,6 +296,8 @@ export function buildConnectivity(ir, opts = {}) {
     entries.push({
       uid: p.uid, id: p.id, kind: p.kind, net: p.net ?? '',
       layers: r.layers, shapes: r.shapes, bbox,
+      // 端点/中心：缺过孔判据只看这些（F57）
+      ends: p.kind === 'track' ? (p.points ?? []) : (p.kind === 'via' ? [{ x: p.x, y: p.y }] : []),
     });
   }
 
@@ -382,12 +492,19 @@ export function buildConnectivity(ir, opts = {}) {
   }
 
   const opens = [];
+  const entryByUid = new Map();
+  entries.forEach((e, i) => entryByUid.set(e.uid, i));
+  const gapClasses = {};
   for (const [net, comps] of byNet) {
     if (comps.length < 2) continue;
+    const gap = diagnoseOpenGap(comps, entryByUid, entries);
+    gapClasses[gap.verdict] = (gapClasses[gap.verdict] ?? 0) + 1;
     opens.push({
       net,
       parts: comps.length,
       prims: comps.reduce((a, c) => a + c.size, 0),
+      /** 断口诊断（F57）：差多少、属于哪一类、现场在哪 */
+      gap,
       components: comps
         .slice()
         .sort((a, b) => b.size - a.size)
@@ -427,6 +544,8 @@ export function buildConnectivity(ir, opts = {}) {
       nets: byNet.size,
       shorts: shorts.length,
       openNets: opens.length,
+      /** 断网按断口类别计数（F57）：microgap / missing-via / pad-unreached / near-miss / not-routed */
+      openGaps: gapClasses,
       floating: floating.length,
       unnamedGroups: unnamed.length,
       contactPairs: contacts.length,
@@ -443,6 +562,7 @@ export function buildConnectivity(ir, opts = {}) {
       '丝印 / 阻焊 / 钢网不参与连通',
       '焊盘 RECT 的第三参数按圆角半径处理；椭圆按 24 边形近似',
       `同网铜之间 ≤${MICROGAP_MM * 1000}µm 的缝隙单独报为 microgaps（F52）：网表说连通，但铜没连上；这类缝隙不违反任何间距规则`,
+      '每个断网都带断口诊断（F57）：microgap ≤10µm / missing-via（跨层端点重合、缺过孔）/ pad-unreached（孤立焊盘）/ near-miss ≤0.2mm / not-routed；gapMm 是精确形状距离，null 表示同层没有可比形状对',
     ],
     pourInteraction: {
       insideAntipad: pourStats.insideAntipad,

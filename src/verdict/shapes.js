@@ -29,6 +29,27 @@ export const CONTACT_TOL = 1e-6;
 export const MICROGAP_MM = 0.01;
 
 /**
+ * 断口"可疑带"上界（mm）：同网两块铜相距 ≤0.2 mm 时，既可能是我们算错，
+ * 也可能是设计者故意留的空隙——所以单列一档给人工看，不并入"未布线"。
+ *
+ * 0.2 mm 来自语料实测：两族 407 个分歧里落在这一带的正好 2 个（0.150 / 0.170 mm），
+ * 且都是"孤立焊盘 + 走线没走到"（F54）。它也是常见 8 mil 级走线间距的量级。
+ */
+export const NEAR_MISS_MM = 0.2;
+
+/**
+ * "两条走线端点重合、却分属不同层"的判定容差（mm）。
+ *
+ * 这是 `missing-via`（缺过孔）的判据：端点坐标一模一样（1 µm 内）、一层在 L1 一层在 L2、
+ * 中间没有任何过孔。实测 `kicad-qa-issue16182` 的三个网络都是这个形态，
+ * 其中两条端点坐标完全相同（(182.750, 106.500)）——只在二维上量间隙会被记成
+ * "另一对同层图元差 1.8 mm"，把真正的原因遮住（F55）。
+ *
+ * 1 µm 比任何布线栅格都小两个数量级，只有"真的重合"才会命中。
+ */
+export const MISSING_VIA_TOL_MM = 0.001;
+
+/**
  * @typedef {{minX:number,minY:number,maxX:number,maxY:number}} BBox
  * @typedef {{type:'capsule', a:{x:number,y:number}, b:{x:number,y:number}, r:number, bbox:BBox}} Capsule
  * @typedef {{type:'circle', c:{x:number,y:number}, r:number, bbox:BBox}} Circle

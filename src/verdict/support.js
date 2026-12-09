@@ -101,6 +101,18 @@ export const SUPPORT = [
     evidence: ['tools/attribute-splits.mjs', 'datasets/split-attribution.json', 'docs/findings.md F52', 'docs/findings.md F54'],
   },
   {
+    id: 'connectivity.gap-diagnosis',
+    area: '断口的逐条诊断（差多少 / 哪一类 / 在哪）',
+    status: 'supported',
+    note: '连通重建对每个被拆开的网络给出断口诊断：microgap（≤10µm）/ missing-via（跨层端点重合）/ pad-unreached（孤立焊盘）/ near-miss（≤0.2mm 可疑带）/ not-routed / contact-separated',
+    limits: [
+      'gapMm 是精确形状距离，但只在"组对最近"的意义上成立：一个网络被拆成多组时，报的是最靠前那几组之间的断口',
+      'missing-via 只比 track 折点与 via 中心，不比铜块投影——用投影会造出成片假"缺过孔"（F55 坑二）',
+      '只看铜几何：不给"应该连到哪里"的建议，也不判断设计意图',
+    ],
+    evidence: ['src/verdict/connect.js', 'test/gapdiag.test.js', 'docs/findings.md F57'],
+  },
+  {
     id: 'connectivity.routed-subset',
     area: '布通率门槛（一致率的两套分母）',
     status: 'supported',
