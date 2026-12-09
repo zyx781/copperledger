@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { netRoutability, padWireGap } from '../src/verdict/intent.js';
+import { netRoutability, padWireGap, WIRE_PROX_MM, WIRE_CONTACT_MM } from '../src/verdict/intent.js';
 
 /** 造一块只有焊盘/走线/过孔的合成板 */
 function board({ pads = [], tracks = [], vias = [] } = {}) {
@@ -50,22 +50,24 @@ test('同网走线差 1.4 mm 够不到焊盘 → 孤儿，该网未布通', () =
   assert.equal(r.perNet.get('N1').routed, false);
 });
 
-test('阈值两侧：净距 0.04 算已布线，0.06 算孤儿', () => {
+test('孤儿率口径的两侧：净距 0.04 不算孤儿，0.06 算孤儿', () => {
   // 距离 = 净距 + 半宽 0.1 + 半边 0.5
   // 不拿"恰好 0.05"当契约：0.65 − 0.1 − 0.5 在浮点里是 0.05000000000000004，
-  // 正好站在边界外——这是构造误差，不是判据行为。判据只承诺"≤0.05 已布线"。
+  // 正好站在边界外——这是构造误差，不是判据行为。
   const ok = board({
     pads: [{ net: 'N1', x: 0, y: 0 }],
     tracks: [{ net: 'N1', x0: 0.64, y0: 0, x1: 2, y1: 0 }],
   });
   assert.equal(+padWireGap(ok.prims[0], [ok.prims[1]]).toFixed(6), 0.04);
-  assert.equal(netRoutability(ok).perNet.get('N1').routed, true);
+  assert.equal(netRoutability(ok).perPad.get('1').orphan, false);
+  // 但"已布通"用更严的 10µm 口径：差 40µm 不算接触
+  assert.equal(netRoutability(ok).perNet.get('N1').routed, false);
 
   const bad = board({
     pads: [{ net: 'N1', x: 0, y: 0 }],
     tracks: [{ net: 'N1', x0: 0.66, y0: 0, x1: 2, y1: 0 }],
   });
-  assert.equal(netRoutability(bad).perNet.get('N1').routed, false);
+  assert.equal(netRoutability(bad).perPad.get('1').orphan, true);
 });
 
 test('过孔按半径算（不是按中心点）', () => {
@@ -115,6 +117,48 @@ test('无焊盘的板：orphanRate 为 null 而不是 0', () => {
   assert.equal(r.countedPads, 0);
   assert.equal(r.orphanRate, null);
   assert.equal(r.layerAware, false); // 没有层信息时不做层过滤
+});
+
+// ── "已布通"必须用严格口径（F59 第五节）──────────────────────────────────
+
+test('差 11.6 µm 没接上：不算孤儿（0.05 宽松口径），但**不算已布通**', () => {
+  // 焊盘半边 0.5、走线半宽 0.1；中心距 = 0.5+0.1+0.0116
+  const ir = {
+    prims: [
+      { kind: 'pad', uid: 'p1', net: 'N1', x: 0, y: 0, shapeMm: ['RECT', 1, 1] },
+      { kind: 'track', uid: 't1', net: 'N1', width: 0.2, points: [{ x: 0.6116, y: 0 }, { x: 2, y: 0 }] },
+    ],
+  };
+  const r = netRoutability(ir);
+  assert.equal(r.perPad.get('p1').orphan, false, '0.0116 ≤ 0.05，按孤儿率口径算"开始布了"');
+  assert.equal(r.perPad.get('p1').contacted, false, '但没接触');
+  assert.equal(r.perNet.get('N1').routed, false, '所以整网不算已布通');
+});
+
+test('真接触（净距 ≤10 µm）才算已布通', () => {
+  const ir = {
+    prims: [
+      { kind: 'pad', uid: 'p1', net: 'N1', x: 0, y: 0, shapeMm: ['RECT', 1, 1] },
+      { kind: 'track', uid: 't1', net: 'N1', width: 0.2, points: [{ x: 0.605, y: 0 }, { x: 2, y: 0 }] },
+    ],
+  };
+  const r = netRoutability(ir);
+  assert.equal(+r.perPad.get('p1').gapMm.toFixed(6), 0.005);
+  assert.equal(r.perNet.get('N1').routed, true);
+  assert.equal(r.contactMm, WIRE_CONTACT_MM);
+  assert.ok(WIRE_CONTACT_MM < WIRE_PROX_MM);
+});
+
+test('两个阈值可分别覆盖（诊断与门禁用不同口径时不互相牵连）', () => {
+  const ir = {
+    prims: [
+      { kind: 'pad', uid: 'p1', net: 'N1', x: 0, y: 0, shapeMm: ['RECT', 1, 1] },
+      { kind: 'track', uid: 't1', net: 'N1', width: 0.2, points: [{ x: 0.62, y: 0 }, { x: 2, y: 0 }] },
+    ],
+  };
+  // 净距 0.02：默认两口径都不算已布通；把 contactMm 放宽到 0.05 才算
+  assert.equal(netRoutability(ir).perNet.get('N1').routed, false);
+  assert.equal(netRoutability(ir, { contactMm: 0.05 }).perNet.get('N1').routed, true);
 });
 
 // ── 层匹配（F55 的坑：只算二维投影会生出一批假"已布通"）──────────────────

@@ -1,0 +1,2054 @@
+{
+ "generatedAt": "2026-12-09T14:00:17.095Z",
+ "nearMissMm": 0.2,
+ "boards": [
+  {
+   "id": "oshwhub-tspi3m",
+   "family": "oshwhub-user",
+   "nets": 668,
+   "splits": 10,
+   "padSplits": 10,
+   "objectSplits": 10,
+   "splitsInRouted": 2,
+   "counts": {
+    "pad-unreached": 6,
+    "microgap": 1,
+    "not-routed": 3
+   },
+   "detail": [
+    {
+     "net": "$11N2369",
+     "pads": 4,
+     "padGroups": 2,
+     "groups": 2,
+     "minGapMm": 0.082017,
+     "where": {
+      "x": 26.11,
+      "y": 27.87
+     },
+     "pairKinds": "track↔pad",
+     "crossLayerEndpointMm": null,
+     "groupSizes": [
+      12,
+      1
+     ],
+     "groupsWithoutWire": 1,
+     "routedNet": false,
+     "verdict": "pad-unreached",
+     "note": "有整组只有焊盘、没有任何走线/过孔"
+    },
+    {
+     "net": "$24N6676",
+     "pads": 2,
+     "padGroups": 2,
+     "groups": 2,
+     "minGapMm": 0.000511,
+     "where": {
+      "x": 19.4,
+      "y": 30.58
+     },
+     "pairKinds": "via↔pad",
+     "crossLayerEndpointMm": null,
+     "groupSizes": [
+      5,
+      1
+     ],
+     "groupsWithoutWire": 1,
+     "routedNet": true,
+     "verdict": "microgap",
+     "note": "有整组只有焊盘、没有任何走线/过孔"
+    },
+    {
+     "net": "$11N1797",
+     "pads": 4,
+     "padGroups": 2,
+     "groups": 2,
+     "minGapMm": 0.064041,
+     "where": {
+      "x": 30.87,
+      "y": 8.46
+     },
+     "pairKinds": "track↔pad",
+     "crossLayerEndpointMm": null,
+     "groupSizes": [
+      23,
+      1
+     ],
+     "groupsWithoutWire": 1,
+     "routedNet": false,
+     "verdict": "pad-unreached",
+     "note": "有整组只有焊盘、没有任何走线/过孔"
+    },
+    {
+     "net": "LPDDR5_WCK0P_A",
+     "pads": 2,
+     "padGroups": 2,
+     "groups": 2,
+     "minGapMm": 5.25723,
+     "where": {
+      "x": 38.1,
+      "y": 33.88
+     },
+     "pairKinds": "via↔pad",
+     "crossLayerEndpointMm": null,
+     "groupSizes": [
+      16,
+      1
+     ],
+     "groupsWithoutWire": 1,
+     "routedNet": false,
+     "verdict": "not-routed",
+     "note": "有整组只有焊盘、没有任何走线/过孔"
+    },
+    {
+     "net": "LPDDR5_DQ6_A",
+     "pads": 2,
+     "padGroups": 2,
+     "groups": 2,
+     "minGapMm": 5.806839,
+     "where": {
+      "x": 34.16,
+      "y": 33.08
+     },
+     "pairKinds": "via↔pad",
+     "crossLayerEndpointMm": null,
+     "groupSizes": [
+      45,
+      1
+     ],
+     "groupsWithoutWire": 1,
+     "routedNet": false,
+     "verdict": "not-routed",
+     "note": "有整组只有焊盘、没有任何走线/过孔"
+    },
+    {
+     "net": "$24N6672",
+     "pads": 2,
+     "padGroups": 2,
+     "groups": 2,
+     "minGapMm": 0.16258,
+     "where": {
+      "x": 19.49,
+      "y": 29.48
+     },
+     "pairKinds": "track↔pad",
+     "crossLayerEndpointMm": null,
+     "groupSizes": [
+      5,
+      1
+     ],
+     "groupsWithoutWire": 1,
+     "routedNet": false,
+     "verdict": "pad-unreached",
+     "note": "有整组只有焊盘、没有任何走线/过孔"
+    },
+    {
+     "net": "$24N2612",
+     "pads": 5,
+     "padGroups": 2,
+     "groups": 2,
+     "minGapMm": 0.143485,
+     "where": {
+      "x": 12.33,
+      "y": 28.48
+     },
+     "pairKinds": "track↔pad",
+     "crossLayerEndpointMm": null,
+     "groupSizes": [
+      11,
+      1
+     ],
+     "groupsWithoutWire": 1,
+     "routedNet": false,
+     "verdict": "pad-unreached",
+     "note": "有整组只有焊盘、没有任何走线/过孔"
+    },
+    {
+     "net": "LPDDR5_WCK0N_B",
+     "pads": 2,
+     "padGroups": 2,
+     "groups": 2,
+     "minGapMm": 8.681162,
+     "where": {
+      "x": 24.86,
+      "y": 41.38
+     },
+     "pairKinds": "track↔pad",
+     "crossLayerEndpointMm": null,
+     "groupSizes": [
+      29,
+      1
+     ],
+     "groupsWithoutWire": 1,
+     "routedNet": false,
+     "verdict": "not-routed",
+     "note": "有整组只有焊盘、没有任何走线/过孔"
+    },
+    {
+     "net": "$15N10343",
+     "pads": 4,
+     "padGroups": 2,
+     "groups": 2,
+     "minGapMm": 0.023401,
+     "where": {
+      "x": 14.67,
+      "y": 37.13
+     },
+     "pairKinds": "track↔pad",
+     "crossLayerEndpointMm": null,
+     "groupSizes": [
+      8,
+      1
+     ],
+     "groupsWithoutWire": 1,
+     "routedNet": true,
+     "verdict": "pad-unreached",
+     "note": "有整组只有焊盘、没有任何走线/过孔"
+    },
+    {
+     "net": "$14N10476",
+     "pads": 4,
+     "padGroups": 2,
+     "groups": 2,
+     "minGapMm": 0.011638,
+     "where": {
+      "x": 11.62,
+      "y": 43.83
+     },
+     "pairKinds": "track↔pad",
+     "crossLayerEndpointMm": null,
+     "groupSizes": [
+      10,
+      1
+     ],
+     "groupsWithoutWire": 1,
+     "routedNet": false,
+     "verdict": "pad-unreached",
+     "note": "有整组只有焊盘、没有任何走线/过孔"
+    }
+   ]
+  },
+  {
+   "id": "oshwhub-liangshan-pai",
+   "family": "oshwhub-user",
+   "nets": 133,
+   "splits": 1,
+   "padSplits": 1,
+   "objectSplits": 1,
+   "splitsInRouted": 1,
+   "counts": {
+    "not-routed": 1
+   },
+   "detail": [
+    {
+     "net": "AGND",
+     "pads": 4,
+     "padGroups": 2,
+     "groups": 2,
+     "minGapMm": 6.956499,
+     "where": {
+      "x": 103.85,
+      "y": 23.08
+     },
+     "pairKinds": "track↔pad",
+     "crossLayerEndpointMm": 10.74105,
+     "groupSizes": [
+      16,
+      6
+     ],
+     "groupsWithoutWire": 0,
+     "routedNet": true,
+     "verdict": "not-routed",
+     "note": ""
+    }
+   ]
+  },
+  {
+   "id": "oshwhub-eda-pager",
+   "family": "oshwhub-user",
+   "nets": 50,
+   "splits": 3,
+   "padSplits": 3,
+   "objectSplits": 3,
+   "splitsInRouted": 0,
+   "counts": {
+    "not-routed": 3
+   },
+   "detail": [
+    {
+     "net": "$1N33",
+     "pads": 9,
+     "padGroups": 3,
+     "groups": 3,
+     "minGapMm": 0.311493,
+     "where": {
+      "x": 24.64,
+      "y": -8
+     },
+     "pairKinds": "track↔pad",
+     "crossLayerEndpointMm": null,
+     "groupSizes": [
+      24,
+      2,
+      2
+     ],
+     "groupsWithoutWire": 2,
+     "routedNet": false,
+     "verdict": "not-routed",
+     "note": "有整组只有焊盘、没有任何走线/过孔"
+    },
+    {
+     "net": "$1N36",
+     "pads": 5,
+     "padGroups": 2,
+     "groups": 2,
+     "minGapMm": 0.447967,
+     "where": {
+      "x": 26.19,
+      "y": -5.59
+     },
+     "pairKinds": "track↔pad",
+     "crossLayerEndpointMm": null,
+     "groupSizes": [
+      21,
+      2
+     ],
+     "groupsWithoutWire": 1,
+     "routedNet": false,
+     "verdict": "not-routed",
+     "note": "有整组只有焊盘、没有任何走线/过孔"
+    },
+    {
+     "net": "$1N34",
+     "pads": 5,
+     "padGroups": 2,
+     "groups": 2,
+     "minGapMm": 0.701967,
+     "where": {
+      "x": 35.31,
+      "y": -5.33
+     },
+     "pairKinds": "track↔pad",
+     "crossLayerEndpointMm": null,
+     "groupSizes": [
+      19,
+      2
+     ],
+     "groupsWithoutWire": 1,
+     "routedNet": false,
+     "verdict": "not-routed",
+     "note": "有整组只有焊盘、没有任何走线/过孔"
+    }
+   ]
+  },
+  {
+   "id": "oshwhub-htx-bench",
+   "family": "oshwhub-user",
+   "nets": 33,
+   "splits": 0,
+   "padSplits": 0,
+   "objectSplits": 0,
+   "splitsInRouted": 0,
+   "counts": {},
+   "detail": []
+  },
+  {
+   "id": "oshwhub-moji2",
+   "family": "oshwhub-user",
+   "nets": 64,
+   "splits": 5,
+   "padSplits": 5,
+   "objectSplits": 5,
+   "splitsInRouted": 0,
+   "counts": {
+    "not-routed": 5
+   },
+   "detail": [
+    {
+     "net": "IO0",
+     "pads": 2,
+     "padGroups": 2,
+     "groups": 2,
+     "minGapMm": 1.5072,
+     "where": {
+      "x": -1.75,
+      "y": -13.8
+     },
+     "pairKinds": "track↔pad",
+     "crossLayerEndpointMm": null,
+     "groupSizes": [
+      8,
+      1
+     ],
+     "groupsWithoutWire": 1,
+     "routedNet": false,
+     "verdict": "not-routed",
+     "note": "有整组只有焊盘、没有任何走线/过孔"
+    },
+    {
+     "net": "IO1",
+     "pads": 2,
+     "padGroups": 2,
+     "groups": 2,
+     "minGapMm": 1.5072,
+     "where": {
+      "x": -1.25,
+      "y": -11.2
+     },
+     "pairKinds": "track↔pad",
+     "crossLayerEndpointMm": null,
+     "groupSizes": [
+      8,
+      1
+     ],
+     "groupsWithoutWire": 1,
+     "routedNet": false,
+     "verdict": "not-routed",
+     "note": "有整组只有焊盘、没有任何走线/过孔"
+    },
+    {
+     "net": "IO7",
+     "pads": 2,
+     "padGroups": 2,
+     "groups": 2,
+     "minGapMm": 1.502882,
+     "where": {
+      "x": -0.09,
+      "y": -10.38
+     },
+     "pairKinds": "track↔pad",
+     "crossLayerEndpointMm": null,
+     "groupSizes": [
+      7,
+      1
+     ],
+     "groupsWithoutWire": 1,
+     "routedNet": false,
+     "verdict": "not-routed",
+     "note": "有整组只有焊盘、没有任何走线/过孔"
+    },
+    {
+     "net": "IO8",
+     "pads": 2,
+     "padGroups": 2,
+     "groups": 2,
+     "minGapMm": 1.5072,
+     "where": {
+      "x": 0.25,
+      "y": -13.8
+     },
+     "pairKinds": "track↔pad",
+     "crossLayerEndpointMm": null,
+     "groupSizes": [
+      8,
+      1
+     ],
+     "groupsWithoutWire": 1,
+     "routedNet": false,
+     "verdict": "not-routed",
+     "note": "有整组只有焊盘、没有任何走线/过孔"
+    },
+    {
+     "net": "IO9",
+     "pads": 2,
+     "padGroups": 2,
+     "groups": 2,
+     "minGapMm": 1.333529,
+     "where": {
+      "x": 0.75,
+      "y": -11.95
+     },
+     "pairKinds": "track↔pad",
+     "crossLayerEndpointMm": null,
+     "groupSizes": [
+      10,
+      1
+     ],
+     "groupsWithoutWire": 1,
+     "routedNet": false,
+     "verdict": "not-routed",
+     "note": "有整组只有焊盘、没有任何走线/过孔"
+    }
+   ]
+  },
+  {
+   "id": "oshwhub-usb-card",
+   "family": "oshwhub-user",
+   "nets": 68,
+   "splits": 0,
+   "padSplits": 0,
+   "objectSplits": 0,
+   "splitsInRouted": 0,
+   "counts": {},
+   "detail": []
+  },
+  {
+   "id": "oshwhub-sw3538-pd",
+   "family": "oshwhub-user",
+   "nets": 113,
+   "splits": 0,
+   "padSplits": 0,
+   "objectSplits": 0,
+   "splitsInRouted": 0,
+   "counts": {},
+   "detail": []
+  },
+  {
+   "id": "oshwhub-mocintosh-dock",
+   "family": "oshwhub-user",
+   "nets": 198,
+   "splits": 73,
+   "padSplits": 73,
+   "objectSplits": 73,
+   "splitsInRouted": 1,
+   "counts": {
+    "pad-unreached": 70,
+    "microgap": 1,
+    "not-routed": 2
+   },
+   "detail": [
+    {
+     "net": "C1_VBUS_EN",
+     "pads": 4,
+     "padGroups": 2,
+     "groups": 2,
+     "minGapMm": 0.061913,
+     "where": {
+      "x": -28.25,
+      "y": 12.23
+     },
+     "pairKinds": "via↔pad",
+     "crossLayerEndpointMm": null,
+     "groupSizes": [
+      86,
+      1
+     ],
+     "groupsWithoutWire": 1,
+     "routedNet": false,
+     "verdict": "pad-unreached",
+     "note": "有整组只有焊盘、没有任何走线/过孔"
+    },
+    {
+     "net": "#EQ1",
+     "pads": 2,
+     "padGroups": 2,
+     "groups": 2,
+     "minGapMm": 0.152476,
+     "where": {
+      "x": -2,
+      "y": 21
+     },
+     "pairKinds": "track↔pad",
+     "crossLayerEndpointMm": null,
+     "groupSizes": [
+      12,
+      1
+     ],
+     "groupsWithoutWire": 1,
+     "routedNet": false,
+     "verdict": "pad-unreached",
+     "note": "有整组只有焊盘、没有任何走线/过孔"
+    },
+    {
+     "net": "#EQ0",
+     "pads": 2,
+     "padGroups": 2,
+     "groups": 2,
+     "minGapMm": 0.152476,
+     "where": {
+      "x": -3,
+      "y": 21
+     },
+     "pairKinds": "track↔pad",
+     "crossLayerEndpointMm": null,
+     "groupSizes": [
+      10,
+      1
+     ],
+     "groupsWithoutWire": 1,
+     "routedNet": false,
+     "verdict": "pad-unreached",
+     "note": "有整组只有焊盘、没有任何走线/过孔"
+    },
+    {
+     "net": "#DPEQ0",
+     "pads": 2,
+     "padGroups": 2,
+     "groups": 2,
+     "minGapMm": 0.152476,
+     "where": {
+      "x": 3.75,
+      "y": 21
+     },
+     "pairKinds": "track↔pad",
+     "crossLayerEndpointMm": null,
+     "groupSizes": [
+      14,
+      1
+     ],
+     "groupsWithoutWire": 1,
+     "routedNet": false,
+     "verdict": "pad-unreached",
+     "note": "有整组只有焊盘、没有任何走线/过孔"
+    },
+    {
+     "net": "#SSEQ0",
+     "pads": 2,
+     "padGroups": 2,
+     "groups": 2,
+     "minGapMm": 0.152476,
+     "where": {
+      "x": 4.75,
+      "y": 21
+     },
+     "pairKinds": "track↔pad",
+     "crossLayerEndpointMm": null,
+     "groupSizes": [
+      12,
+      1
+     ],
+     "groupsWithoutWire": 1,
+     "routedNet": false,
+     "verdict": "pad-unreached",
+     "note": "有整组只有焊盘、没有任何走线/过孔"
+    },
+    {
+     "net": "C0_ADC/DET",
+     "pads": 2,
+     "padGroups": 2,
+     "groups": 3,
+     "minGapMm": 0.152476,
+     "where": {
+      "x": -12.25,
+      "y": 13
+     },
+     "pairKinds": "track↔pad",
+     "crossLayerEndpointMm": null,
+     "groupSizes": [
+      1,
+      1,
+      1
+     ],
+     "groupsWithoutWire": 2,
+     "routedNet": false,
+     "verdict": "pad-unreached",
+     "note": "有整组只有焊盘、没有任何走线/过孔"
+    },
+    {
+     "net": "#DPEQ1",
+     "pads": 2,
+     "padGroups": 2,
+     "groups": 2,
+     "minGapMm": 0.177876,
+     "where": {
+      "x": 1,
+      "y": 20.25
+     },
+     "pairKinds": "track↔pad",
+     "crossLayerEndpointMm": null,
+     "groupSizes": [
+      3,
+      1
+     ],
+     "groupsWithoutWire": 1,
+     "routedNet": false,
+     "verdict": "pad-unreached",
+     "note": "有整组只有焊盘、没有任何走线/过孔"
+    },
+    {
+     "net": "#SSEQ1",
+     "pads": 2,
+     "padGroups": 2,
+     "groups": 2,
+     "minGapMm": 0.177876,
+     "where": {
+      "x": 0.75,
+      "y": 20.5
+     },
+     "pairKinds": "track↔pad",
+     "crossLayerEndpointMm": null,
+     "groupSizes": [
+      4,
+      1
+     ],
+     "groupsWithoutWire": 1,
+     "routedNet": false,
+     "verdict": "pad-unreached",
+     "note": "有整组只有焊盘、没有任何走线/过孔"
+    },
+    {
+     "net": "C1_ADC/DET",
+     "pads": 4,
+     "padGroups": 2,
+     "groups": 2,
+     "minGapMm": 0.177876,
+     "where": {
+      "x": -6.75,
+      "y": 21.25
+     },
+     "pairKinds": "track↔pad",
+     "crossLayerEndpointMm": null,
+     "groupSizes": [
+      24,
+      1
+     ],
+     "groupsWithoutWire": 1,
+     "routedNet": false,
+     "verdict": "pad-unreached",
+     "note": "有整组只有焊盘、没有任何走线/过孔"
+    },
+    {
+     "net": "C0_VBUS_EN",
+     "pads": 4,
+     "padGroups": 2,
+     "groups": 2,
+     "minGapMm": 0.062209,
+     "where": {
+      "x": -13.23,
+      "y": 13
+     },
+     "pairKinds": "via↔pad",
+     "crossLayerEndpointMm": null,
+     "groupSizes": [
+      19,
+      1
+     ],
+     "groupsWithoutWire": 1,
+     "routedNet": false,
+     "verdict": "pad-unreached",
+     "note": "有整组只有焊盘、没有任何走线/过孔"
+    },
+    {
+     "net": "0_AUX_P",
+     "pads": 2,
+     "padGroups": 2,
+     "groups": 2,
+     "minGapMm": 0.1921,
+     "where": {
+      "x": 1.58,
+      "y": 11
+     },
+     "pairKinds": "track↔pad",
+     "crossLayerEndpointMm": null,
+     "groupSizes": [
+      33,
+      1
+     ],
+     "groupsWithoutWire": 1,
+     "routedNet": false,
+     "verdict": "pad-unreached",
+     "note": "有整组只有焊盘、没有任何走线/过孔"
+    },
+    {
+     "net": "GL_XO",
+     "pads": 3,
+     "padGroups": 2,
+     "groups": 2,
+     "minGapMm": 0.190576,
+     "where": {
+      "x": -16.63,
+      "y": 47.1
+     },
+     "pairKinds": "track↔pad",
+     "crossLayerEndpointMm": null,
+     "groupSizes": [
+      16,
+      1
+     ],
+     "groupsWithoutWire": 1,
+     "routedNet": false,
+     "verdict": "pad-unreached",
+     "note": "有整组只有焊盘、没有任何走线/过孔"
+    },
+    {
+     "net": "GL_XI",
+     "pads": 3,
+     "padGroups": 2,
+     "groups": 2,
+     "minGapMm": 0.190576,
+     "where": {
+      "x": -11.63,
+      "y": 47.1
+     },
+     "pairKinds": "track↔pad",
+     "crossLayerEndpointMm": null,
+     "groupSizes": [
+      16,
+      1
+     ],
+     "groupsWithoutWire": 1,
+     "routedNet": false,
+     "verdict": "pad-unreached",
+     "note": "有整组只有焊盘、没有任何走线/过孔"
+    },
+    {
+     "net": "GL_1V2",
+     "pads": 4,
+     "padGroups": 3,
+     "groups": 3,
+     "minGapMm": 0.063576,
+     "where": {
+      "x": -12.75,
+      "y": 40.98
+     },
+     "pairKinds": "track↔pad",
+     "crossLayerEndpointMm": null,
+     "groupSizes": [
+      41,
+      1,
+      1
+     ],
+     "groupsWithoutWire": 2,
+     "routedNet": false,
+     "verdict": "pad-unreached",
+     "note": "有整组只有焊盘、没有任何走线/过孔"
+    },
+    {
+     "net": "SD_VCC",
+     "pads": 3,
+     "padGroups": 2,
+     "groups": 2,
+     "minGapMm": 0.000076,
+     "where": {
+      "x": -21.13,
+      "y": 38.98
+     },
+     "pairKinds": "track↔pad",
+     "crossLayerEndpointMm": null,
+     "groupSizes": [
+      44,
+      1
+     ],
+     "groupsWithoutWire": 1,
+     "routedNet": true,
+     "verdict": "microgap",
+     "note": "有整组只有焊盘、没有任何走线/过孔"
+    },
+    {
+     "net": "1#USBPE",
+     "pads": 3,
+     "padGroups": 2,
+     "groups": 2,
+     "minGapMm": 0.152476,
+     "where": {
+      "x": -10.25,
+      "y": 62.29
+     },
+     "pairKinds": "track↔pad",
+     "crossLayerEndpointMm": null,
+     "groupSizes": [
+      129,
+      1
+     ],
+     "groupsWithoutWire": 1,
+     "routedNet": false,
+     "verdict": "pad-unreached",
+     "note": "有整组只有焊盘、没有任何走线/过孔"
+    },
+    {
+     "net": "1#USBOC",
+     "pads": 3,
+     "padGroups": 2,
+     "groups": 2,
+     "minGapMm": 0.152476,
+     "where": {
+      "x": -11.75,
+      "y": 59.79
+     },
+     "pairKinds": "track↔pad",
+     "crossLayerEndpointMm": null,
+     "groupSizes": [
+      121,
+      1
+     ],
+     "groupsWithoutWire": 1,
+     "routedNet": false,
+     "verdict": "pad-unreached",
+     "note": "有整组只有焊盘、没有任何走线/过孔"
+    },
+    {
+     "net": "$R35_1",
+     "pads": 2,
+     "padGroups": 2,
+     "groups": 2,
+     "minGapMm": 0.177879,
+     "where": {
+      "x": -3,
+      "y": 37.13
+     },
+     "pairKinds": "track↔pad",
+     "crossLayerEndpointMm": null,
+     "groupSizes": [
+      3,
+      1
+     ],
+     "groupsWithoutWire": 1,
+     "routedNet": false,
+     "verdict": "pad-unreached",
+     "note": "有整组只有焊盘、没有任何走线/过孔"
+    },
+    {
+     "net": "4#USBPE",
+     "pads": 2,
+     "padGroups": 2,
+     "groups": 2,
+     "minGapMm": 0.177879,
+     "where": {
+      "x": -3,
+      "y": 33.13
+     },
+     "pairKinds": "track↔pad",
+     "crossLayerEndpointMm": null,
+     "groupSizes": [
+      9,
+      1
+     ],
+     "groupsWithoutWire": 1,
+     "routedNet": false,
+     "verdict": "pad-unreached",
+     "note": "有整组只有焊盘、没有任何走线/过孔"
+    },
+    {
+     "net": "$C33_1",
+     "pads": 3,
+     "padGroups": 3,
+     "groups": 3,
+     "minGapMm": 0.166444,
+     "where": {
+      "x": -3,
+      "y": 35.13
+     },
+     "pairKinds": "track↔pad",
+     "crossLayerEndpointMm": null,
+     "groupSizes": [
+      6,
+      1,
+      1
+     ],
+     "groupsWithoutWire": 2,
+     "routedNet": false,
+     "verdict": "pad-unreached",
+     "note": "有整组只有焊盘、没有任何走线/过孔"
+    },
+    {
+     "net": "4#USBOC",
+     "pads": 2,
+     "padGroups": 2,
+     "groups": 2,
+     "minGapMm": 0.177879,
+     "where": {
+      "x": -3,
+      "y": 34.13
+     },
+     "pairKinds": "track↔pad",
+     "crossLayerEndpointMm": null,
+     "groupSizes": [
+      9,
+      1
+     ],
+     "groupsWithoutWire": 1,
+     "routedNet": false,
+     "verdict": "pad-unreached",
+     "note": "有整组只有焊盘、没有任何走线/过孔"
+    },
+    {
+     "net": "2#USBOC",
+     "pads": 3,
+     "padGroups": 2,
+     "groups": 2,
+     "minGapMm": 0.152476,
+     "where": {
+      "x": 7.25,
+      "y": 59.79
+     },
+     "pairKinds": "track↔pad",
+     "crossLayerEndpointMm": null,
+     "groupSizes": [
+      75,
+      1
+     ],
+     "groupsWithoutWire": 1,
+     "routedNet": false,
+     "verdict": "pad-unreached",
+     "note": "有整组只有焊盘、没有任何走线/过孔"
+    },
+    {
+     "net": "VL817_XI",
+     "pads": 3,
+     "padGroups": 2,
+     "groups": 2,
+     "minGapMm": 0.190574,
+     "where": {
+      "x": 17,
+      "y": 40.25
+     },
+     "pairKinds": "track↔pad",
+     "crossLayerEndpointMm": null,
+     "groupSizes": [
+      16,
+      1
+     ],
+     "groupsWithoutWire": 1,
+     "routedNet": false,
+     "verdict": "pad-unreached",
+     "note": "有整组只有焊盘、没有任何走线/过孔"
+    },
+    {
+     "net": "VL817_XO",
+     "pads": 3,
+     "padGroups": 2,
+     "groups": 2,
+     "minGapMm": 0.174424,
+     "where": {
+      "x": 10.25,
+      "y": 38.75
+     },
+     "pairKinds": "track↔pad",
+     "crossLayerEndpointMm": null,
+     "groupSizes": [
+      14,
+      1
+     ],
+     "groupsWithoutWire": 1,
+     "routedNet": false,
+     "verdict": "pad-unreached",
+     "note": "有整组只有焊盘、没有任何走线/过孔"
+    },
+    {
+     "net": "$R32_1",
+     "pads": 2,
+     "padGroups": 2,
+     "groups": 2,
+     "minGapMm": 0.177879,
+     "where": {
+      "x": 1.5,
+      "y": 33.32
+     },
+     "pairKinds": "track↔pad",
+     "crossLayerEndpointMm": null,
+     "groupSizes": [
+      5,
+      1
+     ],
+     "groupsWithoutWire": 1,
+     "routedNet": false,
+     "verdict": "pad-unreached",
+     "note": "有整组只有焊盘、没有任何走线/过孔"
+    },
+    {
+     "net": "$R33_1",
+     "pads": 2,
+     "padGroups": 2,
+     "groups": 2,
+     "minGapMm": 0.177881,
+     "where": {
+      "x": 2.25,
+      "y": 33.13
+     },
+     "pairKinds": "track↔pad",
+     "crossLayerEndpointMm": null,
+     "groupSizes": [
+      4,
+      1
+     ],
+     "groupsWithoutWire": 1,
+     "routedNet": false,
+     "verdict": "pad-unreached",
+     "note": "有整组只有焊盘、没有任何走线/过孔"
+    },
+    {
+     "net": "2#USBPE",
+     "pads": 3,
+     "padGroups": 2,
+     "groups": 2,
+     "minGapMm": 0.152476,
+     "where": {
+      "x": 8.75,
+      "y": 62.29
+     },
+     "pairKinds": "track↔pad",
+     "crossLayerEndpointMm": null,
+     "groupSizes": [
+      99,
+      1
+     ],
+     "groupsWithoutWire": 1,
+     "routedNet": false,
+     "verdict": "pad-unreached",
+     "note": "有整组只有焊盘、没有任何走线/过孔"
+    },
+    {
+     "net": "$R37_1",
+     "pads": 3,
+     "padGroups": 3,
+     "groups": 4,
+     "minGapMm": 0.1667,
+     "where": {
+      "x": 11.75,
+      "y": 32.87
+     },
+     "pairKinds": "track↔pad",
+     "crossLayerEndpointMm": null,
+     "groupSizes": [
+      8,
+      1,
+      1,
+      1
+     ],
+     "groupsWithoutWire": 3,
+     "routedNet": false,
+     "verdict": "pad-unreached",
+     "note": "有整组只有焊盘、没有任何走线/过孔"
+    },
+    {
+     "net": "3#USBPE",
+     "pads": 2,
+     "padGroups": 2,
+     "groups": 2,
+     "minGapMm": 0.177879,
+     "where": {
+      "x": 9.75,
+      "y": 32.88
+     },
+     "pairKinds": "track↔pad",
+     "crossLayerEndpointMm": null,
+     "groupSizes": [
+      7,
+      1
+     ],
+     "groupsWithoutWire": 1,
+     "routedNet": false,
+     "verdict": "pad-unreached",
+     "note": "有整组只有焊盘、没有任何走线/过孔"
+    },
+    {
+     "net": "3#USBOC",
+     "pads": 2,
+     "padGroups": 2,
+     "groups": 2,
+     "minGapMm": 0.177881,
+     "where": {
+      "x": 8.75,
+      "y": 33.38
+     },
+     "pairKinds": "track↔pad",
+     "crossLayerEndpointMm": null,
+     "groupSizes": [
+      5,
+      1
+     ],
+     "groupsWithoutWire": 1,
+     "routedNet": false,
+     "verdict": "pad-unreached",
+     "note": "有整组只有焊盘、没有任何走线/过孔"
+    },
+    {
+     "net": "SS_TX1_N",
+     "pads": 2,
+     "padGroups": 2,
+     "groups": 2,
+     "minGapMm": 0.1667,
+     "where": {
+      "x": -3.5,
+      "y": 50.54
+     },
+     "pairKinds": "track↔pad",
+     "crossLayerEndpointMm": null,
+     "groupSizes": [
+      19,
+      1
+     ],
+     "groupsWithoutWire": 1,
+     "routedNet": false,
+     "verdict": "pad-unreached",
+     "note": "有整组只有焊盘、没有任何走线/过孔"
+    },
+    {
+     "net": "SS_TX1_P",
+     "pads": 2,
+     "padGroups": 2,
+     "groups": 2,
+     "minGapMm": 0.1667,
+     "where": {
+      "x": -2.5,
+      "y": 50.54
+     },
+     "pairKinds": "track↔pad",
+     "crossLayerEndpointMm": null,
+     "groupSizes": [
+      19,
+      1
+     ],
+     "groupsWithoutWire": 1,
+     "routedNet": false,
+     "verdict": "pad-unreached",
+     "note": "有整组只有焊盘、没有任何走线/过孔"
+    },
+    {
+     "net": "#SS_RX4_P",
+     "pads": 2,
+     "padGroups": 2,
+     "groups": 2,
+     "minGapMm": 0.166446,
+     "where": {
+      "x": -10.53,
+      "y": 39.65
+     },
+     "pairKinds": "track↔pad",
+     "crossLayerEndpointMm": null,
+     "groupSizes": [
+      29,
+      1
+     ],
+     "groupsWithoutWire": 1,
+     "routedNet": false,
+     "verdict": "pad-unreached",
+     "note": "有整组只有焊盘、没有任何走线/过孔"
+    },
+    {
+     "net": "DP_HPD",
+     "pads": 3,
+     "padGroups": 2,
+     "groups": 2,
+     "minGapMm": 0.177876,
+     "where": {
+      "x": 14.5,
+      "y": 7
+     },
+     "pairKinds": "track↔pad",
+     "crossLayerEndpointMm": null,
+     "groupSizes": [
+      93,
+      1
+     ],
+     "groupsWithoutWire": 1,
+     "routedNet": false,
+     "verdict": "pad-unreached",
+     "note": "有整组只有焊盘、没有任何走线/过孔"
+    },
+    {
+     "net": "#2_4L_CHOEN",
+     "pads": 2,
+     "padGroups": 2,
+     "groups": 2,
+     "minGapMm": 0.125107,
+     "where": {
+      "x": -11.88,
+      "y": 27.75
+     },
+     "pairKinds": "via↔pad",
+     "crossLayerEndpointMm": null,
+     "groupSizes": [
+      8,
+      1
+     ],
+     "groupsWithoutWire": 1,
+     "routedNet": false,
+     "verdict": "pad-unreached",
+     "note": "有整组只有焊盘、没有任何走线/过孔"
+    },
+    {
+     "net": "SS_TX2_P",
+     "pads": 2,
+     "padGroups": 2,
+     "groups": 2,
+     "minGapMm": 0.1667,
+     "where": {
+      "x": 16.5,
+      "y": 50.54
+     },
+     "pairKinds": "track↔pad",
+     "crossLayerEndpointMm": null,
+     "groupSizes": [
+      19,
+      1
+     ],
+     "groupsWithoutWire": 1,
+     "routedNet": false,
+     "verdict": "pad-unreached",
+     "note": "有整组只有焊盘、没有任何走线/过孔"
+    },
+    {
+     "net": "SS_TX2_N",
+     "pads": 2,
+     "padGroups": 2,
+     "groups": 2,
+     "minGapMm": 0.1667,
+     "where": {
+      "x": 15.5,
+      "y": 50.54
+     },
+     "pairKinds": "track↔pad",
+     "crossLayerEndpointMm": null,
+     "groupSizes": [
+      19,
+      1
+     ],
+     "groupsWithoutWire": 1,
+     "routedNet": false,
+     "verdict": "pad-unreached",
+     "note": "有整组只有焊盘、没有任何走线/过孔"
+    },
+    {
+     "net": "$R67_2",
+     "pads": 2,
+     "padGroups": 2,
+     "groups": 2,
+     "minGapMm": 0.063576,
+     "where": {
+      "x": -22.25,
+      "y": 23.75
+     },
+     "pairKinds": "track↔pad",
+     "crossLayerEndpointMm": null,
+     "groupSizes": [
+      7,
+      1
+     ],
+     "groupsWithoutWire": 1,
+     "routedNet": false,
+     "verdict": "pad-unreached",
+     "note": "有整组只有焊盘、没有任何走线/过孔"
+    },
+    {
+     "net": "$R69_2",
+     "pads": 2,
+     "padGroups": 2,
+     "groups": 2,
+     "minGapMm": 0.127076,
+     "where": {
+      "x": -18,
+      "y": 27.5
+     },
+     "pairKinds": "track↔pad",
+     "crossLayerEndpointMm": null,
+     "groupSizes": [
+      7,
+      1
+     ],
+     "groupsWithoutWire": 1,
+     "routedNet": false,
+     "verdict": "pad-unreached",
+     "note": "有整组只有焊盘、没有任何走线/过孔"
+    },
+    {
+     "net": "SS_TX4_P",
+     "pads": 2,
+     "padGroups": 2,
+     "groups": 2,
+     "minGapMm": 0.166446,
+     "where": {
+      "x": -3.62,
+      "y": 44.63
+     },
+     "pairKinds": "track↔pad",
+     "crossLayerEndpointMm": null,
+     "groupSizes": [
+      44,
+      1
+     ],
+     "groupsWithoutWire": 1,
+     "routedNet": false,
+     "verdict": "pad-unreached",
+     "note": "有整组只有焊盘、没有任何走线/过孔"
+    },
+    {
+     "net": "SS_TX4_N",
+     "pads": 2,
+     "padGroups": 2,
+     "groups": 2,
+     "minGapMm": 0.166446,
+     "where": {
+      "x": -3.62,
+      "y": 43.63
+     },
+     "pairKinds": "track↔pad",
+     "crossLayerEndpointMm": null,
+     "groupSizes": [
+      45,
+      1
+     ],
+     "groupsWithoutWire": 1,
+     "routedNet": false,
+     "verdict": "pad-unreached",
+     "note": "有整组只有焊盘、没有任何走线/过孔"
+    },
+    {
+     "net": "0_IN3_N",
+     "pads": 2,
+     "padGroups": 2,
+     "groups": 2,
+     "minGapMm": 0.193116,
+     "where": {
+      "x": 4.5,
+      "y": 11
+     },
+     "pairKinds": "track↔pad",
+     "crossLayerEndpointMm": null,
+     "groupSizes": [
+      17,
+      1
+     ],
+     "groupsWithoutWire": 1,
+     "routedNet": false,
+     "verdict": "pad-unreached",
+     "note": "有整组只有焊盘、没有任何走线/过孔"
+    },
+    {
+     "net": "0_IN1_N",
+     "pads": 2,
+     "padGroups": 2,
+     "groups": 2,
+     "minGapMm": 0.193116,
+     "where": {
+      "x": 8.5,
+      "y": 11
+     },
+     "pairKinds": "track↔pad",
+     "crossLayerEndpointMm": null,
+     "groupSizes": [
+      21,
+      1
+     ],
+     "groupsWithoutWire": 1,
+     "routedNet": false,
+     "verdict": "pad-unreached",
+     "note": "有整组只有焊盘、没有任何走线/过孔"
+    },
+    {
+     "net": "0#SSRX_N",
+     "pads": 2,
+     "padGroups": 2,
+     "groups": 2,
+     "minGapMm": 0.1667,
+     "where": {
+      "x": 0.4,
+      "y": 23.4
+     },
+     "pairKinds": "track↔pad",
+     "crossLayerEndpointMm": null,
+     "groupSizes": [
+      28,
+      1
+     ],
+     "groupsWithoutWire": 1,
+     "routedNet": false,
+     "verdict": "pad-unreached",
+     "note": "有整组只有焊盘、没有任何走线/过孔"
+    },
+    {
+     "net": "0_IN2_P",
+     "pads": 2,
+     "padGroups": 2,
+     "groups": 2,
+     "minGapMm": 0.193116,
+     "where": {
+      "x": 7.5,
+      "y": 11
+     },
+     "pairKinds": "track↔pad",
+     "crossLayerEndpointMm": null,
+     "groupSizes": [
+      19,
+      1
+     ],
+     "groupsWithoutWire": 1,
+     "routedNet": false,
+     "verdict": "pad-unreached",
+     "note": "有整组只有焊盘、没有任何走线/过孔"
+    },
+    {
+     "net": "#AUX_P",
+     "pads": 3,
+     "padGroups": 2,
+     "groups": 2,
+     "minGapMm": 0.108852,
+     "where": {
+      "x": 0.9,
+      "y": 12.45
+     },
+     "pairKinds": "track↔pad",
+     "crossLayerEndpointMm": null,
+     "groupSizes": [
+      12,
+      1
+     ],
+     "groupsWithoutWire": 1,
+     "routedNet": false,
+     "verdict": "pad-unreached",
+     "note": "有整组只有焊盘、没有任何走线/过孔"
+    },
+    {
+     "net": "#AUX_N",
+     "pads": 3,
+     "padGroups": 3,
+     "groups": 3,
+     "minGapMm": 0.058473,
+     "where": {
+      "x": 1.88,
+      "y": 12.04
+     },
+     "pairKinds": "track↔pad",
+     "crossLayerEndpointMm": null,
+     "groupSizes": [
+      11,
+      1,
+      1
+     ],
+     "groupsWithoutWire": 2,
+     "routedNet": false,
+     "verdict": "pad-unreached",
+     "note": "有整组只有焊盘、没有任何走线/过孔"
+    },
+    {
+     "net": "#CE",
+     "pads": 2,
+     "padGroups": 2,
+     "groups": 3,
+     "minGapMm": 0.125,
+     "where": {
+      "x": 24,
+      "y": 51.25
+     },
+     "pairKinds": "via↔pad",
+     "crossLayerEndpointMm": null,
+     "groupSizes": [
+      9,
+      1,
+      1
+     ],
+     "groupsWithoutWire": 2,
+     "routedNet": false,
+     "verdict": "pad-unreached",
+     "note": "有整组只有焊盘、没有任何走线/过孔"
+    },
+    {
+     "net": "0_IN0_P",
+     "pads": 2,
+     "padGroups": 2,
+     "groups": 2,
+     "minGapMm": 0.193116,
+     "where": {
+      "x": 11.5,
+      "y": 11
+     },
+     "pairKinds": "track↔pad",
+     "crossLayerEndpointMm": null,
+     "groupSizes": [
+      21,
+      1
+     ],
+     "groupsWithoutWire": 1,
+     "routedNet": false,
+     "verdict": "pad-unreached",
+     "note": "有整组只有焊盘、没有任何走线/过孔"
+    },
+    {
+     "net": "$Q5_3",
+     "pads": 4,
+     "padGroups": 2,
+     "groups": 2,
+     "minGapMm": 0.177876,
+     "where": {
+      "x": 32.73,
+      "y": 52.73
+     },
+     "pairKinds": "track↔pad",
+     "crossLayerEndpointMm": null,
+     "groupSizes": [
+      15,
+      1
+     ],
+     "groupsWithoutWire": 1,
+     "routedNet": false,
+     "verdict": "pad-unreached",
+     "note": "有整组只有焊盘、没有任何走线/过孔"
+    },
+    {
+     "net": "#LOAD1",
+     "pads": 2,
+     "padGroups": 2,
+     "groups": 2,
+     "minGapMm": 0.177876,
+     "where": {
+      "x": 31,
+      "y": 49.75
+     },
+     "pairKinds": "track↔pad",
+     "crossLayerEndpointMm": null,
+     "groupSizes": [
+      8,
+      1
+     ],
+     "groupsWithoutWire": 1,
+     "routedNet": false,
+     "verdict": "pad-unreached",
+     "note": "有整组只有焊盘、没有任何走线/过孔"
+    },
+    {
+     "net": "$D5_2",
+     "pads": 2,
+     "padGroups": 2,
+     "groups": 2,
+     "minGapMm": 0.190576,
+     "where": {
+      "x": -19.25,
+      "y": 48.13
+     },
+     "pairKinds": "track↔pad",
+     "crossLayerEndpointMm": null,
+     "groupSizes": [
+      5,
+      1
+     ],
+     "groupsWithoutWire": 1,
+     "routedNet": false,
+     "verdict": "pad-unreached",
+     "note": "有整组只有焊盘、没有任何走线/过孔"
+    },
+    {
+     "net": "0_IN3_P",
+     "pads": 2,
+     "padGroups": 2,
+     "groups": 2,
+     "minGapMm": 0.193116,
+     "where": {
+      "x": 5.5,
+      "y": 11
+     },
+     "pairKinds": "track↔pad",
+     "crossLayerEndpointMm": null,
+     "groupSizes": [
+      98,
+      1
+     ],
+     "groupsWithoutWire": 1,
+     "routedNet": false,
+     "verdict": "pad-unreached",
+     "note": "有整组只有焊盘、没有任何走线/过孔"
+    },
+    {
+     "net": "0_IN2_N",
+     "pads": 2,
+     "padGroups": 2,
+     "groups": 2,
+     "minGapMm": 0.193116,
+     "where": {
+      "x": 6.5,
+      "y": 11
+     },
+     "pairKinds": "track↔pad",
+     "crossLayerEndpointMm": null,
+     "groupSizes": [
+      100,
+      1
+     ],
+     "groupsWithoutWire": 1,
+     "routedNet": false,
+     "verdict": "pad-unreached",
+     "note": "有整组只有焊盘、没有任何走线/过孔"
+    },
+    {
+     "net": "0_IN1_P",
+     "pads": 2,
+     "padGroups": 2,
+     "groups": 2,
+     "minGapMm": 0.193116,
+     "where": {
+      "x": 9.5,
+      "y": 11
+     },
+     "pairKinds": "track↔pad",
+     "crossLayerEndpointMm": null,
+     "groupSizes": [
+      83,
+      1
+     ],
+     "groupsWithoutWire": 1,
+     "routedNet": false,
+     "verdict": "pad-unreached",
+     "note": "有整组只有焊盘、没有任何走线/过孔"
+    },
+    {
+     "net": "0_SSTX_N",
+     "pads": 2,
+     "padGroups": 2,
+     "groups": 2,
+     "minGapMm": 0.1667,
+     "where": {
+      "x": 9.75,
+      "y": 34.75
+     },
+     "pairKinds": "track↔pad",
+     "crossLayerEndpointMm": null,
+     "groupSizes": [
+      22,
+      1
+     ],
+     "groupsWithoutWire": 1,
+     "routedNet": false,
+     "verdict": "pad-unreached",
+     "note": "有整组只有焊盘、没有任何走线/过孔"
+    },
+    {
+     "net": "0_IN0_N",
+     "pads": 2,
+     "padGroups": 2,
+     "groups": 2,
+     "minGapMm": 0.193116,
+     "where": {
+      "x": 10.5,
+      "y": 11
+     },
+     "pairKinds": "track↔pad",
+     "crossLayerEndpointMm": null,
+     "groupSizes": [
+      83,
+      1
+     ],
+     "groupsWithoutWire": 1,
+     "routedNet": false,
+     "verdict": "pad-unreached",
+     "note": "有整组只有焊盘、没有任何走线/过孔"
+    },
+    {
+     "net": "$R36_1",
+     "pads": 2,
+     "padGroups": 2,
+     "groups": 2,
+     "minGapMm": 0.177876,
+     "where": {
+      "x": 11.5,
+      "y": 39.75
+     },
+     "pairKinds": "track↔pad",
+     "crossLayerEndpointMm": null,
+     "groupSizes": [
+      4,
+      1
+     ],
+     "groupsWithoutWire": 1,
+     "routedNet": false,
+     "verdict": "pad-unreached",
+     "note": "有整组只有焊盘、没有任何走线/过孔"
+    },
+    {
+     "net": "$R71_2",
+     "pads": 3,
+     "padGroups": 2,
+     "groups": 2,
+     "minGapMm": 0.101732,
+     "where": {
+      "x": 21.88,
+      "y": 31.25
+     },
+     "pairKinds": "track↔pad",
+     "crossLayerEndpointMm": null,
+     "groupSizes": [
+      7,
+      1
+     ],
+     "groupsWithoutWire": 1,
+     "routedNet": false,
+     "verdict": "pad-unreached",
+     "note": "有整组只有焊盘、没有任何走线/过孔"
+    },
+    {
+     "net": "$R30_2",
+     "pads": 3,
+     "padGroups": 2,
+     "groups": 2,
+     "minGapMm": 0.101857,
+     "where": {
+      "x": 29.13,
+      "y": 31.25
+     },
+     "pairKinds": "track↔pad",
+     "crossLayerEndpointMm": null,
+     "groupSizes": [
+      7,
+      1
+     ],
+     "groupsWithoutWire": 1,
+     "routedNet": false,
+     "verdict": "pad-unreached",
+     "note": "有整组只有焊盘、没有任何走线/过孔"
+    },
+    {
+     "net": "$C21_2",
+     "pads": 2,
+     "padGroups": 2,
+     "groups": 2,
+     "minGapMm": 0.127076,
+     "where": {
+      "x": 26.5,
+      "y": 12.75
+     },
+     "pairKinds": "track↔pad",
+     "crossLayerEndpointMm": null,
+     "groupSizes": [
+      2,
+      1
+     ],
+     "groupsWithoutWire": 1,
+     "routedNet": false,
+     "verdict": "pad-unreached",
+     "note": "有整组只有焊盘、没有任何走线/过孔"
+    },
+    {
+     "net": "$C20_2",
+     "pads": 2,
+     "padGroups": 2,
+     "groups": 2,
+     "minGapMm": 0.127076,
+     "where": {
+      "x": 27.5,
+      "y": 12.75
+     },
+     "pairKinds": "track↔pad",
+     "crossLayerEndpointMm": null,
+     "groupSizes": [
+      2,
+      1
+     ],
+     "groupsWithoutWire": 1,
+     "routedNet": false,
+     "verdict": "pad-unreached",
+     "note": "有整组只有焊盘、没有任何走线/过孔"
+    },
+    {
+     "net": "R_IN",
+     "pads": 3,
+     "padGroups": 2,
+     "groups": 2,
+     "minGapMm": 0.127076,
+     "where": {
+      "x": 28.5,
+      "y": 13.75
+     },
+     "pairKinds": "track↔pad",
+     "crossLayerEndpointMm": null,
+     "groupSizes": [
+      8,
+      1
+     ],
+     "groupsWithoutWire": 1,
+     "routedNet": false,
+     "verdict": "pad-unreached",
+     "note": "有整组只有焊盘、没有任何走线/过孔"
+    },
+    {
+     "net": "L_IN",
+     "pads": 3,
+     "padGroups": 2,
+     "groups": 2,
+     "minGapMm": 0.127076,
+     "where": {
+      "x": 26.5,
+      "y": 13.75
+     },
+     "pairKinds": "track↔pad",
+     "crossLayerEndpointMm": null,
+     "groupSizes": [
+      6,
+      1
+     ],
+     "groupsWithoutWire": 1,
+     "routedNet": false,
+     "verdict": "pad-unreached",
+     "note": "有整组只有焊盘、没有任何走线/过孔"
+    },
+    {
+     "net": "$C18_2",
+     "pads": 2,
+     "padGroups": 2,
+     "groups": 2,
+     "minGapMm": 0.330203,
+     "where": {
+      "x": 29.25,
+      "y": 9.5
+     },
+     "pairKinds": "track↔pad",
+     "crossLayerEndpointMm": null,
+     "groupSizes": [
+      4,
+      1
+     ],
+     "groupsWithoutWire": 1,
+     "routedNet": false,
+     "verdict": "not-routed",
+     "note": "有整组只有焊盘、没有任何走线/过孔"
+    },
+    {
+     "net": "L_O",
+     "pads": 2,
+     "padGroups": 2,
+     "groups": 2,
+     "minGapMm": 0.177876,
+     "where": {
+      "x": 26.5,
+      "y": 10.75
+     },
+     "pairKinds": "track↔pad",
+     "crossLayerEndpointMm": null,
+     "groupSizes": [
+      22,
+      1
+     ],
+     "groupsWithoutWire": 1,
+     "routedNet": false,
+     "verdict": "pad-unreached",
+     "note": "有整组只有焊盘、没有任何走线/过孔"
+    },
+    {
+     "net": "R_O",
+     "pads": 2,
+     "padGroups": 2,
+     "groups": 2,
+     "minGapMm": 0.177876,
+     "where": {
+      "x": 27.5,
+      "y": 10.75
+     },
+     "pairKinds": "track↔pad",
+     "crossLayerEndpointMm": null,
+     "groupSizes": [
+      9,
+      1
+     ],
+     "groupsWithoutWire": 1,
+     "routedNet": false,
+     "verdict": "pad-unreached",
+     "note": "有整组只有焊盘、没有任何走线/过孔"
+    },
+    {
+     "net": "$C16_2",
+     "pads": 3,
+     "padGroups": 3,
+     "groups": 3,
+     "minGapMm": 0.3302,
+     "where": {
+      "x": 30.2,
+      "y": 4.45
+     },
+     "pairKinds": "track↔pad",
+     "crossLayerEndpointMm": null,
+     "groupSizes": [
+      5,
+      1,
+      1
+     ],
+     "groupsWithoutWire": 2,
+     "routedNet": false,
+     "verdict": "not-routed",
+     "note": "有整组只有焊盘、没有任何走线/过孔"
+    },
+    {
+     "net": "$C1_1",
+     "pads": 2,
+     "padGroups": 2,
+     "groups": 2,
+     "minGapMm": 0.076276,
+     "where": {
+      "x": -4,
+      "y": 28.25
+     },
+     "pairKinds": "track↔pad",
+     "crossLayerEndpointMm": null,
+     "groupSizes": [
+      4,
+      1
+     ],
+     "groupsWithoutWire": 1,
+     "routedNet": false,
+     "verdict": "pad-unreached",
+     "note": "有整组只有焊盘、没有任何走线/过孔"
+    },
+    {
+     "net": "0#SSRX_P",
+     "pads": 2,
+     "padGroups": 2,
+     "groups": 2,
+     "minGapMm": 0.1667,
+     "where": {
+      "x": -0.25,
+      "y": 23.75
+     },
+     "pairKinds": "track↔pad",
+     "crossLayerEndpointMm": null,
+     "groupSizes": [
+      30,
+      1
+     ],
+     "groupsWithoutWire": 1,
+     "routedNet": false,
+     "verdict": "pad-unreached",
+     "note": "有整组只有焊盘、没有任何走线/过孔"
+    },
+    {
+     "net": "0_SSTX_P",
+     "pads": 2,
+     "padGroups": 2,
+     "groups": 2,
+     "minGapMm": 0.1667,
+     "where": {
+      "x": 9.4,
+      "y": 35.4
+     },
+     "pairKinds": "track↔pad",
+     "crossLayerEndpointMm": null,
+     "groupSizes": [
+      25,
+      1
+     ],
+     "groupsWithoutWire": 1,
+     "routedNet": false,
+     "verdict": "pad-unreached",
+     "note": "有整组只有焊盘、没有任何走线/过孔"
+    },
+    {
+     "net": "#SS_RX4_N",
+     "pads": 2,
+     "padGroups": 2,
+     "groups": 2,
+     "minGapMm": 0.166446,
+     "where": {
+      "x": -10.53,
+      "y": 39.35
+     },
+     "pairKinds": "track↔pad",
+     "crossLayerEndpointMm": null,
+     "groupSizes": [
+      37,
+      1
+     ],
+     "groupsWithoutWire": 1,
+     "routedNet": false,
+     "verdict": "pad-unreached",
+     "note": "有整组只有焊盘、没有任何走线/过孔"
+    },
+    {
+     "net": "0_AUX_N",
+     "pads": 2,
+     "padGroups": 2,
+     "groups": 2,
+     "minGapMm": 0.1921,
+     "where": {
+      "x": 2.25,
+      "y": 11
+     },
+     "pairKinds": "track↔pad",
+     "crossLayerEndpointMm": null,
+     "groupSizes": [
+      73,
+      1
+     ],
+     "groupsWithoutWire": 1,
+     "routedNet": false,
+     "verdict": "pad-unreached",
+     "note": "有整组只有焊盘、没有任何走线/过孔"
+    }
+   ]
+  }
+ ]
+}

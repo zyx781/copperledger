@@ -29,6 +29,20 @@ import { primLayers } from './shapes.js';
 /** 焊盘"已被布线"的距离阈值（mm）。与 dataset-scan 历史口径一致。 */
 export const WIRE_PROX_MM = 0.05;
 
+/**
+ * 判定"这个网络算不算**已布通**"的更严阈值（mm）。
+ *
+ * 为什么要跟 `WIRE_PROX_MM` 分开：0.05 mm 是"这块板有没有开始布线"的宽松口径
+ * （孤儿率用它，历史可比）。但用它当一致率的分母会自相矛盾——真实用户工程里
+ * 出现了"焊盘与同网走线净距 11.6 µm / 23.4 µm"的网络，按 0.05 算"已布通"，
+ * 可几何上它们并没有接触（连通判定用 1e-6），归因工具于是把它判成
+ * `pad-unreached`：**同一个网络既"已布通"又"走线没走到焊盘"**（F59 第五节）。
+ *
+ * 取 10 µm 与 `MICROGAP_MM` 对齐：≤10 µm 视为接触（覆盖多边形近似那几个 µm），
+ * 大于它就是真的没连上。分母必须严，否则"已布通网络的一致率"会替半成品背锅。
+ */
+export const WIRE_CONTACT_MM = 0.01;
+
 /** 点到线段的距离 */
 function segDist(p, a, b) {
   const dx = b.x - a.x;
@@ -83,7 +97,7 @@ function copperLayersOf(ir) {
  *            orphanPads: number, countedPads: number, orphanRate: number|null,
  *            layerAware: boolean}}
  */
-export function netRoutability(ir, { proxMm = WIRE_PROX_MM } = {}) {
+export function netRoutability(ir, { proxMm = WIRE_PROX_MM, contactMm = WIRE_CONTACT_MM } = {}) {
   const copper = copperLayersOf(ir);
   const layerAware = copper.length > 0;
 
@@ -114,22 +128,28 @@ export function netRoutability(ir, { proxMm = WIRE_PROX_MM } = {}) {
         return wl.some((l) => padLayers.has(l));
       };
     }
-    const gap = padWireGap(pad, wires, proxMm, acceptWire);
+    // 精确量到 min(两阈值) 里较大的那个即可：再远就不影响任何判定
+    const gap = padWireGap(pad, wires, Math.max(proxMm, contactMm), acceptWire);
     const orphan = !(gap <= proxMm);
+    const contacted = gap <= contactMm;
     if (orphan) orphanPads++;
     perPad.set(pad.uid, {
       gapMm: Number.isFinite(gap) ? +gap.toFixed(6) : null,
       orphan,
+      contacted,
       hasWire: wires.length > 0,
     });
 
-    const acc = perNet.get(pad.net) ?? { pads: 0, orphans: 0, hasWire: wires.length > 0, routed: true };
+    const acc = perNet.get(pad.net) ?? { pads: 0, orphans: 0, contacted: 0, hasWire: wires.length > 0, routed: true };
     acc.pads++;
     if (orphan) acc.orphans++;
+    if (contacted) acc.contacted++;
     acc.hasWire = acc.hasWire || wires.length > 0;
     perNet.set(pad.net, acc);
   }
-  for (const acc of perNet.values()) acc.routed = acc.pads > 0 && acc.orphans === 0;
+  // "已布通"用**严格**口径：全部焊盘都与同网走线真接触（≤ contactMm），
+  // 而不是"0.05mm 内有过走线"——后者会把"差 11 µm 没接上"算进分母（见 WIRE_CONTACT_MM）。
+  for (const acc of perNet.values()) acc.routed = acc.pads > 0 && acc.contacted === acc.pads;
 
   return {
     perPad,
@@ -138,5 +158,6 @@ export function netRoutability(ir, { proxMm = WIRE_PROX_MM } = {}) {
     countedPads,
     orphanRate: countedPads ? +(orphanPads / countedPads).toFixed(4) : null,
     layerAware,
+    contactMm,
   };
 }
