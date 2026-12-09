@@ -64,6 +64,20 @@ export function cmdConn(argv) {
     console.log(`  未连接网络 ${s.openNets}`);
     console.log(`  悬空图元   ${s.floating}`);
     console.log(`  无名连通体 ${s.unnamedGroups}`);
+    if (s.microgaps) {
+      console.log(`  同网微缝隙 ${s.microgaps}（≤10µm：网表说连通、铜没连上，见 F52）`);
+    }
+
+    if (report.microgaps?.length) {
+      console.log('\n同网微缝隙（同一网络的两块铜只差几微米，DRC 不查同网间距 → 会一路绿灯到打样）:');
+      for (const m of report.microgaps.slice(0, 12)) {
+        console.log(
+          `  ${m.net.padEnd(16)} ${String((m.gapMm * 1000).toFixed(3)).padStart(8)} µm  ` +
+          `${m.a.kind}#${m.a.id} ↔ ${m.b.kind}#${m.b.id}   @ ${m.at.x},${m.at.y}`,
+        );
+      }
+      if (report.microgaps.length > 12) console.log(`  … 其余 ${report.microgaps.length - 12} 条见输出文件`);
+    }
 
     if (report.shorts.length) {
       console.log('\n短路（同一连通体内出现多个具名网络）:');

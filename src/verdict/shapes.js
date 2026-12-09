@@ -17,6 +17,18 @@ import { polyBBox, pointInPolygon, ptPolyEdgeDist, ptPolySignedDist, polyPolyDis
 export const CONTACT_TOL = 1e-6;
 
 /**
+ * 同网铜之间"只差一点没连上"的量级阈值（mm）。
+ *
+ * 为什么不是 0：实测两块官方板存在 0.000853 mm 与 0.005613 mm 的同网缝隙（F52），
+ * 图元都是精确几何（RECT / capsule），所以那不是近似误差，而是**版图上真的差几微米**。
+ * 任何制造工艺都做不出 1µm 的分辨率，DRC 也不查同网间距，于是这类缝隙全程绿灯走到打样。
+ *
+ * 它只用于**同网**的近接触报告（microgaps），绝不用于异网短路判定——
+ * 异网仍按 CONTACT_TOL 严格判接触，否则会造出一批假短路。
+ */
+export const MICROGAP_MM = 0.01;
+
+/**
  * @typedef {{minX:number,minY:number,maxX:number,maxY:number}} BBox
  * @typedef {{type:'capsule', a:{x:number,y:number}, b:{x:number,y:number}, r:number, bbox:BBox}} Capsule
  * @typedef {{type:'circle', c:{x:number,y:number}, r:number, bbox:BBox}} Circle

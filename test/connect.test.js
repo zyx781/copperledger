@@ -156,3 +156,45 @@ test('健壮性：NaN 坐标的图元记为不可实化，不许把整块板的�
   assert.equal(r.summary.shorts, 0);
   assert.ok(r.summary.components >= 1);
 });
+
+/*
+ * 同网微米级缝隙（F52）：网表说连通、铜其实差几微米。
+ * 实测两块官方板：jlc-x86 EXP_A_RX_4_DP 0.005613 mm、jlc-ra6e2 P212 0.000853 mm。
+ * 这类缝隙不违反任何 DRC 规则（同网不查间距），必须单独报出来。
+ */
+test('同网微缝隙：两段同网走线差 5.6µm → microgaps 记一条并给量级', () => {
+  uid = 0;
+  // 中心线距 0.100863mm，半宽和 = 0.0508 + 0.04445 = 0.09525 → 净间隙 0.005613mm
+  const r = buildConnectivity(ir([
+    track('DP', 0, 0, 2, 0, 0.1016),
+    track('DP', 0, 0.100863, 2, 0.100863, 0.0889),
+  ]));
+  assert.equal(r.summary.microgaps, 1, `应报 1 处微缝隙，实际 ${r.summary.microgaps}`);
+  const m = r.microgaps[0];
+  assert.equal(m.net, 'DP');
+  assert.ok(Math.abs(m.gapMm - 0.005613) < 1e-6, `间隙应为 0.005613mm，实际 ${m.gapMm}`);
+  assert.equal(m.a.kind, 'track');
+  assert.equal(m.b.kind, 'track');
+  // 它们仍然算"未连接"——微缝隙不是连上
+  assert.ok(r.summary.openNets >= 1);
+  assert.equal(r.summary.shorts, 0);
+});
+
+test('同网微缝隙：异网 5.6µm 不算 microgap（不许把短路嫌疑混进同网缝隙）', () => {
+  uid = 0;
+  const r = buildConnectivity(ir([
+    track('A', 0, 0, 2, 0, 0.1016),
+    track('B', 0, 0.100863, 2, 0.100863, 0.0889),
+  ]));
+  assert.equal(r.summary.microgaps, 0);
+});
+
+test('同网微缝隙：缝隙 0.05mm（>MICROGAP 10µm）不报 microgap，只算未连接', () => {
+  uid = 0;
+  const r = buildConnectivity(ir([
+    track('A', 0, 0, 2, 0, 0.2),
+    track('A', 0, 0.3, 2, 0.3, 0.2),
+  ]));
+  assert.equal(r.summary.microgaps, 0);
+  assert.ok(r.summary.openNets >= 1);
+});

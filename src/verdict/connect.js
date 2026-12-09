@@ -21,7 +21,7 @@
  */
 
 import { UniformGrid, suggestCellSize } from '../geom/grid.js';
-import { realizePrim, regionContainsPoint, shapeDist, pourGeometrySource, boardPourSource, CONTACT_TOL } from './shapes.js';
+import { realizePrim, regionContainsPoint, shapeDist, pourGeometrySource, boardPourSource, CONTACT_TOL, MICROGAP_MM } from './shapes.js';
 import { pointInPolygon } from '../geom/poly.js';
 
 /** @typedef {ReturnType<typeof realizePrim>} Realized */
@@ -71,6 +71,30 @@ function unionBBox(shapes) {
 function bboxHit(a, b) {
   return !(a.maxX < b.minX - CONTACT_TOL || a.minX > b.maxX + CONTACT_TOL ||
            a.maxY < b.minY - CONTACT_TOL || a.minY > b.maxY + CONTACT_TOL);
+}
+
+/** 两个包围盒的间隔是否不超过 pad（用于"几乎接触"的候选筛选，F52） */
+function bboxNear(a, b, pad) {
+  return !(a.maxX < b.minX - pad || a.minX > b.maxX + pad ||
+           a.maxY < b.minY - pad || a.minY > b.maxY + pad);
+}
+
+/** 展开包围盒（按 pad 外扩），用于网格查询 */
+function expandBox(b, pad) {
+  return { minX: b.minX - pad, minY: b.minY - pad, maxX: b.maxX + pad, maxY: b.maxY + pad };
+}
+
+/** 两个图元之间的真实最小距离（不提前剪枝，pad 用于形状包围盒预筛） */
+function pairDistance(a, b, pad) {
+  let best = Infinity;
+  for (const s1 of a.shapes) {
+    for (const s2 of b.shapes) {
+      if (!bboxNear(s1.bbox, s2.bbox, pad)) continue;
+      const d = shapeDist(s1, s2);
+      if (d < best) best = d;
+    }
+  }
+  return best;
 }
 
 /** 层集合是否相交 */
@@ -174,17 +198,43 @@ export function buildConnectivity(ir, opts = {}) {
 
   const uf = new UnionFind(entries.length);
   const contacts = [];
+  /**
+   * 同网微米级缝隙候选（F52）：网表说连通、铜其实差几微米。
+   * 先攒候选，等连通体算完再过滤——**只报"确实没连上"的那些**：
+   * 同一网络里本来就连通的相邻段（例如一段圆弧离散出来的连续 capsule）间距也是微米级，
+   * 但它们并不构成断网，报出来只是噪声。
+   * @type {{i:number,j:number,net:string,gapMm:number,a:any,b:any,at:{x:number,y:number}}[]}
+   */
+  const microCandidates = [];
   /** 覆铜与异网铜的关系统计 */
   const pourStats = { insideAntipad: 0, crossing: 0, bridged: 0, byPair: {} };
   const intrusions = [];
 
   for (let i = 0; i < entries.length; i++) {
     const a = entries[i];
-    for (const j of grid.query(a.bbox)) {
+    // 查询盒按 MICROGAP 外扩：同网微缝隙（5.6µm 级）的包围盒互不相交，
+    // 用原包围盒查询会整对漏掉（F52 的实测就是这么被漏掉的）
+    for (const j of grid.query(expandBox(a.bbox, MICROGAP_MM))) {
       if (!(j > i)) continue;
       const b = entries[j];
-      if (!bboxHit(a.bbox, b.bbox)) continue;
       if (!layerHit(a.layers, b.layers)) continue;
+      const sameNet = !!a.net && a.net === b.net;
+      if (!bboxHit(a.bbox, b.bbox)) {
+        // 包围盒不相交：只可能是"同网但差一点"的缝隙，异网交给间距扫描去判
+        if (!sameNet || !bboxNear(a.bbox, b.bbox, MICROGAP_MM)) continue;
+        const g = pairDistance(a, b, MICROGAP_MM);
+        if (g > CONTACT_TOL && g <= MICROGAP_MM) {
+          microCandidates.push({
+            i, j,
+            net: a.net,
+            gapMm: +g.toFixed(6),
+            a: { uid: a.uid, kind: a.kind, id: a.id },
+            b: { uid: b.uid, kind: b.kind, id: b.id },
+            at: { x: +centerOf(a.bbox).x.toFixed(3), y: +centerOf(a.bbox).y.toFixed(3) },
+          });
+        }
+        continue;
+      }
       let d = Infinity;
       for (const s1 of a.shapes) {
         for (const s2 of b.shapes) {
@@ -195,7 +245,22 @@ export function buildConnectivity(ir, opts = {}) {
         }
         if (d <= CONTACT_TOL) break;
       }
-      if (d > CONTACT_TOL) continue;
+      // 同网但只差微米级缝隙：**网表说连通、铜其实没连上**（F52 的实证：0.85µm / 5.6µm）。
+      // 这类缝隙在任何 DRC 规则下都不违规（同网不查间距），编辑器里"连通"来自网表声明，
+      // 所以必须在这里单独报出来，否则它会一路绿灯走到打样、变成开路。
+      if (d > CONTACT_TOL) {
+        if (sameNet && d <= MICROGAP_MM) {
+          microCandidates.push({
+            i, j,
+            net: a.net,
+            gapMm: +d.toFixed(6),
+            a: { uid: a.uid, kind: a.kind, id: a.id },
+            b: { uid: b.uid, kind: b.kind, id: b.id },
+            at: { x: +centerOf(a.bbox).x.toFixed(3), y: +centerOf(a.bbox).y.toFixed(3) },
+          });
+        }
+        continue;
+      }
 
       // 覆铜 × 异网：只有"填充结果"才按真实铜合并（R07）
       const aIsPour = a.kind === 'pour';
@@ -345,6 +410,11 @@ export function buildConnectivity(ir, opts = {}) {
 
   const unnamed = components.filter((c) => c.nets.length === 0 && c.size > 1);
 
+  // 同网微缝隙：只保留"确实没连上"的那些（同一连通体内的相邻段不算断网，见 microCandidates 注释）
+  const microgaps = microCandidates
+    .filter((m) => uf.find(m.i) !== uf.find(m.j))
+    .map(({ net, gapMm, a, b, at }) => ({ net, gapMm, a, b, at }));
+
   const report = {
     generatedAt: new Date().toISOString(),
     project: ir.project ?? '',
@@ -360,6 +430,8 @@ export function buildConnectivity(ir, opts = {}) {
       floating: floating.length,
       unnamedGroups: unnamed.length,
       contactPairs: contacts.length,
+      /** 同网铜之间 ≤ MICROGAP_MM 的缝隙对数（F52）：这些网络在版图上其实没连上 */
+      microgaps: microgaps.length,
     },
     assumptions: [
       '覆铜分几何来源：filled（POURED/FILL 填充结果）按真实铜合并，与异网接触即短路（R07）',
@@ -370,6 +442,7 @@ export function buildConnectivity(ir, opts = {}) {
       '多点走线按每对相邻点实化为胶囊，不再用首尾弦线代替（R08）',
       '丝印 / 阻焊 / 钢网不参与连通',
       '焊盘 RECT 的第三参数按圆角半径处理；椭圆按 24 边形近似',
+      `同网铜之间 ≤${MICROGAP_MM * 1000}µm 的缝隙单独报为 microgaps（F52）：网表说连通，但铜没连上；这类缝隙不违反任何间距规则`,
     ],
     pourInteraction: {
       insideAntipad: pourStats.insideAntipad,
@@ -384,6 +457,10 @@ export function buildConnectivity(ir, opts = {}) {
     opens: opens.slice(0, topN),
     floating: floating.slice(0, topN),
     unrealized: unrealized.slice(0, topN),
+    microgaps: microgaps
+      .slice()
+      .sort((x, y) => x.gapMm - y.gapMm)
+      .slice(0, topN),
   };
   if (opts.full) report.components = components;
 
