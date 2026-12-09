@@ -14,6 +14,9 @@
  *                     （实测两例：0.000853mm / 0.005613mm，图元都是精确几何，不是我们的误差）
  *   near-miss       最近间隙 ≤ nearMissMm（默认 0.2mm）但 > microGapMm
  *                   → 可疑：常见间隙量级，可能是我们算错、也可能是设计者故意留的空隙
+ *   pad-unreached   ≤ nearMissMm，但最近的那一侧是**孤立焊盘**（它自己就是一个连通体，
+ *                   旁边没有任何同网走线/过孔）
+ *                   → 走线根本没走到焊盘：未布通的子类，不占用 near-miss 的警示名额
  *   contact-separated  两块铜几何上已经接触，却被判成两个连通体
  *                   → 这是引擎缺陷（同一连通体被拆开），必须当场点名
  *   unmodeled-near  最近间隙很大，但组里有"未建模"的东西（泪滴、覆铜无语义、REGION 禁布区）
@@ -134,7 +137,10 @@ for (const src of sources) {
       groups.get(cid).push(p);
     }
     if (groups.size <= 1) continue;
-    if ([...groups.keys()].some((c) => compHasPour.has(c))) continue; // 靠覆铜连通的那类，口径上不算分歧
+    // 与 dataset-scan 完全同口径：只有"焊盘所在分量含覆铜"才算覆铜依赖。
+    // 之前用"任一分量含覆铜"太宽——openair-max 的 /A0、/A1 各有走线落进含覆铜的分量
+    // （焊盘侧都不含覆铜），按宽口径会被整网跳掉，导致本工具比 dataset-scan 少算 2 个。
+    if (pads.some((p) => compHasPour.has(compOf.get(p.uid)))) continue;
 
     const gl = [...groups.values()].sort((a, b) => b.length - a.length);
     let minD = { d: Infinity, a: null, b: null };
@@ -147,9 +153,20 @@ for (const src of sources) {
     const unmodeled = prims.some((p) => p.raw?.from === 'POLY' && p.kind === 'pour' && !p.poly);
     const unreachable = gl.some((g) => g.every((p) => p.kind === 'pad'));
 
+    // "孤立焊盘"判据：最近的一对里有一块焊盘，而它自己就是完整的一个连通体
+    // （没有半条同网走线/过孔挨着）。此时 0.1~0.2mm 的"擦边"不是可疑间隙，
+    // 而是**走线根本没走到焊盘**：属于未布通的子类，不该占用 near-miss 这个警示名额。
+    // 实测两例：openair-max `+5V`（pad2600 距同网 track 0.170mm）、
+    //           issue16182 `/MCU/~{RST}`（pad175 距同网 track 0.150mm），
+    //           两块焊盘都是"组内仅此一个图元"。见 F54。
+    const lone = (p) => p && p.kind === 'pad' && (groups.get(compOf.get(p.uid)) ?? []).length === 1
+      && groups.get(compOf.get(p.uid)).every((q) => q.kind === 'pad');
+    const nearestIsLonePad = lone(minD.a) || lone(minD.b);
+
     let verdict;
     if (minD.d <= CONTACT_TOL) verdict = 'contact-separated';
     else if (minD.d <= microGapMm) verdict = 'microgap';
+    else if (minD.d <= nearMissMm && nearestIsLonePad) verdict = 'pad-unreached';
     else if (minD.d <= nearMissMm) verdict = 'near-miss';
     else if (unmodeled) verdict = 'unmodeled-near';
     else verdict = 'not-routed';
@@ -198,6 +215,7 @@ if (!verbose) {
   const tot = {};
   for (const b of out.boards) for (const [k, v] of Object.entries(b.counts ?? {})) tot[k] = (tot[k] ?? 0) + v;
   console.log('归因汇总：' + Object.entries(tot).map(([k, v]) => `${k} ${v}`).join(' / '));
-  console.log('口径：not-routed 只说明"这两块同网铜之间没有任何可连的铜"（板子没布通/靠覆铜/待飞线），不是我们的结论；');
+  console.log('口径：not-routed / pad-unreached 只说明"这两块同网铜之间没有任何可连的铜"');
+  console.log('      （板子没布通 / 靠覆铜 / 待飞线），不是我们的结论；');
   console.log('      near-miss 与 contact-separated 才是需要人看的信号。');
 }

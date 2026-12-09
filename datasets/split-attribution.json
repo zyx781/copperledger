@@ -1,16 +1,16 @@
 {
- "generatedAt": "2026-12-09T12:07:36.887Z",
+ "generatedAt": "2026-12-09T12:29:54.422Z",
  "nearMissMm": 0.2,
  "boards": [
   {
    "id": "jlc-x86",
    "family": "jlc-official",
    "nets": 1104,
-   "splits": 13,
+   "splits": 15,
    "padSplits": 11,
-   "objectSplits": 13,
+   "objectSplits": 15,
    "counts": {
-    "not-routed": 12,
+    "not-routed": 14,
     "microgap": 1
    },
    "detail": [
@@ -50,6 +50,44 @@
      ],
      "groupsWithoutWire": 0,
      "verdict": "microgap",
+     "note": ""
+    },
+    {
+     "net": "EXP_A_TX_5_DP",
+     "pads": 2,
+     "padGroups": 1,
+     "groups": 2,
+     "minGapMm": 0.324599,
+     "where": {
+      "x": 73.57,
+      "y": -87.06
+     },
+     "pairKinds": "pad↔track",
+     "groupSizes": [
+      25,
+      1
+     ],
+     "groupsWithoutWire": 0,
+     "verdict": "not-routed",
+     "note": ""
+    },
+    {
+     "net": "EXP_A_TX_5_DN",
+     "pads": 2,
+     "padGroups": 1,
+     "groups": 2,
+     "minGapMm": 0.324599,
+     "where": {
+      "x": 74.37,
+      "y": -87.06
+     },
+     "pairKinds": "pad↔track",
+     "groupSizes": [
+      25,
+      1
+     ],
+     "groupsWithoutWire": 0,
+     "verdict": "not-routed",
      "note": ""
     },
     {

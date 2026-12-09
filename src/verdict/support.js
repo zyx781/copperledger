@@ -91,13 +91,14 @@ export const SUPPORT = [
     id: 'connectivity.split-attribution',
     area: '连通分歧的逐条归因',
     status: 'supported',
-    note: '对每个"同一网络被拆成两组"的网络，量最近同网铜的净间隙，分四类：未布线 / 微米级缝隙 / 可疑间隙 / 引擎缺陷',
+    note: '对每个"同一网络被拆成两组"的网络，量最近同网铜的净间隙，分五类：未布线 / 走线没走到焊盘 / 微米级缝隙 / 可疑间隙 / 引擎缺陷',
     limits: [
       '只覆盖"连通重建 ↔ 设计者网表"这一条链，不涉及间距规则',
       'microgap 判据是几何量级（≤10µm）；它说明"铜没连上"，不说明设计者是否有意',
-      '官方 6 块板的 28 个焊盘级分歧已全部归因；KiCad 两族的 407 个尚未归因',
+      '三族 57 块板的 435 个焊盘级分歧已全部归因（0 例 contact-separated）；但归因不等于准确率',
+      '跨层断口（同层无可比形状对）只能报 null，不能当成 0 mm 或"已排除"',
     ],
-    evidence: ['tools/attribute-splits.mjs', 'datasets/split-attribution.json', 'docs/findings.md F52'],
+    evidence: ['tools/attribute-splits.mjs', 'datasets/split-attribution.json', 'docs/findings.md F52', 'docs/findings.md F54'],
   },
   {
     id: 'repair.minimal-edit',
