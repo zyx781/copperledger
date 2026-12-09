@@ -213,6 +213,27 @@ test('缝合：面积近 0 的回路判退化并丢弃（两条重合的平行�
   assert.ok(loops.degenerate.length >= 1);
 });
 
+test('板框：layerId 11 上的普通 POLY（polyType=NORMAL）也算板框——官方样本就是这么画的', () => {
+  // 2026-12-09：嘉立创官方样本 ESP32S31.epro2 的板框是
+  //   POLY { layerId: 11, polyType: "NORMAL", path: ["R",0,1521.4961,1496.063,1523.622,0,118.1102] }
+  // 只按 polyType==="BOARD_OUTLINE" 过滤会把它整块丢掉，报"没有可用的 BOARD_OUTLINE"。
+  const lines = [
+    rec('DOCHEAD', undefined, { docType: 'PCB', uuid: 'pcb-normal-poly' }),
+    rec('LAYER', '["LAYER",1]', { layerType: 'TOP', layerName: 'Top', use: true }),
+    rec('LAYER', '["LAYER",11]', { layerType: 'OUTLINE', layerName: 'Board Outline Layer', use: true }),
+    rec('POLY', 'b1', { layerId: 11, netName: '', width: 10, polyType: 'NORMAL', path: ['R', 0, 1000, 1000, 1000, 0, 0] }),
+    // 丝印层上的 POLY 不能被当成板框
+    rec('POLY', 's1', { layerId: 3, netName: '', width: 4, polyType: 'NORMAL', path: ['CIRCLE', 0, 1000, 100] }),
+  ];
+  const ds = splitDocuments(parseRecordStream(lines.join('\n')).records);
+  const o = assembleOutline(ds[0], 1);
+  assert.equal(o.polys.length, 1, '只认板框层那一条，丝印圆不算板框');
+  assert.ok(Math.abs(outlineArea({ polys: o.polys }) - 25.4 * 25.4) < 1);
+  const { board } = docToBoard(ds[0], new Map(), {});
+  assert.ok(board.outline, '板框必须被识别到');
+  assert.ok(!board.exportMeta.warnings.some((w) => w.includes('没有可用的 BOARD_OUTLINE')));
+});
+
 test('板框：完全没有 BOARD_OUTLINE → 报缺失，板框外统计给 null 而不是 0', () => {
   const lines = [
     rec('DOCHEAD', undefined, { docType: 'PCB', uuid: 'pcb-noline' }),
@@ -226,6 +247,34 @@ test('板框：完全没有 BOARD_OUTLINE → 报缺失，板框外统计给 nul
   const inv = inventoryBoards(ds, new Map(), {});
   assert.equal(inv[0].offBoardPads, null, '没有板框时不能报 0 个板框外焊盘');
   assert.equal(inv[0].outlineComplete, false);
+});
+
+test('铜几何：铜层上的 POLY 是一块带网络的铜，必须建模（官方"全类型测试工程"写法）', () => {
+  // 2026-12-09：嘉立创官方 full-objects.epro2 / viewer_fulltest.epro2 里有
+  //   POLY { layerId: 1, netName: "SIG1", polyType: "NORMAL", path: [200,2100,'L',400,2100,400,2000,200,2000] }
+  //   POLY { layerId: 2, netName: "SIG2", path: [1200,2100,'L',1400,2050,'ARC',45,1500,2100] }
+  // 这两块铜之前被整块忽略，于是"0 短路 / 100% 一致"只覆盖了被建模的部分。
+  const lines = [
+    rec('DOCHEAD', undefined, { docType: 'PCB', uuid: 'pcb-poly' }),
+    rec('LAYER', '["LAYER",1]', { layerType: 'TOP', layerName: 'Top', use: true }),
+    rec('LAYER', '["LAYER",2]', { layerType: 'BOTTOM', layerName: 'Bottom', use: true }),
+    rec('LAYER', '["LAYER",11]', { layerType: 'OUTLINE', layerName: 'Board Outline Layer', use: true }),
+    rec('POLY', 'b1', { layerId: 11, netName: '', width: 10, polyType: 'BOARD_OUTLINE', path: ['R', -1000, 1000, 3000, 3000, 0, 0] }),
+    rec('POLY', 'g1', { layerId: 1, netName: 'SIG1', width: 0, polyType: 'NORMAL', path: [200, 2100, 'L', 400, 2100, 400, 2000, 200, 2000] }),
+    rec('POLY', 'g2', { layerId: 2, netName: 'SIG2', width: 0, polyType: 'NORMAL', path: [1200, 2100, 'L', 1400, 2050, 'ARC', 45, 1500, 2100] }),
+    // 丝印层上的 POLY 不是铜
+    rec('POLY', 's1', { layerId: 3, netName: '', width: 4, polyType: 'NORMAL', path: ['R', 500, 2050, 500, 80, 0, 0] }),
+  ];
+  const ds = splitDocuments(parseRecordStream(lines.join('\n')).records);
+  const { board } = docToBoard(ds[0], new Map(), {});
+  const polys = board.prims.filter((p) => p.raw?.from === 'POLY');
+  assert.equal(polys.length, 2, '只收铜层上的两条，丝印那条不算');
+  assert.deepEqual(polys.map((p) => p.net).sort(), ['SIG1', 'SIG2']);
+  assert.deepEqual(polys.map((p) => p.layerIds[0]).sort(), [1, 2]);
+  assert.equal(board.exportMeta.copperPolys, 2);
+  for (const p of polys) assert.ok(p.poly.length >= 3, '多边形至少 3 点');
+  const g2 = board.prims.find((p) => p.raw?.from === 'POLY' && p.net === 'SIG2');
+  assert.ok(g2.approxErrMm > 0, '含圆弧的 POLY 必须带近似误差上界，而不是 0');
 });
 
 test('批量盘点：按规模排序，并带上连通摘要', () => {

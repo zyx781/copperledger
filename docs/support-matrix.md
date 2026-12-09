@@ -1,0 +1,43 @@
+# 支撑矩阵（由 `tools/gen-support.mjs` 从 `src/verdict/support.js` 生成，请勿手改）
+
+> 这份表跟着每一次结论一起输出（`verdict --json` 的 `support` 字段、证据包里的 `support` 段）。
+> 目的只有一个：**"全板复检"不等于"所有规则都查过了"**。结论只在下面写明的范围内成立。
+
+## 统计
+
+| 状态 | 条数 | 含义 |
+|---|---|---|
+| supported | 6 | 已实现，且有测试/案例证明 |
+| partial | 7 | 实现了但有限制（限制见下表 limits 列） |
+| unsupported | 6 | 明确没做 |
+| unresolved | 0 | 当前输入/证据不足，无法可靠裁定 |
+
+## 明细
+
+| id | 领域 | 状态 | 说明 | 限制 / 边界 | 证据 |
+|---|---|---|---|---|---|
+| `clearance.same-layer` | 同层异网铜间距 | **supported** | 全板扫描 + 三段判定（safe/violation/unresolved） | 要求值只从已有判词的对象关联里学；学不到的网络对按 unresolved 处理，不套默认间距；未覆盖跨层/孔壁/板边/丝印/阻焊规则（见下面各条） | `src/verdict/sweep.js` `src/verdict/decision.js` `test/decision.test.js` `test/repair-gates.test.js` |
+| `clearance.cross-layer` | 跨层铜间距 / 过孔孔壁到铜 | **unsupported** | 只做同层二维投影；过孔按贯通柱处理但没有孔壁间距规则 | 盲孔/埋孔未建模；孔到铜、孔到孔的内壁间距未实现 | — |
+| `clearance.board-edge` | 板边到铜 | **unsupported** | 尚未实现；板框只用于覆铜/几何裁剪 | — | — |
+| `clearance.silkscreen-mask` | 丝印压焊盘 / 阻焊开窗 | **unsupported** | 丝印与阻焊层不参与判定 | — | — |
+| `arc.approximation` | 圆弧折线化的误差界 | **partial** | 弦高误差解析可算，已逐图元带入 approxErrMm 并参与三段判定 | 折线化仍是生产路径；解析弧距（src/geom/arc.js）目前只用于对拍与将来替换；历史 IR（无 approx 字段）按生成方式兜底：弧走线 0.4mm、路径多边形 0.01mm | `src/geom/arc.js` `test/arc.test.js` `docs/findings.md F41` |
+| `arc.analytic-geometry` | 解析弧距（点/线/圆/弧） | **supported** | 与一维极小化参考实现双向对拍通过（1200 组随机） | 尚未接入生产判定路径（性能与积分路径未评估） | `src/geom/arc.js` `test/arc.test.js` |
+| `connectivity.geometric` | 几何连通重建（pad/via 端子级） | **partial** | 对象级比较：同一网络端子的连通关系集合、跨网合并 | 覆铜只有轮廓（outline）时不参与合并 → 涉及它的连接关系为 unresolved；过孔视为贯通全部铜层；接触判定用 1e-6 容差，未把图元近似误差并入接触判定（保守方向偏"算接触"） | `src/verdict/connsig.js` `src/verdict/connect.js` `test/connsig.test.js` |
+| `repair.minimal-edit` | 受约束修复（平移 / 收窄） | **partial** | G1–G7 七道闸，任何一闸失败即拒绝并记录原因 | 只搜索质心方向与四个轴向、固定步长；搜索空间内没找到不等于不存在解；不改变布线拓扑（不拆线、不加过孔）；规则要求值未知的对象对无法规划（unrepairable） | `src/verdict/repair.js` `test/repair-gates.test.js` |
+| `evidence.integrity` | 证据包完整性校验 | **supported** | 逐段 SHA-256 + 清单摘要 + 输入指纹 | — | `src/evidence/pack.js` `src/evidence/hash.js` `test/evidence.test.js` |
+| `evidence.recomputation` | 证据包独立复算 | **supported** | 包内嵌规范化输入，任何机器可重跑判定（可选连修复规划）并逐条比对 | 复算复现的是"同一份输入下的同一套算法"，不验证输入本身是否正确 | `src/evidence/pack.js` `test/evidence.test.js` |
+| `format.epro2-native` | 嘉立创EDA 原生离线工程（.epro2 / .epru） | **supported** | 专业版导出包直接读，没有格式转换这一层；官方样本 6 块板实测通过 | 只认 .epro2/.epru；编辑器私有工程（.eprj2，SQLite + 加密历史）不碰；包内没有 PCB 文档的工程（例如只含复用模块）解析结果为 0 图元，按"不适用"处理，不算通过 | `src/ir/project.js` `src/ir/pcbdoc.js` `tools/dataset-scan.mjs` `docs/datasets.md` |
+| `format.eprj3` | V3 离线工程格式（.eprj3） | **partial** | eprj3 目录里的文档源文件（pcb/*.epcb2、sch/*.esch2）就是记录流，可直接读；单文件 .eprj3（folder 清单）与目录索引不解析 | 把 .eprj3 当记录流读会得到 0 份文档（坏行 126–385）——这不是"零违规"，是"没读"；必须明确报错；实测官方 X86 主板：epro2 打包版与 eprj3 目录里的 pcb/PCB.epcb2 给出完全一致的图元构成（48910 个图元 / 1104 个网络）；样本与 sha256 记在 datasets/manifest.json 的 knownGaps.eprj3 | — |
+| `geom.copper-poly` | 铜层多边形（POLY） | **supported** | 铜层上的 POLY 按带网络的铜多边形建模（与覆铜结果同一实化路径） | 板框层/丝印层/机械层的 POLY 不参与铜几何（板框由 outline 单独处理）；POLY 的拓扑（自相交、挖洞）未做修复，按原始顶点序闭合 | `src/ir/pcbdoc.js` `test/pcbdoc.test.js` `docs/findings.md F47` |
+| `geom.keepout` | 禁布区 / 约束区（REGION） | **unsupported** | REGION（regionType = PROHIBIT / CONSTRAINT）完全没建模 | 无法判断铜是否侵入禁布区，也无法判断覆铜是否正确绕开禁铺区；实测官方样本里 REGION 很多：ESP32S31 137 个、RA6E2 35 个、H610 21 个；覆铜连通用的是编辑器算好的填充结果（已避开禁布区），所以连通结论不受此影响；受影响的是"禁布区违规"这一类判定 | — |
+| `format.kicad-pcb` | KiCad .kicad_pcb（转换通道） | **partial** | 走线/弧/过孔/焊盘/filled_polygon 都能读；器件位置两种写法（(at …) 与 2026 起的 (transform …)）都支持 | trapezoid / custom 焊盘未支持（计数见 stats.padsUnsupported）；(transform … (scale …)) 镜像/缩放器件整器件跳过并计数（镜像轴语义未验证，不许猜）；不含非铜层图形、多板框拼接、盲埋孔区分（过孔按贯通处理） | `src/ir/kicadpcb.js` `test/kicadpcb.test.js` `docs/findings.md F50` |
+| `scale.large-board` | 万级图元的规模表现 | **partial** | 44550 图元（官方 H610）连通重建 101 s，仍未达到交互可用 | 连通重建近似随图元数超线性增长；网格 cell 与候选裁剪是主要杠杆；间距扫描在 44550 图元上未在可接受时间内完成，扫描表按 skip 记录而不是报 0 | `tools/dataset-scan.mjs` `docs/datasets.md` |
+| `verdict.engine-judgement` | 对引擎判词的归因（五类） | **partial** | 关联靠类型 + 共层 + 引擎 minDistance 确认对象对 | 召回上界 = 引擎判词范围（本工具不替代发现，自建内核只做第一级）；多个对象对给出不同分类时保持 unexplained | `src/verdict/classify.js` `test/classify.test.js` |
+| `schematic.pcb-consistency` | 原理图 ↔ PCB 网表一致性（W5） | **unsupported** | 尚未实现；方案见 docs/plan-v3 的 W5 窄范围说明 | — | — |
+| `ai.hypothesis` | AI 假设生成（W6） | **unsupported** | 尚未实现；一旦实现，AI 只能提出可检验假设，几何判定仍由确定性内核完成 | — | — |
+
+## 使用纪律
+
+- 任何对外文字只能引用 `supported` / `partial` 的范围，`unsupported` 与 `unresolved` 一律不许当"通过"。
+- 新增规则时先改 `src/verdict/support.js`，再跑本脚本；`--check` 已进 CI。
+- `partial` 的限制必须写全（例如"覆铜只有轮廓时不参与连通合并"），不许省略成一句话糊过去。

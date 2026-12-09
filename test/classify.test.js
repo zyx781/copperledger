@@ -80,7 +80,43 @@ test('几何实测已满足要求 → engine-noise，且必须有正向证据', 
     violation({ xMil: 5 * MIL, yMil: 0.202 * MIL, clearance: 0.40157, minDistance: 0.59055 }),
   ]));
   assert.equal(r.items[0].cls, 'engine-noise');
-  assert.match(r.items[0].evidence, /≥ 要求/);
+  // 正向证据必须是"距离区间的下界都≥要求"，只说"实测 ≥ 要求"不够（审查 Q2）
+  assert.match(r.items[0].evidence, /下界已达要求/);
+  assert.match(r.items[0].evidence, /真实距离区间/);
+  assert.ok(r.items[0].epsMm >= 0 && r.items[0].epsMm < 1e-6, '直线图元的误差界应当是计算噪声量级');
+  assert.ok(r.items[0].decision.lowerMm >= r.items[0].requiredMm);
+});
+
+test('实测值落在误差界内、区间跨越阈值 → unresolved，不许判"满足"', () => {
+  uid = 0;
+  // 边缘间距 0.100mm，要求 0.102mm；两侧各带 0.002mm 圆弧近似误差 → ε = 0.004mm
+  // 区间 [0.096, 0.104] 跨过 0.102：既不能判满足，也不能判违规
+  const a = { ...track('A', 0, 0, 10, 0), approxErrMm: 0.002 };
+  const b = { ...track('B', 0, 0.354, 10, 0.354), approxErrMm: 0.002 };
+  const r = classifyViolations(ir([a, b]), drc([
+    violation({ xMil: 5 * MIL, yMil: 0.177 * MIL, clearance: 0.40157, minDistance: 0.3937 }),
+  ]));
+  const it = r.items[0];
+  assert.equal(it.cls, 'unexplained');
+  assert.equal(it.unresolvedReason, 'interval-straddles-threshold');
+  assert.equal(r.waivableCount, 0, '跨阈的未裁定绝不能被算进可豁免');
+  assert.ok(it.decision.lowerMm < it.requiredMm && it.decision.upperMm >= it.requiredMm);
+  assert.ok(Math.abs(it.epsMm - 0.004) < 1e-6, `ε 应约 0.004，实际 ${it.epsMm}`);
+});
+
+test('误差界建立不起来（最坏情况下）→ unresolved，而不是当 0', () => {
+  uid = 0;
+  // 未知图元类型：历史 IR 的兜底推断返回 null
+  const weird = { uid: 99, kind: 'mystery', net: 'A', layerIds: [1], x: 0, y: 0 };
+  const r = classifyViolations({
+    project: 'p', layers: [{ id: 1, kind: 'copper' }],
+    prims: [weird, track('B', 0, 0.304, 10, 0.304)],
+  }, drc([
+    violation({ xMil: 5 * MIL, yMil: 0.152 * MIL, clearance: 0.40157, minDistance: 0.4094, obj1Type: 'Track' }),
+  ]));
+  // 未知图元实化不出来 → 没有可解释的对象对，同样必须是未裁定
+  assert.equal(r.items[0].cls, 'unexplained');
+  assert.equal(r.waivableCount, 0);
 });
 
 test('找不到图元对 → unexplained，而不是硬判成噪声', () => {

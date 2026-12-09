@@ -1,0 +1,402 @@
+#!/usr/bin/env node
+/**
+ * 外部板卡语料扫描：把 `datasets/manifest.json` 里登记的板逐块跑一遍，产出**可复核**的表。
+ *
+ *   node tools/dataset-scan.mjs [--json out.json] [--md out.md] [--only id,id] [--family jlc-official]
+ *
+ * 两条通道，同一张表（这是重点）：
+ *   · `jlc-official`：嘉立创EDA **原生** epro2 离线导出包，走 src/ir/project.js → pcbdoc.js，
+ *     中间没有格式转换；官方的板子就该由原生通道来证明。
+ *   · `kicad-demo`：KiCad `.kicad_pcb`，走 src/ir/kicadpcb.js 的转换通道，用来看"第二条路"会不会抖。
+ *
+ * 它回答三个问题（三个都必须分开报，不许揉成一个"准确率"）：
+ *   ① 解析/建模是否撑得住真实板：图元数、未支持项、耗时
+ *   ② 几何连通重建 与 **设计者网表** 是否一致
+ *      设计者网表是独立真值：板文件里每个 pad/走线都自带网络名（epro2 的 net 字段 / KiCad 的 (net N "NAME")），
+ *      不依赖我们的任何推断。所以"同一网络的两个焊盘被判成不连通"就是一次实打实的分歧。
+ *   ③ 有多少"几何上真的接触"的异网铜（contact 对），以及多少因缺规则/覆盖而不裁定
+ *
+ * 注意（写进 docs/datasets.md，也写在这里防止被误读）：
+ *   · 这些板**没有 DRC 判词**，所以本工具"判词归因"那条链在这份语料上没有被检验；
+ *     被检验的是几何侧（连通重建、接触判定、近似误差处理）。
+ *   · 分歧**不会自动判成我们的 bug**：可能是板子本身的问题、可能是我们不支持的语义
+ *     （泪滴、无计算结果的覆铜、特殊焊盘）。每一条都带坐标，供人工复核。
+ *   · 解析结果 0 图元 ≠ 通过（例如只含复用模块、没有 PCB 文档的包），扫描表里按"不适用"处理。
+ *   · 没有这层复核之前，任何"准确率 X%"的说法都不成立。
+ */
+
+import { readFileSync, writeFileSync, existsSync, mkdirSync } from 'node:fs';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+import { kicadPcbToIr } from '../src/ir/kicadpcb.js';
+import { readProjectFile, indexDocs } from '../src/ir/project.js';
+import { docToBoard, pickBoardDoc } from '../src/ir/pcbdoc.js';
+import { boardStats, validateIR } from '../src/ir/schema.js';
+import { buildConnectivity } from '../src/verdict/connect.js';
+import { sweepClearance } from '../src/verdict/sweep.js';
+
+const HERE = dirname(fileURLToPath(import.meta.url));
+const ROOT = resolve(HERE, '..');
+const CACHE = join(ROOT, 'datasets/cache');
+const MANIFEST = join(ROOT, 'datasets/manifest.json');
+
+const args = process.argv.slice(2);
+const argOf = (k) => {
+  const i = args.indexOf(k);
+  return i >= 0 ? args[i + 1] : null;
+};
+const only = (argOf('--only') ?? '').split(',').filter(Boolean);
+const familyOf = argOf('--family');
+/** 超过这个图元数就跳过间距扫描（只报 skipped，不报 0）——慢不等于没跑，但也不能假装跑过 */
+const sweepCap = Number(argOf('--sweep-cap') ?? 60000);
+
+if (!existsSync(CACHE)) {
+  console.error(`没有语料缓存：${CACHE}\n先跑 node tools/fetch-datasets.mjs`);
+  process.exitCode = 2;
+  process.exit();
+}
+
+const manifest = JSON.parse(readFileSync(MANIFEST, 'utf8'));
+const sources = manifest.sources.filter((s) => {
+  if (only.length && !only.includes(s.id)) return false;
+  if (familyOf && (s.family ?? 'kicad-demo') !== familyOf) return false;
+  return true;
+});
+
+/**
+ * 把一块板读成 IR。两条通道返回同一个形状，下游完全不知道数据从哪条路进来。
+ *
+ * @param {any} src manifest 条目
+ * @returns {{ir:any, bytes:number, importStats:any, warnings:string[], loader:string}}
+ */
+function loadBoard(src) {
+  const format = src.format ?? 'kicad_pcb';
+  const file = join(CACHE, src.id + '.' + format);
+  if (!existsSync(file)) throw new Error(`文件不在缓存里（先跑 fetch-datasets）：${file}`);
+
+  if (format === 'kicad_pcb') {
+    const text = readFileSync(file, 'utf8');
+    const { ir, stats, warnings } = kicadPcbToIr(text, { project: src.id });
+    return {
+      ir,
+      bytes: Buffer.byteLength(text, 'utf8'),
+      warnings,
+      loader: 'kicadpcb',
+      importStats: {
+        padsUnsupported: stats.padsUnsupported,
+        zonesWithoutFill: stats.zonesWithoutFill,
+        pourSemanticsUnresolved: stats.pourSemanticsUnresolved ?? 0,
+        arcSagittaMaxMm: stats.arcSagittaMaxMm ?? null,
+        teardropsSkipped: 0,
+      },
+    };
+  }
+
+  if (format === 'epro2' || format === 'epru') {
+    const buf = readFileSync(file);
+    const proj = readProjectFile(file);
+    const { map } = indexDocs(proj.docs);
+    const doc = pickBoardDoc(proj.docs);
+    if (!doc) {
+      // 包里没有 PCB 文档：这不是"零违规"，是"不适用"
+      throw new Error(`包里没有 PCB 文档（文档 ${proj.docs.length} 份，坏行 ${proj.badLines.length}）`);
+    }
+    const { board } = docToBoard(doc, map, { project: proj.title });
+    const errs = validateIR(board);
+    if (errs.length) throw new Error(`IR 校验未通过：${errs[0]}`);
+    const m = board.exportMeta ?? {};
+    const sagFor = board.prims
+      .map((p) => p.approxErrMm)
+      .filter((v) => typeof v === 'number');
+    return {
+      ir: board,
+      bytes: buf.length,
+      warnings: m.warnings ?? [],
+      loader: 'epro2',
+      docUuid: doc.uuid,
+      importStats: {
+        padsUnsupported: m.instance?.specialPads ?? 0,
+        zonesWithoutFill: m.pours?.empty ?? 0,
+        pourSemanticsUnresolved: m.pours?.empty ?? 0,
+        arcSagittaMaxMm: sagFor.length ? Math.max(...sagFor) : null,
+        teardropsSkipped: m.teardropsSkipped ?? 0,
+      },
+    };
+  }
+
+  throw new Error(`未知格式：${format}`);
+}
+
+/** 逐块扫描 */
+function scanOne(src) {
+  // 一块板崩掉不许带走整轮扫描（2026-12-09：一块 QA 板的 NaN 坐标把 57 块的扫描打停在第一块之后）。
+  // 解析失败与后续步骤失败要分开记，否则"解析器不认识"会被误读成"几何算错"。
+  try {
+    return scanOneInner(src);
+  } catch (e) {
+    return {
+      id: src.id,
+      family: src.family ?? 'kicad-demo',
+      note: src.note,
+      error: `扫描失败：${e?.message ?? e}`,
+      stack: String(e?.stack ?? '').split('\n').slice(0, 3),
+    };
+  }
+}
+
+function scanOneInner(src) {
+  const t0 = Date.now();
+  let loaded;
+  try {
+    loaded = loadBoard(src);
+  } catch (e) {
+    return { id: src.id, family: src.family ?? 'kicad-demo', error: e.message };
+  }
+  const { ir, bytes, warnings, loader, importStats, docUuid } = loaded;
+  const tParse = Date.now() - t0;
+
+  if (!ir.prims.length) {
+    return {
+      id: src.id,
+      family: src.family ?? 'kicad-demo',
+      note: src.note,
+      loader,
+      docUuid,
+      bytes,
+      notApplicable: '解析结果 0 图元：包里没有可判的铜，不能记成通过',
+      warnings,
+    };
+  }
+
+  const t1 = Date.now();
+  const conn = buildConnectivity(ir, { full: true, topN: 1e9 });
+  const tConn = Date.now() - t1;
+
+  // 设计意图 vs 几何连通
+  //
+  // 这里必须分成两组，否则数字会撒谎：GND / 电源这类网络是**靠覆铜连起来的**，
+  // 而覆铜填充语义我们只做保守处理（epro2 里没有计算结果的覆铜直接按"未建模"跳过；
+  // KiCad 里含异网焊盘中心就降级 unknown，见 F15/R07）。把这类网络算进"一致率"，
+  // 等于把自己的已知边界记成"引擎错了"。所以：
+  //   · 纯走线/过孔/焊盘连通（pour-free）的网络 → 计入一致率，这是真正被检验的部分
+  //   · 依赖覆铜的网络 → 单独计数，报"未计入"，并给出具体是哪些网络
+  const pourUids = new Set(ir.prims.filter((p) => p.kind === 'pour').map((p) => p.uid));
+  const compOf = new Map();
+  for (const c of conn.components ?? []) for (const u of c.uids) compOf.set(u, c.id);
+  const compHasPour = new Set();
+  for (const c of conn.components ?? []) if (c.uids.some((u) => pourUids.has(u))) compHasPour.add(c.id);
+
+  const netPads = new Map();
+  const netPrims = new Map();
+  for (const p of ir.prims) {
+    if (!p.net) continue;
+    if (!netPrims.has(p.net)) netPrims.set(p.net, []);
+    netPrims.get(p.net).push(p);
+    if (p.kind !== 'pad') continue;
+    if (/^unconnected-/.test(p.net)) continue; // 设计者自己标了"未连接"，不参与一致率
+    if (!netPads.has(p.net)) netPads.set(p.net, []);
+    netPads.get(p.net).push(p);
+  }
+  const splits = [];
+  const splitsPourDependent = [];
+  let pourDependentNets = 0;
+  for (const [net, pads] of netPads) {
+    const dependsOnPour = (netPrims.get(net) ?? []).some((p) => p.kind === 'pour')
+      || pads.some((p) => compHasPour.has(compOf.get(p.uid)));
+    if (dependsOnPour) { pourDependentNets++; }
+    const groups = new Map();
+    for (const p of pads) {
+      const cid = compOf.get(p.uid);
+      if (cid === undefined) continue;
+      if (!groups.has(cid)) groups.set(cid, []);
+      groups.get(cid).push(p);
+    }
+    if (groups.size <= 1) continue;
+    const order = [...groups.values()].sort((a, b) => b.length - a.length);
+    const rec = {
+      net,
+      pads: pads.length,
+      groups: groups.size,
+      pourDependent: dependsOnPour,
+      sample: order.slice(0, 2).map((g) => ({ x: +g[0].x.toFixed(2), y: +g[0].y.toFixed(2), n: g.length })),
+    };
+    if (dependsOnPour) splitsPourDependent.push(rec);
+    else splits.push(rec);
+  }
+  const crossNet = (conn.components ?? []).filter((c) => c.nets.length >= 2);
+
+  // "焊盘孤儿率"：设计者到底有没有把这块板布通。
+  // 判据：某个焊盘附近 0.05mm 内找不到**同网**走线/过孔 → 该焊盘没被连上。
+  // 用途不是给我打分，而是判断"这块板的网表一致率能不能用"——未布通的板子
+  // 本来就会给出很多"不连通"，把它算成我们的分歧等于往自己身上泼脏水。
+  const segDist = (p, a, b) => {
+    const dx = b.x - a.x;
+    const dy = b.y - a.y;
+    const L = dx * dx + dy * dy;
+    if (L <= 1e-18) return Math.hypot(p.x - a.x, p.y - a.y);
+    const t = Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / L));
+    return Math.hypot(p.x - (a.x + dx * t), p.y - (a.y + dy * t));
+  };
+  const wires = ir.prims.filter((p) => p.kind === 'track' || p.kind === 'via');
+  const wireByNet = new Map();
+  for (const w of wires) {
+    if (!w.net) continue;
+    if (!wireByNet.has(w.net)) wireByNet.set(w.net, []);
+    wireByNet.get(w.net).push(w);
+  }
+  let orphanPads = 0;
+  let countedPads = 0;
+  for (const pad of ir.prims) {
+    if (pad.kind !== 'pad' || !pad.net) continue;
+    countedPads++;
+    const half = Math.max(pad.shapeMm?.[1] ?? 0, pad.shapeMm?.[2] ?? 0) / 2;
+    let best = Infinity;
+    for (const w of wireByNet.get(pad.net) ?? []) {
+      const d = w.kind === 'via'
+        ? Math.hypot(pad.x - w.x, pad.y - w.y) - w.diameter / 2 - half
+        : segDist({ x: pad.x, y: pad.y }, w.points[0], w.points[1]) - w.width / 2 - half;
+      if (d < best) best = d;
+      if (best <= 0.05) break;
+    }
+    if (!(best <= 0.05)) orphanPads++;
+  }
+  const orphanRate = countedPads ? +(orphanPads / countedPads).toFixed(4) : null;
+
+  // 几何接触（异网）：没有 DRC 判词 → 没有要求值 → 只可能出 contact 与 unresolved
+  let sweep;
+  let sweepSkip = null;
+  if (ir.prims.length > sweepCap) {
+    sweepSkip = `图元 ${ir.prims.length} > 上限 ${sweepCap}，间距扫描未执行（--sweep-cap 可放开）`;
+    sweep = { counts: { contact: null }, stats: { noRule: null, unresolvedPrims: null } };
+  } else {
+    sweep = sweepClearance(ir, { requiredByNetPair: new Map() }, {});
+  }
+  const tSweep = Date.now() - t1 - tConn;
+
+  const stats = boardStats(ir);
+  const totalNets = netPads.size;
+  // 两条通道的 IR 根字段不同名（kicad IR 给 copperLayers，epro2 IR 给 layers[].kind），
+  // 这里统一算一次，表里只出现一个数。
+  const copperLayerCount = Array.isArray(ir.copperLayers) && ir.copperLayers.length
+    ? ir.copperLayers.length
+    : (ir.layers ?? []).filter((l) => l.kind === 'copper').length;
+  return {
+    id: src.id,
+    family: src.family ?? 'kicad-demo',
+    note: src.note,
+    loader,
+    docUuid,
+    bytes,
+    parseMs: tParse,
+    connMs: tConn,
+    sweepMs: sweepSkip ? null : tSweep,
+    sweepSkip,
+    copperLayers: copperLayerCount,
+    prims: ir.prims.length,
+    kinds: {
+      track: ir.prims.filter((p) => p.kind === 'track').length,
+      via: ir.prims.filter((p) => p.kind === 'via').length,
+      pad: ir.prims.filter((p) => p.kind === 'pad').length,
+      pour: ir.prims.filter((p) => p.kind === 'pour').length,
+    },
+    import: importStats,
+    boardAreaMm2: stats.boardAreaMm2,
+    connectivity: {
+      components: conn.summary.components,
+      shorts: conn.summary.shorts,
+      openNets: conn.summary.openNets,
+      floating: conn.summary.floating,
+      unrealized: conn.summary.unrealized,
+      contactPairs: conn.summary.contactPairs,
+    },
+    designIntent: {
+      netsWithPads: totalNets,
+      pourDependentNets,
+      netsSplit: splits.length,
+      netsSplitPourDependent: splitsPourDependent.length,
+      agreement: totalNets - pourDependentNets > 0
+        ? +(1 - splits.length / (totalNets - pourDependentNets)).toFixed(4)
+        : null,
+      crossNetMerges: crossNet.length,
+      orphanPads,
+      countedPads,
+      orphanRate,
+      // 未布通的板子给出的"不连通"不能算成我们的分歧
+      routed: orphanRate === null ? 'unknown' : orphanRate > 0.2 ? 'partial' : 'routed',
+      splits: splits.slice(0, 12),
+      splitsPourDependent: splitsPourDependent.slice(0, 6),
+    },
+    geometryContacts: {
+      contact: sweep.counts.contact,
+      unresolvedNoRule: sweep.stats.noRule,
+      unresolvedPrims: sweep.stats.unresolvedPrims,
+    },
+    warnings,
+  };
+}
+
+const results = sources.map(scanOne);
+const ok = results.filter((r) => !r.error && !r.notApplicable);
+
+const out = {
+  generatedAt: new Date().toISOString(),
+  corpus: {
+    manifest: 'datasets/manifest.json',
+    boards: results.length,
+    scanned: ok.length,
+    notApplicable: results.filter((r) => r.notApplicable).length,
+    failed: results.filter((r) => r.error).length,
+    totalBytes: ok.reduce((a, r) => a + r.bytes, 0),
+    note: '板文件不进仓库；URL 与 sha256 钉在 manifest 里，任何人可复现',
+  },
+  results,
+};
+
+const jsonPath = argOf('--json');
+if (jsonPath) {
+  mkdirSync(dirname(resolve(jsonPath)), { recursive: true });
+  writeFileSync(resolve(jsonPath), JSON.stringify(out, null, 1), 'utf8');
+  console.log(`写出 ${resolve(jsonPath)}`);
+}
+
+// 控制台表（也用于 docs/datasets.md）
+const pad = (s, n) => String(s).padEnd(n);
+const lines = [];
+const header = `${pad('board', 22)} ${pad('层', 3)} ${pad('图元', 6)} ${pad('连接体', 7)} ${pad('短路', 5)} ${pad('断网', 5)} ${pad('网表一致', 9)} ${pad('接触对', 6)} ${pad('解析ms', 7)} ${pad('扫描ms', 7)}`;
+
+let curFamily = null;
+for (const r of results) {
+  const fam = r.family ?? 'kicad-demo';
+  if (fam !== curFamily) {
+    curFamily = fam;
+    lines.push('');
+    lines.push(`# ${fam}  —  ${manifest.families?.[fam] ?? ''}`);
+    lines.push(header);
+  }
+  if (r.error) { lines.push(`${pad(r.id, 22)} 解析失败：${r.error}`); continue; }
+  if (r.notApplicable) { lines.push(`${pad(r.id, 22)} 不适用：${r.notApplicable}`); continue; }
+  lines.push(`${pad(r.id, 22)} ${pad(r.copperLayers, 3)} ${pad(r.prims, 6)} ${pad(r.connectivity.components, 7)} ${pad(r.connectivity.shorts, 5)} ${pad(r.connectivity.openNets, 5)} ${pad(r.designIntent.agreement === null ? '-' : (r.designIntent.agreement * 100).toFixed(1) + '%', 9)} ${pad(r.geometryContacts.contact ?? 'skip', 6)} ${pad(r.parseMs, 7)} ${pad(r.sweepMs ?? 'skip', 7)}`);
+}
+
+const sumOf = (rows) => rows.reduce((a, r) => ({
+  prims: a.prims + r.prims,
+  split: a.split + r.designIntent.netsSplit,
+  nets: a.nets + (r.designIntent.netsWithPads - r.designIntent.pourDependentNets),
+  pour: a.pour + r.designIntent.pourDependentNets,
+}), { prims: 0, split: 0, nets: 0, pour: 0 });
+
+lines.push('');
+for (const fam of [...new Set(ok.map((r) => r.family))]) {
+  const rows = ok.filter((r) => r.family === fam);
+  const t = sumOf(rows);
+  lines.push(`${fam}：${rows.length} 块板、${t.prims} 个图元；纯走线网络 ${t.nets} 个（另 ${t.pour} 个依赖覆铜、单独计），`
+    + `其中几何连通与设计网表不一致 ${t.split} 个（${(100 - (t.split / Math.max(1, t.nets)) * 100).toFixed(1)}% 一致）`);
+}
+lines.push('注意：分歧未逐条复核前，不能当作"本工具的准确率"，也不能当作"板子有缺陷"。');
+const mdPath = argOf('--md');
+if (mdPath) {
+  mkdirSync(dirname(resolve(mdPath)), { recursive: true });
+  writeFileSync(resolve(mdPath), '```\n' + lines.join('\n') + '\n```\n', 'utf8');
+}
+console.log(lines.join('\n'));

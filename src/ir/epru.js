@@ -46,6 +46,18 @@
 export const ARC_TOL_MM = 0.01;
 
 /**
+ * 折线化圆弧的默认弦高容差（mm）。
+ *
+ * 历史：这里曾经是 **0.4 mm**（`arcPoints` 的第 5 个参数默认值），而常见间距规则是
+ * 0.102 mm（10 mil）——也就是说圆弧段的几何误差比要求间距还大 4 倍，圆弧附近的
+ * 间距判定完全不可信，而且没有任何一处把这件事说出来。见 findings F41。
+ *
+ * 现在取 0.002 mm：误差界 ε = 两侧弦高之和 + 计算噪声 ≈ 0.005 mm，占 0.102 mm 的 5%，
+ * 并且**这个数会被写进 IR 的 `approxErrMm` 一路带到判定与证据包里**，而不是藏在默认参数里。
+ */
+export const ARC_SAGITTA_MM = 0.002;
+
+/**
  * 切一条记录行。
  *
  * @param {string} line 不含行尾 `|` 与换行的一行
@@ -180,12 +192,14 @@ export function keyedId(id) {
 export function parsePath(path, opts = {}) {
   const k = opts.scale ?? 1;
   const sense = opts.arcSense ?? -1;
-  const sag = (opts.tolMm ?? ARC_TOL_MM) / (k || 1);
+  const sag = (opts.tolMm ?? ARC_SAGITTA_MM) / (k || 1);
+  /** 本路径用到的最大实际弦高（路径单位），换算成 mm 后作为该图元的近似误差上界 */
+  const track = { maxSag: 0 };
   /** @type {string[]} */
   const unparsed = [];
 
   if (!Array.isArray(path) || path.length === 0) {
-    return { rings: [], open: [], form: 'empty', unparsed: ['empty'] };
+    return { rings: [], open: [], form: 'empty', unparsed: ['empty'], approxErrMm: 0 };
   }
 
   /** 判定"首尾重合"的容差（mm）。真实数据里闭合环会把终点重复写成起点。 */
@@ -218,29 +232,30 @@ const CLOSE_TOL = 1e-4;
     /** @type {{x:number,y:number}[][]} */
     const open = [];
     for (const sub of path) {
-      const r = sub[0] === 'R' ? rectRing(sub, unparsed) : parseRing(sub, sense, sag, unparsed);
+      const r = sub[0] === 'R' ? rectRing(sub, unparsed, track) : parseRing(sub, sense, sag, unparsed, track);
       // 单位换算集中在这里做一次：rectRing / parseRing 一律返回**未换算**的点集
       const s = split(r.map((p) => ({ x: p.x * k, y: p.y * k })));
       if (!s) continue;
       if (s.ring) rings.push(s.ring); else if (s.open) open.push(s.open);
     }
-    return { rings, open, form: 'rings', unparsed };
+    return { rings, open, form: 'rings', unparsed, approxErrMm: track.maxSag * Math.abs(k) };
   }
 
   // 矩形简写（本身就是闭合的）
   if (path[0] === 'R') {
-    const r = rectRing(path, unparsed).map((p) => ({ x: p.x * k, y: p.y * k }));
-    return { rings: r.length >= 3 ? [r] : [], open: [], form: 'rect', unparsed };
+    const r = rectRing(path, unparsed, track).map((p) => ({ x: p.x * k, y: p.y * k }));
+    return { rings: r.length >= 3 ? [r] : [], open: [], form: 'rect', unparsed, approxErrMm: track.maxSag * Math.abs(k) };
   }
 
   // 单环扁平点流
-  const ringPts = parseRing(path, sense, sag, unparsed).map((p) => ({ x: p.x * k, y: p.y * k }));
+  const ringPts = parseRing(path, sense, sag, unparsed, track).map((p) => ({ x: p.x * k, y: p.y * k }));
   const s = split(ringPts);
   return {
     rings: s?.ring ? [s.ring] : [],
     open: s?.open ? [s.open] : [],
     form: 'stream',
     unparsed,
+    approxErrMm: track.maxSag * Math.abs(k),
   };
 }
 
@@ -252,7 +267,7 @@ const CLOSE_TOL = 1e-4;
  * @param {string[]} unparsed
  * @returns {{x:number,y:number}[]}
  */
-function rectRing(src, unparsed) {
+function rectRing(src, unparsed, track = { maxSag: 0 }) {
   const [, x, y, w, h, rot, radius] = src;
   if (![x, y, w, h].every((v) => typeof v === 'number')) {
     unparsed.push('rect-args');
@@ -271,6 +286,8 @@ function rectRing(src, unparsed) {
   if (rr <= 0) {
     pts.push({ x: minX, y: minY }, { x: maxX, y: minY }, { x: maxX, y: maxY }, { x: minX, y: maxY });
   } else {
+    // 圆角半径 rr 用 12 段近似 90°：弦高 = rr·(1 − cos(π/48))，也要计入误差预算
+    track.maxSag = Math.max(track.maxSag, Math.abs(rr) * (1 - Math.cos(Math.PI / 2 / arcSteps / 2)));
     const corners = [
       { cx: maxX - rr, cy: minY + rr, a0: -Math.PI / 2 },
       { cx: maxX - rr, cy: maxY - rr, a0: 0 },
@@ -297,7 +314,7 @@ function rectRing(src, unparsed) {
  * @param {string[]} unparsed 收集不认识的记号
  * @returns {{x:number,y:number}[]}
  */
-function parseRing(src, sense, sag, unparsed) {
+function parseRing(src, sense, sag, unparsed, track = { maxSag: 0 }) {
   /** @type {{x:number,y:number}[]} */
   const pts = [];
   let i = 0;
@@ -336,7 +353,9 @@ function parseRing(src, sense, sag, unparsed) {
       const end = { x, y };
       if (!cur) push(end);
       else {
-        for (const p of arcPoints(cur, end, ang, sense, sag)) pts.push(p);
+        const ap = arcPointsWithSag(cur, end, ang, sense, sag);
+        track.maxSag = Math.max(track.maxSag, ap.sagitta);
+        for (const p of ap.pts) pts.push(p);
         cur = end;
       }
       i += 4;
@@ -361,10 +380,27 @@ function parseRing(src, sense, sag, unparsed) {
  * @param {1|-1} sense 视觉逆时针 → 数学角的符号（屏幕坐标 y 向下时取 −1）
  * @returns {{x:number,y:number}[]}
  */
-export function arcPoints(p0, p1, angleDeg, sense, sagitta = 0.4) {
+export function arcPoints(p0, p1, angleDeg, sense, sagitta = ARC_SAGITTA_MM) {
+  return arcPointsWithSag(p0, p1, angleDeg, sense, sagitta).pts;
+}
+
+/**
+ * 同 `arcPoints`，但同时回报**实际**弦高（不是因为段数取整就算 0）。
+ * 这个返回值就是折线近似的误差上界来源，必须往上传到 IR 的 `approxErrMm`。
+ *
+ * @param {{x:number,y:number}} p0
+ * @param {{x:number,y:number}} p1
+ * @param {number} angleDeg
+ * @param {1|-1} sense
+ * @param {number} [sagitta]
+ * @returns {{pts:{x:number,y:number}[], sagitta:number, radius:number|null, steps:number}}
+ */
+export function arcPointsWithSag(p0, p1, angleDeg, sense, sagitta = ARC_SAGITTA_MM) {
   const chord = Math.hypot(p1.x - p0.x, p1.y - p0.y);
   const theta = (Math.abs(angleDeg) * Math.PI) / 180;
-  if (chord < 1e-12 || theta < 1e-9 || theta > Math.PI * 1.999) return [p1];
+  if (chord < 1e-12 || theta < 1e-9 || theta > Math.PI * 1.999) {
+    return { pts: [p1], sagitta: 0, radius: null, steps: 0 };
+  }
 
   const R = chord / (2 * Math.sin(theta / 2));
   const mid = { x: (p0.x + p1.x) / 2, y: (p0.y + p1.y) / 2 };
@@ -394,7 +430,9 @@ export function arcPoints(p0, p1, angleDeg, sense, sagitta = 0.4) {
   }
   // 终点精确落位，避免累积误差（圆弧离散的意义在于形状，端点必须严丝合缝）
   out[out.length - 1] = { x: p1.x, y: p1.y };
-  return out;
+  // 实际弦高：按**实际**每步圆心角算，取整后通常小于请求值（报告里要用这个数）
+  const actualSag = Math.abs(R) * (1 - Math.cos(Math.abs(sweep) / steps / 2));
+  return { pts: out, sagitta: actualSag, radius: Math.abs(R), steps };
 }
 
 /**

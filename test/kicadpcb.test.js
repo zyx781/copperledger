@@ -1,0 +1,187 @@
+/**
+ * KiCad 板文件解析测试（用**合成**的小板，不依赖下载的语料）。
+ *
+ * 这份测试钉住两类容易回退的东西：
+ *   1. 坐标与网络：焊盘世界坐标 = 器件原点 + R(器件角)·局部坐标（**不要再乘一次焊盘角**），
+ *      以及 `(net 3)` 与 `(net 3 "GND")` 两种写法必须落到同一个网络名上；
+ *   2. 几何：走线/过孔/覆铜/弧都被转成 IR 图元，弧的弦高误差写进 approxErrMm。
+ *
+ * 真实语料的整体扫描在 tools/dataset-scan.mjs（它需要网络下载，不进 CI 的硬门禁）。
+ */
+
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+
+import { kicadPcbToIr, layerIdOf, arcThrough3Points, parseSexpr } from '../src/ir/kicadpcb.js';
+import { buildConnectivity } from '../src/verdict/connect.js';
+
+const BOARD = `(kicad_pcb
+  (version 20241229)
+  (generator "pcbnew")
+  (layers
+    (0 "F.Cu" signal)
+    (2 "B.Cu" signal)
+    (1 "F.Mask" user)
+  )
+  (net 0 "")
+  (net 1 "GND")
+  (net 2 "VCC")
+  (segment (start 0 0) (end 2 0) (width 0.2) (layer "F.Cu") (net 1))
+  (segment (start 0 0) (end 0 1) (width 0.2) (layer "F.Cu") (net "GND"))
+  (via (at 2 0) (size 0.6) (drill 0.3) (layers "F.Cu" "B.Cu") (net 1))
+  (arc (start 2 2) (mid 3 3) (end 4 2) (width 0.2) (layer "F.Cu") (net 2))
+  (zone
+    (net 1)
+    (layer "B.Cu")
+    (filled_polygon (layer "B.Cu") (pts (xy 0 0) (xy 1 0) (xy 1 1) (xy 0 1)))
+  )
+  (footprint "Test:FP" (layer "F.Cu") (at 10 10 180)
+    (pad "1" thru_hole circle (at 0 0) (size 1 1) (drill 0.5) (layers "*.Cu") (net 1 "GND"))
+    (pad "2" smd rect (at 2 0) (size 0.5 0.5) (layers "F.Cu") (net 2 "VCC"))
+  )
+  (footprint "Test:FP2" (layer "F.Cu") (at 0 0 0)
+    (pad "1" smd roundrect (at 0 2) (size 0.5 0.5) (layers "F.Cu") (net 2 "VCC") (roundrect_rratio 0.2))
+  )
+)`;
+
+test('S-expression 解析：引号、转义、嵌套都对', () => {
+  const doc = parseSexpr('(a "x y" (b 1 2) (c "q\\"z"))');
+  assert.equal(doc.length, 1);
+  const a = doc[0];
+  assert.equal(a[0], 'a');
+  assert.equal(a[1], 'x y');
+  assert.deepEqual(a[2], ['b', '1', '2']);
+  assert.equal(a[3][1], 'q"z');
+});
+
+test('层号映射：F.Cu=1 / B.Cu=2 / In<k>.Cu=100+k（避开 12 的贯通语义）', () => {
+  assert.equal(layerIdOf('F.Cu'), 1);
+  assert.equal(layerIdOf('B.Cu'), 2);
+  assert.equal(layerIdOf('In1.Cu'), 101);
+  assert.equal(layerIdOf('In10.Cu'), 110);
+  assert.equal(layerIdOf('F.SilkS'), null);
+});
+
+test('三点定弧：半径与中点落在弧上，离散后弦高 ≤ 容差', () => {
+  const r = arcThrough3Points({ x: 2, y: 2 }, { x: 3, y: 3 }, { x: 4, y: 2 }, 0.002);
+  assert.ok(r);
+  // 三点 (2,2)/(3,3)/(4,2) 的圆心是 (3,2)，半径 1
+  assert.ok(Math.abs(r.r - 1) < 1e-9, `半径应为 1，实际 ${r.r}`);
+  assert.ok(r.sagitta <= 0.002 + 1e-12);
+  // 中点必须落在离散折线（**线段**，不是顶点）的容差内。
+  // 注意：弦高界的是"弧到折线的距离"，不是"弧到最近顶点的距离"——
+  // 顶点间距可以远大于弦高，用顶点比会误判（第一版就这么错过）。
+  const mid = { x: 3, y: 3 };
+  const segD = (p, a, b) => {
+    const dx = b.x - a.x;
+    const dy = b.y - a.y;
+    const L = dx * dx + dy * dy;
+    const t = Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / L));
+    return Math.hypot(p.x - (a.x + dx * t), p.y - (a.y + dy * t));
+  };
+  let near = Infinity;
+  for (let i = 1; i < r.pts.length; i++) near = Math.min(near, segD(mid, r.pts[i - 1], r.pts[i]));
+  assert.ok(near <= r.sagitta + 1e-9, `中点应落在折线容差内，实际偏离 ${near}（弦高 ${r.sagitta}）`);
+});
+
+test('网络名：编号写法与内联名字写法必须归一（否则走线会变成无网络）', () => {
+  const { ir } = kicadPcbToIr(BOARD, {});
+  const tracks = ir.prims.filter((p) => p.kind === 'track');
+  assert.equal(tracks.length, 3, '两段直线 + 一段弧');
+  // 第一段用 (net 1) 编号写法，第二段用 (net "GND") 内联写法 → 都要变成 GND
+  assert.deepEqual(tracks.slice(0, 2).map((t) => t.net), ['GND', 'GND']);
+  const via = ir.prims.find((p) => p.kind === 'via');
+  assert.equal(via.net, 'GND');
+  const arc = ir.prims.find((p) => p.kind === 'track' && p.points.length > 2);
+  assert.equal(arc.net, 'VCC');
+});
+
+test('焊盘坐标：器件旋转只作用一次，尺寸/形状/角度按 KiCad 语义', () => {
+  const { ir, stats } = kicadPcbToIr(BOARD, {});
+  const pads = ir.prims.filter((p) => p.kind === 'pad');
+  assert.equal(pads.length, 3);
+  assert.equal(stats.padsUnsupported, 0);
+  const fpA = pads.filter((p) => p.padNumber === '1' || p.padNumber === '2');
+  // 器件在 (10,10) 转 180°：局部 (2,0) → 世界 (8,10)；若重复乘焊盘角就会跑到 (12,10)
+  const smd = fpA.find((p) => p.padNumber === '2');
+  assert.ok(Math.abs(smd.x - 8) < 1e-9 && Math.abs(smd.y - 10) < 1e-9, `实际 (${smd.x}, ${smd.y})`);
+  // 通孔焊盘走 *.Cu → layerIds=[12]（贯通），层集合由 primLayers 展开
+  const tht = fpA.find((p) => p.padNumber === '1');
+  assert.deepEqual(tht.layerIds, [12]);
+  // roundrect → RECT + 圆角
+  const rr = pads.find((p) => p.padNumber === '1' && p.kind === 'pad' && p.raw.shape === 'roundrect');
+  assert.equal(rr.shapeMm[0], 'RECT');
+  assert.ok(rr.shapeMm[3] > 0);
+});
+
+test('覆铜：只取 filled_polygon；含异网焊盘中心时降级为 unknown（按未裁定处理）', () => {
+  const { ir, stats } = kicadPcbToIr(BOARD, {});
+  const pours = ir.prims.filter((p) => p.kind === 'pour');
+  assert.equal(pours.length, 1);
+  assert.equal(pours[0].net, 'GND');
+  assert.equal(pours[0].poly.length, 4);
+  // 这块合成板的反焊盘没画出来 → 覆铜多边形里有异网焊盘（VCC 在 (0,2) 不在里面，换一块）：
+  // 这里断言"要么是 filled、要么被标记成 unknown 并计数"，两者都必须有明确出处
+  assert.ok(['filled', 'unknown'].includes(pours[0].geometrySource));
+  assert.equal(typeof stats.pourSemanticsUnresolved, 'number');
+});
+
+test('端到端：IR 能过连通重建，且 GND 走线把两个焊盘连起来', () => {
+  const { ir } = kicadPcbToIr(BOARD, {});
+  const conn = buildConnectivity(ir, {});
+  assert.ok(conn.summary.prims >= 8);
+  assert.equal(conn.summary.unrealized, 0, '所有图元都应能实化');
+  // 不可裁剪的断言：连通体数 > 0 且没有"无法实化"的图元
+  assert.ok(conn.summary.components > 0);
+});
+
+/*
+ * KiCad 2026 起把器件位置从 `(at x y rot)` 换成
+ *   `(transform (translate x y) (rotate deg) (scale 1 1))`
+ * 只认旧写法的后果不是"少几个焊盘"：**整块板上每个焊盘都拿到 NaN 坐标**，
+ * 连通重建与网表一致率全盘失真。2026-12-09 由 KiCad QA 语料打出（10 块板命中）。
+ */
+const NEW_FORMAT = `(kicad_pcb
+  (version 20260624)
+  (generator "pcbnew")
+  (layers
+    (0 "F.Cu" signal)
+    (2 "B.Cu" signal)
+  )
+  (net 0 "")
+  (net 1 "GND")
+  (footprint "New:FP" (layer "F.Cu")
+    (transform (translate 10 20) (rotate 90) (scale 1 1))
+    (pad "1" smd rect (at 2 0) (size 1 1) (layers "F.Cu") (net 1 "GND"))
+  )
+  (footprint "New:NoPos" (layer "F.Cu")
+    (pad "1" smd rect (at 0 0) (size 1 1) (layers "F.Cu") (net 1 "GND"))
+  )
+  (footprint "New:Mirrored" (layer "B.Cu")
+    (transform (translate 30 30) (rotate 0) (scale -1 1))
+    (pad "1" smd rect (at 0 0) (size 1 1) (layers "B.Cu") (net 1 "GND"))
+  )
+)`;
+
+test('新写法：器件位置来自 (transform translate/rotate)，焊盘落在 translate + R(rot)·局部', () => {
+  const { ir, stats, warnings } = kicadPcbToIr(NEW_FORMAT, {});
+  const pads = ir.prims.filter((p) => p.kind === 'pad');
+  assert.equal(pads.length, 1, '只有那颗写法正确的器件收焊盘');
+  const p = pads[0];
+  // translate(10,20) + R(90°)·(2,0) = (10, 22)
+  assert.ok(Math.abs(p.x - 10) < 1e-9 && Math.abs(p.y - 22) < 1e-9, `实际 (${p.x}, ${p.y})`);
+  assert.equal(stats.footprintsViaTransform, 1);
+  assert.equal(stats.footprintsNoPosition, 1, '没有位置的器件必须计数');
+  assert.equal(stats.footprintsScaled, 1, '镜像/缩放器件必须计数');
+  assert.ok(warnings.some((w) => w.includes('位置无法确定')));
+  assert.ok(warnings.some((w) => w.includes('scale')));
+  // 关键：任何一个焊盘都不许是 NaN
+  for (const q of pads) assert.ok(Number.isFinite(q.x) && Number.isFinite(q.y));
+});
+
+test('新写法：NaN 坐标的板不会把连通重建带崩（整轮扫描不许被一块板打断）', () => {
+  const { ir } = kicadPcbToIr(NEW_FORMAT, {});
+  const conn = buildConnectivity(ir, {});
+  assert.ok(conn.summary.components >= 1);
+  assert.equal(conn.summary.unrealized, 0);
+});

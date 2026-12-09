@@ -29,7 +29,11 @@
  */
 
 import { drcUnitsToMm } from '../ir/units.js';
-import { realizePrim, shapeDist, CONTACT_TOL } from './shapes.js';
+import { realizePrim, shapeDist, CONTACT_TOL, primApproxErrMm } from './shapes.js';
+import { decideClearance, decisionToClass, pairEpsMm, legacyApproxErrMm } from './decision.js';
+import { supportMatrix } from './support.js';
+
+export { LEGACY_ARC_SAG_MM, LEGACY_IR_APPROX_MM } from './decision.js';
 
 /** DRC 图元类型 → IR kind */
 const TYPE_TO_KIND = {
@@ -80,6 +84,25 @@ export function classifyViolations(ir, drc, opts = {}) {
   const tol = opts.tolMm ?? 0.002;
   const assocTol = opts.assocTolMm ?? DEFAULT_ASSOC_TOL_MM;
   const copperLayers = (ir.layers ?? []).filter((l) => l.kind === 'copper').map((l) => l.id);
+  /** IR 级近似误差（新 IR 由生成器写入；旧 IR 没有 → 用历史常数，见 F41） */
+  const irApprox = typeof ir.approx?.errMm === 'number' ? ir.approx.errMm : null;
+  const approxSource = typeof ir.approx?.source === 'string' ? ir.approx.source : 'legacy-default';
+
+  /**
+   * 单图元的误差上界。优先级：图元自带 > IR 级 > 历史常数（按图元来源区分）。
+   * @param {any} prim
+   */
+  const errOf = (prim) => {
+    if (typeof prim?.approxErrMm === 'number' && Number.isFinite(prim.approxErrMm)) {
+      // 图元自带弦高：再补上椭圆/圆角多边形的解析项
+      return primApproxErrMm(prim, 0);
+    }
+    if (irApprox !== null) return primApproxErrMm(prim, irApprox);
+    // 旧 IR：按"它当年怎么生成的"逐类推断，未知类型返回 null → unresolved
+    const legacy = legacyApproxErrMm(prim);
+    if (legacy === null) return null;
+    return primApproxErrMm({ ...prim, approxErrMm: legacy }, 0);
+  };
 
   // 预实化所有图元（一次）
   const realized = [];
@@ -116,36 +139,46 @@ export function classifyViolations(ir, drc, opts = {}) {
     return d;
   };
 
-  /** 分类：只看本地测量值与要求值，不看引擎结论 */
-  const classOf = (d, netA, netB) => {
+  /** 分类：只看本地测量值与要求值，不看引擎结论（三段决策，见 decision.js） */
+  const classOf = (d, netA, netB, epsMm = 0) => {
     const sameNet = !!netA && netA === netB;
     if (sameNet) {
       return {
         cls: 'same-net-contact',
+        epsMm,
         evidence: `同属网络 ${netA}，实测净间距 ${d.toFixed(4)} mm（同网接触属工艺允许）`,
       };
     }
-    if (d <= CONTACT_TOL) {
+    const dec = decideClearance({ dHatMm: d, epsMm, requiredMm: requiredMmRef });
+    const cls = decisionToClass(dec);
+    const interval = `真实距离区间 [${dec.lowerMm.toFixed(4)}, ${dec.upperMm.toFixed(4)}]（ε=${epsMm.toExponential(2)} mm）`;
+    if (cls === 'real-short') {
       return {
-        cls: 'real-short',
-        evidence: `异网接触：${netA || '(无网)'} × ${netB || '(无网)'}，实测净间距 ${d.toFixed(4)} mm`,
+        cls, epsMm, decision: dec,
+        evidence: `异网接触：${netA || '(无网)'} × ${netB || '(无网)'}，实测净间距 ${d.toFixed(4)} mm，${interval}`,
       };
     }
-    if (requiredMmRef !== null && d < requiredMmRef - tol) {
+    if (cls === 'real-clearance') {
       return {
-        cls: 'real-clearance',
-        evidence: `异网间距不足：实测 ${d.toFixed(4)} mm < 要求 ${requiredMmRef.toFixed(4)} mm（${netA || '?'} × ${netB || '?'}）`,
+        cls, epsMm, decision: dec,
+        evidence: `异网间距不足：实测 ${d.toFixed(4)} mm < 要求 ${requiredMmRef.toFixed(4)} mm，` +
+          `${interval} 全部低于要求（${netA || '?'} × ${netB || '?'}）`,
       };
     }
-    if (requiredMmRef !== null && d >= requiredMmRef - tol) {
+    if (cls === 'engine-noise') {
       return {
-        cls: 'engine-noise',
-        evidence: `实测净间距 ${d.toFixed(4)} mm ≥ 要求 ${requiredMmRef.toFixed(4)} mm，判词与几何不符`,
+        cls, epsMm, decision: dec,
+        evidence: `实测净间距 ${d.toFixed(4)} mm，${interval} 下界已达要求 ${requiredMmRef.toFixed(4)} mm，判词与几何不符`,
       };
     }
     return {
       cls: 'unexplained',
-      evidence: `实测净间距 ${d.toFixed(4)} mm，但该判词未给出要求值，无法裁定`,
+      epsMm, decision: dec,
+      unresolvedReason: dec.reason,
+      evidence: dec.reason === 'interval-straddles-threshold'
+        ? `实测 ${d.toFixed(4)} mm 与要求 ${requiredMmRef.toFixed(4)} mm 的差落在误差界内：${interval} 跨越阈值，` +
+          '证据不足以判"满足"也不足以判"违规"——保持未裁定'
+        : `实测 ${d.toFixed(4)} mm，但无法建立误差界或判词未给出要求值（${dec.reason}），不做断言`,
     };
   };
   /** 循环内由每条判词赋值的当前要求值（供 classOf 使用） */
@@ -268,7 +301,8 @@ export function classifyViolations(ir, drc, opts = {}) {
     const evaluated = accepted.map((p) => {
       const netA = p.a.prim.net ?? '';
       const netB = p.b.prim.net ?? '';
-      return { pair: p, netA, netB, ...classOf(p.d, netA, netB) };
+      const eps = pairEpsMm(p.a.prim, p.b.prim, { errOf });
+      return { pair: p, netA, netB, epsMm: eps, ...classOf(p.d, netA, netB, eps) };
     });
     const clsSet = new Set(evaluated.map((e) => e.cls));
     item.association.accepted = accepted.length;
@@ -282,6 +316,9 @@ export function classifyViolations(ir, drc, opts = {}) {
       const rep = evaluated.slice().sort((x, y) => x.pair.d - y.pair.d)[0];
       item.cls = 'unexplained';
       item.measuredMm = +rep.pair.d.toFixed(6);
+      item.epsMm = rep.epsMm ?? null;
+      item.decision = rep.decision ?? null;
+      item.unresolvedReason = 'ambiguous-association';
       item.primA = { uid: rep.pair.a.prim.uid, kind: rep.pair.a.prim.kind, net: rep.netA };
       item.primB = { uid: rep.pair.b.prim.uid, kind: rep.pair.b.prim.kind, net: rep.netB };
       item.alternatives = evaluated.slice(0, 4).map(describe);
@@ -303,6 +340,9 @@ export function classifyViolations(ir, drc, opts = {}) {
       })[0];
     item.cls = rep.cls;
     item.measuredMm = +rep.pair.d.toFixed(6);
+    item.epsMm = rep.epsMm ?? null;
+    item.decision = rep.decision ?? null;
+    if (rep.unresolvedReason) item.unresolvedReason = rep.unresolvedReason;
     item.primA = { uid: rep.pair.a.prim.uid, kind: rep.pair.a.prim.kind, net: rep.netA };
     item.primB = { uid: rep.pair.b.prim.uid, kind: rep.pair.b.prim.kind, net: rep.netB };
     item.evidence = rep.evidence;
@@ -337,10 +377,13 @@ export function classifyViolations(ir, drc, opts = {}) {
     },
     assumptions: [
       '分类由本地几何实测（mm）决定，引擎的 clearance/minDistance 只用来确认"它说的是哪一对"',
+      '判定是三段的：d̂−ε ≥ 要求 → 满足；d̂+ε < 要求 → 违规；区间跨阈 → 未裁定（unexplained）',
+      'ε = 两个图元各自的几何近似误差上界（弦高/多边形近似）+ 计算噪声 1e-9 mm；界算不出来时判未裁定，不当 0',
       '多个对象对给出不同分类时保持 unexplained，绝不按可豁免处理',
       '两个对象必须共享铜层才构成同层接触证据（异层重合不算短路）',
       '坐标邻域半径取 max(3×要求值, 1.5 mm)，超出范围的图元不参与关联',
     ],
+    support: supportMatrix(),
     items,
   };
 }

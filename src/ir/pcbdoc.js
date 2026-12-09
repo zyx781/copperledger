@@ -25,7 +25,7 @@
  *  - `POUR.width` / `FILL.width`：**mm**
  */
 
-import { arcPoints, keyedId, parsePath, picks } from './epru.js';
+import { ARC_SAGITTA_MM, arcPointsWithSag, keyedId, parsePath, picks } from './epru.js';
 import { assembleOutline, outlineArea, outlineBBox, outlinePolys, pointInOutline } from './outline.js';
 import { area, pointInPolygon, polyBBox, ptPolySignedDist } from '../geom/poly.js';
 import { ptSegDist } from '../geom/dist.js';
@@ -322,6 +322,7 @@ export function docToBoard(doc, docsByUuid, opts = {}) {
   let arcTrackSegments = 0;
   let teardrops = 0;
   let slotFills = 0;
+  let copperPolys = 0;
 
   // 走线：LINE
   for (const r of picks(doc, 'LINE')) {
@@ -351,7 +352,10 @@ export function docToBoard(doc, docsByUuid, opts = {}) {
     if (!(w > 0)) continue;
     const p0 = { x: Number(b.startX), y: Number(b.startY) };
     const p1 = { x: Number(b.endX), y: Number(b.endY) };
-    const pts = [p0, ...arcPoints(p0, p1, Number(b.angle), arcSense)];
+    const arcRes = arcPointsWithSag(p0, p1, Number(b.angle), arcSense, ARC_SAGITTA_MM / MIL);
+    const pts = [p0, ...arcRes.pts];
+    /** 本段弧的折线化误差上界（mm）：一路带到 IR，供间距判定做三段判定用 */
+    const arcErrMm = arcRes.sagitta * MIL;
     const layerIds = [Number(b.layerId ?? 0)];
     const net = String(b.netName ?? '');
     for (let i = 0; i + 1 < pts.length; i++) {
@@ -367,7 +371,8 @@ export function docToBoard(doc, docsByUuid, opts = {}) {
           { x: pts[i].x * MIL, y: pts[i].y * MIL },
           { x: pts[i + 1].x * MIL, y: pts[i + 1].y * MIL },
         ],
-        raw: { from: 'ARC', seg: i, of: pts.length - 1, wMil: w, unit: 'mil' },
+        approxErrMm: arcErrMm,
+        raw: { from: 'ARC', seg: i, of: pts.length - 1, sagMm: arcErrMm, wMil: w, unit: 'mil' },
       });
       arcTrackSegments++;
     }
@@ -438,8 +443,41 @@ export function docToBoard(doc, docsByUuid, opts = {}) {
         name: '',
         priority: 0,
         poly: ring,
+        approxErrMm: parsed.approxErrMm ?? 0,
         raw: { from: 'FILL', fillStyle: b.fillStyle, unit: 'mil', wMm: b.width },
       });
+    }
+  }
+
+  // 多边形（POLY）：**铜层上的 POLY 就是一块带网络的铜**。
+  //
+  // 2026-12-09 由嘉立创官方"全类型测试工程"（full-objects.epro2）暴露：
+  //   POLY { layerId: 1, netName: "SIG1", polyType: "NORMAL", path: [200,2100,'L',400,2100,400,2000,200,2000] }
+  //   POLY { layerId: 2, netName: "SIG2", ... }
+  // 之前完全没建模，于是那两块板报出来的"0 短路 / 100% 网表一致"只覆盖了被建模的那部分铜。
+  // 板框层（11）与丝印/机械层的 POLY 不参与铜几何：板框由 assembleOutline 单独收。
+  for (const r of picks(doc, 'POLY')) {
+    const b = r.body;
+    const layerId = Number(b.layerId ?? 0);
+    if (!copperLayers.includes(layerId)) continue;
+    const parsed = parsePath(b.path, { scale: MIL, arcSense });
+    unparsedTokens.push(...parsed.unparsed);
+    const net = String(b.netName ?? '');
+    for (const ring of parsed.rings) {
+      copper.push({
+        uid: uid++,
+        id: String(r.hdr.id),
+        kind: 'pour',
+        net,
+        layerIds: [layerId],
+        locked: !!b.locked,
+        name: '',
+        priority: 0,
+        poly: ring,
+        approxErrMm: parsed.approxErrMm ?? 0,
+        raw: { from: 'POLY', polyType: b.polyType, unit: 'mil' },
+      });
+      copperPolys++;
     }
   }
 
@@ -469,9 +507,11 @@ export function docToBoard(doc, docsByUuid, opts = {}) {
     }
     /** @type {{x:number,y:number}[][]} */
     const rings = [];
+    let pourErrMm = 0;
     for (const part of filled.pourFill) {
       const parsed = parsePath(part.path, { scale: POURED_UNIT, arcSense });
       unparsedTokens.push(...parsed.unparsed);
+      pourErrMm = Math.max(pourErrMm, parsed.approxErrMm ?? 0);
       for (const ring of parsed.rings) {
         pourMeta.rings++;
         if (ring.length >= 3) rings.push(ring);
@@ -492,7 +532,8 @@ export function docToBoard(doc, docsByUuid, opts = {}) {
         priority,
         poly: shell.shell,
         holes: shell.holes,
-        raw: { from: 'POURED', pourId: String(r.hdr.id), unit: '0.254mm', rings: rings.length, holes: shell.holes.length },
+        approxErrMm: pourErrMm,
+        raw: { from: 'POURED', pourId: String(r.hdr.id), unit: '0.254mm', rings: rings.length, holes: shell.holes.length, sagMm: pourErrMm },
       });
     }
   }
@@ -678,6 +719,7 @@ export function docToBoard(doc, docsByUuid, opts = {}) {
     instance: instMeta,
     offBoard,
     pours: pourMeta,
+    copperPolys,
     arcTrackSegments,
     teardropsSkipped: teardrops,
     slotFillsSkipped: slotFills,

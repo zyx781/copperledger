@@ -1,0 +1,207 @@
+# 外部板卡语料（用别人的板子检验自己）
+
+> 起因：自有板只有 4 块。四块板能证明"这套判定在这四块板上说得通"，不能证明"它在真实世界里成立"。
+> 现在这份语料是：**57 块登记板 / 52 块可判板 / 145349 个图元 / 76.1 MB / 一条命令复现**。
+> 板文件不进仓库（体积 + 许可证），只把 URL 与 sha256 钉在 `datasets/manifest.json`；
+> 全量结果在 `datasets/scan-report.json` 与 `datasets/scan-table.md`。
+
+---
+
+## 0. 三个 family，三种证据
+
+| family | 输入 | 通道 | 板数（可判） | 它证明什么 |
+|---|---|---|---|---|
+| **`jlc-official`** | 嘉立创EDA 官方仓库自带 **epro2 离线导出包**（`easyeda/easyeda-viewer/samples/`） | **原生**，没有格式转换 | 7（6） | 我们解析**自己的格式**是不是真的对 |
+| `kicad-demo` | KiCad 官方 demo `.kicad_pcb` | 转换（`src/ir/kicadpcb.js`） | 18（17） | 第二条路（外部格式）会不会抖 |
+| `kicad-qa` | KiCad 官方 **QA 数据**（`qa/data/pcbnew`） | 转换（同上） | 32（29） | 边角语义：KiCad 自己的回归测试板 |
+
+三族跑的是**同一套**判定内核、同一张表、同一个判据（见 §4）。数字可以并排看，但**不能相加**——
+它们回答的是不同问题（见 §4.3）。
+
+数量本身不是目的。**扩量唯一有意义的地方是：新语料能不能打出旧语料打不出的错。**
+这一轮打出了两条（F50/F51），都是"以前根本不可能发现"的类型——详见 §2。
+
+---
+
+## 1. 语料清单
+
+### 1.1 嘉立创EDA 官方样本（`jlc-official`，原生通道）
+
+| id | 板 | 铜层 | 图元 | 文件 |
+|---|---|---|---|---|
+| `jlc-x86` | X86 电脑主板 | 4 | 48910 | `X86-PC.epro2`（27.0 MB） |
+| `jlc-h610` | 电脑主板 H610 完整版 | 6 | 44550 | `H610.epro2`（7.0 MB） |
+| `jlc-esp32s31` | 立创·Candis ESP32-S31 开发板 | 6 | 5619 | `ESP32S31.epro2`（2.1 MB） |
+| `jlc-ra6e2` | RA6E2 开发板（含 232 个泪滴） | 2 | 2361 | `RA6E2.epro2`（1.4 MB） |
+| `jlc-full-objects` | 官方"全类型测试工程" | 4 | 185 | `full-objects.epro2`（1.1 MB） |
+| `jlc-viewer-fulltest` | 官方 viewer 全项测试工程 | 4 | 184 | `viewer_fulltest.epro2`（0.9 MB） |
+| `jlc-reuseblock-a3967` | 复用模块工程（包里没有 PCB 文档） | – | 0 | `ReuseBlock_A3967.epro2`（0.3 MB） |
+
+- 来源 `github.com/easyeda/easyeda-viewer`（Apache-2.0）。
+- 这就是专业版"导出工程"产出的那种文件；评委会问的"你们读得懂我们的工程吗"，答案在这张表里。
+- `jlc-reuseblock-a3967` 是**故意留在表里的反例**：包里没有 PCB 文档 → 解析结果 0 图元。
+  扫描表把它记成"不适用"，**不记成通过**。
+
+### 1.2 KiCad 官方 demo（`kicad-demo`，转换通道）
+
+原有 10 块（ecc83 ×2 / pic_programmer / interf_u / complex_hierarchy / sonde xilinx /
+coldfire / stickhub / multichannel / video）+ 本轮新增 8 块：
+
+| 新增 | 特点 |
+|---|---|
+`cm5_minima` | 6 层、3.4 MB，CM5 载板 |
+`multichannel_mixer-unrouted` | 同一块混音器的**未布线版**——天然对照 |
+`openair-max` | 4 层、2.4 MB |
+`royalblue54L_feather` | **8 层**，本语料层数最多 |
+`royalblue54L-nfc-antenna` | 纯天线板（164 图元、1 个连通体） |
+`tinytapeout-demo` | 4 层、4.5 MB，教学芯片 demo |
+`microwave` | 8 图元极小板（用来验证"极小输入不崩"） |
+`constraints` | 只有约束定义、没有铜 → 记"不适用" |
+
+**明确排除的 2 块**：`jetson-agx-thor-baseboard`（80.9 MB）与 `vme-wren`（66.4 MB）。
+理由不是"太大不想跑"，而是单块解析 + 连通 + 间距扫描的时长会超过整轮其余 55 块之和；
+排除写在 `tools/pick-corpus.mjs` 的规则里（>10 MB 排除并逐块打印），不是手工挑掉的。
+
+### 1.3 KiCad QA 数据（`kicad-qa`，转换通道）
+
+`qa/data/pcbnew` 共 356 块 ≥2 KB 的板。抽样规则写死在 `tools/pick-corpus.mjs`：
+
+- 按文件大小分 4 层（<20 KB / 20–60 KB / 60–200 KB / ≥200 KB），**每层等距抽样**（按索引均匀取，不挑好看的）；
+- 小于 2 KB 的占位文件排除（KiCad QA 里真有 29 字节的 fakeboard）；
+- 已经在本仓库 manifest 里的不重复加。
+
+这族板子是 KiCad 自己的回归测试板，专门覆盖边角语义：`keepout-disallow`（禁布区）、
+`teardrop-arc-anchor`（泪滴）、`net-chains-*`（网络链）、`sliver`、`npth-mask-bridge`、
+`odbpp-pad-backdrill`（背钻）、`bad-triangulation-case`……**F50 就是这么来的**。
+
+---
+
+## 2. 语料抓出的缺陷（这才是它最大的价值）
+
+"跑通 52 块板"没有信息量。有信息量的是：**换板子之后我们错在哪。**
+
+| # | 缺陷 | 后果 | 现状 |
+|---|---|---|---|
+| F46 | 板框画成"板框层上的普通 POLY（`polyType: NORMAL`）"时被整块丢掉 | 板框变 `null`：面积 0、包围盒 n/a、"板框外"统计全部不成立 | **已修** + 测试 |
+| F47 | 铜层上的 `POLY`（带 `netName`）从没被建模 | "0 短路 / 100% 一致"只覆盖被建模的那部分铜 | **已修** + 测试 |
+| F48 | 禁布区/约束区（`REGION`，`PROHIBIT`/`CONSTRAINT`）完全没建模 | 无法判断铜是否侵入禁布区 | **未实现**，`geom.keepout = unsupported` |
+| F49 | `.eprj3`（V3 新离线格式）当记录流读 → 0 份文档 | 看起来像"解析成功、板上没东西" | **partial**：目录里的 `pcb/*.epcb2` 能读，缺目录索引 |
+| **F50** | **KiCad 2026 起器件位置写成 `(transform (translate …))`，我们只认 `(at …)`** | **整块板每个焊盘坐标都是 NaN**，连通/一致率全盘失真且不报错（命中 10 块板，最多 532 个焊盘） | **已修** + 测试 |
+| **F51** | 一块板的坏几何把整轮 57 块板的扫描打停 | 崩在第一块，前面跑完的结果一个字都没留下 | **已修** + 测试（单块失败隔离） |
+
+F50 的细节值得单说：它不是"某类焊盘没支持"，而是**坐标系换了**。
+`undefined + 数 = NaN`，NaN 一路静默流进连通重建与一致率——**不报错、不告警，结论全错**。
+这正是"样本够了才发现"的典型：18 块旧语料里没有一块用新写法。
+修完后 `tools/probe-nan.mjs` 复扫全部 57 块 → 0 个非有限包围盒。
+
+另外：**同一块板的两种官方分发方式给出同一个 IR**（F49 附带证据）：
+
+| 输入 | 图元 | 走线 | 过孔 | 覆铜 | 焊盘 | 网络 |
+|---|---|---|---|---|---|---|
+| `X86-PC.epro2`（zip 打包 27 MB） | 48910 | 37634 | 4542 | 246 | 6488 | 1104 |
+| `pcb/PCB.epcb2`（eprj3 目录 38.9 MB） | 48910 | 37634 | 4542 | 246 | 6488 | 1104 |
+
+---
+
+## 3. 扫描结果（2026-12-09，本机实测；全量见 `datasets/scan-table.md`）
+
+### 3.1 官方原生通道（`jlc-official`）
+
+```
+board                  层   图元     连接体  短路   断网   网表一致   接触对  解析ms  扫描ms
+jlc-x86                4   48910   1890    5     32    98.9%    127    4314    12392
+jlc-h610               6   44550   2180    9     13    100.0%   90     2386    48271
+jlc-esp32s31           6   5619    257     21    24     91.2%   40     173     1807
+jlc-ra6e2              2   2361    51      2     4      97.7%   6      44      231
+jlc-full-objects       4   185     78      0     3     100.0%   0      15      0
+jlc-viewer-fulltest    4   184     78      0     3     100.0%   0      10      1
+jlc-reuseblock-a3967   不适用：包里没有 PCB 文档
+```
+
+最硬的一条：**H610（44 550 图元、5052 焊盘、6646 过孔）的 859 个纯走线网络，几何连通重建与设计者网表 100% 一致**。
+
+### 3.2 三族汇总
+
+| family | 可判板 | 图元 | 纯走线网络 | 分歧 | 一致率 |
+|---|---|---|---|---|---|
+| `jlc-official`（原生） | 6 | 101809 | 2126 | 28 | **98.7%** |
+| `kicad-demo`（转换） | 17 | 32409 | 487 | 218 | 55.2% |
+| `kicad-qa`（转换） | 29 | 11131 | 968 | 189 | 80.5% |
+| **合计** | **52** | **145349** | **3581** | **435** | — |
+
+另有 5 块**不适用**（解析结果 0 图元：复用模块包、只有约束定义、只有图片、sliver 空壳等），
+以及 **11 块没有"纯走线网络"可判**（一致率记 `-`，**不是 100%**）。
+
+### 3.3 分歧集中在哪（按分歧数排序，前 8）
+
+```
+kicad-qa-issue832                        66 / 186     ← QC 板，未布通为主
+kicad-interf-u                           50 / 56      ← KiCad demo，历史孤儿率 56%
+kicad-demo-multichannel-mixer-unrouted   50 / 51      ← 名字就叫"未布线"：这 50 个分歧是**正确的**
+kicad-qa-issue6284                       49 / 175
+kicad-qa-odbpp-pad-backdrill             23 / 34      ← F50 修复后才出现（之前焊盘全 NaN）
+kicad-demo-openair-max-one-air-max       20 / 46
+kicad-demo-cm5-minima                    19 / 113
+kicad-demo-tinytapeout                   19 / 35
+```
+
+`multichannel-mixer-unrouted` 是个天然的**对照组**：同一台混音器的布线版一致率 35.7%、
+未布线版 2.0%——同一个解析器、同一套判定，差异完全来自"设计者有没有布线"。
+这条比任何自证都更能说明：**一致率低不自动等于我们错**。
+
+### 3.4 怎么读这些数（口径）
+
+- **网表一致**：只统计"不依赖覆铜"的网络。靠覆铜连通的网络单列（官方 167 个、KiCad 两族 1146 个）——
+  覆铜的填充语义我们只做保守处理（没有计算结果的覆铜按"未建模"跳过；KiCad 里多边形含异网焊盘中心就降级 `unknown`），
+  涉及它的连接关系是**未裁定**，不是"连通"。
+- **短路 / 断网**：几何重建给出的跨网连通体数、被拆开的网络数。**不等于**"板子有缺陷"。
+- **接触对**：几何上真的贴在一起的异网铜对数。语料**没有 DRC 判词**，没有"要求值"可学，
+  所以只能出 `contact` / `unresolved`，出不了 `violation`/`safe`——这是设计，不是缺陷。
+- **耗时**：X86（48910 图元）解析 4.3 s / 间距扫描 12.4 s；H610 连通重建 101 s / 扫描 48.3 s；
+  KiCad `issue6284`（3378 图元）扫描 28.6 s。万级图元"能用但偏慢"（支撑矩阵 `scale.large-board = partial`）。
+
+---
+
+## 4. 这份语料**不能**证明什么
+
+1. **不能当准确率**：435 个分歧**一项都还没逐条归因**。它们带坐标写进 `scan-report.json`
+   （`designIntent.splits` / `splitsPourDependent`），复核之前任何"准确率 X%"都不成立。
+2. **没有 DRC 判词** → 五类判词归因那条链在这份语料上完全没被检验；被检验的是几何侧。
+3. **不能相加**：官方 98.7% 与 KiCad 55.2% 是不同问题（不同来源、不同工艺、不同"布通率"），
+   加成一个总数只会制造一个没意义的好看数字。
+4. **不能证明支持了某类规则**：`docs/support-matrix.md` 里的 `unsupported`
+   （跨层/孔壁、板边、丝印阻焊、盲埋孔、禁布区、eprj3 目录索引）依然不支持。
+5. **官方样本不是随机抽样**：它们是官方仓库的展示工程，不是真实用户分布。
+   下一步要的是 oshwhub 上的真实用户工程（目前下载接口未打通，见 §6）。
+
+---
+
+## 5. 复现
+
+```bash
+node tools/fetch-datasets.mjs                       # 按 manifest 下载 + 校验 sha256（57 块 / 76 MB）
+node tools/dataset-scan.mjs --json datasets/scan-report.json --md datasets/scan-table.md
+node tools/dataset-scan.mjs --family jlc-official   # 只跑官方原生语料
+node tools/dataset-scan.mjs --only jlc-h610         # 单块
+node tools/probe-nan.mjs                            # 复扫"非有限坐标"的图元（F50 的守门人）
+node bin/copperledger.js import datasets/cache/jlc-h610.epro2 --list   # 单块调试（原生通道）
+node bin/copperledger.js kicad datasets/cache/kicad-demo-video.kicad_pcb --out /tmp/v.json
+```
+
+语料不进 CI 硬门禁（需要联网、76 MB）。CI 里只跑合成板用例
+（`test/kicadpcb.test.js` / `test/pcbdoc.test.js` / `test/epro2-e2e.test.js`），
+F50/F51 的性质都已钉成合成用例；语料扫描属于人工复核环节。
+
+---
+
+## 6. 下一步（按价值排序）
+
+1. **归因官方 28 个分歧**（比 KiCad 的 407 个值钱：官方板是"能打样出货"的设计）。
+2. **把"布通率"做成门槛**：用孤儿率 + 未布线对照版（`*-unrouted`）把"板子没布通"的分歧单独分桶，
+   让一致率只在"已布通"的子集上统计。
+3. **补真实用户工程**：`oshwhub.com` 的 pro 工程有 1358 个可列（列表接口已验证可用），
+   但**下载工程文件的接口没打通**（`/api/project/{uuid}/…` 各候选路径都回落到详情）。
+   打通后这批才是"真实世界分布"。
+4. **禁布区（REGION）建模**：官方板 137/35/21 个，QA 语料里也有 `keepout-disallow` 专门板。
+5. **压耗时**：44550 图元连通 101 s。网格 cell 与候选裁剪是最直接的杠杆。
+6. **考虑纳入两块巨板**（jetson 80.9 MB / vme-wren 66.4 MB）：需要先解决耗时，否则单块就会把整轮扫描拖到不可用。

@@ -284,6 +284,85 @@ node bin/copperledger.js regress --before v-before.json --after v-after.json \
 
 ---
 
+## 4B. 工作流 B2：给修复建议（`repair`）+ 证据包（`pack` / `verify`）
+
+`regress` 只回答"你改完有没有改坏"，改什么还得人来想。`repair` 往前走一步：**给出改法，并且当场证明它没改坏**。
+
+```bash
+node bin/copperledger.js repair cases/case3-seeded/ir.json --drc cases/case3-seeded/drc.json \
+     [--apply patched.json] [--local-radius 8] [--max-move 5] [--max-items 20] [--no-conn]
+```
+
+每条候选都要过**七道闸**（顺序即执行顺序，任何一闸失败都会被拒绝并记录原因）：
+
+| 闸 | 查什么 | 只做这一层时能说什么 |
+|---|---|---|
+| G1 身份映射 | 图元数量、被移动集合、点集长度、洞数量 | 对不上 → `unresolved`，不许沿用旧判词 |
+| G2 局部筛选 | 被移动图元邻域内**新增**的接触/不足 | 通过 ≠ 结论，只是"初筛没红" |
+| G3 全板复检 | 整块板重新扫同层异网间距 | 这是**唯一终审** |
+| G4 对象级连通 | pad/via 端子的连通关系**集合**（不是计数） | 断连/跨网合并 → 拒绝 |
+| G5 分类转移 | 基线每条判词重新分类，逐条核对 | 出现无法解释的转移 → 拒绝 |
+| G6 组合复检 | 全部采纳后再跑一遍 G3+G4，并逐条确认目标仍被修好 | 失败 → 回退并记录原因 |
+| G7 证据 | 每闸结果、搜索空间、规则覆盖、输入指纹、算法版本 | 缺证据 → 不许 accepted |
+
+状态机：`generated → locally_validated → globally_validated → accepted`。加 `--no-conn` 时
+G4 不跑，候选**只能停在 locally_validated**，不会进入 accepted。
+
+`unrepairable` 的含义是"**在已搜索的候选空间与预算内**没找到满足全部闸门的方案"，
+报告会一并给出搜索空间（方向、步长、上限、邻域半径）和试过的候选，**不是**"数学上不存在解"。
+
+### 证据包：让不信你的人能自己算一遍
+
+```bash
+# 打包（内嵌规范化输入 + 参数 + 算法版本 + 结论 + 逐条证据 + 摘要）
+node bin/copperledger.js pack cases/case3-seeded/ir.json --drc cases/case3-seeded/drc.json \
+     --with-repair --out ev.json
+
+# 校验：① 完整性（逐段 SHA-256）② 独立复算（用包内输入重跑判定并逐条比对）
+node bin/copperledger.js verify ev.json
+```
+
+```
+证据包：ev.json
+  格式          copperledger-evidence/1
+  ① 完整性验证  通过（10 段比对）
+  ② 独立复算    一致（5 项比对）
+  结论          通过
+```
+
+两种能力**永远分开报**：只验证完整性时（`--no-recompute`）会写"已跳过"，不会写"通过"。
+改了包里任何一个数字，完整性就会红；把摘要一起重算（伪造），复算会抓出"结论与输入不符"。
+算法版本不一致时默认拒绝（`--allow-version-mismatch` 才继续）。
+
+---
+
+## 4C. 外部语料：57 块真实板怎么复现（判"我们准不准"）
+
+自有板只有 4 块，说不了"准不准"。语料分三族，**同一套判定内核**：
+
+| family | 是什么 | 通道 |
+|---|---|---|
+| `jlc-official` | 嘉立创EDA 官方样本工程（`.epro2` 离线导出包，6 块可判） | **原生**，无格式转换 |
+| `kicad-demo` | KiCad 官方 demo（`.kicad_pcb`，17 块可判） | 转换通道 |
+| `kicad-qa` | KiCad 官方 QA 板（边角语义，29 块可判） | 转换通道 |
+
+```bash
+node tools/fetch-datasets.mjs                                    # 下载 + 校验 sha256（57 块 / 76 MB，缓存在 datasets/cache/，已 gitignore）
+node tools/dataset-scan.mjs --family jlc-official                # 只跑官方原生语料
+node tools/dataset-scan.mjs --json datasets/scan-report.json --md datasets/scan-table.md
+node tools/dataset-scan.mjs --only jlc-h610 --sweep-cap 60000    # 单块；放开间距扫描的图元上限
+node tools/probe-nan.mjs                                         # 复扫"非有限坐标"的图元（F50 的守门人）
+```
+
+它的判据是**设计者网表**：板文件里每段铜都带 `netName`，所以能反问
+"同一网络的两个焊盘，被我们判成连通了吗"。这不是 DRC 判词，也不是准确率——
+`docs/datasets.md` 里逐条写了这些数字能说什么、不能说什么。
+
+> 一块板跑崩了不会带走整轮扫描：`dataset-scan` 会把它记成该板的 `error` 并继续，
+> 汇总里单独报"失败 N 块"。这个行为是 F51 修出来的，有测试钉住。
+
+---
+
 ## 5. 工作流 C：制造对账（版图 ↔ Gerber）
 
 **第 0 步：从客户端导出 Gerber**

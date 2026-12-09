@@ -52,14 +52,16 @@ class UnionFind {
   }
 }
 
-/** 形状集合的总包围盒 */
+/** 形状集合的总包围盒；任何一个 bbox 非有限（NaN/Infinity）都返回 null */
 function unionBBox(shapes) {
   let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
   for (const s of shapes) {
-    if (s.bbox.minX < minX) minX = s.bbox.minX;
-    if (s.bbox.minY < minY) minY = s.bbox.minY;
-    if (s.bbox.maxX > maxX) maxX = s.bbox.maxX;
-    if (s.bbox.maxY > maxY) maxY = s.bbox.maxY;
+    const b = s.bbox;
+    if (!b || ![b.minX, b.minY, b.maxX, b.maxY].every((v) => typeof v === 'number' && Number.isFinite(v))) return null;
+    if (b.minX < minX) minX = b.minX;
+    if (b.minY < minY) minY = b.minY;
+    if (b.maxX > maxX) maxX = b.maxX;
+    if (b.maxY > maxY) maxY = b.maxY;
   }
   if (!Number.isFinite(minX)) return null;
   return { minX, minY, maxX, maxY };
@@ -152,9 +154,16 @@ export function buildConnectivity(ir, opts = {}) {
       pourSources[src] = (pourSources[src] ?? 0) + 1;
       pourSrcByUid.set(p.uid, src);
     }
+    // 几何退化（含 NaN/非有限坐标）不能把整块板的连通重建带崩：
+    // 该图元记为不可实化，其余照常判。2026-12-09 由 KiCad QA 语料打出（suggestCellSize 读到 null bbox）。
+    const bbox = unionBBox(r.shapes);
+    if (!bbox) {
+      unrealized.push({ uid: p.uid, kind: p.kind, net: p.net ?? '', reason: '坐标非有限（NaN/Infinity），无法实化' });
+      continue;
+    }
     entries.push({
       uid: p.uid, id: p.id, kind: p.kind, net: p.net ?? '',
-      layers: r.layers, shapes: r.shapes, bbox: unionBBox(r.shapes),
+      layers: r.layers, shapes: r.shapes, bbox,
     });
   }
 

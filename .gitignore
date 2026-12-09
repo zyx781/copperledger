@@ -17,3 +17,6 @@ cases/**/raw/
 /tmp/
 /out/
 *.tmp
+
+# 外部板卡语料：只提交清单与扫描报告，板文件按需下载（见 docs/datasets.md）
+datasets/cache/

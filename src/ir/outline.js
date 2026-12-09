@@ -157,7 +157,17 @@ export function stitchLoops(segs, opts = {}) {
  * @param {1|-1} arcSense
  */
 export function assembleOutline(doc, arcSense = 1) {
-  const recs = picks(doc, 'POLY').filter((r) => String(r.body.polyType ?? '').toUpperCase() === 'BOARD_OUTLINE');
+  // 板框的两种写法都要认（2026-12-09 由嘉立创官方样本 ESP32S31 暴露）：
+  //   ① `polyType: "BOARD_OUTLINE"` —— 本仓库早期只认这种（自有工程的写法）；
+  //   ② 画在 layerId 11（LAYER 表里 layerType=OUTLINE / "Board Outline Layer"）上的
+  //      普通 POLY，polyType 是 "NORMAL" —— 官方样本就是这么画的。
+  // 只按 ① 过滤会把 ② 整块板框丢掉，结果是"没有可用的 BOARD_OUTLINE"，
+  // 于是面积/尺寸/板框外统计全部失效（不是"这块板没板框"）。
+  const recs = picks(doc, 'POLY').filter((r) => {
+    const pt = String(r.body.polyType ?? '').toUpperCase();
+    if (pt === 'BOARD_OUTLINE') return true;
+    return Number(r.body.layerId) === 11;
+  });
   /** @type {{x:number,y:number}[][]} */
   const rings = [];
   /** @type {{x:number,y:number}[][]} */

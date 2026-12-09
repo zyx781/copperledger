@@ -39,6 +39,22 @@ jobs:
       # 文档里的数字必须与实测一致（docs/facts.md 由脚本生成）
       - name: 事实表一致性
         run: node tools/facts.mjs --check
+      # 支撑矩阵是"结论的边界声明"，必须与代码同源（审查 §5）
+      - name: 支撑矩阵一致性
+        run: node tools/gen-support.mjs --check
+      # 证据包：打包 → 校验（完整性 + 独立复算），并证明篡改会被抓出来（W4）
+      - name: 证据包打包与复算
+        shell: bash
+        run: |
+          node bin/copperledger.js pack cases/case3-seeded/ir.json --drc cases/case3-seeded/drc.json --with-repair --out /tmp/ev.json
+          node bin/copperledger.js verify /tmp/ev.json
+          # 篡改任一结论数字后必须失败（只改内容、不改摘要）
+          node -e "const fs=require('fs');const p=JSON.parse(fs.readFileSync('/tmp/ev.json','utf8'));p.parts['results.verdict'].realCount+=1;fs.writeFileSync('/tmp/ev-bad.json',JSON.stringify(p));"
+          if node bin/copperledger.js verify /tmp/ev-bad.json >/dev/null 2>&1; then
+            echo "::error::被篡改的证据包竟然通过了校验"
+            exit 1
+          fi
+          echo "ok: 篡改被拒绝"
       # 门禁必须对错误输入报警，而不是安静地 PASS（findings F25）
       - name: 回归门禁对错误输入应报错
         shell: bash

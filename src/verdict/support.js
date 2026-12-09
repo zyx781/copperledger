@@ -1,0 +1,234 @@
+/**
+ * 支撑矩阵：这个工具**实际**能判什么、判到哪一步、哪些地方明确不判。
+ *
+ * 存在的理由很直接：审查 §5 指出"全板重新判定 ≠ 所有违规都排除了"。
+ * 只要报告里出现了"全板"两个字，读者就会默认它覆盖全部规则——所以必须有一份
+ * 机器可读的清单跟着结论一起输出，而不是写在文档里靠自觉。
+ *
+ * 四档状态（与审查一致）：
+ *   supported    已实现，且有测试与案例证明
+ *   partial      实现了但有限制（限制写在 limits 里，不许省略）
+ *   unsupported  明确没做
+ *   unresolved   当前输入/证据不足以可靠裁定（例如规则要求值未知的网络对）
+ */
+
+export const SUPPORT_STATUS = ['supported', 'partial', 'unsupported', 'unresolved'];
+
+/**
+ * @typedef {Object} SupportEntry
+ * @property {string} id
+ * @property {string} area
+ * @property {string} status
+ * @property {string} note
+ * @property {string[]} [limits]
+ * @property {string[]} [evidence]
+ */
+
+/** @type {SupportEntry[]} */
+export const SUPPORT = [
+  {
+    id: 'clearance.same-layer',
+    area: '同层异网铜间距',
+    status: 'supported',
+    note: '全板扫描 + 三段判定（safe/violation/unresolved）',
+    evidence: ['src/verdict/sweep.js', 'src/verdict/decision.js', 'test/decision.test.js', 'test/repair-gates.test.js'],
+    limits: [
+      '要求值只从已有判词的对象关联里学；学不到的网络对按 unresolved 处理，不套默认间距',
+      '未覆盖跨层/孔壁/板边/丝印/阻焊规则（见下面各条）',
+    ],
+  },
+  {
+    id: 'clearance.cross-layer',
+    area: '跨层铜间距 / 过孔孔壁到铜',
+    status: 'unsupported',
+    note: '只做同层二维投影；过孔按贯通柱处理但没有孔壁间距规则',
+    limits: ['盲孔/埋孔未建模', '孔到铜、孔到孔的内壁间距未实现'],
+  },
+  {
+    id: 'clearance.board-edge',
+    area: '板边到铜',
+    status: 'unsupported',
+    note: '尚未实现；板框只用于覆铜/几何裁剪',
+  },
+  {
+    id: 'clearance.silkscreen-mask',
+    area: '丝印压焊盘 / 阻焊开窗',
+    status: 'unsupported',
+    note: '丝印与阻焊层不参与判定',
+  },
+  {
+    id: 'arc.approximation',
+    area: '圆弧折线化的误差界',
+    status: 'partial',
+    note: '弦高误差解析可算，已逐图元带入 approxErrMm 并参与三段判定',
+    limits: [
+      '折线化仍是生产路径；解析弧距（src/geom/arc.js）目前只用于对拍与将来替换',
+      '历史 IR（无 approx 字段）按生成方式兜底：弧走线 0.4mm、路径多边形 0.01mm',
+    ],
+    evidence: ['src/geom/arc.js', 'test/arc.test.js', 'docs/findings.md F41'],
+  },
+  {
+    id: 'arc.analytic-geometry',
+    area: '解析弧距（点/线/圆/弧）',
+    status: 'supported',
+    note: '与一维极小化参考实现双向对拍通过（1200 组随机）',
+    evidence: ['src/geom/arc.js', 'test/arc.test.js'],
+    limits: ['尚未接入生产判定路径（性能与积分路径未评估）'],
+  },
+  {
+    id: 'connectivity.geometric',
+    area: '几何连通重建（pad/via 端子级）',
+    status: 'partial',
+    note: '对象级比较：同一网络端子的连通关系集合、跨网合并',
+    limits: [
+      '覆铜只有轮廓（outline）时不参与合并 → 涉及它的连接关系为 unresolved',
+      '过孔视为贯通全部铜层',
+      '接触判定用 1e-6 容差，未把图元近似误差并入接触判定（保守方向偏"算接触"）',
+    ],
+    evidence: ['src/verdict/connsig.js', 'src/verdict/connect.js', 'test/connsig.test.js'],
+  },
+  {
+    id: 'repair.minimal-edit',
+    area: '受约束修复（平移 / 收窄）',
+    status: 'partial',
+    note: 'G1–G7 七道闸，任何一闸失败即拒绝并记录原因',
+    limits: [
+      '只搜索质心方向与四个轴向、固定步长；搜索空间内没找到不等于不存在解',
+      '不改变布线拓扑（不拆线、不加过孔）',
+      '规则要求值未知的对象对无法规划（unrepairable）',
+    ],
+    evidence: ['src/verdict/repair.js', 'test/repair-gates.test.js'],
+  },
+  {
+    id: 'evidence.integrity',
+    area: '证据包完整性校验',
+    status: 'supported',
+    note: '逐段 SHA-256 + 清单摘要 + 输入指纹',
+    evidence: ['src/evidence/pack.js', 'src/evidence/hash.js', 'test/evidence.test.js'],
+  },
+  {
+    id: 'evidence.recomputation',
+    area: '证据包独立复算',
+    status: 'supported',
+    note: '包内嵌规范化输入，任何机器可重跑判定（可选连修复规划）并逐条比对',
+    limits: ['复算复现的是"同一份输入下的同一套算法"，不验证输入本身是否正确'],
+    evidence: ['src/evidence/pack.js', 'test/evidence.test.js'],
+  },
+  {
+    id: 'format.epro2-native',
+    area: '嘉立创EDA 原生离线工程（.epro2 / .epru）',
+    status: 'supported',
+    note: '专业版导出包直接读，没有格式转换这一层；官方样本 6 块板实测通过',
+    limits: [
+      '只认 .epro2/.epru；编辑器私有工程（.eprj2，SQLite + 加密历史）不碰',
+      '包内没有 PCB 文档的工程（例如只含复用模块）解析结果为 0 图元，按"不适用"处理，不算通过',
+    ],
+    evidence: ['src/ir/project.js', 'src/ir/pcbdoc.js', 'tools/dataset-scan.mjs', 'docs/datasets.md'],
+  },
+  {
+    id: 'format.eprj3',
+    area: 'V3 离线工程格式（.eprj3）',
+    status: 'partial',
+    note: 'eprj3 目录里的文档源文件（pcb/*.epcb2、sch/*.esch2）就是记录流，可直接读；单文件 .eprj3（folder 清单）与目录索引不解析',
+    limits: [
+      '把 .eprj3 当记录流读会得到 0 份文档（坏行 126–385）——这不是"零违规"，是"没读"；必须明确报错',
+      '实测官方 X86 主板：epro2 打包版与 eprj3 目录里的 pcb/PCB.epcb2 给出完全一致的图元构成（48910 个图元 / 1104 个网络）',
+      '样本与 sha256 记在 datasets/manifest.json 的 knownGaps.eprj3',
+    ],
+  },
+  {
+    id: 'geom.copper-poly',
+    area: '铜层多边形（POLY）',
+    status: 'supported',
+    note: '铜层上的 POLY 按带网络的铜多边形建模（与覆铜结果同一实化路径）',
+    limits: [
+      '板框层/丝印层/机械层的 POLY 不参与铜几何（板框由 outline 单独处理）',
+      'POLY 的拓扑（自相交、挖洞）未做修复，按原始顶点序闭合',
+    ],
+    evidence: ['src/ir/pcbdoc.js', 'test/pcbdoc.test.js', 'docs/findings.md F47'],
+  },
+  {
+    id: 'geom.keepout',
+    area: '禁布区 / 约束区（REGION）',
+    status: 'unsupported',
+    note: 'REGION（regionType = PROHIBIT / CONSTRAINT）完全没建模',
+    limits: [
+      '无法判断铜是否侵入禁布区，也无法判断覆铜是否正确绕开禁铺区',
+      '实测官方样本里 REGION 很多：ESP32S31 137 个、RA6E2 35 个、H610 21 个',
+      '覆铜连通用的是编辑器算好的填充结果（已避开禁布区），所以连通结论不受此影响；受影响的是"禁布区违规"这一类判定',
+    ],
+  },
+  {
+    id: 'format.kicad-pcb',
+    area: 'KiCad .kicad_pcb（转换通道）',
+    status: 'partial',
+    note: '走线/弧/过孔/焊盘/filled_polygon 都能读；器件位置两种写法（(at …) 与 2026 起的 (transform …)）都支持',
+    limits: [
+      'trapezoid / custom 焊盘未支持（计数见 stats.padsUnsupported）',
+      '(transform … (scale …)) 镜像/缩放器件整器件跳过并计数（镜像轴语义未验证，不许猜）',
+      '不含非铜层图形、多板框拼接、盲埋孔区分（过孔按贯通处理）',
+    ],
+    evidence: ['src/ir/kicadpcb.js', 'test/kicadpcb.test.js', 'docs/findings.md F50'],
+  },
+  {
+    id: 'scale.large-board',
+    area: '万级图元的规模表现',
+    status: 'partial',
+    note: '44550 图元（官方 H610）连通重建 101 s，仍未达到交互可用',
+    limits: [
+      '连通重建近似随图元数超线性增长；网格 cell 与候选裁剪是主要杠杆',
+      '间距扫描在 44550 图元上未在可接受时间内完成，扫描表按 skip 记录而不是报 0',
+    ],
+    evidence: ['tools/dataset-scan.mjs', 'docs/datasets.md'],
+  },
+  {
+    id: 'verdict.engine-judgement',
+    area: '对引擎判词的归因（五类）',
+    status: 'partial',
+    note: '关联靠类型 + 共层 + 引擎 minDistance 确认对象对',
+    limits: [
+      '召回上界 = 引擎判词范围（本工具不替代发现，自建内核只做第一级）',
+      '多个对象对给出不同分类时保持 unexplained',
+    ],
+    evidence: ['src/verdict/classify.js', 'test/classify.test.js'],
+  },
+  {
+    id: 'schematic.pcb-consistency',
+    area: '原理图 ↔ PCB 网表一致性（W5）',
+    status: 'unsupported',
+    note: '尚未实现；方案见 docs/plan-v3 的 W5 窄范围说明',
+  },
+  {
+    id: 'ai.hypothesis',
+    area: 'AI 假设生成（W6）',
+    status: 'unsupported',
+    note: '尚未实现；一旦实现，AI 只能提出可检验假设，几何判定仍由确定性内核完成',
+  },
+];
+
+/**
+ * 机器可读的支撑矩阵。
+ * @param {{only?:string[]}} [opts] 只取这些 id
+ */
+export function supportMatrix(opts = {}) {
+  const rows = (opts.only?.length ? SUPPORT.filter((s) => opts.only.includes(s.id)) : SUPPORT).map((s) => ({ ...s }));
+  const counts = { supported: 0, partial: 0, unsupported: 0, unresolved: 0 };
+  for (const r of rows) counts[r.status] = (counts[r.status] ?? 0) + 1;
+  return {
+    version: 'support-matrix/1',
+    counts,
+    rules: rows,
+    note: '结论只在这些状态的范围内成立：supported/partial 可以引用，unsupported 与 unresolved 一律不许当通过',
+  };
+}
+
+/**
+ * 给报告的一句话摘要（必须跟着 verdict/repair 输出，避免"全板 = 全都查过了"的误读）。
+ */
+export function supportSummary() {
+  const m = supportMatrix();
+  const sup = m.rules.filter((r) => r.status === 'supported').length;
+  const par = m.rules.filter((r) => r.status === 'partial').length;
+  const un = m.rules.filter((r) => r.status === 'unsupported').length;
+  return `规则覆盖：supported ${sup} 项 / partial ${par} 项 / unsupported ${un} 项——"全板复检"只在其覆盖范围内成立`;
+}

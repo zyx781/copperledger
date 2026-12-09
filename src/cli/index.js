@@ -24,6 +24,9 @@ import { cmdReport } from './report.js';
 import { cmdImport } from './import.js';
 import { cmdReconcile } from './reconcile.js';
 import { cmdSite } from './site.js';
+import { cmdRepair } from './repair.js';
+import { cmdPack, cmdVerify } from './pack.js';
+import { cmdKicad } from './kicad.js';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(HERE, '..', '..');
@@ -50,6 +53,10 @@ const COMMANDS = [
   { name: 'current', status: 'ready', args: '<ir.json> --config cur.json', desc: '载流能力（IPC-2221 温升估算）' },
   { name: 'report', status: 'ready', args: '<ir.json> [--verdict V] [--conn C]', desc: '生成单文件 HTML 报告（可直接给评委看）' },
   { name: 'site', status: 'ready', args: '[--dir cases] [--out site]', desc: '把全部案例渲染成静态网页（总览 + 每案例一页）' },
+  { name: 'repair', status: 'ready', args: '<ir.json> --drc drc.json [--apply patched.json]', desc: '对每条真实违规规划最小修复，并验证改完不更差' },
+  { name: 'kicad', status: 'ready', args: '<board.kicad_pcb> [--out ir.json]', desc: 'KiCad 板文件转 IR（外部语料通道，拿设计网表当独立真值）' },
+  { name: 'pack', status: 'ready', args: '<ir.json> --drc drc.json [--out evidence.json] [--with-repair]', desc: '打包可复算证据（输入 + 参数 + 算法版本 + 结论 + 逐条证据）' },
+  { name: 'verify', status: 'ready', args: '<evidence.json> [--no-recompute]', desc: '校验证据包：完整性（SHA-256）与独立复算分开报告' },
   { name: 'cases', status: 'ready', args: '[--dir cases] [-v]', desc: '跑全部案例并对照期望值（不需要 EDA）' },
   { name: 'selftest', status: 'ready', args: '', desc: '几何与单位核心自检（不需要工程文件）' },
   { name: 'regress', status: 'ready', args: '--before A --after B', desc: '两版工程判词对照，证明修复未引入回归' },
@@ -188,6 +195,14 @@ export async function main(argv) {
       return cmdReport(rest);
     case 'site':
       return cmdSite(rest);
+    case 'repair':
+      return cmdRepair(rest);
+    case 'kicad':
+      return cmdKicad(rest);
+    case 'pack':
+      return cmdPack(rest);
+    case 'verify':
+      return cmdVerify(rest);
     case 'import':
       return cmdImport(rest);
     case 'reconcile':

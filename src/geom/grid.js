@@ -130,6 +130,8 @@ export function suggestCellSize(boxes, fallback = 2) {
   let sum = 0;
   let n = 0;
   for (const b of boxes) {
+    // 防御：调用方可能传进 null（几何退化/NaN 坐标的图元），不能因此崩掉整块板的扫描
+    if (!b || ![b.minX, b.minY, b.maxX, b.maxY].every((v) => typeof v === 'number' && Number.isFinite(v))) continue;
     const w = b.maxX - b.minX;
     const h = b.maxY - b.minY;
     const s = Math.max(w, h);

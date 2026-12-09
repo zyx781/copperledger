@@ -1,8 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, writeFileSync, mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
-import { dirname, resolve } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 
 import { makeZip, buildEpru } from '../tools/make-fixture-epro2.mjs';
 import { listZipEntries, readZipEntry } from '../src/ir/zip.js';
@@ -114,6 +115,38 @@ test('合成夹具：仓库里的 mini.epro2 与生成器输出逐字节一致�
     `夹具与生成器不一致（磁盘 ${onDisk.length} 字节 / 生成 ${rebuilt.length} 字节）。` +
     '改了生成器就请重跑 `node tools/make-fixture-epro2.mjs` 并一起提交。',
   );
+});
+
+test('容器无关：同一条记录流，装进 .epro2（zip）与裸流文件（.epru/.epcb2），导出同一个 IR', () => {
+  // 2026-12-09 实测：官方 X86 主板的 epro2 打包版与 eprj3 目录里的 pcb/PCB.epcb2
+  // 给出**完全一致**的图元构成（48910 个图元、37634 走线、4542 过孔、246 覆铜、6488 焊盘、1104 个网络）。
+  // 那条实测依赖 27 MB 语料，进不了 CI；这里用合成夹具钉住同一条性质：
+  // 容器（zip 打包 / 裸流）不该影响解析结果。
+  const zip = readFileSync(FIXTURE);
+  const entry = listZipEntries(zip).find((e) => /\.epru$/i.test(e.name));
+  const text = readZipEntry(zip, entry).toString('utf8');
+
+  const tmpDir = mkdtempSync(join(tmpdir(), 'copperledger-'));
+  const bare = join(tmpDir, 'bare.epcb2');
+  writeFileSync(bare, text, 'utf8');
+
+  const load = (p) => {
+    const proj = readProjectFile(p);
+    const { map } = indexDocs(proj.docs);
+    return docToBoard(pickBoardDoc(proj.docs), map, { project: 'mini' }).board;
+  };
+  const a = load(FIXTURE);
+  const b = load(bare);
+
+  assert.equal(b.container ?? 'stream', 'stream');
+  assert.equal(a.prims.length, b.prims.length);
+  assert.deepEqual(
+    a.prims.map((p) => [p.kind, p.net, p.layerIds.join('/'), p.points ? p.points.length : 0]),
+    b.prims.map((p) => [p.kind, p.net, p.layerIds.join('/'), p.points ? p.points.length : 0]),
+  );
+  assert.equal(a.exportMeta.pours.rings, b.exportMeta.pours.rings);
+  assert.equal(outlinePolys(a.outline).length, outlinePolys(b.outline).length);
+  rmSync(tmpDir, { recursive: true, force: true });
 });
 
 test('合成夹具：器件变换的"两种旋向落点相同"被正确识别为无歧义', () => {

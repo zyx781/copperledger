@@ -355,6 +355,47 @@ export function boardPourSource(ir) {
 }
 
 /**
+ * 图元的**几何近似误差上界**（mm）—— 圆弧/椭圆折线化带来的确定性偏差。
+ *
+ * 为什么必须单独算：判定器拿到的是折线，折线是内接多边形，只可能把铜算"瘦"，
+ * 于是间距被系统性高估。若不把这份高估作为误差界传下去，圆弧处的"间距够"结论
+ * 是不成立的（审查 Q2）。这里的每一项都由图元参数解析算出，没有经验系数：
+ *
+ *   · track / pour：导入时按弦高容差离散，实际弦高记在 `approxErrMm`（F41）
+ *   · pad ELLIPSE/OVAL 按 24 边形近似 → 偏差 ≤ ρmax·(1 − cos(π/24))，
+ *     ρmax 取椭圆最大曲率半径 max(rx,ry)²/min(rx,ry)（保守）
+ *   · pad RECT 圆角按 8 段/90° 近似 → 偏差 ≤ r·(1 − cos(π/32))
+ *   · 其余（矩形、圆形焊盘、过孔、直线走线）为解析形状 → 0
+ *
+ * @param {any} prim
+ * @param {number|null} [irFallbackMm] IR 级兜底（旧 IR 没有逐图元字段时用）；null 表示不猜
+ * @returns {number|null} null = 无法界定
+ */
+export function primApproxErrMm(prim, irFallbackMm = null) {
+  if (!prim || typeof prim !== 'object') return irFallbackMm;
+  const own = typeof prim.approxErrMm === 'number' && Number.isFinite(prim.approxErrMm) ? prim.approxErrMm : null;
+  const base = own ?? (typeof irFallbackMm === 'number' ? irFallbackMm : 0);
+  let extra = 0;
+  if (prim.kind === 'pad') {
+    const s = Array.isArray(prim.shapeMm) ? prim.shapeMm : [];
+    const type = String(s[0] ?? '').toUpperCase();
+    const w = typeof s[1] === 'number' ? s[1] : 0;
+    const h = typeof s[2] === 'number' ? s[2] : 0;
+    if ((type === 'ELLIPSE' || type === 'OVAL') && w > 0 && h > 0 && Math.abs(w - h) > 1e-9) {
+      const rx = w / 2;
+      const ry = h / 2;
+      const rhoMax = (Math.max(rx, ry) ** 2) / Math.min(rx, ry);
+      extra = rhoMax * (1 - Math.cos(Math.PI / 24));
+    } else if (type === 'RECT') {
+      const radius = typeof s[3] === 'number' ? Math.min(s[3], w / 2, h / 2) : 0;
+      if (radius > 0) extra = radius * (1 - Math.cos(Math.PI / 32));
+    }
+  }
+  // 多边形覆盖自带的折线误差（例如异形焊盘点流本身就是数据，不加罚）
+  return base + extra;
+}
+
+/**
  * 把 IR 图元实化成 { shapes, layers }。
  * @param {any} prim
  * @param {number[]} copperLayers

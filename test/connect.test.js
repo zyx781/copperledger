@@ -131,3 +131,28 @@ test('形状间距：圆与胶囊可正确算净间距', () => {
   // 焊盘是 2×2 的矩形，走线半宽 0.127，走线穿过焊盘中心 → 必然重叠
   assert.ok(d <= 0, `应重叠，实际 ${d}`);
 });
+
+test('健壮性：NaN 坐标的图元记为不可实化，不许把整块板的连通重建带崩', () => {
+  // 2026-12-09 由 KiCad QA 语料打出：某块板的几何里带非有限坐标，
+  // suggestCellSize 读到 null 包围盒 → 整轮 57 块板的扫描在第一块就崩了。
+  // 正确行为：该图元记 unresolved/unrealized，其余图元照常判。
+  uid = 0;
+  const bad = {
+    uid: ++uid, id: 'bad', kind: 'track', net: 'N1', layerIds: [1], locked: false,
+    width: 0.254, points: [{ x: Number.NaN, y: 0 }, { x: 1, y: 0 }],
+  };
+  const r = buildConnectivity(ir([
+    pad('N1', 0, 0),
+    bad,
+    pad('N1', 0.4, 0),
+    track('N2', 20, 20, 30, 20),
+    pad('N2', 20, 20),
+  ]));
+  assert.ok(r.summary.unrealized >= 1, '必须记一条不可实化');
+  const rec = (r.unrealized ?? []).find((u) => u.uid === bad.uid);
+  assert.ok(rec, 'unrealized 里应点名那个图元');
+  assert.match(rec.reason, /非有限|几何/);
+  // 其余图元照常工作：N2 自成一体，且不能因为一条坏图元凭空造出短路
+  assert.equal(r.summary.shorts, 0);
+  assert.ok(r.summary.components >= 1);
+});
