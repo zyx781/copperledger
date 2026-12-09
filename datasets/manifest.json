@@ -1,650 +1,755 @@
 {
-  "$comment": "外部板卡语料清单。文件不随仓库分发，由 tools/fetch-datasets.mjs 下载到 datasets/cache/ 并逐个校验 sha256。sha256 为 null 时首次下载会打印实际值，确认后回填即可固定版本。",
-  "version": 3,
-  "updatedAt": "2026-12-09",
-  "why": "手上自有板只有 4 块，不足以支撑任何关于准确性的说法。这份清单的目的是把可复现的外部板卡固定下来，让『这么多板子上结论一致/不一致』变成可以复核的事实，而不是口头保证。",
-  "families": {
-    "jlc-official": "嘉立创EDA 官方样本工程（easyeda/easyeda-viewer 仓库自带，epro2 = 专业版离线导出包）——本工具的原生通道，没有格式转换这一层",
-    "kicad-demo": "KiCad 官方 demo 工程（.kicad_pcb）——外部格式通道，用来交叉检验原生通道之外的第二条路",
-    "kicad-qa": "KiCad 官方 QA 数据（qa/data/pcbnew）：KiCad 自己的回归测试板，覆盖边角语义"
-  },
-  "knownGaps": {
-    "eprj3": {
-      "status": "unsupported",
-      "why": "eprj3 是专业版 V3 的新离线工程格式（JSON 清单 + format:\"folder\" 的目录结构，config 里仍是 DOCHEAD 记录流），本工具目前只吃 epro2/epru。",
-      "files": [
-        {
-          "file": "RA6E2.eprj3",
-          "url": "https://raw.githubusercontent.com/easyeda/easyeda-viewer/HEAD/samples/RA6E2-eprj3/RA6E2.eprj3",
-          "sha256": "5e2e4f5efa0791e825f5db2a85f25821ba44afe7710ee9eacef0f11875fada28",
-          "bytes": 4786
-        },
-        {
-          "file": "电脑主板-H610-PCB-完整版.eprj3",
-          "url": "https://raw.githubusercontent.com/easyeda/easyeda-viewer/HEAD/samples/H610-eprj3/%E7%94%B5%E8%84%91%E4%B8%BB%E6%9D%BF-H610-PCB-%E5%AE%8C%E6%95%B4%E7%89%88.eprj3",
-          "sha256": "3a9b4656676836c4ec5ef8c8b9aa3341c7e787007ba8150b0db7fc0ede490ccf",
-          "bytes": 12429
-        },
-        {
-          "file": "X86-PC-eprj3.eprj3",
-          "url": "https://raw.githubusercontent.com/easyeda/easyeda-viewer/HEAD/samples/X86-PC-eprj3/X86-PC-eprj3.eprj3",
-          "sha256": "a435c7b07a993d9062f353a2d63006f950a78d310befba3eaf5ff3c15a9333e1",
-          "bytes": 18985
-        }
-      ],
-      "observed": "把 eprj3 当记录流读会得到 0 份文档（坏行 126/331/385），不是解析成功——扫描表里不能出现这几块板，也不能报成 0 违规。"
+ "$comment": "外部板卡语料清单。文件不随仓库分发，由 tools/fetch-datasets.mjs 下载到 datasets/cache/ 并逐个校验 sha256。sha256 为 null 时首次下载会打印实际值，确认后回填即可固定版本。",
+ "version": 4,
+ "updatedAt": "2026-12-09",
+ "why": "手上自有板只有 4 块，不足以支撑任何关于准确性的说法。这份清单的目的是把可复现的外部板卡固定下来，让『这么多板子上结论一致/不一致』变成可以复核的事实，而不是口头保证。",
+ "families": {
+  "jlc-official": "嘉立创EDA 官方样本工程（easyeda/easyeda-viewer 仓库自带，epro2 = 专业版离线导出包）——本工具的原生通道，没有格式转换这一层",
+  "kicad-demo": "KiCad 官方 demo 工程（.kicad_pcb）——外部格式通道，用来交叉检验原生通道之外的第二条路",
+  "kicad-qa": "KiCad 官方 QA 数据（qa/data/pcbnew）：KiCad 自己的回归测试板，覆盖边角语义",
+  "oshwhub-user": "oshwhub 公开分享的 pro 工程（真实用户与官方团队混合；只能经编辑器客户端 API 取，见 F59）"
+ },
+ "knownGaps": {
+  "eprj3": {
+   "status": "unsupported",
+   "why": "eprj3 是专业版 V3 的新离线工程格式（JSON 清单 + format:\"folder\" 的目录结构，config 里仍是 DOCHEAD 记录流），本工具目前只吃 epro2/epru。",
+   "files": [
+    {
+     "file": "RA6E2.eprj3",
+     "url": "https://raw.githubusercontent.com/easyeda/easyeda-viewer/HEAD/samples/RA6E2-eprj3/RA6E2.eprj3",
+     "sha256": "5e2e4f5efa0791e825f5db2a85f25821ba44afe7710ee9eacef0f11875fada28",
+     "bytes": 4786
+    },
+    {
+     "file": "电脑主板-H610-PCB-完整版.eprj3",
+     "url": "https://raw.githubusercontent.com/easyeda/easyeda-viewer/HEAD/samples/H610-eprj3/%E7%94%B5%E8%84%91%E4%B8%BB%E6%9D%BF-H610-PCB-%E5%AE%8C%E6%95%B4%E7%89%88.eprj3",
+     "sha256": "3a9b4656676836c4ec5ef8c8b9aa3341c7e787007ba8150b0db7fc0ede490ccf",
+     "bytes": 12429
+    },
+    {
+     "file": "X86-PC-eprj3.eprj3",
+     "url": "https://raw.githubusercontent.com/easyeda/easyeda-viewer/HEAD/samples/X86-PC-eprj3/X86-PC-eprj3.eprj3",
+     "sha256": "a435c7b07a993d9062f353a2d63006f950a78d310befba3eaf5ff3c15a9333e1",
+     "bytes": 18985
     }
+   ],
+   "observed": "把 eprj3 当记录流读会得到 0 份文档（坏行 126/331/385），不是解析成功——扫描表里不能出现这几块板，也不能报成 0 违规。"
+  }
+ },
+ "sources": [
+  {
+   "id": "jlc-x86",
+   "family": "jlc-official",
+   "format": "epro2",
+   "file": "X86-PC.epro2",
+   "url": "https://raw.githubusercontent.com/easyeda/easyeda-viewer/HEAD/samples/X86-PC/X86-PC.epro2",
+   "sha256": "681e68be6bbf7481f51f278252bdd9301d85144e83c66b526a92e9695af5e066",
+   "license": "Apache-2.0（easyeda/easyeda-viewer 仓库）；板设计版权属嘉立创EDA 示例作者",
+   "note": "X86 电脑主板（同一块板另有 eprj3 目录版：pcb/PCB.epcb2 38.9 MB，已验证能被同一解析器读出）"
   },
-  "sources": [
-    {
-      "id": "jlc-x86",
-      "family": "jlc-official",
-      "format": "epro2",
-      "file": "X86-PC.epro2",
-      "url": "https://raw.githubusercontent.com/easyeda/easyeda-viewer/HEAD/samples/X86-PC/X86-PC.epro2",
-      "sha256": "681e68be6bbf7481f51f278252bdd9301d85144e83c66b526a92e9695af5e066",
-      "license": "Apache-2.0（easyeda/easyeda-viewer 仓库）；板设计版权属嘉立创EDA 示例作者",
-      "note": "X86 电脑主板（同一块板另有 eprj3 目录版：pcb/PCB.epcb2 38.9 MB，已验证能被同一解析器读出）"
-    },
-    {
-      "id": "jlc-esp32s31",
-      "family": "jlc-official",
-      "format": "epro2",
-      "file": "ESP32S31.epro2",
-      "url": "https://raw.githubusercontent.com/easyeda/easyeda-viewer/HEAD/samples/ESP32S31-epro2/ESP32S31.epro2",
-      "sha256": "a1b8f97d45df3d1e02ac7ecd9a5b26818fab769bd959124ca10ba30e89469bf0",
-      "license": "Apache-2.0（easyeda/easyeda-viewer 仓库）；板设计版权属嘉立创EDA 示例作者",
-      "note": "立创·Candis ESP32-S31 开发板，6 铜层、5619 图元、613 过孔；工程里没有板框，板框相关结论全部不成立"
-    },
-    {
-      "id": "jlc-h610",
-      "family": "jlc-official",
-      "format": "epro2",
-      "file": "H610.epro2",
-      "url": "https://raw.githubusercontent.com/easyeda/easyeda-viewer/HEAD/samples/H610-epro2/H610.epro2",
-      "sha256": "9e5b74b4ae9e12de50f8d07f519e7a6c41dc35ae4b25f7d8efbd209c149ca58e",
-      "license": "Apache-2.0（easyeda/easyeda-viewer 仓库）；板设计版权属嘉立创EDA 示例作者",
-      "note": "电脑主板 H610 完整版，6 铜层、44550 图元、5052 焊盘、6646 过孔、11697 片覆铜填充——语料里最大的一块"
-    },
-    {
-      "id": "jlc-ra6e2",
-      "family": "jlc-official",
-      "format": "epro2",
-      "file": "RA6E2.epro2",
-      "url": "https://raw.githubusercontent.com/easyeda/easyeda-viewer/HEAD/samples/RA6E2-epro2/RA6E2.epro2",
-      "sha256": "39a1686a90edd94721611e83df0093a6602e044b36200cbd5a6432c14d9734b5",
-      "license": "Apache-2.0（easyeda/easyeda-viewer 仓库）；板设计版权属嘉立创EDA 示例作者",
-      "note": "RA6E2 开发板，2 层、2361 图元、1587 段弧走线、232 个泪滴（未建模）、5 块覆铜没有计算结果"
-    },
-    {
-      "id": "jlc-full-objects",
-      "family": "jlc-official",
-      "format": "epro2",
-      "file": "full-objects.epro2",
-      "url": "https://raw.githubusercontent.com/easyeda/easyeda-viewer/HEAD/samples/full-objects-epro2/full-objects.epro2",
-      "sha256": "b4436365f23a8cace6bd234b1582004766b69759daeeb746d456698b0cdde1b2",
-      "license": "Apache-2.0（easyeda/easyeda-viewer 仓库）；板设计版权属嘉立创EDA 示例作者",
-      "note": "全对象类型测试工程（官方 viewer 用）：183 图元、58 个焊盘全部无网络、3 块覆铜无计算结果——用来查建模覆盖，不查连通"
-    },
-    {
-      "id": "jlc-viewer-fulltest",
-      "family": "jlc-official",
-      "format": "epro2",
-      "file": "viewer_fulltest.epro2",
-      "url": "https://raw.githubusercontent.com/easyeda/easyeda-viewer/HEAD/samples/viewer_fulltest-epro2/viewer_fulltest.epro2",
-      "sha256": "3dca9157a9cefefe30f4177a07c9e85ab83104eaf7dfb5d6626c64d8bcd6b68e",
-      "license": "Apache-2.0（easyeda/easyeda-viewer 仓库）；板设计版权属嘉立创EDA 示例作者",
-      "note": "viewer 全项测试工程：182 图元、无板框、3 块覆铜无计算结果"
-    },
-    {
-      "id": "jlc-reuseblock-a3967",
-      "family": "jlc-official",
-      "format": "epro2",
-      "file": "ReuseBlock_A3967.epro2",
-      "url": "https://raw.githubusercontent.com/easyeda/easyeda-viewer/HEAD/samples/ReuseBlock_A3967-epro2/ReuseBlock_A3967.epro2",
-      "sha256": "c17291c2339b76c68653508a104dee4cc3390d3f54e9e43d57467e22272110c0",
-      "license": "Apache-2.0（easyeda/easyeda-viewer 仓库）；板设计版权属嘉立创EDA 示例作者",
-      "note": "复用模块工程，包里没有 PCB 文档 → 解析结果 0 图元；这是『不适用』，不能记成通过"
-    },
-    {
-      "id": "kicad-ecc83",
-      "family": "kicad-demo",
-      "format": "kicad_pcb",
-      "file": "ecc83-pp.kicad_pcb",
-      "url": "https://raw.githubusercontent.com/KiCad/kicad-source-mirror/master/demos/ecc83/ecc83-pp.kicad_pcb",
-      "sha256": "0ab45f4f8c90ac877e3313a1888d875107f2be3fc2b2f40cfb7927873b35260c",
-      "license": "GPL-3.0-or-later (KiCad 官方 demo)",
-      "note": "单端胆机功放板，2 层，未布线为主，含覆铜"
-    },
-    {
-      "id": "kicad-ecc83-v2",
-      "family": "kicad-demo",
-      "format": "kicad_pcb",
-      "file": "ecc83-pp_v2.kicad_pcb",
-      "url": "https://raw.githubusercontent.com/KiCad/kicad-source-mirror/master/demos/ecc83/ecc83-pp_v2.kicad_pcb",
-      "sha256": "9be2caf4c257a93fc2b3904add1061a4d2e23cde502a7846513ae7db6b214c30",
-      "license": "GPL-3.0-or-later (KiCad 官方 demo)",
-      "note": "同上第二版"
-    },
-    {
-      "id": "kicad-pic-programmer",
-      "family": "kicad-demo",
-      "format": "kicad_pcb",
-      "file": "pic_programmer.kicad_pcb",
-      "url": "https://raw.githubusercontent.com/KiCad/kicad-source-mirror/master/demos/pic_programmer/pic_programmer.kicad_pcb",
-      "sha256": "1ca70b620506818eb0227e2863bbd573d1fec1672072dc43d0dbe8475e69c8fb",
-      "license": "GPL-3.0-or-later (KiCad 官方 demo)",
-      "note": "PIC 编程器，2 层，370 段走线 + 6 过孔 + GND 覆铜"
-    },
-    {
-      "id": "kicad-interf-u",
-      "family": "kicad-demo",
-      "format": "kicad_pcb",
-      "file": "interf_u.kicad_pcb",
-      "url": "https://raw.githubusercontent.com/KiCad/kicad-source-mirror/master/demos/interf_u/interf_u.kicad_pcb",
-      "sha256": "a740ce7fde77ab6af191e23ece21e57d36bb3c29325879248520dcd9ab47b57e",
-      "license": "GPL-3.0-or-later (KiCad 官方 demo)",
-      "note": "接口板，2 层"
-    },
-    {
-      "id": "kicad-complex-hierarchy",
-      "family": "kicad-demo",
-      "format": "kicad_pcb",
-      "file": "complex_hierarchy.kicad_pcb",
-      "url": "https://raw.githubusercontent.com/KiCad/kicad-source-mirror/master/demos/complex_hierarchy/complex_hierarchy.kicad_pcb",
-      "sha256": "d5f4162d4c766448832723d139f9e0fcb88a17c82340f10f6f6dc6c2042f0d69",
-      "license": "GPL-3.0-or-later (KiCad 官方 demo)",
-      "note": "层次原理图工程，器件较多"
-    },
-    {
-      "id": "kicad-sonde-xilinx",
-      "family": "kicad-demo",
-      "format": "kicad_pcb",
-      "file": "sonde xilinx.kicad_pcb",
-      "url": "https://raw.githubusercontent.com/KiCad/kicad-source-mirror/master/demos/sonde%20xilinx/sonde%20xilinx.kicad_pcb",
-      "sha256": "d0dee876715fcdd3f656dd6a77cc1141c39bec4d6f8492a3784d38edd6b9a998",
-      "license": "GPL-3.0-or-later (KiCad 官方 demo)",
-      "note": "Xilinx 下载线，2 层"
-    },
-    {
-      "id": "kicad-coldfire",
-      "family": "kicad-demo",
-      "format": "kicad_pcb",
-      "file": "kit-dev-coldfire-xilinx_5213.kicad_pcb",
-      "url": "https://raw.githubusercontent.com/KiCad/kicad-source-mirror/master/demos/kit-dev-coldfire-xilinx_5213/kit-dev-coldfire-xilinx_5213.kicad_pcb",
-      "sha256": "392cf6bf4b9b62beb435f965ccd7671a46decb17f947b74bfde482acd2132a5e",
-      "license": "GPL-3.0-or-later (KiCad 官方 demo)",
-      "note": "开发板，2 层，密度较高（2.7 MB）"
-    },
-    {
-      "id": "kicad-stickhub",
-      "family": "kicad-demo",
-      "format": "kicad_pcb",
-      "file": "StickHub.kicad_pcb",
-      "url": "https://raw.githubusercontent.com/KiCad/kicad-source-mirror/master/demos/stickhub/StickHub.kicad_pcb",
-      "sha256": "cee5a90f8803791cc55498d2576ed1f3416060d37701a02d4ec2937073c76051",
-      "license": "GPL-3.0-or-later (KiCad 官方 demo)",
-      "note": "USB Hub，4 层，含内层覆铜"
-    },
-    {
-      "id": "kicad-multichannel",
-      "family": "kicad-demo",
-      "format": "kicad_pcb",
-      "file": "multichannel_mixer.kicad_pcb",
-      "url": "https://raw.githubusercontent.com/KiCad/kicad-source-mirror/master/demos/multichannel/multichannel_mixer.kicad_pcb",
-      "sha256": "44b7c119a0d05c98e9f294659879184038a5f6c30073c04d9536990429ca413e",
-      "license": "GPL-3.0-or-later (KiCad 官方 demo)",
-      "note": "多通道混音器，多通道原理图（2 MB）"
-    },
-    {
-      "id": "kicad-video",
-      "family": "kicad-demo",
-      "format": "kicad_pcb",
-      "file": "video.kicad_pcb",
-      "url": "https://raw.githubusercontent.com/KiCad/kicad-source-mirror/master/demos/video/video.kicad_pcb",
-      "sha256": "f620675158ddd5c61e5ce9e15f4c92b230ae1df1cbcec6c502b8ce266e4007ea",
-      "license": "GPL-3.0-or-later (KiCad 官方 demo)",
-      "note": "视频板，2 层，5.8 MB（KiCad 语料里最大的一块）"
-    },
-    {
-      "id": "kicad-demo-cm5-minima-cm5-minima-3",
-      "family": "kicad-demo",
-      "format": "kicad_pcb",
-      "file": "CM5_MINIMA_3.kicad_pcb",
-      "url": "https://raw.githubusercontent.com/KiCad/kicad-source-mirror/master/demos/cm5_minima/CM5_MINIMA_3.kicad_pcb",
-      "sha256": "123e209e6245cbcc344c1c70b425dcb44a12cd0a2d05f00a39d3f2e7ff307ffa",
-      "bytes": 3382011,
-      "license": "GPL-3.0-or-later (KiCad 官方 demo)",
-      "note": "KiCad 官方 demo：cm5_minima/CM5_MINIMA_3.kicad_pcb"
-    },
-    {
-      "id": "kicad-demo-constraints-constraints",
-      "family": "kicad-demo",
-      "format": "kicad_pcb",
-      "file": "constraints.kicad_pcb",
-      "url": "https://raw.githubusercontent.com/KiCad/kicad-source-mirror/master/demos/constraints/constraints.kicad_pcb",
-      "sha256": "edbb888d918401098fe87af52d79df770b43203c4429b28810dc5f0cce4b8648",
-      "bytes": 37478,
-      "license": "GPL-3.0-or-later (KiCad 官方 demo)",
-      "note": "KiCad 官方 demo：constraints/constraints.kicad_pcb"
-    },
-    {
-      "id": "kicad-demo-microwave-microwave",
-      "family": "kicad-demo",
-      "format": "kicad_pcb",
-      "file": "microwave.kicad_pcb",
-      "url": "https://raw.githubusercontent.com/KiCad/kicad-source-mirror/master/demos/microwave/microwave.kicad_pcb",
-      "sha256": "7f17191488b51f8782efc0a3b9ce7b5748a4e771ff0babb34ec0369ffcf43be5",
-      "bytes": 85718,
-      "license": "GPL-3.0-or-later (KiCad 官方 demo)",
-      "note": "KiCad 官方 demo：microwave/microwave.kicad_pcb"
-    },
-    {
-      "id": "kicad-demo-multichannel-multichannel-mixer-unrouted",
-      "family": "kicad-demo",
-      "format": "kicad_pcb",
-      "file": "multichannel_mixer-unrouted.kicad_pcb",
-      "url": "https://raw.githubusercontent.com/KiCad/kicad-source-mirror/master/demos/multichannel/multichannel_mixer-unrouted.kicad_pcb",
-      "sha256": "149b2dce16e0f59adb78f87068f4137b7dafca0e991a0b21fdd967c873fd5ee9",
-      "bytes": 1942567,
-      "license": "GPL-3.0-or-later (KiCad 官方 demo)",
-      "note": "KiCad 官方 demo：multichannel/multichannel_mixer-unrouted.kicad_pcb"
-    },
-    {
-      "id": "kicad-demo-openair-max-one-air-max",
-      "family": "kicad-demo",
-      "format": "kicad_pcb",
-      "file": "One-Air-Max.kicad_pcb",
-      "url": "https://raw.githubusercontent.com/KiCad/kicad-source-mirror/master/demos/openair-max/One-Air-Max.kicad_pcb",
-      "sha256": "a577ba5e2b337c9b827f3c30256161a1893da8303d278fb7db10dba4f02ea810",
-      "bytes": 2433726,
-      "license": "GPL-3.0-or-later (KiCad 官方 demo)",
-      "note": "KiCad 官方 demo：openair-max/One-Air-Max.kicad_pcb"
-    },
-    {
-      "id": "kicad-demo-royalblue54l-feather-royalblue54l-feather",
-      "family": "kicad-demo",
-      "format": "kicad_pcb",
-      "file": "RoyalBlue54L-Feather.kicad_pcb",
-      "url": "https://raw.githubusercontent.com/KiCad/kicad-source-mirror/master/demos/royalblue54L_feather/RoyalBlue54L-Feather.kicad_pcb",
-      "sha256": "535dbe212f43a8bab12b23277e176a94ac9694177258af2981c0e7b08e4b7252",
-      "bytes": 3549654,
-      "license": "GPL-3.0-or-later (KiCad 官方 demo)",
-      "note": "KiCad 官方 demo：royalblue54L_feather/RoyalBlue54L-Feather.kicad_pcb"
-    },
-    {
-      "id": "kicad-demo-royalblue54l-feather-nfc-antenna-royalblue54l-nfc-antenna-royalblue54l-nfc-antenna",
-      "family": "kicad-demo",
-      "format": "kicad_pcb",
-      "file": "RoyalBlue54L-NFC-Antenna.kicad_pcb",
-      "url": "https://raw.githubusercontent.com/KiCad/kicad-source-mirror/master/demos/royalblue54L_feather/nfc_antenna/RoyalBlue54L-NFC-Antenna/RoyalBlue54L-NFC-Antenna.kicad_pcb",
-      "sha256": "cd87e6d1b20fe0d129d9a9c807af3118c67749eff44b1f032d85c047a814c6dc",
-      "bytes": 147777,
-      "license": "GPL-3.0-or-later (KiCad 官方 demo)",
-      "note": "KiCad 官方 demo：royalblue54L_feather/nfc_antenna/RoyalBlue54L-NFC-Antenna/RoyalBlue54L-NFC-Antenna.kicad_pcb"
-    },
-    {
-      "id": "kicad-demo-tiny-tapeout-tinytapeout-demo",
-      "family": "kicad-demo",
-      "format": "kicad_pcb",
-      "file": "tinytapeout-demo.kicad_pcb",
-      "url": "https://raw.githubusercontent.com/KiCad/kicad-source-mirror/master/demos/tiny_tapeout/tinytapeout-demo.kicad_pcb",
-      "sha256": "0d26bf9b6d561e32cf610d428541d6433e60b45e1838f34f73467e25b9144814",
-      "bytes": 4541774,
-      "license": "GPL-3.0-or-later (KiCad 官方 demo)",
-      "note": "KiCad 官方 demo：tiny_tapeout/tinytapeout-demo.kicad_pcb"
-    },
-    {
-      "id": "kicad-qa-issue25650-issue25650",
-      "family": "kicad-qa",
-      "format": "kicad_pcb",
-      "file": "issue25650.kicad_pcb",
-      "url": "https://raw.githubusercontent.com/KiCad/kicad-source-mirror/master/qa/data/pcbnew/issue25650/issue25650.kicad_pcb",
-      "sha256": "d482d2336065491711f04f37141a92331ad8c67f243036b58e92b3cbee76e217",
-      "bytes": 2209,
-      "license": "GPL-3.0-or-later (KiCad 官方 QA 数据)",
-      "note": "KiCad 官方 QA 板：issue25650/issue25650.kicad_pcb"
-    },
-    {
-      "id": "kicad-qa-keepout-disallow-keepout-disallow",
-      "family": "kicad-qa",
-      "format": "kicad_pcb",
-      "file": "keepout_disallow.kicad_pcb",
-      "url": "https://raw.githubusercontent.com/KiCad/kicad-source-mirror/master/qa/data/pcbnew/keepout_disallow/keepout_disallow.kicad_pcb",
-      "sha256": "1004620092c0ed9b8c316217399c6ce05bd866e471c357066f1928413a1a7309",
-      "bytes": 2496,
-      "license": "GPL-3.0-or-later (KiCad 官方 QA 数据)",
-      "note": "KiCad 官方 QA 板：keepout_disallow/keepout_disallow.kicad_pcb"
-    },
-    {
-      "id": "kicad-qa-sliver",
-      "family": "kicad-qa",
-      "format": "kicad_pcb",
-      "file": "sliver.kicad_pcb",
-      "url": "https://raw.githubusercontent.com/KiCad/kicad-source-mirror/master/qa/data/pcbnew/sliver.kicad_pcb",
-      "sha256": "9727f06445c62c68df930e1f8ec571ca75d506eed51cf89c9b6c4c1c443600ed",
-      "bytes": 3122,
-      "license": "GPL-3.0-or-later (KiCad 官方 QA 数据)",
-      "note": "KiCad 官方 QA 板：sliver.kicad_pcb"
-    },
-    {
-      "id": "kicad-qa-teardrop-arc-anchor",
-      "family": "kicad-qa",
-      "format": "kicad_pcb",
-      "file": "teardrop_arc_anchor.kicad_pcb",
-      "url": "https://raw.githubusercontent.com/KiCad/kicad-source-mirror/master/qa/data/pcbnew/teardrop_arc_anchor.kicad_pcb",
-      "sha256": "6dd5093b37596eb4eb0c6eadbd0c503e63988b863655a9b20870ebe53121deb9",
-      "bytes": 4109,
-      "license": "GPL-3.0-or-later (KiCad 官方 QA 数据)",
-      "note": "KiCad 官方 QA 板：teardrop_arc_anchor.kicad_pcb"
-    },
-    {
-      "id": "kicad-qa-net-chains-chain-bridging-3pad-2net",
-      "family": "kicad-qa",
-      "format": "kicad_pcb",
-      "file": "chain_bridging_3pad_2net.kicad_pcb",
-      "url": "https://raw.githubusercontent.com/KiCad/kicad-source-mirror/master/qa/data/pcbnew/net_chains/chain_bridging_3pad_2net.kicad_pcb",
-      "sha256": "c070df750866e29f2c9091afa780f3a3eba582e3eb62961380a89ad427ae0b53",
-      "bytes": 5731,
-      "license": "GPL-3.0-or-later (KiCad 官方 QA 数据)",
-      "note": "KiCad 官方 QA 板：net_chains/chain_bridging_3pad_2net.kicad_pcb"
-    },
-    {
-      "id": "kicad-qa-net-chains-stub-length-two-net",
-      "family": "kicad-qa",
-      "format": "kicad_pcb",
-      "file": "stub_length_two_net.kicad_pcb",
-      "url": "https://raw.githubusercontent.com/KiCad/kicad-source-mirror/master/qa/data/pcbnew/net_chains/stub_length_two_net.kicad_pcb",
-      "sha256": "06857b2fa1953d7f13e984e845ddfd7d072aeb64c23222cc08259c5e05270508",
-      "bytes": 7891,
-      "license": "GPL-3.0-or-later (KiCad 官方 QA 数据)",
-      "note": "KiCad 官方 QA 板：net_chains/stub_length_two_net.kicad_pcb"
-    },
-    {
-      "id": "kicad-qa-issue22102",
-      "family": "kicad-qa",
-      "format": "kicad_pcb",
-      "file": "issue22102.kicad_pcb",
-      "url": "https://raw.githubusercontent.com/KiCad/kicad-source-mirror/master/qa/data/pcbnew/issue22102.kicad_pcb",
-      "sha256": "9a5509634bcb5cd59f364fae098edb3ef5e59f5ce28e96d03aef00178cdefe48",
-      "bytes": 10615,
-      "license": "GPL-3.0-or-later (KiCad 官方 QA 数据)",
-      "note": "KiCad 官方 QA 板：issue22102.kicad_pcb"
-    },
-    {
-      "id": "kicad-qa-reference-images-load-save",
-      "family": "kicad-qa",
-      "format": "kicad_pcb",
-      "file": "reference_images_load_save.kicad_pcb",
-      "url": "https://raw.githubusercontent.com/KiCad/kicad-source-mirror/master/qa/data/pcbnew/reference_images_load_save.kicad_pcb",
-      "sha256": "2074c1e0233c8ba890b7410e79f5ed9912f1ad807aaef5b69d72c268c5e90217",
-      "bytes": 14322,
-      "license": "GPL-3.0-or-later (KiCad 官方 QA 数据)",
-      "note": "KiCad 官方 QA 板：reference_images_load_save.kicad_pcb"
-    },
-    {
-      "id": "kicad-qa-npth-mask-bridge-test",
-      "family": "kicad-qa",
-      "format": "kicad_pcb",
-      "file": "npth_mask_bridge_test.kicad_pcb",
-      "url": "https://raw.githubusercontent.com/KiCad/kicad-source-mirror/master/qa/data/pcbnew/npth_mask_bridge_test.kicad_pcb",
-      "sha256": "efeae25f1101e71c92a16447e980e54b311fb28f16e723e9908d1cd1ad4de66c",
-      "bytes": 20223,
-      "license": "GPL-3.0-or-later (KiCad 官方 QA 数据)",
-      "note": "KiCad 官方 QA 板：npth_mask_bridge_test.kicad_pcb"
-    },
-    {
-      "id": "kicad-qa-issue5750",
-      "family": "kicad-qa",
-      "format": "kicad_pcb",
-      "file": "issue5750.kicad_pcb",
-      "url": "https://raw.githubusercontent.com/KiCad/kicad-source-mirror/master/qa/data/pcbnew/issue5750.kicad_pcb",
-      "sha256": "4d63aa78c8dab4581b8925b60806abbda099a9dd117e8cf5bcfd928df803f907",
-      "bytes": 23311,
-      "license": "GPL-3.0-or-later (KiCad 官方 QA 数据)",
-      "note": "KiCad 官方 QA 板：issue5750.kicad_pcb"
-    },
-    {
-      "id": "kicad-qa-ipc2581-round-unequal-drill",
-      "family": "kicad-qa",
-      "format": "kicad_pcb",
-      "file": "round_unequal_drill.kicad_pcb",
-      "url": "https://raw.githubusercontent.com/KiCad/kicad-source-mirror/master/qa/data/pcbnew/ipc2581/round_unequal_drill.kicad_pcb",
-      "sha256": "5f6e21d34d8e9fcd86ac3000c0b00fca21f519a27a91402c7cce59e1a338219c",
-      "bytes": 25785,
-      "license": "GPL-3.0-or-later (KiCad 官方 QA 数据)",
-      "note": "KiCad 官方 QA 板：ipc2581/round_unequal_drill.kicad_pcb"
-    },
-    {
-      "id": "kicad-qa-issue24264-issue24264",
-      "family": "kicad-qa",
-      "format": "kicad_pcb",
-      "file": "issue24264.kicad_pcb",
-      "url": "https://raw.githubusercontent.com/KiCad/kicad-source-mirror/master/qa/data/pcbnew/issue24264/issue24264.kicad_pcb",
-      "sha256": "c175cb9392c6d2c81f0a4b280c0fbee8a921f5e55c1be65d6f1b920f21eb30a0",
-      "bytes": 27586,
-      "license": "GPL-3.0-or-later (KiCad 官方 QA 数据)",
-      "note": "KiCad 官方 QA 板：issue24264/issue24264.kicad_pcb"
-    },
-    {
-      "id": "kicad-qa-issue25265",
-      "family": "kicad-qa",
-      "format": "kicad_pcb",
-      "file": "issue25265.kicad_pcb",
-      "url": "https://raw.githubusercontent.com/KiCad/kicad-source-mirror/master/qa/data/pcbnew/issue25265.kicad_pcb",
-      "sha256": "e41a0cb163cddb0ff3ee8625d5f5c3d81e7b0409bff8bc13bb70d3dfed71b233",
-      "bytes": 34745,
-      "license": "GPL-3.0-or-later (KiCad 官方 QA 数据)",
-      "note": "KiCad 官方 QA 板：issue25265.kicad_pcb"
-    },
-    {
-      "id": "kicad-qa-issue24875-issue24875",
-      "family": "kicad-qa",
-      "format": "kicad_pcb",
-      "file": "issue24875.kicad_pcb",
-      "url": "https://raw.githubusercontent.com/KiCad/kicad-source-mirror/master/qa/data/pcbnew/issue24875/issue24875.kicad_pcb",
-      "sha256": "61ccd0832899a8e56e2461bac4e9b33d580e3f1bf0b583624f8e381bbf144e1c",
-      "bytes": 37334,
-      "license": "GPL-3.0-or-later (KiCad 官方 QA 数据)",
-      "note": "KiCad 官方 QA 板：issue24875/issue24875.kicad_pcb"
-    },
-    {
-      "id": "kicad-qa-issue6879",
-      "family": "kicad-qa",
-      "format": "kicad_pcb",
-      "file": "issue6879.kicad_pcb",
-      "url": "https://raw.githubusercontent.com/KiCad/kicad-source-mirror/master/qa/data/pcbnew/issue6879.kicad_pcb",
-      "sha256": "bb16d237874bc8a72c8aa067dd3551ea56872ff2a87f56ab63b88ec9fd964022",
-      "bytes": 42480,
-      "license": "GPL-3.0-or-later (KiCad 官方 QA 数据)",
-      "note": "KiCad 官方 QA 板：issue6879.kicad_pcb"
-    },
-    {
-      "id": "kicad-qa-net-chain-bridging-tuning-profiles",
-      "family": "kicad-qa",
-      "format": "kicad_pcb",
-      "file": "net_chain_bridging_tuning_profiles.kicad_pcb",
-      "url": "https://raw.githubusercontent.com/KiCad/kicad-source-mirror/master/qa/data/pcbnew/net_chain_bridging_tuning_profiles.kicad_pcb",
-      "sha256": "f565269c4aad46f25b760c9972bd73afb96f615dfd771bcb16ecf4aff137c250",
-      "bytes": 50560,
-      "license": "GPL-3.0-or-later (KiCad 官方 QA 数据)",
-      "note": "KiCad 官方 QA 板：net_chain_bridging_tuning_profiles.kicad_pcb"
-    },
-    {
-      "id": "kicad-qa-issue1358",
-      "family": "kicad-qa",
-      "format": "kicad_pcb",
-      "file": "issue1358.kicad_pcb",
-      "url": "https://raw.githubusercontent.com/KiCad/kicad-source-mirror/master/qa/data/pcbnew/issue1358.kicad_pcb",
-      "sha256": "14158a45cf5942123464d8fb8db2bd4654c6dd348d8d2e83682b9d7e02c8719a",
-      "bytes": 61063,
-      "license": "GPL-3.0-or-later (KiCad 官方 QA 数据)",
-      "note": "KiCad 官方 QA 板：issue1358.kicad_pcb"
-    },
-    {
-      "id": "kicad-qa-issue7975",
-      "family": "kicad-qa",
-      "format": "kicad_pcb",
-      "file": "issue7975.kicad_pcb",
-      "url": "https://raw.githubusercontent.com/KiCad/kicad-source-mirror/master/qa/data/pcbnew/issue7975.kicad_pcb",
-      "sha256": "27f8094b2b0f13a8b05aa0d2658aa2d8d896ce4b046453616859b28c93331a7d",
-      "bytes": 67478,
-      "license": "GPL-3.0-or-later (KiCad 官方 QA 数据)",
-      "note": "KiCad 官方 QA 板：issue7975.kicad_pcb"
-    },
-    {
-      "id": "kicad-qa-issue25065-issue25065",
-      "family": "kicad-qa",
-      "format": "kicad_pcb",
-      "file": "issue25065.kicad_pcb",
-      "url": "https://raw.githubusercontent.com/KiCad/kicad-source-mirror/master/qa/data/pcbnew/issue25065/issue25065.kicad_pcb",
-      "sha256": "0b297dfbc2e8c73e6b4b0fbd85174386db8ee8390bfdf633d1dcf07e143cf99a",
-      "bytes": 74531,
-      "license": "GPL-3.0-or-later (KiCad 官方 QA 数据)",
-      "note": "KiCad 官方 QA 板：issue25065/issue25065.kicad_pcb"
-    },
-    {
-      "id": "kicad-qa-issue25580",
-      "family": "kicad-qa",
-      "format": "kicad_pcb",
-      "file": "issue25580.kicad_pcb",
-      "url": "https://raw.githubusercontent.com/KiCad/kicad-source-mirror/master/qa/data/pcbnew/issue25580.kicad_pcb",
-      "sha256": "14ce0ddd5e4f9f5c9d5dfd025b5db665a3907c6ca99251d9f66f978d1d6a71bd",
-      "bytes": 84727,
-      "license": "GPL-3.0-or-later (KiCad 官方 QA 数据)",
-      "note": "KiCad 官方 QA 板：issue25580.kicad_pcb"
-    },
-    {
-      "id": "kicad-qa-issue20479-we-ic-led",
-      "family": "kicad-qa",
-      "format": "kicad_pcb",
-      "file": "WE_IC_LED.kicad_pcb",
-      "url": "https://raw.githubusercontent.com/KiCad/kicad-source-mirror/master/qa/data/pcbnew/issue20479/WE_IC_LED.kicad_pcb",
-      "sha256": "8a7ad62950e26cf451ed4c261fa9ec3cdb608c32e838da249682124a86a68719",
-      "bytes": 95586,
-      "license": "GPL-3.0-or-later (KiCad 官方 QA 数据)",
-      "note": "KiCad 官方 QA 板：issue20479/WE_IC_LED.kicad_pcb"
-    },
-    {
-      "id": "kicad-qa-issue14130",
-      "family": "kicad-qa",
-      "format": "kicad_pcb",
-      "file": "issue14130.kicad_pcb",
-      "url": "https://raw.githubusercontent.com/KiCad/kicad-source-mirror/master/qa/data/pcbnew/issue14130.kicad_pcb",
-      "sha256": "812bb9a49ab62d603f0745d3db7a3c9cbda9c5bbb23e301b6a32af424a3afc06",
-      "bytes": 133935,
-      "license": "GPL-3.0-or-later (KiCad 官方 QA 数据)",
-      "note": "KiCad 官方 QA 板：issue14130.kicad_pcb"
-    },
-    {
-      "id": "kicad-qa-issue24835-issue24835-min",
-      "family": "kicad-qa",
-      "format": "kicad_pcb",
-      "file": "issue24835-min.kicad_pcb",
-      "url": "https://raw.githubusercontent.com/KiCad/kicad-source-mirror/master/qa/data/pcbnew/issue24835/issue24835-min.kicad_pcb",
-      "sha256": "bd48886739561fb5292100c88359af2bbd0841724c85d53769118e65f992527e",
-      "bytes": 148627,
-      "license": "GPL-3.0-or-later (KiCad 官方 QA 数据)",
-      "note": "KiCad 官方 QA 板：issue24835/issue24835-min.kicad_pcb"
-    },
-    {
-      "id": "kicad-qa-issue16182",
-      "family": "kicad-qa",
-      "format": "kicad_pcb",
-      "file": "issue16182.kicad_pcb",
-      "url": "https://raw.githubusercontent.com/KiCad/kicad-source-mirror/master/qa/data/pcbnew/issue16182.kicad_pcb",
-      "sha256": "adfc0b282118ea9f49a4557f67d56370d02eaa26fc2e4d48c725608f3208d7b3",
-      "bytes": 175689,
-      "license": "GPL-3.0-or-later (KiCad 官方 QA 数据)",
-      "note": "KiCad 官方 QA 板：issue16182.kicad_pcb"
-    },
-    {
-      "id": "kicad-qa-issue23851-issue23851",
-      "family": "kicad-qa",
-      "format": "kicad_pcb",
-      "file": "issue23851.kicad_pcb",
-      "url": "https://raw.githubusercontent.com/KiCad/kicad-source-mirror/master/qa/data/pcbnew/issue23851/issue23851.kicad_pcb",
-      "sha256": "a65e6461804a82e0464b03cae9e54d3c9b8523109532af7c459c05d02d0d29a6",
-      "bytes": 208150,
-      "license": "GPL-3.0-or-later (KiCad 官方 QA 数据)",
-      "note": "KiCad 官方 QA 板：issue23851/issue23851.kicad_pcb"
-    },
-    {
-      "id": "kicad-qa-bad-triangulation-case",
-      "family": "kicad-qa",
-      "format": "kicad_pcb",
-      "file": "bad_triangulation_case.kicad_pcb",
-      "url": "https://raw.githubusercontent.com/KiCad/kicad-source-mirror/master/qa/data/pcbnew/bad_triangulation_case.kicad_pcb",
-      "sha256": "b8ab7a2a59deb6d9a84f15de7cd0eb6766e8e17a464d6900ca10ae838600fe0d",
-      "bytes": 302968,
-      "license": "GPL-3.0-or-later (KiCad 官方 QA 数据)",
-      "note": "KiCad 官方 QA 板：bad_triangulation_case.kicad_pcb"
-    },
-    {
-      "id": "kicad-qa-line-ending-drc-line-ending-drc-pass",
-      "family": "kicad-qa",
-      "format": "kicad_pcb",
-      "file": "line_ending_drc_pass.kicad_pcb",
-      "url": "https://raw.githubusercontent.com/KiCad/kicad-source-mirror/master/qa/data/pcbnew/line_ending_drc/line_ending_drc_pass.kicad_pcb",
-      "sha256": "7450db4498db0e1fb6f1079db61b0add48aea2771313037b8c3418752594e8a4",
-      "bytes": 384036,
-      "license": "GPL-3.0-or-later (KiCad 官方 QA 数据)",
-      "note": "KiCad 官方 QA 板：line_ending_drc/line_ending_drc_pass.kicad_pcb"
-    },
-    {
-      "id": "kicad-qa-pns-regressions-boards-pic-programmer",
-      "family": "kicad-qa",
-      "format": "kicad_pcb",
-      "file": "pic_programmer.kicad_pcb",
-      "url": "https://raw.githubusercontent.com/KiCad/kicad-source-mirror/master/qa/data/pcbnew/pns_regressions/boards/pic_programmer.kicad_pcb",
-      "sha256": "acd66492c483e6cb7533d87703b43f8bd890978b59f5155b88741ed4b5811dfb",
-      "bytes": 631181,
-      "license": "GPL-3.0-or-later (KiCad 官方 QA 数据)",
-      "note": "KiCad 官方 QA 板：pns_regressions/boards/pic_programmer.kicad_pcb"
-    },
-    {
-      "id": "kicad-qa-odbpp-pad-backdrill",
-      "family": "kicad-qa",
-      "format": "kicad_pcb",
-      "file": "pad_backdrill.kicad_pcb",
-      "url": "https://raw.githubusercontent.com/KiCad/kicad-source-mirror/master/qa/data/pcbnew/odbpp/pad_backdrill.kicad_pcb",
-      "sha256": "bc57e68358974b736db6768a5dbc4d5b1d48b1cebafa5aa3ed06be4b0d001408",
-      "bytes": 867242,
-      "license": "GPL-3.0-or-later (KiCad 官方 QA 数据)",
-      "note": "KiCad 官方 QA 板：odbpp/pad_backdrill.kicad_pcb"
-    },
-    {
-      "id": "kicad-qa-issue832",
-      "family": "kicad-qa",
-      "format": "kicad_pcb",
-      "file": "issue832.kicad_pcb",
-      "url": "https://raw.githubusercontent.com/KiCad/kicad-source-mirror/master/qa/data/pcbnew/issue832.kicad_pcb",
-      "sha256": "551b99850e46109a21e93f8fa236aa7841c52ae0b2fbc0e07c761d8f95ff1aa1",
-      "bytes": 1019298,
-      "license": "GPL-3.0-or-later (KiCad 官方 QA 数据)",
-      "note": "KiCad 官方 QA 板：issue832.kicad_pcb"
-    },
-    {
-      "id": "kicad-qa-issue7325",
-      "family": "kicad-qa",
-      "format": "kicad_pcb",
-      "file": "issue7325.kicad_pcb",
-      "url": "https://raw.githubusercontent.com/KiCad/kicad-source-mirror/master/qa/data/pcbnew/issue7325.kicad_pcb",
-      "sha256": "53f93202ee0678a758cf4742f3e435b17d9dce3a351fe59403a513ed8297a70f",
-      "bytes": 1836436,
-      "license": "GPL-3.0-or-later (KiCad 官方 QA 数据)",
-      "note": "KiCad 官方 QA 板：issue7325.kicad_pcb"
-    },
-    {
-      "id": "kicad-qa-issue6284",
-      "family": "kicad-qa",
-      "format": "kicad_pcb",
-      "file": "issue6284.kicad_pcb",
-      "url": "https://raw.githubusercontent.com/KiCad/kicad-source-mirror/master/qa/data/pcbnew/issue6284.kicad_pcb",
-      "sha256": "231bf2b1cf835429cc4a5ffd7136832244528c4fcfd5765f484708052a6161eb",
-      "bytes": 3355770,
-      "license": "GPL-3.0-or-later (KiCad 官方 QA 数据)",
-      "note": "KiCad 官方 QA 板：issue6284.kicad_pcb"
-    }
-  ]
+  {
+   "id": "jlc-esp32s31",
+   "family": "jlc-official",
+   "format": "epro2",
+   "file": "ESP32S31.epro2",
+   "url": "https://raw.githubusercontent.com/easyeda/easyeda-viewer/HEAD/samples/ESP32S31-epro2/ESP32S31.epro2",
+   "sha256": "a1b8f97d45df3d1e02ac7ecd9a5b26818fab769bd959124ca10ba30e89469bf0",
+   "license": "Apache-2.0（easyeda/easyeda-viewer 仓库）；板设计版权属嘉立创EDA 示例作者",
+   "note": "立创·Candis ESP32-S31 开发板，6 铜层、5619 图元、613 过孔；工程里没有板框，板框相关结论全部不成立"
+  },
+  {
+   "id": "jlc-h610",
+   "family": "jlc-official",
+   "format": "epro2",
+   "file": "H610.epro2",
+   "url": "https://raw.githubusercontent.com/easyeda/easyeda-viewer/HEAD/samples/H610-epro2/H610.epro2",
+   "sha256": "9e5b74b4ae9e12de50f8d07f519e7a6c41dc35ae4b25f7d8efbd209c149ca58e",
+   "license": "Apache-2.0（easyeda/easyeda-viewer 仓库）；板设计版权属嘉立创EDA 示例作者",
+   "note": "电脑主板 H610 完整版，6 铜层、44550 图元、5052 焊盘、6646 过孔、11697 片覆铜填充——语料里最大的一块"
+  },
+  {
+   "id": "jlc-ra6e2",
+   "family": "jlc-official",
+   "format": "epro2",
+   "file": "RA6E2.epro2",
+   "url": "https://raw.githubusercontent.com/easyeda/easyeda-viewer/HEAD/samples/RA6E2-epro2/RA6E2.epro2",
+   "sha256": "39a1686a90edd94721611e83df0093a6602e044b36200cbd5a6432c14d9734b5",
+   "license": "Apache-2.0（easyeda/easyeda-viewer 仓库）；板设计版权属嘉立创EDA 示例作者",
+   "note": "RA6E2 开发板，2 层、2361 图元、1587 段弧走线、232 个泪滴（未建模）、5 块覆铜没有计算结果"
+  },
+  {
+   "id": "jlc-full-objects",
+   "family": "jlc-official",
+   "format": "epro2",
+   "file": "full-objects.epro2",
+   "url": "https://raw.githubusercontent.com/easyeda/easyeda-viewer/HEAD/samples/full-objects-epro2/full-objects.epro2",
+   "sha256": "b4436365f23a8cace6bd234b1582004766b69759daeeb746d456698b0cdde1b2",
+   "license": "Apache-2.0（easyeda/easyeda-viewer 仓库）；板设计版权属嘉立创EDA 示例作者",
+   "note": "全对象类型测试工程（官方 viewer 用）：183 图元、58 个焊盘全部无网络、3 块覆铜无计算结果——用来查建模覆盖，不查连通"
+  },
+  {
+   "id": "jlc-viewer-fulltest",
+   "family": "jlc-official",
+   "format": "epro2",
+   "file": "viewer_fulltest.epro2",
+   "url": "https://raw.githubusercontent.com/easyeda/easyeda-viewer/HEAD/samples/viewer_fulltest-epro2/viewer_fulltest.epro2",
+   "sha256": "3dca9157a9cefefe30f4177a07c9e85ab83104eaf7dfb5d6626c64d8bcd6b68e",
+   "license": "Apache-2.0（easyeda/easyeda-viewer 仓库）；板设计版权属嘉立创EDA 示例作者",
+   "note": "viewer 全项测试工程：182 图元、无板框、3 块覆铜无计算结果"
+  },
+  {
+   "id": "jlc-reuseblock-a3967",
+   "family": "jlc-official",
+   "format": "epro2",
+   "file": "ReuseBlock_A3967.epro2",
+   "url": "https://raw.githubusercontent.com/easyeda/easyeda-viewer/HEAD/samples/ReuseBlock_A3967-epro2/ReuseBlock_A3967.epro2",
+   "sha256": "c17291c2339b76c68653508a104dee4cc3390d3f54e9e43d57467e22272110c0",
+   "license": "Apache-2.0（easyeda/easyeda-viewer 仓库）；板设计版权属嘉立创EDA 示例作者",
+   "note": "复用模块工程，包里没有 PCB 文档 → 解析结果 0 图元；这是『不适用』，不能记成通过"
+  },
+  {
+   "id": "kicad-ecc83",
+   "family": "kicad-demo",
+   "format": "kicad_pcb",
+   "file": "ecc83-pp.kicad_pcb",
+   "url": "https://raw.githubusercontent.com/KiCad/kicad-source-mirror/master/demos/ecc83/ecc83-pp.kicad_pcb",
+   "sha256": "0ab45f4f8c90ac877e3313a1888d875107f2be3fc2b2f40cfb7927873b35260c",
+   "license": "GPL-3.0-or-later (KiCad 官方 demo)",
+   "note": "单端胆机功放板，2 层，未布线为主，含覆铜"
+  },
+  {
+   "id": "kicad-ecc83-v2",
+   "family": "kicad-demo",
+   "format": "kicad_pcb",
+   "file": "ecc83-pp_v2.kicad_pcb",
+   "url": "https://raw.githubusercontent.com/KiCad/kicad-source-mirror/master/demos/ecc83/ecc83-pp_v2.kicad_pcb",
+   "sha256": "9be2caf4c257a93fc2b3904add1061a4d2e23cde502a7846513ae7db6b214c30",
+   "license": "GPL-3.0-or-later (KiCad 官方 demo)",
+   "note": "同上第二版"
+  },
+  {
+   "id": "kicad-pic-programmer",
+   "family": "kicad-demo",
+   "format": "kicad_pcb",
+   "file": "pic_programmer.kicad_pcb",
+   "url": "https://raw.githubusercontent.com/KiCad/kicad-source-mirror/master/demos/pic_programmer/pic_programmer.kicad_pcb",
+   "sha256": "1ca70b620506818eb0227e2863bbd573d1fec1672072dc43d0dbe8475e69c8fb",
+   "license": "GPL-3.0-or-later (KiCad 官方 demo)",
+   "note": "PIC 编程器，2 层，370 段走线 + 6 过孔 + GND 覆铜"
+  },
+  {
+   "id": "kicad-interf-u",
+   "family": "kicad-demo",
+   "format": "kicad_pcb",
+   "file": "interf_u.kicad_pcb",
+   "url": "https://raw.githubusercontent.com/KiCad/kicad-source-mirror/master/demos/interf_u/interf_u.kicad_pcb",
+   "sha256": "a740ce7fde77ab6af191e23ece21e57d36bb3c29325879248520dcd9ab47b57e",
+   "license": "GPL-3.0-or-later (KiCad 官方 demo)",
+   "note": "接口板，2 层"
+  },
+  {
+   "id": "kicad-complex-hierarchy",
+   "family": "kicad-demo",
+   "format": "kicad_pcb",
+   "file": "complex_hierarchy.kicad_pcb",
+   "url": "https://raw.githubusercontent.com/KiCad/kicad-source-mirror/master/demos/complex_hierarchy/complex_hierarchy.kicad_pcb",
+   "sha256": "d5f4162d4c766448832723d139f9e0fcb88a17c82340f10f6f6dc6c2042f0d69",
+   "license": "GPL-3.0-or-later (KiCad 官方 demo)",
+   "note": "层次原理图工程，器件较多"
+  },
+  {
+   "id": "kicad-sonde-xilinx",
+   "family": "kicad-demo",
+   "format": "kicad_pcb",
+   "file": "sonde xilinx.kicad_pcb",
+   "url": "https://raw.githubusercontent.com/KiCad/kicad-source-mirror/master/demos/sonde%20xilinx/sonde%20xilinx.kicad_pcb",
+   "sha256": "d0dee876715fcdd3f656dd6a77cc1141c39bec4d6f8492a3784d38edd6b9a998",
+   "license": "GPL-3.0-or-later (KiCad 官方 demo)",
+   "note": "Xilinx 下载线，2 层"
+  },
+  {
+   "id": "kicad-coldfire",
+   "family": "kicad-demo",
+   "format": "kicad_pcb",
+   "file": "kit-dev-coldfire-xilinx_5213.kicad_pcb",
+   "url": "https://raw.githubusercontent.com/KiCad/kicad-source-mirror/master/demos/kit-dev-coldfire-xilinx_5213/kit-dev-coldfire-xilinx_5213.kicad_pcb",
+   "sha256": "392cf6bf4b9b62beb435f965ccd7671a46decb17f947b74bfde482acd2132a5e",
+   "license": "GPL-3.0-or-later (KiCad 官方 demo)",
+   "note": "开发板，2 层，密度较高（2.7 MB）"
+  },
+  {
+   "id": "kicad-stickhub",
+   "family": "kicad-demo",
+   "format": "kicad_pcb",
+   "file": "StickHub.kicad_pcb",
+   "url": "https://raw.githubusercontent.com/KiCad/kicad-source-mirror/master/demos/stickhub/StickHub.kicad_pcb",
+   "sha256": "cee5a90f8803791cc55498d2576ed1f3416060d37701a02d4ec2937073c76051",
+   "license": "GPL-3.0-or-later (KiCad 官方 demo)",
+   "note": "USB Hub，4 层，含内层覆铜"
+  },
+  {
+   "id": "kicad-multichannel",
+   "family": "kicad-demo",
+   "format": "kicad_pcb",
+   "file": "multichannel_mixer.kicad_pcb",
+   "url": "https://raw.githubusercontent.com/KiCad/kicad-source-mirror/master/demos/multichannel/multichannel_mixer.kicad_pcb",
+   "sha256": "44b7c119a0d05c98e9f294659879184038a5f6c30073c04d9536990429ca413e",
+   "license": "GPL-3.0-or-later (KiCad 官方 demo)",
+   "note": "多通道混音器，多通道原理图（2 MB）"
+  },
+  {
+   "id": "kicad-video",
+   "family": "kicad-demo",
+   "format": "kicad_pcb",
+   "file": "video.kicad_pcb",
+   "url": "https://raw.githubusercontent.com/KiCad/kicad-source-mirror/master/demos/video/video.kicad_pcb",
+   "sha256": "f620675158ddd5c61e5ce9e15f4c92b230ae1df1cbcec6c502b8ce266e4007ea",
+   "license": "GPL-3.0-or-later (KiCad 官方 demo)",
+   "note": "视频板，2 层，5.8 MB（KiCad 语料里最大的一块）"
+  },
+  {
+   "id": "kicad-demo-cm5-minima-cm5-minima-3",
+   "family": "kicad-demo",
+   "format": "kicad_pcb",
+   "file": "CM5_MINIMA_3.kicad_pcb",
+   "url": "https://raw.githubusercontent.com/KiCad/kicad-source-mirror/master/demos/cm5_minima/CM5_MINIMA_3.kicad_pcb",
+   "sha256": "123e209e6245cbcc344c1c70b425dcb44a12cd0a2d05f00a39d3f2e7ff307ffa",
+   "bytes": 3382011,
+   "license": "GPL-3.0-or-later (KiCad 官方 demo)",
+   "note": "KiCad 官方 demo：cm5_minima/CM5_MINIMA_3.kicad_pcb"
+  },
+  {
+   "id": "kicad-demo-constraints-constraints",
+   "family": "kicad-demo",
+   "format": "kicad_pcb",
+   "file": "constraints.kicad_pcb",
+   "url": "https://raw.githubusercontent.com/KiCad/kicad-source-mirror/master/demos/constraints/constraints.kicad_pcb",
+   "sha256": "edbb888d918401098fe87af52d79df770b43203c4429b28810dc5f0cce4b8648",
+   "bytes": 37478,
+   "license": "GPL-3.0-or-later (KiCad 官方 demo)",
+   "note": "KiCad 官方 demo：constraints/constraints.kicad_pcb"
+  },
+  {
+   "id": "kicad-demo-microwave-microwave",
+   "family": "kicad-demo",
+   "format": "kicad_pcb",
+   "file": "microwave.kicad_pcb",
+   "url": "https://raw.githubusercontent.com/KiCad/kicad-source-mirror/master/demos/microwave/microwave.kicad_pcb",
+   "sha256": "7f17191488b51f8782efc0a3b9ce7b5748a4e771ff0babb34ec0369ffcf43be5",
+   "bytes": 85718,
+   "license": "GPL-3.0-or-later (KiCad 官方 demo)",
+   "note": "KiCad 官方 demo：microwave/microwave.kicad_pcb"
+  },
+  {
+   "id": "kicad-demo-multichannel-multichannel-mixer-unrouted",
+   "family": "kicad-demo",
+   "format": "kicad_pcb",
+   "file": "multichannel_mixer-unrouted.kicad_pcb",
+   "url": "https://raw.githubusercontent.com/KiCad/kicad-source-mirror/master/demos/multichannel/multichannel_mixer-unrouted.kicad_pcb",
+   "sha256": "149b2dce16e0f59adb78f87068f4137b7dafca0e991a0b21fdd967c873fd5ee9",
+   "bytes": 1942567,
+   "license": "GPL-3.0-or-later (KiCad 官方 demo)",
+   "note": "KiCad 官方 demo：multichannel/multichannel_mixer-unrouted.kicad_pcb"
+  },
+  {
+   "id": "kicad-demo-openair-max-one-air-max",
+   "family": "kicad-demo",
+   "format": "kicad_pcb",
+   "file": "One-Air-Max.kicad_pcb",
+   "url": "https://raw.githubusercontent.com/KiCad/kicad-source-mirror/master/demos/openair-max/One-Air-Max.kicad_pcb",
+   "sha256": "a577ba5e2b337c9b827f3c30256161a1893da8303d278fb7db10dba4f02ea810",
+   "bytes": 2433726,
+   "license": "GPL-3.0-or-later (KiCad 官方 demo)",
+   "note": "KiCad 官方 demo：openair-max/One-Air-Max.kicad_pcb"
+  },
+  {
+   "id": "kicad-demo-royalblue54l-feather-royalblue54l-feather",
+   "family": "kicad-demo",
+   "format": "kicad_pcb",
+   "file": "RoyalBlue54L-Feather.kicad_pcb",
+   "url": "https://raw.githubusercontent.com/KiCad/kicad-source-mirror/master/demos/royalblue54L_feather/RoyalBlue54L-Feather.kicad_pcb",
+   "sha256": "535dbe212f43a8bab12b23277e176a94ac9694177258af2981c0e7b08e4b7252",
+   "bytes": 3549654,
+   "license": "GPL-3.0-or-later (KiCad 官方 demo)",
+   "note": "KiCad 官方 demo：royalblue54L_feather/RoyalBlue54L-Feather.kicad_pcb"
+  },
+  {
+   "id": "kicad-demo-royalblue54l-feather-nfc-antenna-royalblue54l-nfc-antenna-royalblue54l-nfc-antenna",
+   "family": "kicad-demo",
+   "format": "kicad_pcb",
+   "file": "RoyalBlue54L-NFC-Antenna.kicad_pcb",
+   "url": "https://raw.githubusercontent.com/KiCad/kicad-source-mirror/master/demos/royalblue54L_feather/nfc_antenna/RoyalBlue54L-NFC-Antenna/RoyalBlue54L-NFC-Antenna.kicad_pcb",
+   "sha256": "cd87e6d1b20fe0d129d9a9c807af3118c67749eff44b1f032d85c047a814c6dc",
+   "bytes": 147777,
+   "license": "GPL-3.0-or-later (KiCad 官方 demo)",
+   "note": "KiCad 官方 demo：royalblue54L_feather/nfc_antenna/RoyalBlue54L-NFC-Antenna/RoyalBlue54L-NFC-Antenna.kicad_pcb"
+  },
+  {
+   "id": "kicad-demo-tiny-tapeout-tinytapeout-demo",
+   "family": "kicad-demo",
+   "format": "kicad_pcb",
+   "file": "tinytapeout-demo.kicad_pcb",
+   "url": "https://raw.githubusercontent.com/KiCad/kicad-source-mirror/master/demos/tiny_tapeout/tinytapeout-demo.kicad_pcb",
+   "sha256": "0d26bf9b6d561e32cf610d428541d6433e60b45e1838f34f73467e25b9144814",
+   "bytes": 4541774,
+   "license": "GPL-3.0-or-later (KiCad 官方 demo)",
+   "note": "KiCad 官方 demo：tiny_tapeout/tinytapeout-demo.kicad_pcb"
+  },
+  {
+   "id": "kicad-qa-issue25650-issue25650",
+   "family": "kicad-qa",
+   "format": "kicad_pcb",
+   "file": "issue25650.kicad_pcb",
+   "url": "https://raw.githubusercontent.com/KiCad/kicad-source-mirror/master/qa/data/pcbnew/issue25650/issue25650.kicad_pcb",
+   "sha256": "d482d2336065491711f04f37141a92331ad8c67f243036b58e92b3cbee76e217",
+   "bytes": 2209,
+   "license": "GPL-3.0-or-later (KiCad 官方 QA 数据)",
+   "note": "KiCad 官方 QA 板：issue25650/issue25650.kicad_pcb"
+  },
+  {
+   "id": "kicad-qa-keepout-disallow-keepout-disallow",
+   "family": "kicad-qa",
+   "format": "kicad_pcb",
+   "file": "keepout_disallow.kicad_pcb",
+   "url": "https://raw.githubusercontent.com/KiCad/kicad-source-mirror/master/qa/data/pcbnew/keepout_disallow/keepout_disallow.kicad_pcb",
+   "sha256": "1004620092c0ed9b8c316217399c6ce05bd866e471c357066f1928413a1a7309",
+   "bytes": 2496,
+   "license": "GPL-3.0-or-later (KiCad 官方 QA 数据)",
+   "note": "KiCad 官方 QA 板：keepout_disallow/keepout_disallow.kicad_pcb"
+  },
+  {
+   "id": "kicad-qa-sliver",
+   "family": "kicad-qa",
+   "format": "kicad_pcb",
+   "file": "sliver.kicad_pcb",
+   "url": "https://raw.githubusercontent.com/KiCad/kicad-source-mirror/master/qa/data/pcbnew/sliver.kicad_pcb",
+   "sha256": "9727f06445c62c68df930e1f8ec571ca75d506eed51cf89c9b6c4c1c443600ed",
+   "bytes": 3122,
+   "license": "GPL-3.0-or-later (KiCad 官方 QA 数据)",
+   "note": "KiCad 官方 QA 板：sliver.kicad_pcb"
+  },
+  {
+   "id": "kicad-qa-teardrop-arc-anchor",
+   "family": "kicad-qa",
+   "format": "kicad_pcb",
+   "file": "teardrop_arc_anchor.kicad_pcb",
+   "url": "https://raw.githubusercontent.com/KiCad/kicad-source-mirror/master/qa/data/pcbnew/teardrop_arc_anchor.kicad_pcb",
+   "sha256": "6dd5093b37596eb4eb0c6eadbd0c503e63988b863655a9b20870ebe53121deb9",
+   "bytes": 4109,
+   "license": "GPL-3.0-or-later (KiCad 官方 QA 数据)",
+   "note": "KiCad 官方 QA 板：teardrop_arc_anchor.kicad_pcb"
+  },
+  {
+   "id": "kicad-qa-net-chains-chain-bridging-3pad-2net",
+   "family": "kicad-qa",
+   "format": "kicad_pcb",
+   "file": "chain_bridging_3pad_2net.kicad_pcb",
+   "url": "https://raw.githubusercontent.com/KiCad/kicad-source-mirror/master/qa/data/pcbnew/net_chains/chain_bridging_3pad_2net.kicad_pcb",
+   "sha256": "c070df750866e29f2c9091afa780f3a3eba582e3eb62961380a89ad427ae0b53",
+   "bytes": 5731,
+   "license": "GPL-3.0-or-later (KiCad 官方 QA 数据)",
+   "note": "KiCad 官方 QA 板：net_chains/chain_bridging_3pad_2net.kicad_pcb"
+  },
+  {
+   "id": "kicad-qa-net-chains-stub-length-two-net",
+   "family": "kicad-qa",
+   "format": "kicad_pcb",
+   "file": "stub_length_two_net.kicad_pcb",
+   "url": "https://raw.githubusercontent.com/KiCad/kicad-source-mirror/master/qa/data/pcbnew/net_chains/stub_length_two_net.kicad_pcb",
+   "sha256": "06857b2fa1953d7f13e984e845ddfd7d072aeb64c23222cc08259c5e05270508",
+   "bytes": 7891,
+   "license": "GPL-3.0-or-later (KiCad 官方 QA 数据)",
+   "note": "KiCad 官方 QA 板：net_chains/stub_length_two_net.kicad_pcb"
+  },
+  {
+   "id": "kicad-qa-issue22102",
+   "family": "kicad-qa",
+   "format": "kicad_pcb",
+   "file": "issue22102.kicad_pcb",
+   "url": "https://raw.githubusercontent.com/KiCad/kicad-source-mirror/master/qa/data/pcbnew/issue22102.kicad_pcb",
+   "sha256": "9a5509634bcb5cd59f364fae098edb3ef5e59f5ce28e96d03aef00178cdefe48",
+   "bytes": 10615,
+   "license": "GPL-3.0-or-later (KiCad 官方 QA 数据)",
+   "note": "KiCad 官方 QA 板：issue22102.kicad_pcb"
+  },
+  {
+   "id": "kicad-qa-reference-images-load-save",
+   "family": "kicad-qa",
+   "format": "kicad_pcb",
+   "file": "reference_images_load_save.kicad_pcb",
+   "url": "https://raw.githubusercontent.com/KiCad/kicad-source-mirror/master/qa/data/pcbnew/reference_images_load_save.kicad_pcb",
+   "sha256": "2074c1e0233c8ba890b7410e79f5ed9912f1ad807aaef5b69d72c268c5e90217",
+   "bytes": 14322,
+   "license": "GPL-3.0-or-later (KiCad 官方 QA 数据)",
+   "note": "KiCad 官方 QA 板：reference_images_load_save.kicad_pcb"
+  },
+  {
+   "id": "kicad-qa-npth-mask-bridge-test",
+   "family": "kicad-qa",
+   "format": "kicad_pcb",
+   "file": "npth_mask_bridge_test.kicad_pcb",
+   "url": "https://raw.githubusercontent.com/KiCad/kicad-source-mirror/master/qa/data/pcbnew/npth_mask_bridge_test.kicad_pcb",
+   "sha256": "efeae25f1101e71c92a16447e980e54b311fb28f16e723e9908d1cd1ad4de66c",
+   "bytes": 20223,
+   "license": "GPL-3.0-or-later (KiCad 官方 QA 数据)",
+   "note": "KiCad 官方 QA 板：npth_mask_bridge_test.kicad_pcb"
+  },
+  {
+   "id": "kicad-qa-issue5750",
+   "family": "kicad-qa",
+   "format": "kicad_pcb",
+   "file": "issue5750.kicad_pcb",
+   "url": "https://raw.githubusercontent.com/KiCad/kicad-source-mirror/master/qa/data/pcbnew/issue5750.kicad_pcb",
+   "sha256": "4d63aa78c8dab4581b8925b60806abbda099a9dd117e8cf5bcfd928df803f907",
+   "bytes": 23311,
+   "license": "GPL-3.0-or-later (KiCad 官方 QA 数据)",
+   "note": "KiCad 官方 QA 板：issue5750.kicad_pcb"
+  },
+  {
+   "id": "kicad-qa-ipc2581-round-unequal-drill",
+   "family": "kicad-qa",
+   "format": "kicad_pcb",
+   "file": "round_unequal_drill.kicad_pcb",
+   "url": "https://raw.githubusercontent.com/KiCad/kicad-source-mirror/master/qa/data/pcbnew/ipc2581/round_unequal_drill.kicad_pcb",
+   "sha256": "5f6e21d34d8e9fcd86ac3000c0b00fca21f519a27a91402c7cce59e1a338219c",
+   "bytes": 25785,
+   "license": "GPL-3.0-or-later (KiCad 官方 QA 数据)",
+   "note": "KiCad 官方 QA 板：ipc2581/round_unequal_drill.kicad_pcb"
+  },
+  {
+   "id": "kicad-qa-issue24264-issue24264",
+   "family": "kicad-qa",
+   "format": "kicad_pcb",
+   "file": "issue24264.kicad_pcb",
+   "url": "https://raw.githubusercontent.com/KiCad/kicad-source-mirror/master/qa/data/pcbnew/issue24264/issue24264.kicad_pcb",
+   "sha256": "c175cb9392c6d2c81f0a4b280c0fbee8a921f5e55c1be65d6f1b920f21eb30a0",
+   "bytes": 27586,
+   "license": "GPL-3.0-or-later (KiCad 官方 QA 数据)",
+   "note": "KiCad 官方 QA 板：issue24264/issue24264.kicad_pcb"
+  },
+  {
+   "id": "kicad-qa-issue25265",
+   "family": "kicad-qa",
+   "format": "kicad_pcb",
+   "file": "issue25265.kicad_pcb",
+   "url": "https://raw.githubusercontent.com/KiCad/kicad-source-mirror/master/qa/data/pcbnew/issue25265.kicad_pcb",
+   "sha256": "e41a0cb163cddb0ff3ee8625d5f5c3d81e7b0409bff8bc13bb70d3dfed71b233",
+   "bytes": 34745,
+   "license": "GPL-3.0-or-later (KiCad 官方 QA 数据)",
+   "note": "KiCad 官方 QA 板：issue25265.kicad_pcb"
+  },
+  {
+   "id": "kicad-qa-issue24875-issue24875",
+   "family": "kicad-qa",
+   "format": "kicad_pcb",
+   "file": "issue24875.kicad_pcb",
+   "url": "https://raw.githubusercontent.com/KiCad/kicad-source-mirror/master/qa/data/pcbnew/issue24875/issue24875.kicad_pcb",
+   "sha256": "61ccd0832899a8e56e2461bac4e9b33d580e3f1bf0b583624f8e381bbf144e1c",
+   "bytes": 37334,
+   "license": "GPL-3.0-or-later (KiCad 官方 QA 数据)",
+   "note": "KiCad 官方 QA 板：issue24875/issue24875.kicad_pcb"
+  },
+  {
+   "id": "kicad-qa-issue6879",
+   "family": "kicad-qa",
+   "format": "kicad_pcb",
+   "file": "issue6879.kicad_pcb",
+   "url": "https://raw.githubusercontent.com/KiCad/kicad-source-mirror/master/qa/data/pcbnew/issue6879.kicad_pcb",
+   "sha256": "bb16d237874bc8a72c8aa067dd3551ea56872ff2a87f56ab63b88ec9fd964022",
+   "bytes": 42480,
+   "license": "GPL-3.0-or-later (KiCad 官方 QA 数据)",
+   "note": "KiCad 官方 QA 板：issue6879.kicad_pcb"
+  },
+  {
+   "id": "kicad-qa-net-chain-bridging-tuning-profiles",
+   "family": "kicad-qa",
+   "format": "kicad_pcb",
+   "file": "net_chain_bridging_tuning_profiles.kicad_pcb",
+   "url": "https://raw.githubusercontent.com/KiCad/kicad-source-mirror/master/qa/data/pcbnew/net_chain_bridging_tuning_profiles.kicad_pcb",
+   "sha256": "f565269c4aad46f25b760c9972bd73afb96f615dfd771bcb16ecf4aff137c250",
+   "bytes": 50560,
+   "license": "GPL-3.0-or-later (KiCad 官方 QA 数据)",
+   "note": "KiCad 官方 QA 板：net_chain_bridging_tuning_profiles.kicad_pcb"
+  },
+  {
+   "id": "kicad-qa-issue1358",
+   "family": "kicad-qa",
+   "format": "kicad_pcb",
+   "file": "issue1358.kicad_pcb",
+   "url": "https://raw.githubusercontent.com/KiCad/kicad-source-mirror/master/qa/data/pcbnew/issue1358.kicad_pcb",
+   "sha256": "14158a45cf5942123464d8fb8db2bd4654c6dd348d8d2e83682b9d7e02c8719a",
+   "bytes": 61063,
+   "license": "GPL-3.0-or-later (KiCad 官方 QA 数据)",
+   "note": "KiCad 官方 QA 板：issue1358.kicad_pcb"
+  },
+  {
+   "id": "kicad-qa-issue7975",
+   "family": "kicad-qa",
+   "format": "kicad_pcb",
+   "file": "issue7975.kicad_pcb",
+   "url": "https://raw.githubusercontent.com/KiCad/kicad-source-mirror/master/qa/data/pcbnew/issue7975.kicad_pcb",
+   "sha256": "27f8094b2b0f13a8b05aa0d2658aa2d8d896ce4b046453616859b28c93331a7d",
+   "bytes": 67478,
+   "license": "GPL-3.0-or-later (KiCad 官方 QA 数据)",
+   "note": "KiCad 官方 QA 板：issue7975.kicad_pcb"
+  },
+  {
+   "id": "kicad-qa-issue25065-issue25065",
+   "family": "kicad-qa",
+   "format": "kicad_pcb",
+   "file": "issue25065.kicad_pcb",
+   "url": "https://raw.githubusercontent.com/KiCad/kicad-source-mirror/master/qa/data/pcbnew/issue25065/issue25065.kicad_pcb",
+   "sha256": "0b297dfbc2e8c73e6b4b0fbd85174386db8ee8390bfdf633d1dcf07e143cf99a",
+   "bytes": 74531,
+   "license": "GPL-3.0-or-later (KiCad 官方 QA 数据)",
+   "note": "KiCad 官方 QA 板：issue25065/issue25065.kicad_pcb"
+  },
+  {
+   "id": "kicad-qa-issue25580",
+   "family": "kicad-qa",
+   "format": "kicad_pcb",
+   "file": "issue25580.kicad_pcb",
+   "url": "https://raw.githubusercontent.com/KiCad/kicad-source-mirror/master/qa/data/pcbnew/issue25580.kicad_pcb",
+   "sha256": "14ce0ddd5e4f9f5c9d5dfd025b5db665a3907c6ca99251d9f66f978d1d6a71bd",
+   "bytes": 84727,
+   "license": "GPL-3.0-or-later (KiCad 官方 QA 数据)",
+   "note": "KiCad 官方 QA 板：issue25580.kicad_pcb"
+  },
+  {
+   "id": "kicad-qa-issue20479-we-ic-led",
+   "family": "kicad-qa",
+   "format": "kicad_pcb",
+   "file": "WE_IC_LED.kicad_pcb",
+   "url": "https://raw.githubusercontent.com/KiCad/kicad-source-mirror/master/qa/data/pcbnew/issue20479/WE_IC_LED.kicad_pcb",
+   "sha256": "8a7ad62950e26cf451ed4c261fa9ec3cdb608c32e838da249682124a86a68719",
+   "bytes": 95586,
+   "license": "GPL-3.0-or-later (KiCad 官方 QA 数据)",
+   "note": "KiCad 官方 QA 板：issue20479/WE_IC_LED.kicad_pcb"
+  },
+  {
+   "id": "kicad-qa-issue14130",
+   "family": "kicad-qa",
+   "format": "kicad_pcb",
+   "file": "issue14130.kicad_pcb",
+   "url": "https://raw.githubusercontent.com/KiCad/kicad-source-mirror/master/qa/data/pcbnew/issue14130.kicad_pcb",
+   "sha256": "812bb9a49ab62d603f0745d3db7a3c9cbda9c5bbb23e301b6a32af424a3afc06",
+   "bytes": 133935,
+   "license": "GPL-3.0-or-later (KiCad 官方 QA 数据)",
+   "note": "KiCad 官方 QA 板：issue14130.kicad_pcb"
+  },
+  {
+   "id": "kicad-qa-issue24835-issue24835-min",
+   "family": "kicad-qa",
+   "format": "kicad_pcb",
+   "file": "issue24835-min.kicad_pcb",
+   "url": "https://raw.githubusercontent.com/KiCad/kicad-source-mirror/master/qa/data/pcbnew/issue24835/issue24835-min.kicad_pcb",
+   "sha256": "bd48886739561fb5292100c88359af2bbd0841724c85d53769118e65f992527e",
+   "bytes": 148627,
+   "license": "GPL-3.0-or-later (KiCad 官方 QA 数据)",
+   "note": "KiCad 官方 QA 板：issue24835/issue24835-min.kicad_pcb"
+  },
+  {
+   "id": "kicad-qa-issue16182",
+   "family": "kicad-qa",
+   "format": "kicad_pcb",
+   "file": "issue16182.kicad_pcb",
+   "url": "https://raw.githubusercontent.com/KiCad/kicad-source-mirror/master/qa/data/pcbnew/issue16182.kicad_pcb",
+   "sha256": "adfc0b282118ea9f49a4557f67d56370d02eaa26fc2e4d48c725608f3208d7b3",
+   "bytes": 175689,
+   "license": "GPL-3.0-or-later (KiCad 官方 QA 数据)",
+   "note": "KiCad 官方 QA 板：issue16182.kicad_pcb"
+  },
+  {
+   "id": "kicad-qa-issue23851-issue23851",
+   "family": "kicad-qa",
+   "format": "kicad_pcb",
+   "file": "issue23851.kicad_pcb",
+   "url": "https://raw.githubusercontent.com/KiCad/kicad-source-mirror/master/qa/data/pcbnew/issue23851/issue23851.kicad_pcb",
+   "sha256": "a65e6461804a82e0464b03cae9e54d3c9b8523109532af7c459c05d02d0d29a6",
+   "bytes": 208150,
+   "license": "GPL-3.0-or-later (KiCad 官方 QA 数据)",
+   "note": "KiCad 官方 QA 板：issue23851/issue23851.kicad_pcb"
+  },
+  {
+   "id": "kicad-qa-bad-triangulation-case",
+   "family": "kicad-qa",
+   "format": "kicad_pcb",
+   "file": "bad_triangulation_case.kicad_pcb",
+   "url": "https://raw.githubusercontent.com/KiCad/kicad-source-mirror/master/qa/data/pcbnew/bad_triangulation_case.kicad_pcb",
+   "sha256": "b8ab7a2a59deb6d9a84f15de7cd0eb6766e8e17a464d6900ca10ae838600fe0d",
+   "bytes": 302968,
+   "license": "GPL-3.0-or-later (KiCad 官方 QA 数据)",
+   "note": "KiCad 官方 QA 板：bad_triangulation_case.kicad_pcb"
+  },
+  {
+   "id": "kicad-qa-line-ending-drc-line-ending-drc-pass",
+   "family": "kicad-qa",
+   "format": "kicad_pcb",
+   "file": "line_ending_drc_pass.kicad_pcb",
+   "url": "https://raw.githubusercontent.com/KiCad/kicad-source-mirror/master/qa/data/pcbnew/line_ending_drc/line_ending_drc_pass.kicad_pcb",
+   "sha256": "7450db4498db0e1fb6f1079db61b0add48aea2771313037b8c3418752594e8a4",
+   "bytes": 384036,
+   "license": "GPL-3.0-or-later (KiCad 官方 QA 数据)",
+   "note": "KiCad 官方 QA 板：line_ending_drc/line_ending_drc_pass.kicad_pcb"
+  },
+  {
+   "id": "kicad-qa-pns-regressions-boards-pic-programmer",
+   "family": "kicad-qa",
+   "format": "kicad_pcb",
+   "file": "pic_programmer.kicad_pcb",
+   "url": "https://raw.githubusercontent.com/KiCad/kicad-source-mirror/master/qa/data/pcbnew/pns_regressions/boards/pic_programmer.kicad_pcb",
+   "sha256": "acd66492c483e6cb7533d87703b43f8bd890978b59f5155b88741ed4b5811dfb",
+   "bytes": 631181,
+   "license": "GPL-3.0-or-later (KiCad 官方 QA 数据)",
+   "note": "KiCad 官方 QA 板：pns_regressions/boards/pic_programmer.kicad_pcb"
+  },
+  {
+   "id": "kicad-qa-odbpp-pad-backdrill",
+   "family": "kicad-qa",
+   "format": "kicad_pcb",
+   "file": "pad_backdrill.kicad_pcb",
+   "url": "https://raw.githubusercontent.com/KiCad/kicad-source-mirror/master/qa/data/pcbnew/odbpp/pad_backdrill.kicad_pcb",
+   "sha256": "bc57e68358974b736db6768a5dbc4d5b1d48b1cebafa5aa3ed06be4b0d001408",
+   "bytes": 867242,
+   "license": "GPL-3.0-or-later (KiCad 官方 QA 数据)",
+   "note": "KiCad 官方 QA 板：odbpp/pad_backdrill.kicad_pcb"
+  },
+  {
+   "id": "kicad-qa-issue832",
+   "family": "kicad-qa",
+   "format": "kicad_pcb",
+   "file": "issue832.kicad_pcb",
+   "url": "https://raw.githubusercontent.com/KiCad/kicad-source-mirror/master/qa/data/pcbnew/issue832.kicad_pcb",
+   "sha256": "551b99850e46109a21e93f8fa236aa7841c52ae0b2fbc0e07c761d8f95ff1aa1",
+   "bytes": 1019298,
+   "license": "GPL-3.0-or-later (KiCad 官方 QA 数据)",
+   "note": "KiCad 官方 QA 板：issue832.kicad_pcb"
+  },
+  {
+   "id": "kicad-qa-issue7325",
+   "family": "kicad-qa",
+   "format": "kicad_pcb",
+   "file": "issue7325.kicad_pcb",
+   "url": "https://raw.githubusercontent.com/KiCad/kicad-source-mirror/master/qa/data/pcbnew/issue7325.kicad_pcb",
+   "sha256": "53f93202ee0678a758cf4742f3e435b17d9dce3a351fe59403a513ed8297a70f",
+   "bytes": 1836436,
+   "license": "GPL-3.0-or-later (KiCad 官方 QA 数据)",
+   "note": "KiCad 官方 QA 板：issue7325.kicad_pcb"
+  },
+  {
+   "id": "kicad-qa-issue6284",
+   "family": "kicad-qa",
+   "format": "kicad_pcb",
+   "file": "issue6284.kicad_pcb",
+   "url": "https://raw.githubusercontent.com/KiCad/kicad-source-mirror/master/qa/data/pcbnew/issue6284.kicad_pcb",
+   "sha256": "231bf2b1cf835429cc4a5ffd7136832244528c4fcfd5765f484708052a6161eb",
+   "bytes": 3355770,
+   "license": "GPL-3.0-or-later (KiCad 官方 QA 数据)",
+   "note": "KiCad 官方 QA 板：issue6284.kicad_pcb"
+  },
+  {
+   "id": "oshwhub-tspi3m",
+   "family": "oshwhub-user",
+   "format": "epro2",
+   "file": "tspi3m.epro2",
+   "url": "https://oshwhub.com/api/project/2507dcb6e20646e29377e4abd4922bfa",
+   "acquirer": "lceda-pro:sys_FileManager.getProjectFileByProjectUuid",
+   "projectUuid": "2507dcb6e20646e29377e4abd4922bfa",
+   "sha256": "53d4521008b7dbe4a64e3b8ad11a9674172847045e94c5abf1f66ec7c68753c4",
+   "bytes": 15881581,
+   "license": "oshwhub 公开分享工程（作者见 note）；仅本机取证用，不再分发",
+   "note": "立创·泰山派3M（RK3576）开发板（作者 立创开发板）—— 669 网络 / 85×57mm，含 560 块覆铜，是这批里最大的一块"
+  },
+  {
+   "id": "oshwhub-liangshan-pai",
+   "family": "oshwhub-user",
+   "format": "epro2",
+   "file": "liangshan-pai.epro2",
+   "url": "https://oshwhub.com/api/project/0c46759837334318aa4882d6d37f96fa",
+   "acquirer": "lceda-pro:sys_FileManager.getProjectFileByProjectUuid",
+   "projectUuid": "0c46759837334318aa4882d6d37f96fa",
+   "sha256": "0da4c18c556a270222442029abf5a78ca4f43e18145c2b349ba1d033cf61633f",
+   "bytes": 5217420,
+   "license": "oshwhub 公开分享工程（作者见 note）；仅本机取证用，不再分发",
+   "note": "立创·梁山派开发板（作者 立创开发板）—— 文档 uuid 重复 688 个（F59 的样本）；PAD_NET 用 4 段式写法"
+  },
+  {
+   "id": "oshwhub-eda-pager",
+   "family": "oshwhub-user",
+   "format": "epro2",
+   "file": "eda-pager.epro2",
+   "url": "https://oshwhub.com/api/project/d6f7528f939246efa27ed7e0ba022c6f",
+   "acquirer": "lceda-pro:sys_FileManager.getProjectFileByProjectUuid",
+   "projectUuid": "d6f7528f939246efa27ed7e0ba022c6f",
+   "sha256": "9c3db67f3ca0395b907477aa854c31066889d146eca1e2bc590e0b89e3ec3df5",
+   "bytes": 3103178,
+   "license": "oshwhub 公开分享工程（作者见 note）；仅本机取证用，不再分发",
+   "note": "EDA-Pager 寻呼机（作者 EDA课程案例团队）—— 包里 4 份 PCB 文档（取记录最多的一份）；容器是 .epru"
+  },
+  {
+   "id": "oshwhub-htx-bench",
+   "family": "oshwhub-user",
+   "format": "epro2",
+   "file": "htx-bench.epro2",
+   "url": "https://oshwhub.com/api/project/42ad306f7a4042b29946cce0e11eaa6d",
+   "acquirer": "lceda-pro:sys_FileManager.getProjectFileByProjectUuid",
+   "projectUuid": "42ad306f7a4042b29946cce0e11eaa6d",
+   "sha256": "b0bc7a46450d967800112252b2151dd285184aa35c10d01f14ad71d21f1171bf",
+   "bytes": 1579053,
+   "license": "oshwhub 公开分享工程（作者见 note）；仅本机取证用，不再分发",
+   "note": "HTXStudio 手机床（作者 HTX工作室）—— 个人作者工程，2 层，覆铜 14 块"
+  },
+  {
+   "id": "oshwhub-moji2",
+   "family": "oshwhub-user",
+   "format": "epro2",
+   "file": "moji2.epro2",
+   "url": "https://oshwhub.com/api/project/506988101bcc4bb2b7382420751a0b7b",
+   "acquirer": "lceda-pro:sys_FileManager.getProjectFileByProjectUuid",
+   "projectUuid": "506988101bcc4bb2b7382420751a0b7b",
+   "sha256": "b91416ec63728468d78c96299d513bcade175165a8e1f0213d16aaf8b627b949",
+   "bytes": 2143857,
+   "license": "oshwhub 公开分享工程（作者见 note）；仅本机取证用，不再分发",
+   "note": "Moji 2.0 小智 AI 桌面机器人（作者 阿慕希）—— **板框未解析出（面积 0）**，与 F46 同族待查；图元/焊盘正常"
+  },
+  {
+   "id": "oshwhub-usb-card",
+   "family": "oshwhub-user",
+   "format": "epro2",
+   "file": "usb-card.epro2",
+   "url": "https://oshwhub.com/api/project/2ebcd483df5c452db8171cfb9d59d4ad",
+   "acquirer": "lceda-pro:sys_FileManager.getProjectFileByProjectUuid",
+   "projectUuid": "2ebcd483df5c452db8171cfb9d59d4ad",
+   "sha256": "00fcc4282fd86ea4d2c32f99e8f0b46bbdc5eb6e822b1aad98d539925f070690",
+   "bytes": 1215919,
+   "license": "oshwhub 公开分享工程（作者见 note）；仅本机取证用，不再分发",
+   "note": "数字生命卡 USB3.0（作者 zerox650）—— 走线密度最高的一块（2204 图元里 1839 条走线）"
+  },
+  {
+   "id": "oshwhub-sw3538-pd",
+   "family": "oshwhub-user",
+   "format": "epro2",
+   "file": "sw3538-pd.epro2",
+   "url": "https://oshwhub.com/api/project/dff8db20c1ec4e4c94a0117b038f4699",
+   "acquirer": "lceda-pro:sys_FileManager.getProjectFileByProjectUuid",
+   "projectUuid": "dff8db20c1ec4e4c94a0117b038f4699",
+   "sha256": "fd536465db415c4f71887bc698b4c492de7fa22bdd35f8517b68fe1d6fa974ba",
+   "bytes": 1639798,
+   "license": "oshwhub 公开分享工程（作者见 note）；仅本机取证用，不再分发",
+   "note": "SW3538 彩屏桌面充电站（作者 fei1554973967）—— 540 个焊盘 / 114 网络，电源类板"
+  },
+  {
+   "id": "oshwhub-mocintosh-dock",
+   "family": "oshwhub-user",
+   "format": "epro2",
+   "file": "mocintosh-dock.epro2",
+   "url": "https://oshwhub.com/api/project/4990d61f134045f4a5ef23cac751fe20",
+   "acquirer": "lceda-pro:sys_FileManager.getProjectFileByProjectUuid",
+   "projectUuid": "4990d61f134045f4a5ef23cac751fe20",
+   "sha256": "423c3ae7096d86e7563655e919206bbecd392aab37ff8a43a8b125e1e6a720fc",
+   "bytes": 3126059,
+   "license": "oshwhub 公开分享工程（作者见 note）；仅本机取证用，不再分发",
+   "note": "Mocintosh 桌面小副屏扩展坞（作者 lemon_wifi）—— 文档 uuid 重复 443 个；修 F59 前焊盘只有 14 个，修后 713 个"
+  }
+ ]
 }

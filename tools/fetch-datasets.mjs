@@ -63,6 +63,11 @@ for (const src of manifest.sources) {
   let downloaded = false;
   if (existsSync(dest) && !args.includes('--refresh')) {
     buf = readFileSync(dest);
+  } else if (src.acquirer) {
+    // 没有 HTTP 直链的语料（oshwhub 的工程文件只能经编辑器客户端 API 取，见 F59）：
+    // 不假装能下载，也不当作校验失败——如实说"缺文件且需要客户端"。
+    rows.push({ id: src.id, state: `需要编辑器客户端取件（${src.acquirer}）`, bytes: 0 });
+    continue;
   } else {
     try {
       buf = await download(src.url);
