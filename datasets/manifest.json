@@ -930,6 +930,266 @@
     "pool": 94,
     "stride": 9
    }
+  },
+  {
+   "id": "oshwhub-b1",
+   "family": "oshwhub-user",
+   "format": "epro2",
+   "file": "oshwhub-b1.epro2",
+   "url": "https://oshwhub.com/api/project/4c576382b3524911a807e0ccf6db248c",
+   "acquirer": "lceda-pro:sys_FileManager.getProjectFileByProjectUuid",
+   "projectUuid": "4c576382b3524911a807e0ccf6db248c",
+   "sha256": "b58ac01246b935d28bd7c0f9d274d03f867a76094db810c04c9cb910770627b8",
+   "bytes": 3353698,
+   "license": "oshwhub 公开分享工程（作者见 note/owner）；仅本机取证用，不再分发",
+   "note": "LW焊台（作者 lonerwolf）—— 系统抽样第 2 批第 1 号",
+   "sample": {
+    "rule": "tools/pick-oshwhub-sample.mjs",
+    "index": 1,
+    "page": 2,
+    "pool": 227,
+    "stride": 16
+   }
+  },
+  {
+   "id": "oshwhub-b2",
+   "family": "oshwhub-user",
+   "format": "epro2",
+   "file": "oshwhub-b2.epro2",
+   "url": "https://oshwhub.com/api/project/9feb90ca4cc240cbbfb7a8fb8ee11584",
+   "acquirer": "lceda-pro:sys_FileManager.getProjectFileByProjectUuid",
+   "projectUuid": "9feb90ca4cc240cbbfb7a8fb8ee11584",
+   "sha256": "d91cf5fba25f7e119c9a4adf889ee3eb1b73fff334b3a97cc67d313348b16d63",
+   "bytes": 1398866,
+   "license": "oshwhub 公开分享工程（作者见 note/owner）；仅本机取证用，不再分发",
+   "note": "ottoRobot_NINJA（作者 robben.wang）—— 系统抽样第 2 批第 2 号",
+   "sample": {
+    "rule": "tools/pick-oshwhub-sample.mjs",
+    "index": 2,
+    "page": 4,
+    "pool": 227,
+    "stride": 16
+   }
+  },
+  {
+   "id": "oshwhub-b3",
+   "family": "oshwhub-user",
+   "format": "epro2",
+   "file": "oshwhub-b3.epro2",
+   "url": "https://oshwhub.com/api/project/0ad800ee27d7439bbcad954bc5f3a506",
+   "acquirer": "lceda-pro:sys_FileManager.getProjectFileByProjectUuid",
+   "projectUuid": "0ad800ee27d7439bbcad954bc5f3a506",
+   "sha256": "480056d4c3e71bc294e85534048215162311d26efe19cbbf6464b579e5573dc7",
+   "bytes": 2798530,
+   "license": "oshwhub 公开分享工程（作者见 note/owner）；仅本机取证用，不再分发",
+   "note": "易扩展的迷你数控可调电源 FLPowerPro（作者 flyn）—— 系统抽样第 2 批第 3 号",
+   "sample": {
+    "rule": "tools/pick-oshwhub-sample.mjs",
+    "index": 3,
+    "page": 6,
+    "pool": 227,
+    "stride": 16
+   }
+  },
+  {
+   "id": "oshwhub-b4",
+   "family": "oshwhub-user",
+   "format": "epro2",
+   "file": "oshwhub-b4.epro2",
+   "url": "https://oshwhub.com/api/project/0e57bb30c129448999285c39ac6d4df2",
+   "acquirer": "lceda-pro:sys_FileManager.getProjectFileByProjectUuid",
+   "projectUuid": "0e57bb30c129448999285c39ac6d4df2",
+   "sha256": "8c89659ab7e0ba7ce1a0f1408e4e0380fdcdf460e30b4b292d7a754ed9442a8c",
+   "bytes": 2852264,
+   "license": "oshwhub 公开分享工程（作者见 note/owner）；仅本机取证用，不再分发",
+   "note": "一个可 AI 控制的桌面机器人，智能旋钮的变换形态（作者 dingmos）—— 系统抽样第 2 批第 4 号",
+   "sample": {
+    "rule": "tools/pick-oshwhub-sample.mjs",
+    "index": 4,
+    "page": 7,
+    "pool": 227,
+    "stride": 16
+   }
+  },
+  {
+   "id": "oshwhub-b5",
+   "family": "oshwhub-user",
+   "format": "epro2",
+   "file": "oshwhub-b5.epro2",
+   "url": "https://oshwhub.com/api/project/45a9068ddc084e5296e685734e5381b8",
+   "acquirer": "lceda-pro:sys_FileManager.getProjectFileByProjectUuid",
+   "projectUuid": "45a9068ddc084e5296e685734e5381b8",
+   "sha256": "37bbe72b42326d9a5e8db3f89520add673fea08f1d923154bd7f2c0a4d2ce77a",
+   "bytes": 1785572,
+   "license": "oshwhub 公开分享工程（作者见 note/owner）；仅本机取证用，不再分发",
+   "note": "【MultiPad】stm32f103vet6 效率桌面控制键盘（作者 ilx1）—— 系统抽样第 2 批第 5 号",
+   "sample": {
+    "rule": "tools/pick-oshwhub-sample.mjs",
+    "index": 5,
+    "page": 8,
+    "pool": 227,
+    "stride": 16
+   }
+  },
+  {
+   "id": "oshwhub-b6",
+   "family": "oshwhub-user",
+   "format": "epro2",
+   "file": "oshwhub-b6.epro2",
+   "url": "https://oshwhub.com/api/project/8ead0079d5dc4a7384c8f524c97f36aa",
+   "acquirer": "lceda-pro:sys_FileManager.getProjectFileByProjectUuid",
+   "projectUuid": "8ead0079d5dc4a7384c8f524c97f36aa",
+   "sha256": "f7d29c2ad1d5ae62991669c8e82ad3e58ec1d950c2c41920e25c1d478440f294",
+   "bytes": 898887,
+   "license": "oshwhub 公开分享工程（作者见 note/owner）；仅本机取证用，不再分发",
+   "note": "车载4G CANDTU（作者 eda_kwazdnpkc）—— 系统抽样第 2 批第 6 号",
+   "sample": {
+    "rule": "tools/pick-oshwhub-sample.mjs",
+    "index": 6,
+    "page": 9,
+    "pool": 227,
+    "stride": 16
+   }
+  },
+  {
+   "id": "oshwhub-b7",
+   "family": "oshwhub-user",
+   "format": "epro2",
+   "file": "oshwhub-b7.epro2",
+   "url": "https://oshwhub.com/api/project/8fce9ebd515d487e8062a3baef0a6452",
+   "acquirer": "lceda-pro:sys_FileManager.getProjectFileByProjectUuid",
+   "projectUuid": "8fce9ebd515d487e8062a3baef0a6452",
+   "sha256": "8dbd1f57d02bc45188597fde4b79c74f0e3b64da3cd79e7f37f80685fc08e1f9",
+   "bytes": 1868431,
+   "license": "oshwhub 公开分享工程（作者见 note/owner）；仅本机取证用，不再分发",
+   "note": "具有独立稳压电源的USB3.2拓展盒（作者 Leo_Lin）—— 系统抽样第 2 批第 7 号",
+   "sample": {
+    "rule": "tools/pick-oshwhub-sample.mjs",
+    "index": 7,
+    "page": 10,
+    "pool": 227,
+    "stride": 16
+   }
+  },
+  {
+   "id": "oshwhub-b8",
+   "family": "oshwhub-user",
+   "format": "epro2",
+   "file": "oshwhub-b8.epro2",
+   "url": "https://oshwhub.com/api/project/1634281d284548cd9a6d2445d96a4d49",
+   "acquirer": "lceda-pro:sys_FileManager.getProjectFileByProjectUuid",
+   "projectUuid": "1634281d284548cd9a6d2445d96a4d49",
+   "sha256": "cdfd751279c035174b4b3c1080ebb31e033eeefa684a7a77440e6ffad9b27f6f",
+   "bytes": 520007,
+   "license": "oshwhub 公开分享工程（作者见 note/owner）；仅本机取证用，不再分发",
+   "note": "DELL服务器电源智能取电盒（作者 tomosawa）—— 系统抽样第 2 批第 8 号",
+   "sample": {
+    "rule": "tools/pick-oshwhub-sample.mjs",
+    "index": 8,
+    "page": 11,
+    "pool": 227,
+    "stride": 16
+   }
+  },
+  {
+   "id": "oshwhub-b9",
+   "family": "oshwhub-user",
+   "format": "epro2",
+   "file": "oshwhub-b9.epro2",
+   "url": "https://oshwhub.com/api/project/4b2cc890ef8547748782ff9ecc7cc328",
+   "acquirer": "lceda-pro:sys_FileManager.getProjectFileByProjectUuid",
+   "projectUuid": "4b2cc890ef8547748782ff9ecc7cc328",
+   "sha256": "1c0b31a41de2b11b478804b56a879cd9b61e7ab61fb1883a3ffa264a847deddb",
+   "bytes": 1819649,
+   "license": "oshwhub 公开分享工程（作者见 note/owner）；仅本机取证用，不再分发",
+   "note": "多功能电流电压检测usb_hub（作者 萨纳兰的黄昏）—— 系统抽样第 2 批第 9 号",
+   "sample": {
+    "rule": "tools/pick-oshwhub-sample.mjs",
+    "index": 9,
+    "page": 12,
+    "pool": 227,
+    "stride": 16
+   }
+  },
+  {
+   "id": "oshwhub-b10",
+   "family": "oshwhub-user",
+   "format": "epro2",
+   "file": "oshwhub-b10.epro2",
+   "url": "https://oshwhub.com/api/project/52ecabca907a4f3e81e3d4b7f5aa6fed",
+   "acquirer": "lceda-pro:sys_FileManager.getProjectFileByProjectUuid",
+   "projectUuid": "52ecabca907a4f3e81e3d4b7f5aa6fed",
+   "sha256": "75e085f19e1846be47df2fa92fa9901014ae5f1aa2aec10076656ea24d1697c0",
+   "bytes": 1371413,
+   "license": "oshwhub 公开分享工程（作者见 note/owner）；仅本机取证用，不再分发",
+   "note": "基于泰山派的游戏掌机（作者 greentor）—— 系统抽样第 2 批第 10 号",
+   "sample": {
+    "rule": "tools/pick-oshwhub-sample.mjs",
+    "index": 10,
+    "page": 12,
+    "pool": 227,
+    "stride": 16
+   }
+  },
+  {
+   "id": "oshwhub-b11",
+   "family": "oshwhub-user",
+   "format": "epro2",
+   "file": "oshwhub-b11.epro2",
+   "url": "https://oshwhub.com/api/project/707ae2aebcd843008bc8a96940a52a10",
+   "acquirer": "lceda-pro:sys_FileManager.getProjectFileByProjectUuid",
+   "projectUuid": "707ae2aebcd843008bc8a96940a52a10",
+   "sha256": "0bf74b683502a953a73ee4cb16b36d3f5d303305640e965272031473df4f30ea",
+   "bytes": 441519,
+   "license": "oshwhub 公开分享工程（作者见 note/owner）；仅本机取证用，不再分发",
+   "note": "年轻人的第一台BB机~（作者 海底撩）—— 系统抽样第 2 批第 11 号",
+   "sample": {
+    "rule": "tools/pick-oshwhub-sample.mjs",
+    "index": 11,
+    "page": 14,
+    "pool": 227,
+    "stride": 16
+   }
+  },
+  {
+   "id": "oshwhub-b12",
+   "family": "oshwhub-user",
+   "format": "epro2",
+   "file": "oshwhub-b12.epro2",
+   "url": "https://oshwhub.com/api/project/c74409cf0db64e179e8eee7457e84763",
+   "acquirer": "lceda-pro:sys_FileManager.getProjectFileByProjectUuid",
+   "projectUuid": "c74409cf0db64e179e8eee7457e84763",
+   "sha256": "e9ca1a7889bcd0cc733d5cf6c47d50975abd6353e8d3e6ef14cae9a521217880",
+   "bytes": 1404237,
+   "license": "oshwhub 公开分享工程（作者见 note/owner）；仅本机取证用，不再分发",
+   "note": "caven-3.14（作者 卡文迪许怪）—— 系统抽样第 2 批第 12 号",
+   "sample": {
+    "rule": "tools/pick-oshwhub-sample.mjs",
+    "index": 12,
+    "page": 15,
+    "pool": 227,
+    "stride": 16
+   }
+  },
+  {
+   "id": "oshwhub-b13",
+   "family": "oshwhub-user",
+   "format": "epro2",
+   "file": "oshwhub-b13.epro2",
+   "url": "https://oshwhub.com/api/project/6ba9490ab6ab4053b4794920ded19b72",
+   "acquirer": "lceda-pro:sys_FileManager.getProjectFileByProjectUuid",
+   "projectUuid": "6ba9490ab6ab4053b4794920ded19b72",
+   "sha256": "5d517048f70232e383c11d91f7d95f53be5d2423c57f4d818338f9e265c9ac70",
+   "bytes": 583996,
+   "license": "oshwhub 公开分享工程（作者见 note/owner）；仅本机取证用，不再分发",
+   "note": "电动锡膏挤出器（作者 小O和小Q）—— 系统抽样第 2 批第 13 号",
+   "sample": {
+    "rule": "tools/pick-oshwhub-sample.mjs",
+    "index": 13,
+    "page": 16,
+    "pool": 227,
+    "stride": 16
+   }
   }
  ]
 }
