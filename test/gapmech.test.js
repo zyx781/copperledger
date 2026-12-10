@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
 import {
-  trackProjKind, gapMechanism, mechanismNote, mechanismFamily, gapFix, FAB_ACTIONABLE_MM, MECHANISM_NOTE,
+  trackProjKind, gapMechanism, mechanismNote, mechanismFamily, gapFix, FAB_ACTIONABLE_MM, mechGate, MECHANISM_NOTE,
 } from '../src/verdict/gapmech.js';
 import { kicadPcbToIr } from '../src/ir/kicadpcb.js';
 import { buildConnectivity } from '../src/verdict/connect.js';
@@ -87,6 +87,26 @@ test('机制（F73 端到端）：铜皮把同网焊盘圈在洞里 → 断口�
   const flat = prims.map((p) => (p.kind === 'pour' ? { ...p, holes: [] } : p));
   const conn2 = buildConnectivity({ project: 't', layers: LAYERS, nets: [{ name: 'N1' }], prims: flat, rules: [] }, { full: true, topN: 9 });
   assert.equal(conn2.opens.length, 0, '铜皮盖上焊盘后不该再报断口');
+});
+
+test('机制门禁（F71）：other 占比超过上限就算失败，且按家族聚合子类', () => {
+  const ok = mechGate({ 'track-endpoint': 90, 'pour-unreached:pad': 9, 'other:keepout↔pad': 1 });
+  assert.equal(ok.total, 100);
+  assert.equal(ok.other, 1);
+  assert.equal(ok.share, 0.01);
+  assert.equal(ok.ok, true);
+
+  // 子类不许把分母切碎：other:xxx 全部计进 other
+  const bad = mechGate({ 'track-endpoint': 50, 'other:a↔b': 30, 'other:c↔d': 20 });
+  assert.equal(bad.other, 50);
+  assert.equal(bad.share, 0.5);
+  assert.equal(bad.ok, false);
+  assert.deepEqual(bad.over.sort(), ['other:a↔b', 'other:c↔d']);
+
+  // 边界：正好等于上限算通过；空表不算失败
+  assert.equal(mechGate({ 'other': 10, 'track-endpoint': 90 }, { maxOther: 0.1 }).ok, true);
+  assert.equal(mechGate({}, {}).ok, true);
+  assert.equal(mechGate({}, {}).share, 0);
 });
 
 test('机制说明：每种已知机制都有一句人话', () => {

@@ -92,6 +92,27 @@ export function mechanismFamily(mech) {
   return i < 0 ? s : s.slice(0, i);
 }
 
+/**
+ * 机制分布的守门人（F71）：`other*` 的占比超过上限就算失败。
+ *
+ * 理由和 F25 同一类：**分类器的兜底分支一多，等于没有分类**。
+ * 没有门禁的话，"顺手加个新形态、让它躺在 other 里"永远是省事的那条路；
+ * 有了门禁，要么补分类，要么把比例压下去。
+ *
+ * @param {Record<string, number>} totals 机制 → 个数
+ * @param {{maxOther?: number}} [opts]
+ * @returns {{total:number, other:number, share:number, ok:boolean, over:string[]}}
+ */
+export function mechGate(totals, opts = {}) {
+  const maxOther = opts.maxOther ?? 0.1;
+  const entries = Object.entries(totals ?? {});
+  const total = entries.reduce((a, [, v]) => a + v, 0);
+  const over = entries.filter(([k]) => mechanismFamily(k) === 'other').map(([k]) => k);
+  const other = entries.filter(([k]) => mechanismFamily(k) === 'other').reduce((a, [, v]) => a + v, 0);
+  const share = total ? other / total : 0;
+  return { total, other, share, ok: share <= maxOther, over };
+}
+
 /** 机制 → 人读的一句话（报告与归因工具共用同一份措辞） */
 export const MECHANISM_NOTE = {
   'track-endpoint': '同网走线的端点停在焊盘外一点点，差一步没够到',

@@ -36,6 +36,7 @@ import { boardStats, validateIR } from '../src/ir/schema.js';
 import { buildConnectivity } from '../src/verdict/connect.js';
 import { netRoutability } from '../src/verdict/intent.js';
 import { splitRecords } from '../src/verdict/splits.js';
+import { mechGate } from '../src/verdict/gapmech.js';
 import { sweepClearance } from '../src/verdict/sweep.js';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -442,11 +443,10 @@ if (mechTot) {
   }
 }
 if (mechCheck && mechTot) {
-  const otherN2 = Object.entries(mechAll).filter(([k]) => k.startsWith('other')).reduce((a, [, v]) => a + v, 0);
-  const otherShare = otherN2 / mechTot;
-  if (otherShare > mechOtherMax) {
-    console.error(`断口机制里 other:* 占 ${(otherShare * 100).toFixed(1)}%，超过上限 ${(mechOtherMax * 100).toFixed(0)}%：`
-      + '出现了没被认识的断口形态，先去 docs/findings.md F69 补分类，别让它躺在 other 里');
+  const gate = mechGate(mechAll, { maxOther: mechOtherMax });
+  if (!gate.ok) {
+    console.error(`断口机制里 other:* 占 ${(gate.share * 100).toFixed(1)}%，超过上限 ${(mechOtherMax * 100).toFixed(0)}%：`
+      + '出现了没被认识的断口形态，先去 docs/findings.md F69/F71 补分类，别让它躺在 other 里');
     process.exitCode = 1;
   }
 }
