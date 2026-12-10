@@ -32,7 +32,9 @@ node bin/copperledger.js cases        # 全部案例与断言，全部离线
 想看结论怎么来的，看 [`docs/summary-2000.md`](docs/summary-2000.md)；
 想看踩过的坑，看 [`docs/findings.md`](docs/findings.md)；
 想看一次真实的外部检查怎么被逐条收口（15 条复现缺陷 → 0 条可复现），看
-[`docs/review-2026-12-closure.md`](docs/review-2026-12-closure.md)。
+[`docs/review-2026-12-closure.md`](docs/review-2026-12-closure.md)；
+想知道接下来做什么、按什么顺序、怎么算做完，看
+[`docs/next-steps-2026-12.md`](docs/next-steps-2026-12.md)。
 
 ---
 
