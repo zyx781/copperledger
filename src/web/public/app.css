@@ -388,6 +388,27 @@ button, input { font: inherit; color: inherit; }
 .checks .bad { color: var(--danger); font-weight: 700; }
 .checks .detail { color: var(--muted); font-family: var(--mono); font-size: 10.5px; display: block; margin-top: 2px; word-break: break-word; }
 
+/* 对照（regress） */
+.rg-form { display: grid; gap: 6px; margin-top: 4px; }
+.rg-form label { display: flex; align-items: center; gap: 8px; font-size: 11.5px; color: var(--muted); }
+.rg-form select {
+  flex: 1; height: 28px; padding: 0 6px;
+  border: 1px solid var(--line-strong); border-radius: 6px; background: #fff;
+  font-size: 11.5px; color: var(--ink);
+}
+.rg-form select:focus { border-color: var(--accent); outline: none; box-shadow: 0 0 0 3px rgba(29, 78, 216, .12); }
+.rg-form .btn { justify-content: center; margin-top: 2px; }
+.diff-grid {
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1px; background: var(--line);
+  border: 1px solid var(--line); border-radius: 8px; overflow: hidden;
+  margin-top: 12px;
+}
+.diff-cell { background: #fff; padding: 8px 9px; }
+.diff-cell b { display: block; font: 600 16px/1.2 var(--mono); }
+.diff-cell span { font-size: 10.5px; color: var(--muted); }
+.diff-cell.bad b { color: var(--danger); }
+
 .notes h3 { font-size: 11.5px; margin: 14px 0 6px; color: var(--ink-2); }
 .notes h3:first-child { margin-top: 0; }
 .notes ul { margin: 0; padding-left: 16px; color: var(--muted); font-size: 11.5px; line-height: 1.6; }
@@ -469,6 +490,10 @@ table.items .cls-cell .dot { width: 7px; height: 7px; border-radius: 2px; backgr
 }
 @keyframes sh { from { transform: translateX(-100%); } to { transform: translateX(100%); } }
 
+@media (max-width: 1400px) {
+  .subject-meta { display: none; }
+  .subject-name { max-width: 52%; }
+}
 @media (max-width: 1240px) {
   .workspace { grid-template-columns: minmax(0, 1fr) 330px; }
   .body { grid-template-columns: 232px minmax(0, 1fr); }

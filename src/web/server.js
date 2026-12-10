@@ -32,8 +32,9 @@ import { evaluateCases } from '../cli/cases.js';
 import { classifyViolations } from '../verdict/classify.js';
 import { buildConnectivity } from '../verdict/connect.js';
 import { validateIR } from '../ir/schema.js';
-import { buildViewModel } from './model.js';
+import { buildViewModel, compactItem } from './model.js';
 import { buildHtmlReport } from '../report/html.js';
+import { regress } from '../verdict/regress.js';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const PUBLIC_DIR = join(HERE, 'public');
@@ -208,6 +209,8 @@ export function createServer(opts = {}) {
           source: meta.source ?? '',
           hasDrc: existsSync(drcPath) && meta.inputs?.drc !== null,
           hasGerber: existsSync(join(dir, 'gerber.zip')),
+          regressBefore: meta.regressBefore ?? null,
+          regressExpect: meta.regressExpect ?? null,
           inputs: {
             ir: existsSync(irPath) ? statSync(irPath).size : 0,
             drc: existsSync(drcPath) ? statSync(drcPath).size : 0,
@@ -364,6 +367,37 @@ export function createServer(opts = {}) {
         if (body.slug) return json(res, 200, { model: analyzeSlug(String(body.slug)) });
         if (body.upload) return json(res, 200, { model: await analyzeUpload(String(body.upload)) });
         return json(res, 400, { error: '需要 slug 或 upload' });
+      }
+
+      if (path === '/api/regress' && req.method === 'POST') {
+        const body = JSON.parse((await readBody(req, 2 * 1024 * 1024)).toString('utf8') || '{}');
+        const beforeSlug = String(body.before ?? '');
+        const afterSlug = String(body.after ?? '');
+        if (!beforeSlug || !afterSlug) return json(res, 400, { error: '需要 before 与 after（两个案例名）' });
+        // 对照必须两边都是"判词报告"；没有 DRC 的案例在这里没有可比的东西，明确拒绝
+        const b = analyzeSlug(beforeSlug);
+        const a = analyzeSlug(afterSlug);
+        if (!b.verdict || !a.verdict) {
+          return json(res, 422, { error: '对照需要两边都有 DRC 判词通道（case2-sic 这类离线案例没有判词）' });
+        }
+        const r = regress(b.verdict, a.verdict, b.conn, a.conn, { requireConn: true });
+        const trim = (list) => (list ?? []).slice(0, 60).map((it, i) => compactItem(it, i));
+        return json(res, 200, {
+          before: beforeSlug,
+          after: afterSlug,
+          verdict: r.verdict,
+          failures: r.failures ?? [],
+          diff: r.diff,
+          transitions: r.transitions ?? {},
+          scope: r.scope ?? null,
+          connDiff: r.connDiff ?? null,
+          fixed: trim(r.details?.fixed),
+          introduced: trim(r.details?.introduced),
+          becameReal: trim(r.details?.becameReal),
+          becameUnresolved: trim(r.details?.becameUnresolved),
+          counts: { fixed: (r.details?.fixed ?? []).length, introduced: (r.details?.introduced ?? []).length },
+          stableDigest: r.stableDigest ?? null,
+        });
       }
 
       if (path.startsWith('/api/export/')) {

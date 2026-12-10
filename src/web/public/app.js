@@ -64,6 +64,7 @@ const state = {
   query: '',
   sort: 'sev',
   timingText: '',
+  regress: null,
   busy: false,
 };
 
@@ -91,6 +92,7 @@ const el = {
   panelSel: $('#panel-sel'),
   panelOpens: $('#panel-opens'),
   panelChecks: $('#panel-checks'),
+  panelRegress: $('#panel-regress'),
   panelNotes: $('#panel-notes'),
   tabOpens: $('#tab-opens-count'),
   tabChecks: $('#tab-checks-count'),
@@ -684,8 +686,8 @@ function renderCases() {
   if (!lib) return;
   el.caseList.innerHTML = lib.cases.map((c) => {
     const exp = c.expected ?? {};
-    const real = exp.realCount ?? 0;
-    const eng = exp.engineViolations ?? '—';
+    const real = c.hasDrc ? (exp.realCount ?? '—') : '—';
+    const eng = c.hasDrc ? (exp.engineViolations ?? '—') : '—';
     const pill = c.ok === null ? '<span class="pill none">未核</span>'
       : c.ok ? '<span class="pill ok">断言通过</span>' : '<span class="pill bad">断言未过</span>';
     return `<button class="case" data-slug="${esc(c.slug)}" role="option" aria-selected="false">
@@ -693,7 +695,7 @@ function renderCases() {
       <div class="case-title">${esc(c.title || c.note || '')}</div>
       <div class="case-meta">
         <span>判词 <b>${eng}</b></span>
-        <span class="${real ? 'hot' : ''}">真实 <b>${real}</b></span>
+        <span class="${typeof real === 'number' && real > 0 ? 'hot' : ''}">真实 <b>${real}</b></span>
         <span>${c.hasDrc ? 'DRC ✓' : '无 DRC'}</span>
       </div>
     </button>`;
@@ -742,9 +744,10 @@ function setModel(model) {
   state.query = '';
   el.search.value = '';
 
-  el.subjectName.textContent = model.project || model.meta.name;
+  el.subjectName.textContent = model.meta.name || model.project;
   el.subjectMeta.textContent = [
     model.meta.title,
+    model.project && model.project !== model.meta.name ? `工程 ${model.project}` : '',
     `${model.stats.prims} 图元`,
     `${model.stats.netsWithPrims} 个有铜网络`,
     `${model.stats.copperLayers} 铜层`,
@@ -759,6 +762,7 @@ function setModel(model) {
   renderSelection();
   renderOpens();
   renderChecks();
+  renderRegress();
   renderNotes();
   setTab('sel');
   for (const b of ['btn-report', 'btn-verdict', 'btn-opens', 'btn-copy']) $('#' + b).disabled = false;
@@ -775,7 +779,23 @@ function applyDeepLink(model) {
     return;
   }
   const op = Number(q.get('open'));
-  if (q.has('open') && Number.isInteger(op) && (model.conn?.opens ?? []).some((o) => o.id === op)) selectOpen(op);
+  if (q.has('open') && Number.isInteger(op) && (model.conn?.opens ?? []).some((o) => o.id === op)) { selectOpen(op); return; }
+
+  // `?compare=修前,修后`：直接跑一次对照并把结果摆出来（便于把一次对照发给别人）
+  const cmp = q.get('compare');
+  if (cmp) {
+    const [before, after] = cmp.split(',').map((s) => s.trim());
+    if (before && after && before !== after) {
+      api('/api/regress', { before, after })
+        .then((r) => { state.regress = r; renderRegress(); setTab('regress'); })
+        .catch((e) => toast(`对照失败：${e.message}`, true));
+    }
+  }
+
+  if (q.has('tab')) {
+    const tab = q.get('tab');
+    if (['sel', 'opens', 'checks', 'regress', 'notes'].includes(tab)) setTab(tab);
+  }
 }
 
 /* ── KPI / 筛选 ───────────────────────────────────────── */
@@ -1113,6 +1133,121 @@ function renderChecks() {
     </tbody></table>`;
 }
 
+/* ─ 对照（regress） ─────────────────────────────────── */
+
+function regressPairs() {
+  const cases = (state.library?.cases ?? []).filter((c) => c.hasDrc);
+  const current = state.model?.meta?.slug;
+  // 默认成对：当前板若是某个案例声明的"修前"，就用那对（仓库里 case3 → case1）
+  let after = cases.find((c) => c.slug === current)?.slug ?? cases[0]?.slug;
+  let entry = cases.find((c) => c.slug === after);
+  if (entry && !entry.regressBefore) {
+    const declared = cases.find((c) => c.regressBefore === entry.slug);
+    if (declared) { after = declared.slug; entry = declared; }
+  }
+  const before = entry?.regressBefore ?? cases.find((c) => c.slug !== after)?.slug ?? after;
+  return { cases, before, after };
+}
+
+function renderRegress() {
+  const { cases, before, after } = regressPairs();
+  if (!cases.length) {
+    el.panelRegress.innerHTML = `<div class="empty"><b>没有可对照的案例</b><span>对照需要两个都有 DRC 判词通道的案例。</span></div>`;
+    return;
+  }
+  const opts = (sel) => cases.map((c) => `<option value="${esc(c.slug)}" ${c.slug === sel ? 'selected' : ''}>${esc(c.name)}</option>`).join('');
+  el.panelRegress.innerHTML = `
+    <div class="subhead" style="margin-top:0">两版判词对照</div>
+    <div class="rg-form">
+      <label>修前 <select id="rg-before">${opts(state.regress?.before ?? before)}</select></label>
+      <label>修后 <select id="rg-after">${opts(state.regress?.after ?? after)}</select></label>
+      <button class="btn" id="rg-run">运行对照</button>
+    </div>
+    <p class="rail-note">比的是判词同一性（错误类型 + 规则 + 层号 + 0.01 mm 坐标 + 图元类型对），
+    不依赖引擎对象 id；连通通道同时比短路 / 断网 / 悬空。</p>
+    <div id="rg-result">${state.regress ? regressResultHtml(state.regress) : ''}</div>`;
+  $('#rg-run').addEventListener('click', runRegress);
+  bindRegressRows();
+}
+
+function regressResultHtml(r) {
+  const d = r.diff ?? {};
+  const conn = r.connDiff ?? {};
+  const cell = (v, label, bad) => `<div class="diff-cell ${bad && v ? 'bad' : ''}"><b>${v ?? 0}</b><span>${label}</span></div>`;
+  const rows = (title, list, slug, tone) => {
+    if (!list?.length) return '';
+    return `<div class="subhead">${title}（${list.length}）</div>
+      ${list.slice(0, 12).map((it) => `
+        <button class="row-btn" data-slug="${esc(slug)}" data-x="${it.x}" data-y="${it.y}">
+          <div class="r1"><span class="cls-chip" style="--c:${COLORS[it.cls] ?? '#94a3b8'}"><span class="dot"></span>${esc(LABELS[it.cls] ?? it.cls)}</span>
+            <span class="pill">${num(it.measuredMm, 3)} mm</span></div>
+          <div class="r2 ${tone}">${num(it.x, 2)}, ${num(it.y, 2)} · ${esc((it.evidence ?? '').slice(0, 64))}</div>
+        </button>`).join('')}
+      ${list.length > 12 ? `<p class="rail-note">仅列出前 12 条（共 ${list.length} 条）。</p>` : ''}`;
+  };
+  return `
+    <div class="alert ${r.verdict === 'pass' ? 'info' : 'bad'}">
+      <b>${r.verdict === 'pass' ? 'PASS：没改坏' : r.verdict === 'incomplete' ? 'INCOMPLETE：通道不全' : 'FAIL：修复引入了新问题'}</b><br>
+      ${(r.failures ?? []).length ? esc(r.failures.join('；')) : '没有新增真实违规，也没有连通退化。'}
+    </div>
+    <div class="diff-grid">
+      ${cell(d.fixed, '修好')}
+      ${cell(d.introduced, '新增', true)}
+      ${cell(d.unchanged, '未变')}
+      ${cell(d.reclassified, '类别变化')}
+      ${cell(d.unresolved, '未裁定')}
+      ${cell(d.connRegressions, '连通退化', true)}
+    </div>
+    <p class="rail-note">连通：短路 ${conn.shorts?.before ?? '—'} → ${conn.shorts?.after ?? '—'}，
+    断网 ${conn.openNets?.before ?? '—'} → ${conn.openNets?.after ?? '—'}，
+    悬空 ${conn.floating?.before ?? '—'} → ${conn.floating?.after ?? '—'}。</p>
+    ${rows('新增判词（修后才有）', r.introduced, r.after, '')}
+    ${rows('变成真实违规', r.becameReal, r.after, '')}
+    ${rows('修好了（修后消失）', r.fixed, r.before, '')}`;
+}
+
+function bindRegressRows() {
+  $$('#panel-regress [data-slug]').forEach((b) => b.addEventListener('click', () => {
+    jumpToVerdict(b.dataset.slug, Number(b.dataset.x), Number(b.dataset.y));
+  }));
+}
+
+async function runRegress() {
+  const before = $('#rg-before').value;
+  const after = $('#rg-after').value;
+  if (before === after) { toast('修前与修后不能是同一块板', true); return; }
+  const btn = $('#rg-run');
+  btn.disabled = true;
+  btn.textContent = '对照中…';
+  try {
+    state.regress = await api('/api/regress', { before, after });
+    renderRegress();
+    setTab('regress');
+  } catch (e) {
+    toast(`对照失败：${e.message}`, true);
+    btn.disabled = false;
+    btn.textContent = '运行对照';
+  }
+}
+
+/** 在目标板里找同位置的判词并选中（对照列表的点击落点） */
+async function jumpToVerdict(slug, x, y) {
+  if (!state.model || state.model.meta.slug !== slug) await selectCase(slug);
+  const items = state.model?.verdict?.items ?? [];
+  let best = null;
+  for (const it of items) {
+    const d = Math.hypot(it.x - x, it.y - y);
+    if (!best || d < best.d) best = { d, it };
+  }
+  if (best && best.d <= 0.5) {
+    selectItem(best.it.i);
+    setTab('sel');
+    toast(`已定位到 ${slug} 同位置的判词`);
+  } else {
+    toast('目标板里没找到同一位置的判词', true);
+  }
+}
+
 function cliCommand() {
   const m = state.model;
   const slug = m?.meta?.slug;
@@ -1154,7 +1289,7 @@ function setTab(name) {
     t.classList.toggle('active', on);
     t.setAttribute('aria-selected', String(on));
   });
-  const map = { sel: el.panelSel, opens: el.panelOpens, checks: el.panelChecks, notes: el.panelNotes };
+  const map = { sel: el.panelSel, opens: el.panelOpens, checks: el.panelChecks, regress: el.panelRegress, notes: el.panelNotes };
   for (const [k, node] of Object.entries(map)) node.hidden = k !== name;
 }
 $$('.tab').forEach((t) => t.addEventListener('click', () => setTab(t.dataset.tab)));
