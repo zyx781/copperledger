@@ -5,6 +5,7 @@
 
 import { EPS } from './dist.js';
 import { ptSegDist } from './dist.js';
+import { pointDistViaIndex, segDistViaIndex, segDistViaIndexNoCross, edgeIndexFor, INDEX_MIN_VERTICES } from './polyindex.js';
 
 /**
  * 有向面积。逆时针为正。
@@ -76,11 +77,18 @@ export function pointInPolygon(poly, p) {
 
 /**
  * 点到多边形边界的最短距离（点在内部时也返回到边的距离）。
+ *
+ * 顶点数 ≥128 时走边索引（结果与逐边遍历完全相同，见 `polyindex.js` 的精确性说明）：
+ * 覆铜填充结果可能有几万个顶点，逐边遍历会让"一条走线 × 一块大覆铜"变成 3.8 ms，
+ * 单块板因此多花 40 s。
+ *
  * @param {{x:number,y:number}[]} poly
  * @param {{x:number,y:number}} p
  * @returns {number}
  */
 export function ptPolyEdgeDist(poly, p) {
+  const fast = pointDistViaIndex(poly, p);
+  if (fast !== null) return fast;
   let best = Infinity;
   for (let i = 0, n = poly.length; i < n; i++) {
     const d = ptSegDist(p, poly[i], poly[(i + 1) % n]);
@@ -194,6 +202,12 @@ export function polyPolyDist(a, b) {
 
   if (pointInPolygon(a, b[0]) || pointInPolygon(b, a[0])) return -1e-3;
 
+  // 一边是大多边形（覆铜填充）时，用它的边索引 + 另一边的每条边去查：
+  // min over b 的边 of segToPolyIndexed(a, 边) 就是全体边对的最小值，与下面的双重循环等价，
+  // 但不再做 O(|a|·|b|) 次线段距离（KiCad 填充可以到 3 万点，那会变成 50 ms 一次）。
+  const fast = polyPolyDistIndexed(a, b);
+  if (fast !== null) return fast;
+
   let best = Infinity;
   const ea = polyEdges(a);
   const eb = polyEdges(b);
@@ -206,6 +220,31 @@ export function polyPolyDist(a, b) {
       if (d < best) best = d;
       if (best <= EPS) return 0;
     }
+  }
+  return best;
+}
+
+/**
+ * 索引加速版：把"小多边形"的每条边拿去查"大多边形"的边索引，取最小值。
+ * 两边都大时不走这条路（否则查询次数 × 每次的候选边数又会变回乘法）。
+ *
+ * 用 `segDistViaIndexNoCross` 而不是带相交判定的版本：`polyPolyDist` 的内层表达式
+ * 本来就是 4 次 `ptSegDist` 取最小（不含相交判定），换实现不许改变结论。
+ *
+ * @param {{x:number,y:number}[]} a
+ * @param {{x:number,y:number}[]} b
+ * @returns {number|null} null = 不适用，调用方走原路径
+ */
+function polyPolyDistIndexed(a, b) {
+  const [big, small] = a.length >= b.length ? [a, b] : [b, a];
+  if (edgeIndexFor(big) === null) return null;
+  if (small.length > INDEX_MIN_VERTICES) return null;
+  let best = Infinity;
+  for (let i = 0; i < small.length; i++) {
+    const d = segDistViaIndexNoCross(big, small[i], small[(i + 1) % small.length]);
+    if (d === null) return null;
+    if (d < best) best = d;
+    if (best <= EPS) return 0;
   }
   return best;
 }
