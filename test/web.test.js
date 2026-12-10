@@ -147,6 +147,12 @@ test('HTTP：健康检查 / 分析 / 导出 / 错误输入', async (t) => {
   const csv = await (await fetch(`${url}/api/export/case3-seeded/opens.csv`)).text();
   assert.match(csv.split('\n')[0], /^net,parts,prims,verdict/);
 
+  // 证据包：必须能被 `copperledger verify` 独立复算（格式字段在包内）
+  const ev = await fetch(`${url}/api/export/case3-seeded/evidence.json`);
+  assert.equal(ev.status, 200);
+  const packDoc = await ev.json();
+  assert.equal(packDoc.format, 'copperledger-evidence/1');
+
   const bad = await fetch(`${url}/api/export/case3-seeded/nope`);
   assert.equal(bad.status, 404);
 });

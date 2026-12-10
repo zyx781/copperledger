@@ -780,7 +780,8 @@ function setModel(model) {
   renderRegress();
   renderNotes();
   setTab('sel');
-  for (const b of ['btn-report', 'btn-verdict', 'btn-opens', 'btn-copy']) $('#' + b).disabled = false;
+  for (const b of ['btn-report', 'btn-verdict', 'btn-opens', 'btn-evidence', 'btn-copy']) $('#' + b).disabled = false;
+  if (!model.verdict) $('#btn-evidence').disabled = true;
   updateStatusVisible();
   applyDeepLink(model);
 }
@@ -1207,6 +1208,7 @@ function regressResultHtml(r) {
       ${list.length > 12 ? `<p class="rail-note">仅列出前 12 条（共 ${list.length} 条）。</p>` : ''}`;
   };
   return `
+    <p class="rail-note" style="margin-top:10px">修前 <b>${esc(r.before)}</b> → 修后 <b>${esc(r.after)}</b></p>
     <div class="alert ${r.verdict === 'pass' ? 'info' : 'bad'}">
       <b>${r.verdict === 'pass' ? 'PASS：没改坏' : r.verdict === 'incomplete' ? 'INCOMPLETE：通道不全' : 'FAIL：修复引入了新问题'}</b><br>
       ${(r.failures ?? []).length ? esc(r.failures.join('；')) : '没有新增真实违规，也没有连通退化。'}
@@ -1372,6 +1374,10 @@ const download = (kind, fallbackName) => {
 $('#btn-report').addEventListener('click', () => download('report.html', 'report.html'));
 $('#btn-verdict').addEventListener('click', () => download('verdict.json', 'verdict.json'));
 $('#btn-opens').addEventListener('click', () => download('opens.csv', 'opens.csv'));
+$('#btn-evidence').addEventListener('click', () => {
+  if (!state.model?.verdict) { toast('没有 DRC 判词，证据包无从生成', true); return; }
+  download('evidence.json', 'evidence.json');
+});
 $('#btn-copy').addEventListener('click', async () => {
   const cmd = cliCommand();
   try { await navigator.clipboard.writeText(cmd); toast('已复制：' + cmd); }

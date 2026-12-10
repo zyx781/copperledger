@@ -35,6 +35,7 @@ import { validateIR } from '../ir/schema.js';
 import { buildViewModel, compactItem } from './model.js';
 import { buildHtmlReport } from '../report/html.js';
 import { regress } from '../verdict/regress.js';
+import { packEvidence } from '../evidence/pack.js';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const PUBLIC_DIR = join(HERE, 'public');
@@ -424,6 +425,13 @@ export function createServer(opts = {}) {
         }
         if (kind === 'opens.csv') {
           return attachment(res, opensCsv(a), `${base}-opens.csv`, 'text/csv; charset=utf-8');
+        }
+        if (kind === 'evidence.json') {
+          // 证据包：内嵌规范化输入 + 参数 + 算法版本 + 结论 + 逐条证据 + 摘要，
+          // 第三方可以用 `copperledger verify` 独立复算一遍。没有 DRC 时无从打包。
+          if (!a.drc) return json(res, 422, { error: '没有 DRC 判词，证据包无从生成' });
+          const pack = packEvidence(a.ir, a.drc, { withRepair: false });
+          return attachment(res, JSON.stringify(pack, null, 1), `${base}-evidence.json`, MIME['.json']);
         }
         return json(res, 404, { error: `不认识的导出类型：${kind}` });
       }

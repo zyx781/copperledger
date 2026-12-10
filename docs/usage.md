@@ -628,7 +628,7 @@ node bin/copperledger.js ui --port 8080 --dir cases
 | 点左侧案例 | 读 `cases/<slug>/ir.json` + `drc.json` → 判词归因 → 连通重建 | `verdict` + `conn` |
 | 拖入 `ir.json` + `drc.json` | 同一套判定，输入换成你上传的文件 | `verdict ir.json --drc drc.json` |
 | 拖入 `*.epro2` / `*.kicad_pcb` | 离线生成 IR；没有 DRC 判词时只做连通重建 | `import` / `kicad` + `conn` |
-| 点「导出报告 / 判词 JSON / 断口 CSV」 | 服务端用同一份分析对象现生成 | `report` / `verdict --out` |
+| 点「导出报告 / 判词 JSON / 断口 CSV / 证据包」 | 服务端用同一份分析对象现生成 | `report` / `verdict --out` / `pack` |
 | 「对照」页选两版跑一次 | 判词 diff + 连通 diff，给 PASS / FAIL | `regress --before A --after B` |
 
 **界面上有什么**
