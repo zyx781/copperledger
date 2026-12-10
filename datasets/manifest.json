@@ -1,7 +1,7 @@
 {
  "$comment": "外部板卡语料清单。文件不随仓库分发，由 tools/fetch-datasets.mjs 下载到 datasets/cache/ 并逐个校验 sha256。sha256 为 null 时首次下载会打印实际值，确认后回填即可固定版本。",
  "version": 4,
- "updatedAt": "2026-12-09",
+ "updatedAt": "2026-12-10",
  "why": "手上自有板只有 4 块，不足以支撑任何关于准确性的说法。这份清单的目的是把可复现的外部板卡固定下来，让『这么多板子上结论一致/不一致』变成可以复核的事实，而不是口头保证。",
  "families": {
   "jlc-official": "嘉立创EDA 官方样本工程（easyeda/easyeda-viewer 仓库自带，epro2 = 专业版离线导出包）——本工具的原生通道，没有格式转换这一层",
@@ -750,6 +750,186 @@
    "bytes": 3126059,
    "license": "oshwhub 公开分享工程（作者见 note）；仅本机取证用，不再分发",
    "note": "Mocintosh 桌面小副屏扩展坞（作者 lemon_wifi）—— 文档 uuid 重复 443 个；修 F59 前焊盘只有 14 个，修后 713 个"
+  },
+  {
+   "id": "oshwhub-sample1",
+   "family": "oshwhub-user",
+   "format": "epro2",
+   "file": "oshwhub-sample1.epro2",
+   "url": "https://oshwhub.com/api/project/d0e7530f9744438b8a95e1d49a369e68",
+   "acquirer": "lceda-pro:sys_FileManager.getProjectFileByProjectUuid",
+   "projectUuid": "d0e7530f9744438b8a95e1d49a369e68",
+   "sha256": "6f617c00616dec21157b4a8117b0c77dcc10dace1a2e6651a687cb89fadf4ece",
+   "bytes": 3386929,
+   "license": "oshwhub 公开分享工程（作者见 note/owner）；仅本机取证用，不再分发",
+   "note": "ESP-Ditto 滴豆：面向聊天造物的智能硬件（乐鑫 ESP 学院）（作者 乐鑫小铁匠）—— 系统抽样第 1 号",
+   "sample": {
+    "rule": "tools/pick-oshwhub-sample.mjs",
+    "index": 1,
+    "page": 2,
+    "pool": 94,
+    "stride": 9
+   }
+  },
+  {
+   "id": "oshwhub-sample2",
+   "family": "oshwhub-user",
+   "format": "epro2",
+   "file": "oshwhub-sample2.epro2",
+   "url": "https://oshwhub.com/api/project/c47afdc16e1a415ea54fe6d967333e4e",
+   "acquirer": "lceda-pro:sys_FileManager.getProjectFileByProjectUuid",
+   "projectUuid": "c47afdc16e1a415ea54fe6d967333e4e",
+   "sha256": "56c4eed6d4795428bd56ac69e9a17047f2b66420872bd318ba8ffaf0cc9998f1",
+   "bytes": 2759036,
+   "license": "oshwhub 公开分享工程（作者见 note/owner）；仅本机取证用，不再分发",
+   "note": "智能 UV 固化灯（PCB 阻焊绿油维修用），支持 OT 版本（作者 zhaoyiyi1）—— 系统抽样第 2 号",
+   "sample": {
+    "rule": "tools/pick-oshwhub-sample.mjs",
+    "index": 2,
+    "page": 3,
+    "pool": 94,
+    "stride": 9
+   }
+  },
+  {
+   "id": "oshwhub-sample3",
+   "family": "oshwhub-user",
+   "format": "epro2",
+   "file": "oshwhub-sample3.epro2",
+   "url": "https://oshwhub.com/api/project/dc91a91e669349898d709a5ba02f5b5f",
+   "acquirer": "lceda-pro:sys_FileManager.getProjectFileByProjectUuid",
+   "projectUuid": "dc91a91e669349898d709a5ba02f5b5f",
+   "sha256": "e4b3a76dbf784bb3517bc4b208f3150820a0c2bbdd69640e126f52f5b0c05b87",
+   "bytes": 9148967,
+   "license": "oshwhub 公开分享工程（作者见 note/owner）；仅本机取证用，不再分发",
+   "note": "220V 供电 300W 四路彩屏桌面电源（含市电侧，间距规则压力大）（作者 cqlcp）—— 系统抽样第 3 号",
+   "sample": {
+    "rule": "tools/pick-oshwhub-sample.mjs",
+    "index": 3,
+    "page": 3,
+    "pool": 94,
+    "stride": 9
+   }
+  },
+  {
+   "id": "oshwhub-sample4",
+   "family": "oshwhub-user",
+   "format": "epro2",
+   "file": "oshwhub-sample4.epro2",
+   "url": "https://oshwhub.com/api/project/aeef78a5e9b34a7ea39871f2ea3996db",
+   "acquirer": "lceda-pro:sys_FileManager.getProjectFileByProjectUuid",
+   "projectUuid": "aeef78a5e9b34a7ea39871f2ea3996db",
+   "sha256": "a51a053cfe71f6bdec0ab07e5aaaa3b06c829ea2941c1474165817be4b15894f",
+   "bytes": 1687132,
+   "license": "oshwhub 公开分享工程（作者见 note/owner）；仅本机取证用，不再分发",
+   "note": "ESP-SensairShuttle：可更换传感模块的环境监测板（乐鑫 ESP 学院）（作者 乐鑫小铁匠）—— 系统抽样第 4 号",
+   "sample": {
+    "rule": "tools/pick-oshwhub-sample.mjs",
+    "index": 4,
+    "page": 4,
+    "pool": 94,
+    "stride": 9
+   }
+  },
+  {
+   "id": "oshwhub-sample5",
+   "family": "oshwhub-user",
+   "format": "epro2",
+   "file": "oshwhub-sample5.epro2",
+   "url": "https://oshwhub.com/api/project/d5ecac59e1a64098af388a8643636f2e",
+   "acquirer": "lceda-pro:sys_FileManager.getProjectFileByProjectUuid",
+   "projectUuid": "d5ecac59e1a64098af388a8643636f2e",
+   "sha256": "a80a1ddbe028bba89d87737930ab175af0d64745e10d8bce3a34f099018626b0",
+   "bytes": 549578,
+   "license": "oshwhub 公开分享工程（作者见 note/owner）；仅本机取证用，不再分发",
+   "note": "DIY 迷你对讲机（Corebb）（作者 Corebb）—— 系统抽样第 5 号",
+   "sample": {
+    "rule": "tools/pick-oshwhub-sample.mjs",
+    "index": 5,
+    "page": 6,
+    "pool": 94,
+    "stride": 9
+   }
+  },
+  {
+   "id": "oshwhub-sample6",
+   "family": "oshwhub-user",
+   "format": "epro2",
+   "file": "oshwhub-sample6.epro2",
+   "url": "https://oshwhub.com/api/project/f442835ac92e4dd49dd50e5edbddb6c4",
+   "acquirer": "lceda-pro:sys_FileManager.getProjectFileByProjectUuid",
+   "projectUuid": "f442835ac92e4dd49dd50e5edbddb6c4",
+   "sha256": "317d7fc92f19b5441d690302f87a0e9a9b2dcedcc637f2f680ede650d29631a3",
+   "bytes": 3335069,
+   "license": "oshwhub 公开分享工程（作者见 note/owner）；仅本机取证用，不再分发",
+   "note": "专业级全键盘电子钢琴，3603 图元（作者 lovelessing）—— 系统抽样第 6 号",
+   "sample": {
+    "rule": "tools/pick-oshwhub-sample.mjs",
+    "index": 6,
+    "page": 6,
+    "pool": 94,
+    "stride": 9
+   }
+  },
+  {
+   "id": "oshwhub-sample7",
+   "family": "oshwhub-user",
+   "format": "epro2",
+   "file": "oshwhub-sample7.epro2",
+   "url": "https://oshwhub.com/api/project/9d645f1e11ba47aea9e6f5ce44d1b226",
+   "acquirer": "lceda-pro:sys_FileManager.getProjectFileByProjectUuid",
+   "projectUuid": "9d645f1e11ba47aea9e6f5ce44d1b226",
+   "sha256": "3c1432842a0185a53c7023775370a666531b8029d17775e79e933484f06ff62b",
+   "bytes": 631870,
+   "license": "oshwhub 公开分享工程（作者见 note/owner）；仅本机取证用，不再分发",
+   "note": "钓鱼用迷你气泵，STM32F030 主控（作者 WilliTourt）—— 系统抽样第 7 号",
+   "sample": {
+    "rule": "tools/pick-oshwhub-sample.mjs",
+    "index": 7,
+    "page": 7,
+    "pool": 94,
+    "stride": 9
+   }
+  },
+  {
+   "id": "oshwhub-sample8",
+   "family": "oshwhub-user",
+   "format": "epro2",
+   "file": "oshwhub-sample8.epro2",
+   "url": "https://oshwhub.com/api/project/672fa5e1b430434caa0d6d25f363bfd1",
+   "acquirer": "lceda-pro:sys_FileManager.getProjectFileByProjectUuid",
+   "projectUuid": "672fa5e1b430434caa0d6d25f363bfd1",
+   "sha256": "3aa54d3c36de373b3ed33bbedf9424a1a5c4ec5f7891527dae17e67e4c15bb88",
+   "bytes": 1511711,
+   "license": "oshwhub 公开分享工程（作者见 note/owner）；仅本机取证用，不再分发",
+   "note": "BK4802 迷你对讲机「灵犀 LXB」（作者 幻想小籽）—— 系统抽样第 8 号",
+   "sample": {
+    "rule": "tools/pick-oshwhub-sample.mjs",
+    "index": 8,
+    "page": 7,
+    "pool": 94,
+    "stride": 9
+   }
+  },
+  {
+   "id": "oshwhub-sample9",
+   "family": "oshwhub-user",
+   "format": "epro2",
+   "file": "oshwhub-sample9.epro2",
+   "url": "https://oshwhub.com/api/project/d7c46107e3a146429b8621a52a1dbf77",
+   "acquirer": "lceda-pro:sys_FileManager.getProjectFileByProjectUuid",
+   "projectUuid": "d7c46107e3a146429b8621a52a1dbf77",
+   "sha256": "59e7999aec637adcc3d711cda76ed8a904109ffedb9ab2dcd90585c7aff96356",
+   "bytes": 6824260,
+   "license": "oshwhub 公开分享工程（作者见 note/owner）；仅本机取证用，不再分发",
+   "note": "Linux-Kit Core 便携式掌上终端，4447 份文档 / 6468 图元（作者 Cjiio）—— 系统抽样第 9 号",
+   "sample": {
+    "rule": "tools/pick-oshwhub-sample.mjs",
+    "index": 9,
+    "page": 8,
+    "pool": 94,
+    "stride": 9
+   }
   }
  ]
 }

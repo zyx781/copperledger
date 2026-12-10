@@ -200,6 +200,39 @@ function padShape(pad, at) {
 }
 
 /**
+ * POLYGON 焊盘的绝对几何（板坐标、mm）。读不懂就返回 null，由上层计数上报。
+ *
+ * 为什么单独一支：这类焊盘没有 width/height，只有一串 `defaultPad.path`，
+ * 而 F63/F64 那两轮只看 RECT/ELLIPSE/POLYGON 的 size 字段，于是**整类焊盘一个都没实化**——
+ * 语料里 198 个（jlc-x86 81、h610 44、sample9 33…），它们不会以"未连接"的形式报出来。
+ *
+ * 坐标系：`path` 与 `centerX/centerY` 同一个frame（**封装局部**，单位 mil），
+ * 所以直接整串送进 `place()`，不再加 pad 中心偏移（加了会位移一整块）。
+ *
+ * @param {any} def PAD 记录载荷
+ * @param {any} comp COMPONENT
+ * @param {{rotSign:1|-1, mirror:'none'|'x'|'y'}} h
+ * @param {{arcSense?:1|-1, notePath?:(p:any,tag:string)=>void}} [opts]
+ * @returns {{x:number,y:number}[]|null}
+ */
+export function polygonPadAbs(def, comp, h, opts = {}) {
+  // 形状类型在 `defaultPad.padType` 里；记录顶层的 `padType` 是另一回事（NORMAL/SPECIAL…）
+  const shapeType = String(def.defaultPad?.padType ?? def.padType ?? '').toUpperCase();
+  if (shapeType !== 'POLYGON') return null;
+  const path = def.defaultPad?.path;
+  if (!Array.isArray(path) || !path.length) return null;
+  const parsed = parsePath(path, { scale: MIL, arcSense: opts.arcSense ?? -1 });
+  if (opts.notePath) opts.notePath(parsed, 'PAD');
+  // 取最大的那个闭合环：多边形焊盘有洞的情形语料里没有，出现了也按外环处理（写进注释，不静默）
+  const ring = (parsed.rings ?? []).slice().sort((a, b) => b.length - a.length)[0];
+  if (!ring || ring.length < 3) return null;
+  return ring.map((q) => {
+    const r = place({ x: q.x / MIL, y: q.y / MIL }, comp, h);
+    return { x: r.x * MIL, y: r.y * MIL };
+  });
+}
+
+/**
  * 把封装局部坐标搬到板级坐标。
  *
  * @param {{x:number,y:number}} p 局部坐标（mil）
@@ -701,6 +734,10 @@ export function docToBoard(doc, docsByUuid, opts = {}) {
         const at = place({ x: Number(def.centerX ?? 0), y: Number(def.centerY ?? 0) }, c, h);
         const rot = Number(c.angle ?? 0) * h.rotSign + Number(def.padAngle ?? 0);
         const shape = padShape(def, { x: at.x, y: at.y, rotation: rot });
+        // POLYGON 焊盘的真几何在 `defaultPad.path` 里，和 POURED/FILL 同一种路径格式，
+        // **坐标是封装局部、单位 mil**（实测 83 个可解析样本：质心到 pad.center 的中位偏差
+        // 9.15 mil，而"焊盘自身坐标"假设下是 211.97 mil）。F67 之前整类焊盘没实化。
+        const polyAbs = polygonPadAbs(def, c, h, { arcSense, notePath });
         // 焊盘所在层：封装里给的是"顶放"时的层号，底层器件的 1/2 要互换
         let layerId = Number(def.layerId ?? 12);
         if (c.layerId === 2 && layerId === 1) layerId = 2;
@@ -719,7 +756,7 @@ export function docToBoard(doc, docsByUuid, opts = {}) {
           padType: String(def.padType ?? ''),
           shape: shape.shape,
           shapeMm: shape.shapeMm,
-          polyAbsoluteMm: null,
+          polyAbsoluteMm: polyAbs,
           raw: { from: 'COMPONENT', component: it.cid, designator: it.designator, footprint: it.fpUuid, plated: !!def.plated, hole: def.hole ?? null, unit: 'mil' },
         });
       }
@@ -809,6 +846,23 @@ export function docToBoard(doc, docsByUuid, opts = {}) {
       `焊盘覆盖率 ${(instMeta.padCoverage * 100).toFixed(1)}%：PAD_NET 声明 ${instMeta.padBindings} 个焊盘，`
       + `实际进 IR ${instMeta.padInstances} 个（缺 ${miss} 个）——`
       + '连通/短路/一致率只覆盖已进 IR 的这部分，缺的焊盘不会以"未连接"的形式报出来',
+    );
+  }
+  // 形状级缺口（F67）：焊盘**进了 IR 但没有几何**——它同样不会以"未连接"的形式出现。
+  // 覆盖率（按焊盘个数）看不出这一类，所以必须单独数、单独说。
+  const shapeDead = padPrims.filter((p) => p.kind === 'pad'
+    && !(Array.isArray(p.polyAbsoluteMm) && p.polyAbsoluteMm.length >= 3)
+    && !(p.shapeMm?.[1] > 0 && p.shapeMm?.[2] > 0));
+  if (shapeDead.length) {
+    const byShape = {};
+    for (const p of shapeDead) {
+      const k = String(p.shapeMm?.[0] ?? '?');
+      byShape[k] = (byShape[k] ?? 0) + 1;
+    }
+    warnings.push(
+      `${shapeDead.length} 个焊盘进了 IR 但**没有可实化的几何**（`
+      + Object.entries(byShape).sort((a, b) => b[1] - a[1]).map(([k, n]) => `${k}×${n}`).join(' ')
+      + '）：它们不参与连通/间距判定，也不会以"未连接"的形式报出来',
     );
   }
   // 路径解析失败必须在第一屏说出来（F60）：以前只有 exportMeta 里躺着个 token 名字，
