@@ -745,6 +745,7 @@ function setModel(model) {
   el.search.value = '';
 
   el.subjectName.textContent = model.meta.name || model.project;
+  document.title = `${model.meta.name || model.project} · CopperLedger 判词工作台`;
   el.subjectMeta.textContent = [
     model.meta.title,
     model.project && model.project !== model.meta.name ? `工程 ${model.project}` : '',
@@ -850,16 +851,16 @@ function renderChips() {
   if (!m) return;
   const c = counts();
   el.layerChips.innerHTML = m.layers.filter((l) => l.kind === 'copper').map((l) => `
-    <button class="chip ${state.visibleLayers.has(l.id) ? '' : 'off'}" data-layer="${l.id}" title="${esc(l.name)}">
+    <button class="chip ${state.visibleLayers.has(l.id) ? '' : 'off'}" data-layer="${l.id}" aria-pressed="${state.visibleLayers.has(l.id)}" title="${esc(l.name)}">
       <span class="dot" style="--c:${l.color}"></span>${esc(shortLayer(l))}
     </button>`).join('');
   el.classChips.innerHTML = [...GEOMETRIC, 'connectivity', 'netlist-mismatch'].map((cls) => `
-    <button class="chip ${state.visibleClasses.has(cls) ? '' : 'off'}" data-cls="${cls}" title="${esc(LABELS[cls])}">
+    <button class="chip ${state.visibleClasses.has(cls) ? '' : 'off'}" data-cls="${cls}" aria-pressed="${state.visibleClasses.has(cls)}" title="${esc(LABELS[cls])}">
       <span class="dot" style="--c:${COLORS[cls]}"></span>${esc(LABELS[cls])} <b>${c[cls] ?? 0}</b>
     </button>`).join('');
   el.overlayChips.innerHTML = `
-    <button class="chip ${state.showOpens ? '' : 'off'}" data-overlay="opens"><span class="dot" style="--c:#2563eb"></span>断口</button>
-    <button class="chip ${state.showShorts ? '' : 'off'}" data-overlay="shorts"><span class="dot" style="--c:#dc2626"></span>短路体</button>`;
+    <button class="chip ${state.showOpens ? '' : 'off'}" data-overlay="opens" aria-pressed="${state.showOpens}"><span class="dot" style="--c:#2563eb"></span>断口</button>
+    <button class="chip ${state.showShorts ? '' : 'off'}" data-overlay="shorts" aria-pressed="${state.showShorts}"><span class="dot" style="--c:#dc2626"></span>短路体</button>`;
 
   $$('[data-layer]', el.layerChips).forEach((b) => b.addEventListener('click', () => {
     const id = Number(b.dataset.layer);
@@ -952,6 +953,12 @@ function renderTable() {
     : `无 DRC 判词${state.timingText ? ` · ${state.timingText}` : ''}`;
   $$('tr[data-i]', el.rows).forEach((tr) => {
     tr.addEventListener('click', () => selectItem(Number(tr.dataset.i), { focus: false }));
+    tr.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        selectItem(Number(tr.dataset.i), { focus: true });
+      }
+    });
   });
   updateStatusVisible();
 }
@@ -1298,6 +1305,7 @@ $$('.tab').forEach((t) => t.addEventListener('click', () => setTab(t.dataset.tab
 
 async function uploadFiles(files) {
   if (!files.length || state.busy) return;
+  $$('.case').forEach((b) => { b.classList.remove('active'); b.setAttribute('aria-selected', 'false'); });
   state.busy = true;
   el.empty.hidden = false;
   el.empty.innerHTML = `<b>正在读你的板…</b><span>${files.map((f) => f.name).join(' · ')}</span>`;
