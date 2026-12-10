@@ -146,6 +146,9 @@ test('HTTP：健康检查 / 分析 / 导出 / 错误输入', async (t) => {
 
   const csv = await (await fetch(`${url}/api/export/case3-seeded/opens.csv`)).text();
   assert.match(csv.split('\n')[0], /^net,parts,prims,verdict/);
+  // CSV 必须是**完整**清单：行数 = 未连接网络总数（不是 buildConnectivity 的默认 topN=40）
+  const csvRows = csv.trim().split('\n').length - 1;
+  assert.equal(csvRows, model.conn.summary.openNets, `CSV 只有 ${csvRows} 行，未连接网络 ${model.conn.summary.openNets} 个`);
 
   // 证据包：必须能被 `copperledger verify` 独立复算（格式字段在包内）
   const ev = await fetch(`${url}/api/export/case3-seeded/evidence.json`);

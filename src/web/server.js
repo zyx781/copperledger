@@ -105,7 +105,11 @@ export function analyzeBoard({ ir, drc = null, meta = {} }) {
   const t0 = Date.now();
   const verdict = drc ? classifyViolations(ir, drc) : null;
   const tVerdict = Date.now();
-  const conn = buildConnectivity(ir, {});
+  // 这里**必须**把 topN 抬高：`buildConnectivity` 默认只保留前 40 条断口/短路（那是给终端看的），
+  // 而工作台要拿它导"完整清单"的 CSV。若沿用默认值，CSV 会静默少掉一半条目——
+  // 正是本项目反复禁止的"把没列出来写成没有"（F25/F32/F49/F59/F60）。
+  // 视图模型自己另有 400 条的展示上限，并在界面上写明"另有 N 个未列出"。
+  const conn = buildConnectivity(ir, { topN: 20000 });
   const tConn = Date.now();
   const model = buildViewModel({ ir, verdict, conn, meta });
   model.timing = { verdictMs: tVerdict - t0, connMs: tConn - tVerdict, totalMs: Date.now() - t0 };
