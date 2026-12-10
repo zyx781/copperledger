@@ -168,8 +168,12 @@ export function cmdImport(argv) {
   console.log(`  板框面积  ${stats.boardAreaMm2} mm²   包围盒 ${stats.bbox ? `${stats.bbox.minX.toFixed(1)},${stats.bbox.minY.toFixed(1)} → ${stats.bbox.maxX.toFixed(1)},${stats.bbox.maxY.toFixed(1)}` : 'n/a'}`);
   console.log(`  层        ${stats.layerCount}（铜层 ${stats.copperLayers}：${m.copperLayers.join('/')}）`);
   console.log(`  网络      ${stats.nets}   图元 ${stats.prims}（${Object.entries(stats.byKind).map(([k, v]) => `${k}=${v}`).join(' ')}）`);
-  console.log(`  器件      ${m.instance.components}（有封装 ${m.instance.componentsWithFootprint}，缺封装文档 ${m.instance.missingFootprintDocs}）`);
-  console.log(`  焊盘实例  ${m.instance.padInstances}（无网络 ${m.instance.padInstanceNoNet}，特殊焊盘 ${m.instance.specialPads}）`);
+  console.log(`  器件      ${m.instance.components}（有封装 ${m.instance.componentsWithFootprint}，缺封装文档 ${m.instance.missingFootprintDocs}`
+    + (m.instance.componentsNoFootprintAttr ? `，**无 Footprint 属性 ${m.instance.componentsNoFootprintAttr}**` : '') + '）');
+  // 焊盘覆盖率（F61）：焊盘数必须与"声明了多少个"一起出现，否则读者会把 5052 当成这块板的全部焊盘
+  console.log(`  焊盘实例  ${m.instance.padInstances} / 声明 ${m.instance.padBindings}`
+    + `（覆盖率 ${m.instance.padCoverage === null ? 'n/a' : (m.instance.padCoverage * 100).toFixed(1) + '%'}）`
+    + `  无网络 ${m.instance.padInstanceNoNet}，特殊焊盘 ${m.instance.specialPads}`);
   console.log(`  覆铜      ${m.pours.pours} 块 → 填充多边形 ${m.pours.rings} 片（无结果 ${m.pours.empty}）`);
   console.log(`  弧走线    离散成 ${m.arcTrackSegments} 段 capsule（圆弧旋向 ${m.arcSense > 0 ? '+' : '-'}，由 F20 实验定）`);
   if (m.offBoard?.pads) {

@@ -635,13 +635,23 @@ export function docToBoard(doc, docsByUuid, opts = {}) {
   const instMeta = {
     components: comps.length,
     componentsWithFootprint: 0,
+    /** 没有 `Footprint` 属性的器件：封装绑定缺失，焊盘一个都生成不了（F61） */
     componentsNoFootprintAttr: 0,
     missingFootprintDocs: 0,
+    /** PAD_NET 声明的焊盘绑定总数（"这块板本该有多少个焊盘"的声明侧真值） */
+    padBindings: 0,
+    /** 绑定存在但封装里找不到那个 padId 的条数 */
+    padInstanceUnresolved: 0,
+    /** 因为没有 Footprint 属性而整批丢掉的绑定数 */
+    padBindingsNoFootprint: 0,
+    /** 实际生成了多少个焊盘图元 */
     padInstances: 0,
     padInstanceNoNet: 0,
-    padInstanceUnresolved: 0,
+    /** 焊盘覆盖率 = padInstances / padBindings；<1 表示结论只覆盖了这些焊盘 */
+    padCoverage: null,
     specialPads: 0,
   };
+  for (const list of padNetsByComp.values()) instMeta.padBindings += list.length;
 
   // 预解析器件实例：把"器件 + 它的封装文档 + 焊盘↔网络绑定"先配好，避免在假设搜索里反复做
   /** @type {{comp:any, cid:string, designator:string, fpUuid:string, fpPads:Map<string,any>, binds:any[], bottom:boolean}[]} */
@@ -653,6 +663,8 @@ export function docToBoard(doc, docsByUuid, opts = {}) {
     const designator = at.find((a) => a.key === 'Designator')?.value ?? '';
     if (!fpUuid) {
       instMeta.componentsNoFootprintAttr++;
+      // 这个器件的绑定会随着它一起消失——必须计数，否则"焊盘少了"没有任何痕迹（F61）
+      instMeta.padBindingsNoFootprint += (padNetsByComp.get(cid) ?? []).length;
       continue;
     }
     const fp = docsByUuid.get(String(fpUuid));
@@ -737,6 +749,9 @@ export function docToBoard(doc, docsByUuid, opts = {}) {
   const padPrims = padsFor(instances, transform);
   for (const p of padPrims) if (!p.net) instMeta.padInstanceNoNet++;
   instMeta.padInstances = padPrims.length;
+  instMeta.padCoverage = instMeta.padBindings
+    ? +(instMeta.padInstances / instMeta.padBindings).toFixed(4)
+    : null;
 
   // 板框外铜：真实工程里常见（超出板框的板级焊盘、放在板外的器件），
   // 这类东西既会产生"未连接网络"噪声，也可能本身就是设计错误。
@@ -777,6 +792,24 @@ export function docToBoard(doc, docsByUuid, opts = {}) {
   }
   if (instMeta.missingFootprintDocs > 0) {
     warnings.push(`${instMeta.missingFootprintDocs} 个器件引用的封装文档不在包里——这些器件的焊盘一个都没收（不是"没有焊盘"）`);
+  }
+  // 没有 Footprint 属性的器件（F61）：这不只是"少几个焊盘"，而是**整批焊盘凭空消失**，
+  // 而连通/短路/一致率全都在这些焊盘缺席的情况下算出来的。
+  // 官方 H610 就有 604/1060 个器件、1477/6529 个焊盘是这种情况，却一直没进任何一行输出。
+  if (instMeta.componentsNoFootprintAttr > 0) {
+    warnings.push(
+      `${instMeta.componentsNoFootprintAttr} 个器件没有 Footprint 属性（封装未绑定或未随包导出），`
+      + `它们的 ${instMeta.padBindingsNoFootprint} 个焊盘一个都没进 IR——不是"这些器件没有焊盘"`,
+    );
+  }
+  // 覆盖率是"这份结论到底覆盖了多少焊盘"的唯一量度，必须与焊盘数一起出现。
+  if (instMeta.padCoverage !== null && instMeta.padCoverage < 1) {
+    const miss = instMeta.padBindings - instMeta.padInstances;
+    warnings.push(
+      `焊盘覆盖率 ${(instMeta.padCoverage * 100).toFixed(1)}%：PAD_NET 声明 ${instMeta.padBindings} 个焊盘，`
+      + `实际进 IR ${instMeta.padInstances} 个（缺 ${miss} 个）——`
+      + '连通/短路/一致率只覆盖已进 IR 的这部分，缺的焊盘不会以"未连接"的形式报出来',
+    );
   }
   // 路径解析失败必须在第一屏说出来（F60）：以前只有 exportMeta 里躺着个 token 名字，
   // 而"圆形铜整块消失"这条结论根本不会出现在任何一行输出里。

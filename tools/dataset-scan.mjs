@@ -122,6 +122,11 @@ function loadBoard(src) {
         pourSemanticsUnresolved: m.pours?.empty ?? 0,
         arcSagittaMaxMm: sagFor.length ? Math.max(...sagFor) : null,
         teardropsSkipped: m.teardropsSkipped ?? 0,
+        // 焊盘覆盖率（F61）：声明侧 PAD_NET 绑定 vs 实际进 IR 的焊盘
+        padsDeclared: m.instance?.padBindings ?? null,
+        padsInIr: m.instance?.padInstances ?? null,
+        padCoverage: m.instance?.padCoverage ?? null,
+        componentsNoFootprintAttr: m.instance?.componentsNoFootprintAttr ?? 0,
       },
     };
   }
@@ -360,7 +365,7 @@ if (jsonPath) {
 // 控制台表（也用于 docs/datasets.md）
 const pad = (s, n) => String(s).padEnd(n);
 const lines = [];
-const header = `${pad('board', 22)} ${pad('层', 3)} ${pad('图元', 6)} ${pad('连接体', 7)} ${pad('短路', 5)} ${pad('断网', 5)} ${pad('网表一致', 9)} ${pad('布通网一致', 10)} ${pad('接触对', 6)} ${pad('解析ms', 7)} ${pad('扫描ms', 7)}`;
+const header = `${pad('board', 22)} ${pad('层', 3)} ${pad('图元', 6)} ${pad('连接体', 7)} ${pad('短路', 5)} ${pad('断网', 5)} ${pad('网表一致', 9)} ${pad('布通网一致', 10)} ${pad('焊盘覆盖', 8)} ${pad('接触对', 6)} ${pad('解析ms', 7)} ${pad('扫描ms', 7)}`;
 
 let curFamily = null;
 for (const r of results) {
@@ -373,7 +378,7 @@ for (const r of results) {
   }
   if (r.error) { lines.push(`${pad(r.id, 22)} 解析失败：${r.error}`); continue; }
   if (r.notApplicable) { lines.push(`${pad(r.id, 22)} 不适用：${r.notApplicable}`); continue; }
-  lines.push(`${pad(r.id, 22)} ${pad(r.copperLayers, 3)} ${pad(r.prims, 6)} ${pad(r.connectivity.components, 7)} ${pad(r.connectivity.shorts, 5)} ${pad(r.connectivity.openNets, 5)} ${pad(r.designIntent.agreement === null ? '-' : (r.designIntent.agreement * 100).toFixed(1) + '%', 9)} ${pad(r.designIntent.agreementRouted === null ? '-' : (r.designIntent.agreementRouted * 100).toFixed(1) + '%', 10)} ${pad(r.geometryContacts.contact ?? 'skip', 6)} ${pad(r.parseMs, 7)} ${pad(r.sweepMs ?? 'skip', 7)}`);
+  lines.push(`${pad(r.id, 22)} ${pad(r.copperLayers, 3)} ${pad(r.prims, 6)} ${pad(r.connectivity.components, 7)} ${pad(r.connectivity.shorts, 5)} ${pad(r.connectivity.openNets, 5)} ${pad(r.designIntent.agreement === null ? '-' : (r.designIntent.agreement * 100).toFixed(1) + '%', 9)} ${pad(r.designIntent.agreementRouted === null ? '-' : (r.designIntent.agreementRouted * 100).toFixed(1) + '%', 10)} ${pad(r.import.padCoverage === null || r.import.padCoverage === undefined ? '-' : (r.import.padCoverage * 100).toFixed(1) + '%', 8)} ${pad(r.geometryContacts.contact ?? 'skip', 6)} ${pad(r.parseMs, 7)} ${pad(r.sweepMs ?? 'skip', 7)}`);
 }
 
 const sumOf = (rows) => rows.reduce((a, r) => ({
@@ -395,8 +400,29 @@ for (const fam of [...new Set(ok.map((r) => r.family))]) {
     + `其中几何连通与设计网表不一致 ${t.split} 个（${pct(t.split, t.nets)} 一致）`);
   lines.push(`${' '.repeat(fam.length)}  只算"设计者真的布通了"的 ${t.netsRouted} 个网络（其余 ${t.netsUnrouted} 个网有焊盘没连线）：`
     + `分歧 ${t.splitRouted} 个 → ${pct(t.splitRouted, t.netsRouted)} 一致`);
+  // 一致率的分母是"网络"，但网络能不能判，前提是它的焊盘在场（F61）
+  const covs = rows.map((r) => ({ id: r.id, c: r.import.padCoverage })).filter((x) => typeof x.c === 'number');
+  if (covs.length) {
+    const worst = covs.slice().sort((a, b) => a.c - b.c)[0];
+    const med = covs.map((x) => x.c).sort((a, b) => a - b)[Math.floor(covs.length / 2)];
+    const bad = covs.filter((x) => x.c < 1);
+    lines.push(`${' '.repeat(fam.length)}  焊盘覆盖：最低 ${(worst.c * 100).toFixed(1)}%（${worst.id}）/ 中位 ${(med * 100).toFixed(1)}%`
+      + (bad.length ? `；${bad.length}/${covs.length} 块不完整 → 这些板的一致率只覆盖已进 IR 的焊盘` : '；全部 100%'));
+  }
 }
 lines.push('注意：分歧未逐条复核前，不能当作"本工具的准确率"，也不能当作"板子有缺陷"。');
+
+// 焊盘覆盖不完整的板（F61）：一致率只覆盖"已进 IR 的焊盘"，
+// 覆盖率这一栏低于 100% 的板，它的结论不能当成"整块板都判过了"。
+const partial = ok.filter((r) => typeof r.import.padCoverage === 'number' && r.import.padCoverage < 1);
+if (partial.length) {
+  lines.push('');
+  lines.push(`焊盘覆盖不完整：${partial.length}/${ok.length} 块板（缺封装绑定的器件，其焊盘没进 IR）`);
+  for (const r of partial.sort((a, b) => a.import.padCoverage - b.import.padCoverage)) {
+    lines.push(`  ${pad(r.id, 26)} 覆盖 ${(r.import.padCoverage * 100).toFixed(1)}%`
+      + `（声明 ${r.import.padsDeclared} / 进 IR ${r.import.padsInIr}，无 Footprint 属性的器件 ${r.import.componentsNoFootprintAttr} 个）`);
+  }
+}
 const mdPath = argOf('--md');
 if (mdPath) {
   mkdirSync(dirname(resolve(mdPath)), { recursive: true });

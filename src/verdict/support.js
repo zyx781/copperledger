@@ -131,9 +131,10 @@ export const SUPPORT = [
     status: 'supported',
     note: '判"设计者是否真的布通了这个网络"，据此把一致率分成 agreementAll 与 agreementRouted 两套分母。已布通用严格口径（全部焊盘与同网走线净距 ≤10µm 且层匹配），与孤儿率的 0.05mm 宽松口径分开',
     limits: [
-      '只看同网走线/过孔，不看覆铜——靠覆铜连通的网络应在"覆铜依赖"桶里；但当覆铜与焊盘不在同一连通体时，dependsOnPour 判据看不见它（已知漏洞，见 F59 第五节）',
+      '只看同网走线/过孔，不看覆铜——靠覆铜连通的网络应在"覆铜依赖"桶里；判据是"这个网络任何一个图元是覆铜"或"焊盘所在连通体含覆铜"，两者都不成立时该网络照旧计入分母（F59 第五节原先把 liangshan-pai 的 AGND 记成此种情况，F61 复核后确认该网络没有覆铜，是当时文档写错了）',
       '只回答"有没有走线够到焊盘"，不回答"布得对不对"（间距/串扰/回流都不在内）',
       '两个阈值刻意不同：孤儿率 0.05mm（这块板有没有开始布）、已布通 10µm（真的接触了）',
+      '分母的前提是"这个网络的焊盘都在场"：焊盘覆盖率 < 100% 的板（无 Footprint 属性的器件），缺的焊盘不会以"未连接"出现，见 F61',
     ],
     evidence: ['src/verdict/intent.js', 'test/intent.test.js', 'tools/dataset-scan.mjs', 'docs/findings.md F55'],
   },
@@ -172,6 +173,7 @@ export const SUPPORT = [
     limits: [
       '只认 .epro2/.epru；编辑器私有工程（.eprj2，SQLite + 加密历史）不碰',
       '包内没有 PCB 文档的工程（例如只含复用模块）解析结果为 0 图元，按"不适用"处理，不算通过',
+      '焊盘靠"器件 → Footprint 属性 → 封装文档"这条链实例化：链断了（器件没有 Footprint 属性、或封装里找不到对应 padId）焊盘就生成不出来。IR 会给出焊盘覆盖率（实际/声明）并出 warning，但**补不回来**——实测官方 H610 有 604/1060 个器件、1477/6529 个焊盘属于这种（见 F61）',
     ],
     evidence: ['src/ir/project.js', 'src/ir/pcbdoc.js', 'tools/dataset-scan.mjs', 'docs/datasets.md'],
   },

@@ -382,3 +382,93 @@ test('未识别记号：铜路径解析不出环时必须出 warning，而不是
   assert.ok(w.includes('POLY:tok:ELLIPSE'), `warning 要指出是哪类记录哪个记号：${w}`);
   assert.ok(w.includes('不是"这块板没有这块铜"'), 'warning 必须点明"没读到"≠"没有"');
 });
+
+// ---- F61：没有 Footprint 属性的器件，焊盘整批消失 ----
+// 官方 H610 有 604/1060 个器件属于这种情况、1477/6529 个焊盘没进 IR，
+// 而在此之前这件事在任何一行输出里都不存在——"焊盘 5052"被当成这块板的全部焊盘。
+
+test('焊盘覆盖率：没有 Footprint 属性的器件，其焊盘必须计入缺口并出 warning（F61）', () => {
+  const lines = [
+    rec('DOCHEAD', undefined, { docType: 'FOOTPRINT', uuid: 'fp1' }),
+    rec('CANVAS', 'CANVAS', { unit: 'mm' }),
+    rec('LAYER', '["LAYER",1]', { layerType: 'TOP', layerName: 'Top', use: true }),
+    rec('PAD', 'p1', { netName: '', layerId: 12, num: '1', centerX: -100, centerY: 0, padAngle: 0, hole: null, defaultPad: { padType: 'ELLIPSE', width: 40, height: 40 }, specialPad: [], padOffsetX: 0, padOffsetY: 0, relativeAngle: 0, plated: true, padType: 'NORMAL' }),
+    rec('PAD', 'p2', { netName: '', layerId: 12, num: '2', centerX: 100, centerY: 0, padAngle: 0, hole: null, defaultPad: { padType: 'ELLIPSE', width: 40, height: 40 }, specialPad: [], padOffsetX: 0, padOffsetY: 0, relativeAngle: 0, plated: true, padType: 'NORMAL' }),
+
+    rec('DOCHEAD', undefined, { docType: 'PCB', uuid: 'pcb-cov' }),
+    rec('CANVAS', 'CANVAS', { unit: 'mm' }),
+    rec('LAYER', '["LAYER",1]', { layerType: 'TOP', layerName: 'Top', use: true }),
+    rec('POLY', 'b1', { layerId: 11, netName: '', width: 10, polyType: 'BOARD_OUTLINE', path: ['R', -2000, 2000, 4000, 4000, 0, 0] }),
+    // 器件 1：有 Footprint 属性 → 两个焊盘正常生成
+    rec('COMPONENT', 'c1', { layerId: 1, x: 0, y: 0, angle: 0, locked: false, attrs: {} }),
+    rec('ATTR', 'c1a1', { parentId: 'c1', key: 'Footprint', value: 'fp1' }),
+    rec('ATTR', 'c1a2', { parentId: 'c1', key: 'Designator', value: 'R1' }),
+    rec('PAD_NET', '["PAD_NET","c1","1","p1"]', { padNet: 'A', padLen: 0 }),
+    rec('PAD_NET', '["PAD_NET","c1","2","p2"]', { padNet: 'B', padLen: 0 }),
+    // 器件 2：只有 Device、没有 Footprint（H610 的 604 个器件就是这样）→ 两个焊盘凭空消失
+    rec('COMPONENT', 'c2', { layerId: 1, x: 500, y: 0, angle: 0, locked: false, attrs: { 'Channel ID': '$x' } }),
+    rec('ATTR', 'c2a1', { parentId: 'c2', key: 'Designator', value: 'R2' }),
+    rec('ATTR', 'c2a2', { parentId: 'c2', key: 'Device', value: 'dev2' }),
+    rec('PAD_NET', '["PAD_NET","c2","1","p1"]', { padNet: 'A', padLen: 0 }),
+    rec('PAD_NET', '["PAD_NET","c2","2","p2"]', { padNet: 'B', padLen: 0 }),
+  ];
+  const ds = splitDocuments(parseRecordStream(lines.join('\n')).records);
+  const { board } = docToBoard(ds.find((d) => d.docType === 'PCB'), new Map(ds.map((d) => [d.uuid, d])), {});
+  const m = board.exportMeta.instance;
+
+  assert.equal(m.components, 2);
+  assert.equal(m.componentsNoFootprintAttr, 1);
+  assert.equal(m.padBindings, 4, '声明侧：4 个 PAD_NET 绑定');
+  assert.equal(m.padInstances, 2, '实际只生成了器件 1 的 2 个焊盘');
+  assert.equal(m.padBindingsNoFootprint, 2, '缺口要归因到"没有 Footprint 属性"');
+  assert.equal(m.padCoverage, 0.5);
+
+  const w1 = board.exportMeta.warnings.find((x) => x.includes('没有 Footprint 属性'));
+  assert.ok(w1, '必须点名"没有 Footprint 属性"');
+  assert.ok(w1.includes('2 个焊盘一个都没进 IR'), `缺口数量要写出来：${w1}`);
+  assert.ok(w1.includes('不是"这些器件没有焊盘"'), '必须点明"没读到"≠"没有"');
+
+  const w2 = board.exportMeta.warnings.find((x) => x.includes('焊盘覆盖率'));
+  assert.ok(w2, '必须有一条覆盖率 warning');
+  assert.ok(w2.includes('50.0%') && w2.includes('声明 4') && w2.includes('实际进 IR 2'), `覆盖率要带分子分母：${w2}`);
+});
+
+test('焊盘覆盖率：焊盘全部到位时为 100%，且不出覆盖率 warning', () => {
+  const { docs, map } = makeProject();
+  const { board } = docToBoard(docs.find((d) => d.docType === 'PCB'), map, {});
+  const m = board.exportMeta.instance;
+  assert.equal(m.padBindings, 2, '两条有效 PAD_NET（第 3 段为空的那条不算）');
+  assert.equal(m.padInstances, 2);
+  assert.equal(m.padCoverage, 1);
+  assert.equal(m.componentsNoFootprintAttr, 0);
+  assert.ok(!board.exportMeta.warnings.some((x) => x.includes('焊盘覆盖率')), '不该有覆盖率 warning');
+  assert.ok(!board.exportMeta.warnings.some((x) => x.includes('没有 Footprint 属性')));
+});
+
+test('焊盘覆盖率：封装里找不到 padId 时，缺口要归到「绑定未解析」而不是消失（F59/F61）', () => {
+  const lines = [
+    rec('DOCHEAD', undefined, { docType: 'FOOTPRINT', uuid: 'fp1' }),
+    rec('CANVAS', 'CANVAS', { unit: 'mm' }),
+    rec('LAYER', '["LAYER",1]', { layerType: 'TOP', layerName: 'Top', use: true }),
+    rec('PAD', 'p1', { netName: '', layerId: 12, num: '1', centerX: -100, centerY: 0, padAngle: 0, hole: null, defaultPad: { padType: 'ELLIPSE', width: 40, height: 40 }, specialPad: [], padOffsetX: 0, padOffsetY: 0, relativeAngle: 0, plated: true, padType: 'NORMAL' }),
+
+    rec('DOCHEAD', undefined, { docType: 'PCB', uuid: 'pcb-cov2' }),
+    rec('CANVAS', 'CANVAS', { unit: 'mm' }),
+    rec('LAYER', '["LAYER",1]', { layerType: 'TOP', layerName: 'Top', use: true }),
+    rec('POLY', 'b1', { layerId: 11, netName: '', width: 10, polyType: 'BOARD_OUTLINE', path: ['R', -2000, 2000, 4000, 4000, 0, 0] }),
+    rec('COMPONENT', 'c1', { layerId: 1, x: 0, y: 0, angle: 0, locked: false, attrs: {} }),
+    rec('ATTR', 'c1a1', { parentId: 'c1', key: 'Footprint', value: 'fp1' }),
+    rec('PAD_NET', '["PAD_NET","c1","1","p1"]', { padNet: 'A', padLen: 0 }),
+    // 绑定指向封装里不存在的 padId（封装文档版本不符时就是这样）
+    rec('PAD_NET', '["PAD_NET","c1","2","p9"]', { padNet: 'B', padLen: 0 }),
+  ];
+  const ds = splitDocuments(parseRecordStream(lines.join('\n')).records);
+  const { board } = docToBoard(ds.find((d) => d.docType === 'PCB'), new Map(ds.map((d) => [d.uuid, d])), {});
+  const m = board.exportMeta.instance;
+  assert.equal(m.padBindings, 2);
+  assert.equal(m.padInstanceUnresolved, 1);
+  assert.equal(m.padInstances, 1);
+  assert.equal(m.padCoverage, 0.5);
+  assert.ok(board.exportMeta.warnings.some((x) => x.includes('找不到对应 PAD')));
+  assert.ok(board.exportMeta.warnings.some((x) => x.includes('焊盘覆盖率 50.0%')));
+});
