@@ -146,6 +146,27 @@ export function validateIR(ir, opts = {}) {
           if (p.polyAbsoluteMm.length < 3) push(`${at}.polyAbsoluteMm: 至少 3 点`);
           else p.polyAbsoluteMm.forEach((q, k) => checkPt(errs, `${at}.polyAbsoluteMm[${k}]`, q));
         }
+        // 并集焊盘的部件表（F64）：poly / circle / capsule 三种，坐标是**已换算到板坐标的 mm**
+        if (p.partsAbsMm !== undefined && p.partsAbsMm !== null) {
+          if (!Array.isArray(p.partsAbsMm)) push(`${at}.partsAbsMm: 必须是数组或 null`);
+          else p.partsAbsMm.forEach((q, k) => {
+            const qa = `${at}.partsAbsMm[${k}]`;
+            if (!q || typeof q !== 'object') { push(`${qa}: 不是对象`); return; }
+            if (q.type === 'poly') {
+              if (!Array.isArray(q.pts) || q.pts.length < 3) push(`${qa}.pts: 需要 ≥ 3 点`);
+              else q.pts.forEach((pt, m) => checkPt(errs, `${qa}.pts[${m}]`, pt));
+            } else if (q.type === 'circle') {
+              checkPt(errs, `${qa}.c`, q.c);
+              if (!(Number.isFinite(q.r) && q.r > 0)) push(`${qa}.r: 必须是 > 0 的数值`);
+            } else if (q.type === 'capsule') {
+              checkPt(errs, `${qa}.a`, q.a);
+              checkPt(errs, `${qa}.b`, q.b);
+              if (!(Number.isFinite(q.r) && q.r > 0)) push(`${qa}.r: 必须是 > 0 的数值`);
+            } else {
+              push(`${qa}.type: 只能是 poly / circle / capsule`);
+            }
+          });
+        }
       } else if (p.kind === 'pour') {
         if (!Array.isArray(p.poly) || p.poly.length < 3) push(`${at}.poly: 需要 ≥ 3 点`);
         else p.poly.forEach((q, k) => checkPt(errs, `${at}.poly[${k}]`, q));

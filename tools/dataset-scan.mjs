@@ -95,7 +95,14 @@ function loadBoard(src) {
         padsInIr: stats.padsModeled ?? null,
         padCoverage: stats.padCoverage ?? null,
         componentsNoFootprintAttr: 0,
-        padLossReason: (stats.padsUnsupported ?? 0) > 0 ? `custom/trapezoid 未建模 ${stats.padsUnsupported} 个` : '',
+        // 覆盖率只管"焊盘有没有进 IR"；custom 焊盘可能只建了一部分几何，必须单独说（F64）
+        customPartial: stats.customPartial ?? 0,
+        customParts: stats.customParts ?? 0,
+        customProxies: stats.customProxies ?? 0,
+        padLossReason: [
+          (stats.padsUnsupported ?? 0) > 0 ? `trapezoid/读不懂 ${stats.padsUnsupported} 个` : '',
+          (stats.customPartial ?? 0) > 0 ? `custom 只建了一部分 ${stats.customPartial} 个` : '',
+        ].filter(Boolean).join('，'),
       },
     };
   }

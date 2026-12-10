@@ -40,6 +40,15 @@ export function translatePrim(prim, dx, dy) {
   if (Array.isArray(prim.poly)) p.poly = prim.poly.map(mv);
   if (Array.isArray(prim.holes)) p.holes = prim.holes.map((h) => h.map(mv));
   if (Array.isArray(prim.polyAbsoluteMm)) p.polyAbsoluteMm = prim.polyAbsoluteMm.map(mv);
+  // 并集焊盘的每个部件都要跟着平移（F64）：漏掉一个部件就等于修补后凭空多出/少掉一块铜
+  if (Array.isArray(prim.partsAbsMm)) {
+    p.partsAbsMm = prim.partsAbsMm.map((q) => {
+      if (q.type === 'circle') return { ...q, c: mv(q.c) };
+      if (q.type === 'capsule') return { ...q, a: mv(q.a), b: mv(q.b) };
+      if (q.type === 'poly') return { ...q, pts: q.pts.map(mv) };
+      return q;
+    });
+  }
   if (Array.isArray(prim.shapeMm) && String(prim.shapeMm[0]).toUpperCase() === 'POLYGON' && Array.isArray(prim.shapeMm[1])) {
     const inner = prim.shapeMm[1];
     const moved = inner.map((v, i) => (typeof v === 'number' ? v + (i % 2 === 0 ? dx : dy) : v));

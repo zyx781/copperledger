@@ -71,7 +71,15 @@ export function cmdKicad(argv) {
   if (stats.pads) {
     console.log(`  焊盘      ${stats.padsModeled} / 声明 ${stats.pads}`
       + `（覆盖率 ${stats.padCoverage === null ? 'n/a' : (stats.padCoverage * 100).toFixed(1) + '%'}）`
-      + (stats.customPads ? `  其中 custom ${stats.customModeled}/${stats.customPads} 已建模` : ''));
+      + (stats.customPads ? `  其中 custom ${stats.customModeled}/${stats.customPads} 已建模` : '')
+    + (stats.customParts ? `（并集部件 ${stats.customParts} 个` : '')
+    + (stats.customProxies ? `，proxy 跳过 ${stats.customProxies}` : '')
+    + (stats.customPads ? '）' : ''));
+  if (stats.customPartial) {
+    const why = Object.entries(stats.customPartRejected ?? {}).sort((a, b) => b[1] - a[1])
+      .map(([k, v]) => `${k}×${v}`).join(' ');
+    console.log(`  部分建模  ${stats.customPartial} 个 custom 焊盘少建了部件（${why}）——覆盖率仍算它们"已建模"，缺的部件没有铜`);
+  }
   }
   if (stats.zonesWithoutFill) console.log(`  未填充    ${stats.zonesWithoutFill} 个 zone 没有 filled_polygon，按"没有铜"处理并计数`);
   if (stats.pourSemanticsUnresolved) console.log(`  覆铜语义  ${stats.pourSemanticsUnresolved} 块 filled_polygon 含异网焊盘中心 → 降级为 unknown（其连通关系按未裁定）`);

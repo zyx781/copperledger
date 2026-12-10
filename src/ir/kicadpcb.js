@@ -8,8 +8,8 @@
  * 检查"几何连通重建"的结果是否与"设计意图"一致（见 tools/dataset-scan.mjs）。
  *
  * 支持范围（写进 IR 的 `import.notes`，不支持的会**计数上报**，不静默丢）：
- *   支持  segment / arc / via / zone(filled_polygon) / footprint+pad(rect,roundrect,circle,oval)
- *   不支持 trapezoid / custom pad、teardrop、非铜层图形、多板框拼接
+ *   支持  segment / arc / via / zone(filled_polygon) / footprint+pad(rect,roundrect,circle,oval,custom)
+ *   不支持 trapezoid、teardrop、非铜层图形、多板框拼接
  *   未处理 盲埋孔（按全部铜层处理）、覆铜 islands 之外的局部挖空语义（只取 filled_polygon 外环）
  *
  * 单位：KiCad 文件里就是 mm，不需要换算；层号映射见 LAYER_MAP 注释。
@@ -142,85 +142,215 @@ export function arcThrough3Points(p0, pm, p1, sagittaMm = ARC_SAGITTA_MM) {
 /* ───────────────────────── custom 焊盘 ───────────────────────── */
 
 /**
- * 读 custom 焊盘的 `(primitives ...)`，只认**能精确表达**的组合（F63）。
+ * 一个 custom 焊盘 = **锚点形状 ∪ 各图元**，不是"图元取代锚点"（F64）。
  *
- * 全语料 77 个 custom 焊盘的组合分布：
+ * 这一点不是猜的，来自两处独立证据：
+ *   1. KiCad 官方 s-expression 格式文档：`(primitives …)` 里的图形项"**定义** custom 焊盘形状"，
+ *      `(width)` 是图形项的**线宽**，`(fill yes)` 表示该图形项要填充；
+ *      图形项里还包括 "annotation bounding box"（标注包围盒）。
+ *      https://dev-docs.kicad.org/en/file-formats/sexpr-intro/
+ *   2. KiCad 源码 `PAD::MergePrimitivesAsPolygon`（pcbnew/pad.cpp）先把**锚点**种进合并多边形
+ *      （矩形锚点取 `SHAPE_RECT(GetSize())`，其它锚点取半径 `size.x/2` 的圆），
+ *      再把每个图元转成多边形合并进去；而 `gr_bbox` / `gr_vector` 解析时被 `SetIsProxyItem()` 标记，
+ *      两个形状构建路径都会跳过 proxy 项 —— 也就是说**标注包围盒不出铜**。
  *
- *   gr_poly 37 · gr_circle+gr_poly 22 · gr_circle 16 · 六图元混合 1 · gr_bbox 1
+ * 于是 F63 的两个做法都得改：
+ *   · 旧版只取图元、丢掉锚点 → 焊盘少一块铜（全部 77 个 custom 焊盘都受影响）；
+ *   · 旧版把 `(width w)` 当噪声忽略，而 w>0 的多边形/圆实际是"填充 + 线宽外扩 w/2" → 少最多 0.127 mm 铜
+ *     （语料里 25 个焊盘 w>0，最大 0.25318 mm）。
+ * 少铜是**危险方向**：间距被系统性高估 → 真违规可能被判成"安全"。
  *
- * 于是建模规则是：
- *   · 单个 `gr_poly`（≥3 点）            → 多边形（精确）
- *   · 单个 `gr_circle`（center + end）    → 圆（精确；半径 = |end − center|）
- *   · `gr_circle` + `gr_poly`，且圆**完全落在多边形内** → 多边形（精确：圆的贡献是空的）
- *   · 其它（多图元拼合、gr_arc/gr_line/gr_rect/gr_bbox）→ 拒绝并记原因，不猜
+ * 建模方式：把焊盘表达成**部件的并集**（每个部件都是凸的：多边形/圆/线段胶囊），
+ * 判定器对两个图元取"部件对距离的最小值"，正好就是并集的距离语义，无需做多边形布尔运算。
  *
- * 坐标系：primitives 的点是**焊盘自身坐标**（相对锚点、未旋转），
+ * 每个部件的坐标系：**焊盘自身坐标系**（相对锚点、未旋转、未套器件变换）。
  * 调用方负责先乘焊盘角、再乘器件变换。
  *
- * @param {any[]} pad `(pad ...)` 节点
- * @returns {{kind:'poly', pts:{x:number,y:number}[]}|{kind:'circle', cx:number, cy:number, r:number}|{reject:string}}
+ * @typedef {{t:'poly', pts:{x:number,y:number}[]}
+ *         | {t:'circle', c:{x:number,y:number}, r:number}
+ *         | {t:'seg', a:{x:number,y:number}, b:{x:number,y:number}, r:number}} PadPart
  */
-export function customPadGeometry(pad) {
-  const prims = child(pad, 'primitives');
-  if (!prims) return { reject: 'no-primitives' };
-  const polyNodes = children(prims, 'gr_poly');
-  const circleNodes = children(prims, 'gr_circle');
-  const others = prims.filter((x) => Array.isArray(x) && /^gr_/.test(String(x[0] ?? ''))
-    && x[0] !== 'gr_poly' && x[0] !== 'gr_circle');
-  if (others.length) return { reject: `mixed:${[...new Set(others.map((x) => x[0]))].sort().join('+')}` };
 
-  const readPoly = (node) => {
-    const ptsNode = child(node, 'pts');
-    if (!ptsNode) return null;
-    const out = [];
-    for (const xy of children(ptsNode, 'xy')) {
-      const [x, y] = nums(xy);
-      if (!Number.isFinite(x) || !Number.isFinite(y)) return null;
+/** 解析时被 KiCad 标记为 proxy、且两条形状构建路径都会跳过的图元：不出铜 */
+const PROXY_PRIMS = new Set(['gr_bbox', 'gr_vector']);
+
+/** 点集包围盒 */
+const bboxOfPts = (pts) => {
+  let x0 = Infinity; let x1 = -Infinity; let y0 = Infinity; let y1 = -Infinity;
+  for (const p of pts) {
+    x0 = Math.min(x0, p.x); x1 = Math.max(x1, p.x);
+    y0 = Math.min(y0, p.y); y1 = Math.max(y1, p.y);
+  }
+  return { x0, x1, y0, y1 };
+};
+
+/** 读 `(pts (xy …) …)`；嵌 arc 的多边形不建模，如实拒绝 */
+const readPtsOf = (node) => {
+  const ptsNode = child(node, 'pts');
+  if (!ptsNode) return { reject: 'no-pts' };
+  const out = [];
+  for (const item of ptsNode.slice(1)) {
+    if (!Array.isArray(item)) continue;
+    if (item[0] === 'xy') {
+      const [x, y] = nums(item);
+      if (!Number.isFinite(x) || !Number.isFinite(y)) return { reject: 'xy-unparsed' };
       out.push({ x, y });
+    } else if (item[0] === 'arc') {
+      // KiCad 7 起允许多边形顶点里嵌 arc：未建模，如实拒绝（语料里 0 例）
+      return { reject: 'pts-arc' };
     }
-    return out.length >= 3 ? out : null;
-  };
-  const readCircle = (node) => {
-    const c = nums(child(node, 'center'));
-    const e = nums(child(node, 'end'));
-    if (c.length < 2 || e.length < 2) return null;
-    const r = Math.hypot(e[0] - c[0], e[1] - c[1]);
-    return r > 0 ? { cx: c[0], cy: c[1], r } : null;
+  }
+  if (out.length < 3) return { reject: 'pts-too-few' };
+  return { pts: out };
+};
+
+/** 线宽 w 的描边：闭合多边形 → 每条边一个半径 w/2 的胶囊（并集 == 多边形与圆盘的 Minkowski 和，精确） */
+const strokeClosed = (pts, r) => {
+  const out = [];
+  for (let i = 0, n = pts.length; i < n; i++) out.push({ t: 'seg', a: pts[i], b: pts[(i + 1) % n], r });
+  return out;
+};
+
+/**
+ * 读 custom 焊盘的铜：锚点 ∪ 图元。
+ *
+ * 已建模（精确）：
+ *   · 锚点 `(options (anchor rect|circle))` + `(size)`：rect → 矩形，其余 → 半径 size.x/2 的圆
+ *   · `gr_poly` / `gr_rect`，`(fill yes)` → 多边形；线宽 w>0 时再加 w/2 的描边胶囊
+ *   · `gr_circle`，`(fill yes)` → 圆盘；线宽 w>0 时并集正好是半径 r+w/2 的圆盘
+ *   · `gr_line`、`gr_arc`（未填充）→ 半径 w/2 的胶囊链；arc 折线化，弦高记入 approxErrMm
+ *   · `gr_bbox` / `gr_vector` → 不出铜（见上），只计数
+ *
+ * 未建模（拒绝并记原因，绝不猜）：
+ *   · `(fill no)` 的闭合图形（是**环**，需要挖洞，并集表达不了）
+ *   · `gr_curve`（贝塞尔）、多边形顶点里嵌 `arc`、填充的 `gr_arc`（扇形）
+ *
+ * @param {any[]} pad `(pad ...)` 节点
+ * @param {{sagittaMm?:number}} [opts]
+ * @returns {{parts:PadPart[], approxErrMm:number, proxies:number, rejected:string[], assumedAnchor:boolean}}
+ */
+export function customPadParts(pad, opts = {}) {
+  const sagittaMm = opts.sagittaMm ?? ARC_SAGITTA_MM;
+  /** @type {PadPart[]} */
+  const parts = [];
+  const rejected = [];
+  let proxies = 0;
+  let maxSag = 0;
+
+  // ── 锚点 ──
+  const size = nums(child(pad, 'size'));
+  const optionsNode = child(pad, 'options');
+  const anchorNode = optionsNode ? child(optionsNode, 'anchor') : null;
+  const assumedAnchor = !anchorNode;
+  // pad.cpp: `PAD_SHAPE::RECTANGLE` 取 SHAPE_RECT(GetSize())，其余取半径 size.x/2 的圆
+  const anchorKind = String(anchorNode?.[1] ?? 'circle');
+  if (anchorKind === 'rect') {
+    const w = size[0] ?? 0;
+    const h = size[1] ?? 0;
+    if (w > 0 && h > 0) {
+      parts.push({
+        t: 'poly',
+        pts: [
+          { x: -w / 2, y: -h / 2 }, { x: w / 2, y: -h / 2 },
+          { x: w / 2, y: h / 2 }, { x: -w / 2, y: h / 2 },
+        ],
+      });
+    }
+  } else {
+    const r = (size[0] ?? 0) / 2;
+    if (r > 0) parts.push({ t: 'circle', c: { x: 0, y: 0 }, r });
+  }
+
+  // ── 图元 ──
+  const primsNode = child(pad, 'primitives');
+  const items = primsNode
+    ? primsNode.filter((x) => Array.isArray(x) && /^gr_/.test(String(x[0] ?? '')))
+    : [];
+
+  /** 闭合图形（多边形/矩形/圆）共用：填充 + 描边 */
+  const addClosed = (kind, pts, fill, width) => {
+    const r = width / 2;
+    if (fill) {
+      parts.push({ t: 'poly', pts });
+      if (r > 0) parts.push(...strokeClosed(pts, r));
+    } else if (r > 0) {
+      rejected.push(`unfilled-${kind}`); // 环：并集表达不了，不猜
+    }
   };
 
-  if (polyNodes.length === 1 && circleNodes.length === 0) {
-    const pts = readPoly(polyNodes[0]);
-    return pts ? { kind: 'poly', pts } : { reject: 'gr_poly-unparsed' };
-  }
-  if (circleNodes.length === 1 && polyNodes.length === 0) {
-    const c = readCircle(circleNodes[0]);
-    return c ? { kind: 'circle', ...c } : { reject: 'gr_circle-unparsed' };
-  }
-  // 一个 gr_poly + 任意个 gr_circle：只要**每个圆都完全落在多边形内**，多边形就是精确解
-  // （圆的贡献是空的）。语料里 `1poly+2circle` 有 22 个，属于这一类。
-  if (polyNodes.length === 1 && circleNodes.length >= 1) {
-    const pts = readPoly(polyNodes[0]);
-    if (!pts) return { reject: 'gr_poly-unparsed' };
-    const circles = circleNodes.map(readCircle);
-    if (circles.some((c) => !c)) return { reject: 'gr_circle-unparsed' };
-    for (const c of circles) {
-      if (!pointInPolygon(pts, { x: c.cx, y: c.cy })) return { reject: 'circle-not-inside-poly' };
-      let minEdge = Infinity;
-      for (let i = 0, n = pts.length; i < n; i++) {
-        const a = pts[i];
-        const b = pts[(i + 1) % n];
-        const dx = b.x - a.x;
-        const dy = b.y - a.y;
-        const len2 = dx * dx + dy * dy;
-        const t = len2 > 0 ? ((c.cx - a.x) * dx + (c.cy - a.y) * dy) / len2 : 0;
-        const tc = Math.max(0, Math.min(1, t));
-        minEdge = Math.min(minEdge, Math.hypot(c.cx - (a.x + tc * dx), c.cy - (a.y + tc * dy)));
+  for (const it of items) {
+    const tag = String(it[0]);
+    if (PROXY_PRIMS.has(tag)) { proxies++; continue; }
+    const width = Number(nums(child(it, 'width'))[0] ?? 0);
+    const fillNode = child(it, 'fill');
+    const fill = fillNode ? String(fillNode[1]) === 'yes' : false;
+    const w = Number.isFinite(width) && width > 0 ? width : 0;
+
+    if (tag === 'gr_poly' || tag === 'gr_rect') {
+      let pts;
+      if (tag === 'gr_rect') {
+        const s = nums(child(it, 'start'));
+        const e = nums(child(it, 'end'));
+        if (s.length < 2 || e.length < 2) { rejected.push('gr_rect-unparsed'); continue; }
+        pts = [
+          { x: s[0], y: s[1] }, { x: e[0], y: s[1] },
+          { x: e[0], y: e[1] }, { x: s[0], y: e[1] },
+        ];
+      } else {
+        const r = readPtsOf(it);
+        if (r.reject) { rejected.push(`gr_poly-${r.reject}`); continue; }
+        pts = r.pts;
       }
-      if (minEdge < c.r) return { reject: 'circle-crosses-poly-edge' };
+      addClosed(tag === 'gr_rect' ? 'rect' : 'poly', pts, fill, w);
+      continue;
     }
-    return { kind: 'poly', pts };
+
+    if (tag === 'gr_circle') {
+      const c = nums(child(it, 'center'));
+      const e = nums(child(it, 'end'));
+      if (c.length < 2 || e.length < 2) { rejected.push('gr_circle-unparsed'); continue; }
+      const r0 = Math.hypot(e[0] - c[0], e[1] - c[1]);
+      if (!(r0 > 0)) { rejected.push('gr_circle-zero'); continue; }
+      if (fill) {
+        // 填充圆盘 ∪ 半径 r0 处线宽 w 的描边环 = 半径 r0 + w/2 的圆盘（精确）
+        parts.push({ t: 'circle', c: { x: c[0], y: c[1] }, r: r0 + w / 2 });
+      } else if (w > 0) {
+        rejected.push('unfilled-circle');
+      }
+      continue;
+    }
+
+    if (tag === 'gr_line') {
+      const s = nums(child(it, 'start'));
+      const e = nums(child(it, 'end'));
+      if (s.length < 2 || e.length < 2) { rejected.push('gr_line-unparsed'); continue; }
+      if (w > 0) parts.push({ t: 'seg', a: { x: s[0], y: s[1] }, b: { x: e[0], y: e[1] }, r: w / 2 });
+      continue;
+    }
+
+    if (tag === 'gr_arc') {
+      if (fill) { rejected.push('filled-arc'); continue; }
+      const s = nums(child(it, 'start'));
+      const m = child(it, 'mid');
+      const e = nums(child(it, 'end'));
+      if (!m || s.length < 2 || e.length < 2) { rejected.push('gr_arc-unparsed'); continue; }
+      const [mx, my] = nums(m);
+      const arc = arcThrough3Points({ x: s[0], y: s[1] }, { x: mx, y: my }, { x: e[0], y: e[1] }, sagittaMm);
+      if (!arc) { rejected.push('gr_arc-collinear'); continue; }
+      maxSag = Math.max(maxSag, arc.sagitta);
+      if (w <= 0) continue; // 零线宽圆弧：画得出、没有铜
+      const chain = [{ x: s[0], y: s[1] }, ...arc.pts];
+      for (let i = 0; i < chain.length - 1; i++) {
+        parts.push({ t: 'seg', a: chain[i], b: chain[i + 1], r: w / 2 });
+      }
+      continue;
+    }
+
+    if (tag === 'gr_curve') { rejected.push('gr_curve'); continue; }
+    rejected.push(`unknown:${tag}`);
   }
-  return { reject: `multi:${polyNodes.length}poly+${circleNodes.length}circle` };
+
+  return { parts, approxErrMm: maxSag, proxies, rejected, assumedAnchor };
 }
 
 /* ───────────────────────── 主转换 ───────────────────────── */
@@ -251,6 +381,15 @@ export function kicadPcbToIr(text, opts = {}) {
     customPads: 0,
     customModeled: 0,
     customRejected: {},
+    /** 进了 IR 的 custom 焊盘一共有多少铜部件（F64：锚点 + 图元 + 描边） */
+    customParts: 0,
+    /** 有的部件读不懂 → 焊盘进了 IR 但少一块铜（覆盖率会因此偏高，必须单独说） */
+    customPartial: 0,
+    customPartRejected: {},
+    /** `gr_bbox` / `gr_vector`：KiCad 标记为 proxy，不出铜，跳过是对的 */
+    customProxies: 0,
+    /** `(options (anchor …))` 缺失，按"非矩形锚点 = 半径 size.x/2 的圆"兜底 */
+    customAnchorAssumed: 0,
     /** 器件位置读不出来（既没有 (at) 也没有可用 (transform)）→ 其焊盘一个都不许按 NaN 收 */
     footprintsNoPosition: 0,
     /** 器件用了 (transform ... (scale −1 ...)) 镜像，当前未建模 → 整器件跳过并计数 */
@@ -455,10 +594,13 @@ export function kicadPcbToIr(text, opts = {}) {
       const wy = fy + px * fsin + py * fcos;
 
       let shapeMm = null;
-      /** @type {{x:number,y:number}[]|null} custom 焊盘的绝对多边形 */
+      /** @type {{x:number,y:number}[]|null} custom 焊盘的绝对多边形（单部件时的兼容字段） */
       let polyAbs = null;
+      /** @type {any[]|null} custom 焊盘的绝对部件并集（F64） */
+      let partsAbs = null;
       let ox = 0;
       let oy = 0;
+      let padErr = 0;
       if (shape === 'circle') shapeMm = ['ELLIPSE', size[0], size[0], 0];
       else if (shape === 'oval') shapeMm = ['ELLIPSE', size[0], size[1], 0];
       else if (shape === 'rect') shapeMm = ['RECT', size[0], size[1], 0];
@@ -467,31 +609,60 @@ export function kicadPcbToIr(text, opts = {}) {
         shapeMm = ['RECT', size[0], size[1], Math.min(size[0], size[1]) * ratio];
       } else if (shape === 'custom') {
         stats.customPads++;
-        const g = customPadGeometry(pad);
-        if (!g || g.reject) {
-          const why = g?.reject ?? 'unparsed';
+        const g = customPadParts(pad, { sagittaMm });
+        if (!g.parts.length) {
+          // 一个部件都建不出来：整个焊盘不进 IR，并说清原因（不是"这个焊盘不存在"）
+          const why = g.rejected.length ? g.rejected.join('+') : 'no-parts';
           stats.customRejected[why] = (stats.customRejected[why] ?? 0) + 1;
           stats.padsUnsupported++;
           continue;
         }
         stats.customModeled++;
-        if (g.kind === 'circle') {
-          // 圆心相对锚点的偏移：与焊盘位置同样在"器件局部未旋转"坐标系里
-          ox = g.cx;
-          oy = g.cy;
-          shapeMm = ['ELLIPSE', 2 * g.r, 2 * g.r, 0];
-        } else {
-          // 多边形在**焊盘自身**坐标系里：先按焊盘角旋转，再加锚点偏移，最后乘器件变换
-          const pr = (pro * Math.PI) / 180;
-          polyAbs = g.pts.map((q) => {
-            const rx = q.x * Math.cos(pr) - q.y * Math.sin(pr);
-            const ry = q.x * Math.sin(pr) + q.y * Math.cos(pr);
-            const lx = px + rx;
-            const ly = py + ry;
-            return { x: fx + lx * fcos - ly * fsin, y: fy + lx * fsin + ly * fcos };
-          });
-          shapeMm = ['POLYGON', 0, 0, 0];
+        stats.customParts += g.parts.length;
+        stats.customProxies += g.proxies;
+        if (g.assumedAnchor) stats.customAnchorAssumed++;
+        if (g.rejected.length) {
+          // 部分建模：有的部件读不懂 → 焊盘进 IR 但**少一块铜**，必须单独记账，
+          // 否则"覆盖率 100%"会把"几何不完整"伪装成"完全读懂了"（F64）。
+          stats.customPartial++;
+          for (const why of g.rejected) stats.customPartRejected[why] = (stats.customPartRejected[why] ?? 0) + 1;
         }
+        padErr = g.approxErrMm;
+        // 全部部件都在**焊盘自身**坐标系里：先乘焊盘角，再加锚点偏移，最后乘器件变换。
+        // 圆心/线段端点与多边形顶点走同一套变换，不许只对多边形生效。
+        const pr = (pro * Math.PI) / 180;
+        const pcos = Math.cos(pr);
+        const psin = Math.sin(pr);
+        const toAbs = (q) => {
+          const lx = px + q.x * pcos - q.y * psin;
+          const ly = py + q.x * psin + q.y * pcos;
+          return { x: fx + lx * fcos - ly * fsin, y: fy + lx * fsin + ly * fcos };
+        };
+        partsAbs = g.parts.map((part) => {
+          if (part.t === 'circle') return { type: 'circle', c: toAbs(part.c), r: part.r };
+          if (part.t === 'seg') return { type: 'capsule', a: toAbs(part.a), b: toAbs(part.b), r: part.r };
+          return { type: 'poly', pts: part.pts.map(toAbs) };
+        });
+        // 单部件多边形时仍写 polyAbsoluteMm：老 IR 消费方（报告、离线工具）只认这个字段
+        if (partsAbs.length === 1 && partsAbs[0].type === 'poly') polyAbs = partsAbs[0].pts;
+        // shapeMm 保留"外接尺寸"语义（intent.js 的保守半边长为 max(w,h)/2），
+        // 取**并集**的包围盒，而不是各部件尺寸的最大值——后者会把分开摆放的部件算小
+        let x0 = Infinity; let x1 = -Infinity; let y0 = Infinity; let y1 = -Infinity;
+        const grow = (px0, py0, px1, py1) => {
+          x0 = Math.min(x0, px0); y0 = Math.min(y0, py0);
+          x1 = Math.max(x1, px1); y1 = Math.max(y1, py1);
+        };
+        for (const q of partsAbs) {
+          if (q.type === 'circle') grow(q.c.x - q.r, q.c.y - q.r, q.c.x + q.r, q.c.y + q.r);
+          else if (q.type === 'capsule') {
+            grow(Math.min(q.a.x, q.b.x) - q.r, Math.min(q.a.y, q.b.y) - q.r,
+              Math.max(q.a.x, q.b.x) + q.r, Math.max(q.a.y, q.b.y) + q.r);
+          } else {
+            const b = bboxOfPts(q.pts);
+            grow(b.x0, b.y0, b.x1, b.y1);
+          }
+        }
+        shapeMm = ['CUSTOM', x1 - x0, y1 - y0, 0];
       } else {
         stats.padsUnsupported++; // trapezoid：语料里只有 2 个，如实计数，不猜几何
         continue;
@@ -503,7 +674,8 @@ export function kicadPcbToIr(text, opts = {}) {
       push({
         id: `pad${uid + 1}`, kind: 'pad', net, layerIds: through ? [12] : [lid], locked: false,
         x: cwx, y: cwy, rotation: pro + fro, padNumber: String(padName), padType: type,
-        shape: shapeMm, shapeMm, polyAbsoluteMm: polyAbs, approxErrMm: 0,
+        shape: shapeMm, shapeMm, polyAbsoluteMm: polyAbs, partsAbsMm: partsAbs,
+        approxErrMm: padErr,
         raw: { from: 'kicad:pad', shape, unit: 'mm' },
       });
     }
@@ -547,6 +719,16 @@ export function kicadPcbToIr(text, opts = {}) {
       + '——不是"这些焊盘不存在"，缺的焊盘不会以"未连接"的形式报出来',
     );
   }
+  if (stats.customPartial > 0) {
+    const why = Object.entries(stats.customPartRejected ?? {})
+      .sort((a, b) => b[1] - a[1])
+      .map(([k, v]) => `${k}×${v}`)
+      .join(' ');
+    warnings.push(
+      `${stats.customPartial} 个 custom 焊盘只建了**一部分**几何（${why}）：焊盘进了 IR，`
+      + '但少掉的那些部件没有铜——覆盖率把这类算成"已建模"，所以覆盖率 100% 不等于几何完整',
+    );
+  }
 
   const ir = {
     irVersion: 1,
@@ -570,7 +752,10 @@ export function kicadPcbToIr(text, opts = {}) {
       notes: [
         '只取 filled_polygon 作为覆铜（真实填充结果），未填充的 zone 会计数上报',
         '过孔按贯通全部铜层处理（KiCad 的盲埋孔未区分）',
-        'custom 焊盘：单 gr_poly / 单 gr_circle / (gr_circle 落在 gr_poly 内) 三种组合已建模；多图元拼合与 trapezoid 未支持，计数见 stats.padsUnsupported / stats.customRejected',
+        'custom 焊盘 = 锚点形状 ∪ 各图元（KiCad pad.cpp 的 MergePrimitivesAsPolygon；F64）：'
+        + '锚点(rect/circle)、gr_poly、gr_rect、gr_circle、gr_line、gr_arc 已建模，'
+        + '线宽 w>0 的描边也建了（并集，精确）；gr_bbox/gr_vector 是 proxy 不出铜；'
+        + 'trapezoid、贝塞尔 gr_curve、(fill no) 的闭合环未支持，计数见 stats.padsUnsupported / stats.customRejected',
         '不支持非铜层图形与多板框拼接',
       ],
     },

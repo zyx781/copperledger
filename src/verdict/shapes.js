@@ -460,6 +460,22 @@ export function realizePrim(prim, copperLayers) {
     return { shapes: [circle({ x: prim.x, y: prim.y }, prim.diameter / 2)], layers };
   }
   if (prim.kind === 'pad') {
+    // 并集焊盘（F64）：一个焊盘的铜可能是多个部件拼起来的（锚点 + 图元 + 线宽描边）。
+    // 部件并集的净间距 == 各部件净间距的**最小值**，所以直接实化成多个形状即可，
+    // 调用方本来就是"形状对取最小"的口径（connect/sweep/classify/repair 都是这么写的）。
+    if (Array.isArray(prim.partsAbsMm) && prim.partsAbsMm.length) {
+      const out = [];
+      for (const q of prim.partsAbsMm) {
+        const t = String(q?.type ?? '');
+        if (t === 'circle' && q.r > 0) out.push(circle(q.c, q.r));
+        else if (t === 'capsule' && q.r > 0) out.push(capsule(q.a, q.b, q.r));
+        else if (t === 'poly' && Array.isArray(q.pts) && q.pts.length >= 3) out.push(poly(q.pts));
+        // 部件坏了就整块焊盘报"未实化"：少一个部件的铜是**不可见**的错误方向，宁可报出来
+        else return { shapes: [], layers, unrealized: `pad 部件未实化: ${t || '?'}` };
+      }
+      if (!out.length) return { shapes: [], layers, unrealized: 'pad 部件为空' };
+      return { shapes: out, layers };
+    }
     const s = padToShape(prim);
     if (!s) return { shapes: [], layers, unrealized: `pad 形状未实化: ${prim.shape?.[0] ?? '?'}` };
     return { shapes: [s], layers };
