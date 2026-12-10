@@ -220,3 +220,40 @@ test('新写法：NaN 坐标的板不会把连通重建带崩（整轮扫描不�
   assert.ok(conn.summary.components >= 1);
   assert.equal(conn.summary.unrealized, 0);
 });
+
+test('梯形焊盘：按 `rect_delta` 建四个角，一端缩一端胀（F68）', () => {
+  // 角点公式来自 KiCad specctra_export.cpp：ddx=delta.x/2, ddy=delta.y/2
+  //   LL(-hx-ddy, -hy-ddx) UL(-hx+ddy, hy+ddx) UR(hx-ddy, hy-ddx) LR(hx+ddy, -hy+ddx)
+  const text = `(kicad_pcb (version 20240108) (generator test)
+  (layers ("F.Cu" signal) ("B.Cu" signal))
+  (net 0 "") (net 1 "N1")
+  (footprint "fp" (layer "F.Cu") (at 0 0)
+    (pad "1" smd trapezoid (at 0 0) (size 3 2) (rect_delta 1 0) (layers "F.Cu") (net 1 "N1"))
+  )
+)`;
+  const { ir, stats } = kicadPcbToIr(text, { project: 't' });
+  const pad = ir.prims.find((p) => p.kind === 'pad');
+  assert.ok(pad, '梯形焊盘必须进 IR');
+  assert.equal(stats.padsUnsupported, 0);
+  assert.equal(stats.padCoverage, 1);
+  const pts = pad.polyAbsoluteMm.map((q) => [+q.x.toFixed(9), +q.y.toFixed(9)]);
+  assert.deepEqual(pts, [[-1.5, -1.5], [-1.5, 1.5], [1.5, 0.5], [1.5, -0.5]],
+    '左边高 3（2+1）、右边高 1（2-1），bbox 高 = h + |delta.x|');
+  const xs = pad.polyAbsoluteMm.map((q) => q.x);
+  const ys = pad.polyAbsoluteMm.map((q) => q.y);
+  assert.deepEqual([Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys)], [3, 3]);
+});
+
+test('梯形焊盘：两根轴同时非零时拒绝（文档说只有一根轴非零才合法，不猜）', () => {
+  const text = `(kicad_pcb (version 20240108) (generator test)
+  (layers ("F.Cu" signal) ("B.Cu" signal))
+  (net 0 "") (net 1 "N1")
+  (footprint "fp" (layer "F.Cu") (at 0 0)
+    (pad "1" smd trapezoid (at 0 0) (size 3 2) (rect_delta 1 0.5) (layers "F.Cu") (net 1 "N1"))
+  )
+)`;
+  const { ir, stats } = kicadPcbToIr(text, { project: 't' });
+  assert.equal(ir.prims.filter((p) => p.kind === 'pad').length, 0);
+  assert.equal(stats.padsUnsupported, 1);
+  assert.equal(stats.customRejected['trapezoid-both-axis'], 1);
+});

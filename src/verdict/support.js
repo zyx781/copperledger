@@ -238,8 +238,8 @@ export const SUPPORT = [
     note: '走线/弧/过孔/焊盘/filled_polygon 都能读；器件位置两种写法（(at …) 与 2026 起的 (transform …)）都支持',
     limits: [
       'custom 焊盘按"部件并集"建模（F64）：锚点形状 + 各图元 + 线宽描边，语料 77/77 全部建成（429 个部件）；gr_bbox/gr_vector 是 proxy 不出铜',
+      '梯形焊盘按 `(rect_delta)` 建四角（F68，公式取自 KiCad specctra_export.cpp）；两根轴同时非零时拒绝并计数（文档写明只有一根轴非零才合法）',
       '(fill no) 的闭合图形（环，需要减运算）、gr_curve（贝塞尔）、多边形顶点里嵌 arc、填充的 gr_arc（扇形）未建模，按原因计数并出 warning；语料 0 例',
-      'trapezoid 焊盘未建模（2 个，`rect_delta` 语义未确认，不猜），计入 stats.padsUnsupported',
       '(transform … (scale …)) 镜像/缩放器件整器件跳过并计数（镜像轴语义未验证，不许猜）',
       '不含非铜层图形、多板框拼接、盲埋孔区分（过孔按贯通处理）',
     ],

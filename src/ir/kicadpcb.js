@@ -620,6 +620,14 @@ export function kicadPcbToIr(text, opts = {}) {
       const w = rot(px, py);
       const wx = fx + w.x;
       const wy = fy + w.y;
+      /** 焊盘自身坐标 → 板坐标：先乘焊盘角（同一套 KiCad 旋转约定），再乘器件变换 */
+      const padToAbs = (q) => {
+        const pr = (pro * Math.PI) / 180;
+        const lx = px + (q.x * Math.cos(pr) + q.y * Math.sin(pr));
+        const ly = py + (-q.x * Math.sin(pr) + q.y * Math.cos(pr));
+        const f = rot(lx, ly);
+        return { x: fx + f.x, y: fy + f.y };
+      };
 
       let shapeMm = null;
       /** @type {{x:number,y:number}[]|null} custom 焊盘的绝对多边形（单部件时的兼容字段） */
@@ -633,6 +641,31 @@ export function kicadPcbToIr(text, opts = {}) {
       else if (shape === 'roundrect') {
         const ratio = Number(nums(child(pad, 'roundrect_rratio'))[0] ?? 0.25);
         shapeMm = ['RECT', size[0], size[1], Math.min(size[0], size[1]) * ratio];
+      } else if (shape === 'trapezoid') {
+        // 梯形焊盘：`(rect_delta dx dy)` 让**一端缩 dx、另一端胀 dx**（PADSTACK::SHAPE_PROPS
+        // 原文"half the delta squeezes one end and half expands the other"，且只有一根轴非零）。
+        // 四个角点的公式来自 KiCad 自己的 `specctra_export.cpp`（它注明了与
+        // class_pad_draw_functions.cpp 一致），不是猜的：
+        //   LL(-dx - ddy, -dy - ddx) UL(-dx + ddy, +dy + ddx)
+        //   UR(+dx - ddy, +dy - ddx) LR(+dx + ddy, -dy + ddx)   其中 ddx=delta.x/2, ddy=delta.y/2
+        const [dw, dh] = size;
+        const delta = nums(child(pad, 'rect_delta'));
+        const ddx = (delta[0] ?? 0) / 2;
+        const ddy = (delta[1] ?? 0) / 2;
+        if (delta[0] && delta[1]) {
+          // "只有一根轴非零"是文档写死的约束；两根都非零时我们自己也不知道该按哪个公式
+          stats.customRejected['trapezoid-both-axis'] = (stats.customRejected['trapezoid-both-axis'] ?? 0) + 1;
+          stats.padsUnsupported++;
+          continue;
+        }
+        const hx = dw / 2;
+        const hy = dh / 2;
+        const local = [
+          { x: -hx - ddy, y: -hy - ddx }, { x: -hx + ddy, y: hy + ddx },
+          { x: hx - ddy, y: hy - ddx }, { x: hx + ddy, y: -hy + ddx },
+        ];
+        polyAbs = local.map(padToAbs);
+        shapeMm = ['TRAPEZOID', dw + 2 * Math.abs(ddy), dh + 2 * Math.abs(ddx), 0];
       } else if (shape === 'custom') {
         stats.customPads++;
         const g = customPadParts(pad, { sagittaMm });

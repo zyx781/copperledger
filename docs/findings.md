@@ -2665,3 +2665,54 @@ POLYGON 焊盘实化：0 / 198 → 198 / 198
    如果还是那 8 块人工挑的板子，永远不会知道。
 3. 取件通道有上限（大板报 `Invalid string length`）。限制要在文档里点名，
    否则下一次有人会以为"这块板我没抽到"。
+
+---
+
+## F68 · 梯形焊盘的语义确认了：`rect_delta` 是"一端缩、一端胀"
+
+**状态：已验证（角点公式有源码出处 + 2 项单测；语料 2 个梯形焊盘全部建成，KiCad 焊盘覆盖 100%）**
+
+F63 起一直把 trapezoid 记成"未建模（`rect_delta` 语义未确认，不猜）"。这一轮把语义坐实了。
+
+### 一、语义不是猜的，有源码出处
+
+- `PADSTACK::SHAPE_PROPS::trapezoid_delta_size` 的注释原文：
+  "Delta for `PAD_SHAPE::TRAPEZOID`; **half the delta squeezes one end and half expands the other**.
+  It is only valid to have a single axis be non-zero."
+- 角点公式来自 KiCad 自己的 `specctra_export.cpp`（它注明与 `class_pad_draw_functions.cpp` 一致）：
+
+```
+ddx = delta.x / 2,  ddy = delta.y / 2
+LL(-hx - ddy, -hy - ddx)  UL(-hx + ddy, +hy + ddx)
+UR(+hx - ddy, +hy - ddx)  LR(+hx + ddy, -hy + ddx)
+```
+
+自检：`size 3×2` + `rect_delta 1 0` 展开是
+`(-1.5,-1.5) (-1.5,1.5) (1.5,0.5) (1.5,-0.5)` —— 左边缘高 3（2+1）、右边缘高 1（2−1），
+包围盒高 = h + |delta.x|。这正是"一边胀一边缩"，也解释了老代码里那句
+`psize.y += |m_DeltaSize.x|`。单测直接把这四个角点钉死（不是只查包围盒）。
+
+### 二、保守边界
+
+`(rect_delta)` 两根轴同时非零时**拒绝并计数**（`stats.customRejected['trapezoid-both-axis']`）：
+文档写明只有一根轴非零才合法，两根都给的情况没有权威公式，不猜。语料 0 例。
+
+### 三、结果
+
+```
+KiCad 通道梯形焊盘：0/2 建成 → 2/2
+kicad-qa-ipc2581-round-unequal-drill  覆盖 87.5% → 100%（8/8）
+kicad-qa-issue24875-issue24875        覆盖 50.0% → 100%（2/2）
+焊盘覆盖率不完整的板：13/69 → 11/69；KiCad 两族现在**没有**一块板缺焊盘
+```
+
+到这一轮为止，语料里 69 块可判板只剩 11 块焊盘覆盖率 < 100%，
+而它们**全部**是 F61 那条链的问题（器件没有 `Footprint` 属性、封装里找不到 `padId`），
+不再是"某种焊盘类型我们读不懂"。
+
+### 四、教训
+
+1. "语义未确认"不是终态。F63 当时写"语料太少先记着"是对的——
+   但正确的后续动作是**去把源码翻出来**，而不是一直挂着。翻一次 15 分钟，比留个问号强。
+2. 角点公式要用**逐点断言**钉住。只查包围盒的数字（3×3）对"梯形"这件事毫无判别力，
+   一个写反的公式照样能给出 3×3。
