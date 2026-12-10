@@ -280,8 +280,7 @@ class BoardCanvas {
     if (!m) return null;
     let best = null;
     for (const it of m.verdict?.items ?? []) {
-      if (!GEOMETRIC.includes(it.cls)) continue;
-      if (!state.visibleClasses.has(it.cls)) continue;
+      if (!itemVisible(it)) continue;
       const [x, y] = this.toScreen(it.x, it.y);
       const d = Math.hypot(x - sx, y - sy);
       if (d <= 9 && (!best || d < best.d)) best = { kind: 'item', index: it.i, d };
@@ -535,9 +534,8 @@ class BoardCanvas {
     }
 
     // 判词标记
-    const items = m.verdict?.items ?? [];
-    for (const it of items) {
-      if (!GEOMETRIC.includes(it.cls) || !state.visibleClasses.has(it.cls)) continue;
+    for (const it of m.verdict?.items ?? []) {
+      if (!itemVisible(it)) continue;
       const [sx, sy] = this.toScreen(it.x, it.y);
       if (sx < -20 || sy < -20 || sx > w + 20 || sy > h + 20) continue;
       const base = it.cls === 'real-short' ? 7 : it.cls === 'real-clearance' ? 6 : it.cls === 'unexplained' ? 5.5 : 4.2;
@@ -655,6 +653,13 @@ class BoardCanvas {
   }
 }
 
+/** 判词标记是否画出来：类别开 + 它所在的铜层至少有一层可见 */
+function itemVisible(it) {
+  if (!GEOMETRIC.includes(it.cls) || !state.visibleClasses.has(it.cls)) return false;
+  if (!it.layers?.length) return true;
+  return it.layers.some((l) => (l === 12 ? state.visibleLayers.size > 0 : state.visibleLayers.has(l)));
+}
+
 const board = new BoardCanvas(el.canvas, el.tip);
 
 function syncZoom() {
@@ -664,13 +669,14 @@ function syncZoom() {
 
 /* ── 案例库 ───────────────────────────────────────────── */
 
-async function loadLibrary() {
+async function loadLibrary(autoSelect = true) {
   try {
     const lib = await api('/api/library');
     state.library = lib;
     renderCases();
     el.caseCount.textContent = `${lib.cases.length} 例 · 断言 ${lib.assertions.passed}/${lib.assertions.total}`;
     if (lib.assertions.error) toast(`案例断言没跑通：${lib.assertions.error}`, true);
+    if (!autoSelect) return;
     const want = new URLSearchParams(location.search).get('case');
     const first = lib.cases.find((c) => c.slug === want)
       ?? lib.cases.find((c) => c.slug === 'case3-seeded')
@@ -680,6 +686,14 @@ async function loadLibrary() {
     toast(`案例库读不到：${e.message}`, true);
   }
 }
+
+$('#refresh').addEventListener('click', async () => {
+  const current = state.model?.meta?.slug;
+  await loadLibrary(false);
+  const target = state.library?.cases.find((c) => c.slug === current) ?? state.library?.cases[0];
+  if (target) await selectCase(target.slug);
+  toast('案例库已重新读取');
+});
 
 function renderCases() {
   const lib = state.library;
@@ -895,7 +909,7 @@ function shortLayer(l) {
 function updateStatusVisible() {
   const m = state.model;
   if (!m) return;
-  const markers = (m.verdict?.items ?? []).filter((i) => GEOMETRIC.includes(i.cls) && state.visibleClasses.has(i.cls)).length;
+  const markers = (m.verdict?.items ?? []).filter(itemVisible).length;
   el.statusVisible.textContent = `可见 ${state.visibleLayers.size} 层 · 标记 ${markers} · 断口 ${state.showOpens && m.conn ? m.conn.openTotal ?? m.conn.opens.length : 0}`;
 }
 

@@ -24,7 +24,7 @@
 import http from 'node:http';
 import { readFile, writeFile, mkdir, readdir, stat, rm } from 'node:fs/promises';
 import { readFileSync, existsSync, statSync, readdirSync } from 'node:fs';
-import { extname, join, normalize, resolve, dirname, basename } from 'node:path';
+import { extname, join, normalize, resolve, dirname, basename, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { randomUUID } from 'node:crypto';
 
@@ -245,7 +245,12 @@ export function createServer(opts = {}) {
   }
 
   function analyzeSlug(slug) {
-    const dir = join(casesDir, slug);
+    const casesRoot = resolve(casesDir);
+    const dir = resolve(casesRoot, slug);
+    // 案例名只能落在案例目录里：`../..` 之类的 slug 直接当不存在
+    if (dir !== casesRoot && !dir.startsWith(casesRoot + sep)) {
+      throw Object.assign(new Error(`没有这个案例：${slug}`), { code: 'NO_CASE' });
+    }
     const casePath = join(dir, 'case.json');
     if (!existsSync(casePath)) throw Object.assign(new Error(`没有这个案例：${slug}`), { code: 'NO_CASE' });
     const meta = readJson(casePath);

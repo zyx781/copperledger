@@ -132,6 +132,14 @@ test('HTTP：健康检查 / 分析 / 导出 / 错误输入', async (t) => {
   });
   assert.equal(missing.status, 404);
 
+  // 案例名不能越出案例目录：`../` 一律当不存在
+  const traversal = await fetch(`${url}/api/analyze`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ slug: '../package.json' }),
+  });
+  assert.equal(traversal.status, 404);
+
   const html = await (await fetch(`${url}/api/export/case3-seeded/report.html`)).text();
   assert.match(html, /<!DOCTYPE html>/);
   assert.match(html, /真实违规/);
