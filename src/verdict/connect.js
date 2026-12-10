@@ -23,6 +23,7 @@
 import { UniformGrid, suggestCellSize } from '../geom/grid.js';
 import { realizePrim, regionContainsPoint, shapeDist, pourGeometrySource, boardPourSource, CONTACT_TOL, MICROGAP_MM, NEAR_MISS_MM, MISSING_VIA_TOL_MM } from './shapes.js';
 import { pointInPolygon } from '../geom/poly.js';
+import { gapMechanism, mechanismNote } from './gapmech.js';
 
 /** @typedef {ReturnType<typeof realizePrim>} Realized */
 
@@ -144,7 +145,7 @@ function isLonePad(e, sizeOfUid) {
  *            where:{x:number,y:number}|null, pair:{a:string,b:string}|null,
  *            layers:[number[],number[]]|null}}
  */
-function diagnoseOpenGap(comps, entryByUid, entries) {
+function diagnoseOpenGap(comps, entryByUid, entries, netHasWire = true) {
   const groups = comps
     .slice()
     .sort((a, b) => b.size - a.size)
@@ -202,8 +203,12 @@ function diagnoseOpenGap(comps, entryByUid, entries) {
   else verdict = 'not-routed';
 
   const at = verdict === 'missing-via' ? (cross.at ?? null) : (best.a ? centerOf(best.a.bbox) : null);
+  // 机制（F69）：只对"两端都是具体图元"的断口有意义；传的是 entry（entries[] 里带 prim 的那个）
+  const mech = gapMechanism(best.a, best.b, netHasWire);
   return {
     verdict,
+    mechanism: mech,
+    mechanismNote: mechanismNote(mech),
     gapMm: Number.isFinite(best.d) ? +best.d.toFixed(6) : null,
     crossLayerEndpointMm: Number.isFinite(cross.d) ? +cross.d.toFixed(6) : null,
     where: at ? { x: +at.x.toFixed(4), y: +at.y.toFixed(4) } : null,
@@ -298,6 +303,9 @@ export function buildConnectivity(ir, opts = {}) {
       layers: r.layers, shapes: r.shapes, bbox,
       // 端点/中心：缺过孔判据只看这些（F57）
       ends: p.kind === 'track' ? (p.points ?? []) : (p.kind === 'via' ? [{ x: p.x, y: p.y }] : []),
+      // 断口机制分类要用（F69）：走线的折线 + 焊盘/过孔的中心
+      points: p.kind === 'track' ? (p.points ?? []) : undefined,
+      x: p.x, y: p.y,
     });
   }
 
@@ -495,10 +503,15 @@ export function buildConnectivity(ir, opts = {}) {
   const entryByUid = new Map();
   entries.forEach((e, i) => entryByUid.set(e.uid, i));
   const gapClasses = {};
+  /** 断口机制计数（F69）：同样一句"断开"，修法完全不同 */
+  const gapMechanisms = {};
   for (const [net, comps] of byNet) {
     if (comps.length < 2) continue;
-    const gap = diagnoseOpenGap(comps, entryByUid, entries);
+    // 机制分类要看"这个网络里到底有没有走线/过孔"（F69）
+    const gap = diagnoseOpenGap(comps, entryByUid, entries,
+      comps.some((c) => (c.kinds?.track ?? 0) > 0 || (c.kinds?.via ?? 0) > 0));
     gapClasses[gap.verdict] = (gapClasses[gap.verdict] ?? 0) + 1;
+    if (gap.mechanism) gapMechanisms[gap.mechanism] = (gapMechanisms[gap.mechanism] ?? 0) + 1;
     opens.push({
       net,
       parts: comps.length,
@@ -546,6 +559,7 @@ export function buildConnectivity(ir, opts = {}) {
       openNets: opens.length,
       /** 断网按断口类别计数（F57）：microgap / missing-via / pad-unreached / near-miss / not-routed */
       openGaps: gapClasses,
+      openMechanisms: gapMechanisms,
       floating: floating.length,
       unnamedGroups: unnamed.length,
       contactPairs: contacts.length,

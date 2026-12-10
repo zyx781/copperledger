@@ -2716,3 +2716,62 @@ kicad-qa-issue24875-issue24875        覆盖 50.0% → 100%（2/2）
    但正确的后续动作是**去把源码翻出来**，而不是一直挂着。翻一次 15 分钟，比留个问号强。
 2. 角点公式要用**逐点断言**钉住。只查包围盒的数字（3×3）对"梯形"这件事毫无判别力，
    一个写反的公式照样能给出 3×3。
+
+---
+
+## F69 · "断开"不是一个东西：把断口机制做成一等字段
+
+**状态：已验证（5 项单测 + 全语料重跑；产品输出里每条断网都带机制）**
+
+F55/F57 起，每个断网都带一句"差多少、属于哪一类"。但 `pad-unreached` 这一个标签
+在语料里盖住了 88 个断口——它们物理上根本不是一件事，修法也完全不同。
+
+### 一、机制分类（只用**量到的几何**，不引入新假设）
+
+| 机制 | 判据 | 人话 |
+|---|---|---|
+| `track-endpoint` | 最近点落在同网走线的**端点** | 走线端点停在焊盘外一点点，差一步没够到 |
+| `track-interior` | 最近点落在同网走线的**中段** | 走线从焊盘旁边路过（多数是按同网间距绕开了一块没连的焊盘） |
+| `via-standoff` | 断口两侧是 pad ↔ via | 同网过孔与焊盘没接触 |
+| `pad-to-pad` | pad ↔ pad | 两块同网焊盘之间没有任何铜 |
+| `no-wire-on-net` | 该网络**一条走线/过孔都没有** | 整组只有焊盘（真·没布通） |
+| `other:<种类↔种类>` | 其余 | 未分类，**但自述两侧是什么**（`other:pad↔pour` 这种） |
+
+最后一行的写法是刻意的：分类器不许留黑桶。分不出来就把图元种类带出去，
+读者一眼能看出"这是覆铜参与的那一类"，而不是一个说不清的 `other`。
+
+### 二、全语料重跑：93% 是同一个机制
+
+```
+四族 206 个断口：not-routed 109 / pad-unreached 88 / microgap 4 / missing-via 4 / near-miss 1
+其中 88 个 pad-unreached 的机制：track-endpoint 82 / via-standoff 5 / track-interior 1
+```
+
+也就是说：**真实用户族 87 个 `pad-unreached` 里有 81 个是"同网走线端点差一步没够到焊盘"**。
+这不是我们量错（距离是精确形状距离），也不是"整组只有焊盘"那种彻底没布——
+它是"再拉 0.06~0.18 mm 就接上了"。对改板的人，这句话比"未布通"有用得多。
+
+`mocintosh-dock` 的实际输出（产品侧）：
+
+```
+断网分类   pad-unreached 70 / microgap 1 / not-routed 2 …
+断口机制   track-endpoint 75 / via-standoff 4 / other:pad↔pour 4 / no-wire-on-net 3 / pad-to-pad 1 / track-interior 1
+```
+
+### 三、落在哪一层
+
+- `src/verdict/gapmech.js`（新）：`gapMechanism()` / `trackProjKind()` / `mechanismNote()` —— **唯一实现**
+- `src/verdict/connect.js`：`opens[].gap` 多两个字段 `mechanism` / `mechanismNote`；
+  `summary.openMechanisms` 给分布；entries 补 `points/x/y`（分类要用走线折线，不能再靠 `prim`）
+- `src/cli/conn.js`：每条断网后面带 `[机制]`，并在断口类别下面多印一行机制分布
+- `tools/attribute-splits.mjs`：删掉自己那份私有实现，改成 `import` 同一份——
+  以前"产品一套、归因工具一套"是这类判据最容易漂的地方（F54 的 `near-miss` 就是这么漂的）
+
+### 四、教训
+
+1. 一个标签盖住两种物理事实，等于把"要不要动手"变成"要不要猜"。
+   F57 把断口从"断网 32 个"做到"pad-unreached / near-miss / microgap"，这一步；
+   把 `pad-unreached` 再拆成机制，是第二步。**只要统计口径还想被读，就得一直拆到"修法唯一"为止。**
+2. 分类器的兜底分支必须**自述**。`other` 这种返回值在报告里就是噪音，
+   `other:pad↔pour` 至少让人知道该去看哪一类。
+3. 两份实现等于零份（F54 的教训复述）。这次动手前先看有没有现成的，把私有的那份删掉。

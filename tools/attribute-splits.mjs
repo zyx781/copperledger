@@ -42,6 +42,7 @@ import { docToBoard, pickBoardDoc } from '../src/ir/pcbdoc.js';
 import { buildConnectivity } from '../src/verdict/connect.js';
 import { netRoutability } from '../src/verdict/intent.js';
 import { realizePrim, shapeDist, primLayers, CONTACT_TOL } from '../src/verdict/shapes.js';
+import { gapMechanism } from '../src/verdict/gapmech.js';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = resolve(HERE, '..');
@@ -245,6 +246,10 @@ for (const src of sources) {
         ? { x: +xLayer.at.x.toFixed(2), y: +xLayer.at.y.toFixed(2) }
         : (minD.a ? { x: +(minD.a.x ?? minD.a.points?.[0]?.x ?? 0).toFixed(2), y: +(minD.a.y ?? minD.a.points?.[0]?.y ?? 0).toFixed(2) } : null),
       pairKinds: minD.a ? [minD.a.kind, minD.b.kind].join('↔') : null,
+      /** 机制分类（F69）：只有 pad-unreached 才有意义，其余记 null */
+      mechanism: verdict === 'pad-unreached'
+        ? gapMechanism(minD.a, minD.b, prims.some((p) => p.kind === 'track' || p.kind === 'via'))
+        : null,
       crossLayerEndpointMm: Number.isFinite(xLayer.d) ? +xLayer.d.toFixed(6) : null,
       groupSizes: gl.map((g) => g.length),
       groupsWithoutWire: gl.filter((g) => g.every((p) => p.kind === 'pad')).length,
@@ -286,6 +291,15 @@ if (!verbose) {
   const tot = {};
   for (const b of out.boards) for (const [k, v] of Object.entries(b.counts ?? {})) tot[k] = (tot[k] ?? 0) + v;
   console.log('归因汇总：' + Object.entries(tot).map(([k, v]) => `${k} ${v}`).join(' / '));
+  // pad-unreached 再按机制分一层（F69）：同样一句话，修法不同
+  const mech = {};
+  for (const b of out.boards) {
+    for (const s of b.detail ?? []) if (s.mechanism) mech[s.mechanism] = (mech[s.mechanism] ?? 0) + 1;
+  }
+  if (Object.keys(mech).length) {
+    console.log('pad-unreached 的机制：'
+      + Object.entries(mech).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k} ${v}`).join(' / '));
+  }
   console.log('口径：not-routed / pad-unreached 只说明"这两块同网铜之间没有任何可连的铜"');
   console.log('      （板子没布通 / 靠覆铜 / 待飞线），不是我们的结论；');
   console.log('      near-miss 与 contact-separated 才是需要人看的信号。');

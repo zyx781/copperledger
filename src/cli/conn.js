@@ -104,7 +104,9 @@ export function cmdConn(argv) {
         if (!g) return '';
         const d = g.gapMm === null ? '同层无可比形状对' : `${g.gapMm} mm`;
         const x = g.verdict === 'missing-via' ? `（端点重合 ${g.crossLayerEndpointMm ?? '?'} mm，不同层）` : '';
-        return `${String(g.verdict).padEnd(16)} ${d.padEnd(18)}${x}`;
+        // 机制（F69）：同样一句"断开"，修法不同（拉端点 / 挪栅格 / 加一段铜 / 根本没布）
+        const m = g.mechanism ? `  [${g.mechanism}]` : '';
+        return `${String(g.verdict).padEnd(16)} ${d.padEnd(18)}${x}${m}`;
       };
       for (const x of report.opens.slice(0, 12)) {
         const cs = x.components.map((c) => `${c.size}@${c.position.x},${c.position.y}`).join('  ');
@@ -114,6 +116,13 @@ export function cmdConn(argv) {
       if (report.opens.length > 12) console.log(`  … 其余 ${report.opens.length - 12} 条见输出文件`);
       console.log('  断口类别：microgap=铜只差几微米（打样即开路）/ missing-via=换层处少了过孔 /');
       console.log('            pad-unreached=走线没走到焊盘 / near-miss=可疑带需人工看 / not-routed=版图上没连');
+      const mech = report.summary.openMechanisms ?? {};
+      const mechList = Object.entries(mech).sort((a, b) => b[1] - a[1]);
+      if (mechList.length) {
+        console.log('  断口机制  ' + mechList.map(([k, v]) => `${k} ${v}`).join(' / '));
+        console.log('            （track-endpoint=走线端点差一步没够到 / track-interior=走线从旁边路过 /'
+          + ' via-standoff=过孔没接触 / no-wire-on-net=整组只有焊盘 / other:…=未分类且自述两侧种类）');
+      }
     }
     if (report.floating.length) {
       console.log('\n悬空图元（孤立单图元，非焊盘）:');
