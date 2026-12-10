@@ -54,9 +54,10 @@ export function trackProjKind(pad, trk) {
  * @param {{kind:string, x?:number, y?:number, points?:any[]}|null} a 断口一侧的图元
  * @param {{kind:string, x?:number, y?:number, points?:any[]}|null} b 另一侧
  * @param {boolean} netHasWire 这个网络里有没有任何走线/过孔
+ * @param {{inPourHole?:boolean}} [ctx] 铜皮是否在自己的焊盘/过孔周围挖了洞（F73）
  * @returns {string} 机制名
  */
-export function gapMechanism(a, b, netHasWire) {
+export function gapMechanism(a, b, netHasWire, ctx = {}) {
   if (!a || !b) return 'other';
   const kinds = [a.kind, b.kind].sort().join('↔');
   if (!netHasWire) return 'no-wire-on-net';
@@ -75,6 +76,8 @@ export function gapMechanism(a, b, netHasWire) {
   if (kinds === 'via↔via') return 'via-via-gap';
   if (kinds === 'pour↔pour') return 'pour-split';
   if (a.kind === 'pour' || b.kind === 'pour') {
+    // F73：同网反焊盘不是"没盖到"，修法完全不同（改灌铜/热焊盘，不是挪图元）
+    if (ctx.inPourHole) return 'pour-antipad';
     const other = a.kind === 'pour' ? b : a;
     return `pour-unreached:${other.kind}`;
   }
@@ -101,6 +104,7 @@ export const MECHANISM_NOTE = {
   'via-via-gap': '两块同网过孔之间没有任何铜',
   'pour-split': '同网铜皮被切成两块，彼此没连（常见于被异网反焊盘削成孤岛）',
   'pour-unreached': '同网铜皮的边界离该图元还有距离（热焊盘辐条没连上，或铜皮被削了一角）',
+  'pour-antipad': '同网铜皮在这个焊盘/过孔周围挖了一圈洞：洞里就是它自己，辐条一根没连上（改灌铜/热焊盘设置）',
   other: '机制未分类',
 };
 

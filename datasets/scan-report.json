@@ -1,5 +1,5 @@
 {
- "generatedAt": "2026-12-10T14:02:58.616Z",
+ "generatedAt": "2026-12-10T15:49:09.035Z",
  "corpus": {
   "manifest": "datasets/manifest.json",
   "boards": 87,
@@ -17,9 +17,9 @@
    "loader": "epro2",
    "docUuid": "c79c9d432c293f85",
    "bytes": 27011696,
-   "parseMs": 5119,
-   "connMs": 17155,
-   "sweepMs": 8993,
+   "parseMs": 5081,
+   "connMs": 16867,
+   "sweepMs": 9540,
    "sweepSkip": null,
    "copperLayers": 4,
    "prims": 48931,
@@ -68,6 +68,7 @@
     "netsWithPads": 1103,
     "pourDependentNets": 65,
     "netsSplit": 11,
+    "netsWithDanglingCopper": 4,
     "netsSplitPourDependent": 17,
     "agreement": 0.9894,
     "agreementRouted": 1,
@@ -87,6 +88,7 @@
       "net": "PCIE_WAKE#",
       "pads": 5,
       "groups": 2,
+      "primGroups": 2,
       "pourDependent": false,
       "sample": [
        {
@@ -99,13 +101,13 @@
         "y": -173.59,
         "n": 1
        }
-      ],
-      "routedNet": false
+      ]
      },
      {
       "net": "SMB_DATA",
       "pads": 7,
       "groups": 2,
+      "primGroups": 2,
       "pourDependent": false,
       "sample": [
        {
@@ -118,13 +120,13 @@
         "y": -175.61,
         "n": 1
        }
-      ],
-      "routedNet": false
+      ]
      },
      {
       "net": "SMB_CLK",
       "pads": 7,
       "groups": 2,
+      "primGroups": 2,
       "pourDependent": false,
       "sample": [
        {
@@ -137,13 +139,13 @@
         "y": -173.59,
         "n": 1
        }
-      ],
-      "routedNet": false
+      ]
      },
      {
       "net": "PCIE_RST#",
       "pads": 6,
       "groups": 2,
+      "primGroups": 2,
       "pourDependent": false,
       "sample": [
        {
@@ -156,13 +158,13 @@
         "y": -171.11,
         "n": 1
        }
-      ],
-      "routedNet": false
+      ]
      },
      {
       "net": "SRCCLKREQ3#",
       "pads": 3,
       "groups": 2,
+      "primGroups": 2,
       "pourDependent": false,
       "sample": [
        {
@@ -175,13 +177,13 @@
         "y": -173.59,
         "n": 1
        }
-      ],
-      "routedNet": false
+      ]
      },
      {
       "net": "$YC60_2",
       "pads": 2,
       "groups": 2,
+      "primGroups": 2,
       "pourDependent": false,
       "sample": [
        {
@@ -194,13 +196,13 @@
         "y": -173.59,
         "n": 1
        }
-      ],
-      "routedNet": false
+      ]
      },
      {
       "net": "$YC59_2",
       "pads": 2,
       "groups": 2,
+      "primGroups": 2,
       "pourDependent": false,
       "sample": [
        {
@@ -213,13 +215,13 @@
         "y": -175.61,
         "n": 1
        }
-      ],
-      "routedNet": false
+      ]
      },
      {
       "net": "PCIE2_RXP",
       "pads": 2,
       "groups": 2,
+      "primGroups": 2,
       "pourDependent": false,
       "sample": [
        {
@@ -232,13 +234,13 @@
         "y": -169.1,
         "n": 1
        }
-      ],
-      "routedNet": false
+      ]
      },
      {
       "net": "PCIE2_RXN",
       "pads": 2,
       "groups": 2,
+      "primGroups": 2,
       "pourDependent": false,
       "sample": [
        {
@@ -251,13 +253,13 @@
         "y": -171.11,
         "n": 1
        }
-      ],
-      "routedNet": false
+      ]
      },
      {
       "net": "CLK_PCIE3#",
       "pads": 2,
       "groups": 2,
+      "primGroups": 2,
       "pourDependent": false,
       "sample": [
        {
@@ -270,13 +272,13 @@
         "y": -169.1,
         "n": 1
        }
-      ],
-      "routedNet": false
+      ]
      },
      {
       "net": "CLK_PCIE3",
       "pads": 2,
       "groups": 2,
+      "primGroups": 2,
       "pourDependent": false,
       "sample": [
        {
@@ -289,8 +291,7 @@
         "y": -171.11,
         "n": 1
        }
-      ],
-      "routedNet": false
+      ]
      }
     ],
     "splitsPourDependent": [
@@ -298,6 +299,7 @@
       "net": "+VCCGT",
       "pads": 63,
       "groups": 3,
+      "primGroups": 3,
       "pourDependent": true,
       "sample": [
        {
@@ -316,6 +318,7 @@
       "net": "GND",
       "pads": 1959,
       "groups": 20,
+      "primGroups": 27,
       "pourDependent": true,
       "sample": [
        {
@@ -334,6 +337,7 @@
       "net": "+VCCA_XTAL_PLL_0P82_LC",
       "pads": 10,
       "groups": 2,
+      "primGroups": 2,
       "pourDependent": true,
       "sample": [
        {
@@ -352,6 +356,7 @@
       "net": "VCC3_3",
       "pads": 84,
       "groups": 9,
+      "primGroups": 10,
       "pourDependent": true,
       "sample": [
        {
@@ -370,6 +375,7 @@
       "net": "+VCC1P05_PROC",
       "pads": 30,
       "groups": 2,
+      "primGroups": 2,
       "pourDependent": true,
       "sample": [
        {
@@ -388,6 +394,7 @@
       "net": "GND_AUD",
       "pads": 36,
       "groups": 3,
+      "primGroups": 3,
       "pourDependent": true,
       "sample": [
        {
@@ -422,9 +429,9 @@
    "loader": "epro2",
    "docUuid": "68c42f56805b0d99",
    "bytes": 2140556,
-   "parseMs": 269,
-   "connMs": 1926,
-   "sweepMs": 1207,
+   "parseMs": 274,
+   "connMs": 1933,
+   "sweepMs": 1227,
    "sweepSkip": null,
    "copperLayers": 6,
    "prims": 5619,
@@ -471,6 +478,7 @@
     "netsWithPads": 207,
     "pourDependentNets": 25,
     "netsSplit": 16,
+    "netsWithDanglingCopper": 0,
     "netsSplitPourDependent": 8,
     "agreement": 0.9121,
     "agreementRouted": 1,
@@ -490,6 +498,7 @@
       "net": "CAM_DOVDD_2V8_SW",
       "pads": 10,
       "groups": 2,
+      "primGroups": 2,
       "pourDependent": false,
       "sample": [
        {
@@ -502,13 +511,13 @@
         "y": 30.89,
         "n": 1
        }
-      ],
-      "routedNet": false
+      ]
      },
      {
       "net": "CAM_RST_N",
       "pads": 3,
       "groups": 2,
+      "primGroups": 2,
       "pourDependent": false,
       "sample": [
        {
@@ -521,13 +530,13 @@
         "y": 33.88,
         "n": 1
        }
-      ],
-      "routedNet": false
+      ]
      },
      {
       "net": "CAM_PWDN",
       "pads": 3,
       "groups": 2,
+      "primGroups": 2,
       "pourDependent": false,
       "sample": [
        {
@@ -540,13 +549,13 @@
         "y": 33.88,
         "n": 1
        }
-      ],
-      "routedNet": false
+      ]
      },
      {
       "net": "CAM_I2C_SCL",
       "pads": 3,
       "groups": 2,
+      "primGroups": 2,
       "pourDependent": false,
       "sample": [
        {
@@ -559,13 +568,13 @@
         "y": 30.89,
         "n": 1
        }
-      ],
-      "routedNet": false
+      ]
      },
      {
       "net": "CAM_I2C_SDA",
       "pads": 3,
       "groups": 2,
+      "primGroups": 2,
       "pourDependent": false,
       "sample": [
        {
@@ -578,13 +587,13 @@
         "y": 30.89,
         "n": 1
        }
-      ],
-      "routedNet": false
+      ]
      },
      {
       "net": "CAM_D2",
       "pads": 2,
       "groups": 2,
+      "primGroups": 2,
       "pourDependent": false,
       "sample": [
        {
@@ -597,13 +606,13 @@
         "y": 33.88,
         "n": 1
        }
-      ],
-      "routedNet": false
+      ]
      },
      {
       "net": "CAM_D3",
       "pads": 2,
       "groups": 2,
+      "primGroups": 2,
       "pourDependent": false,
       "sample": [
        {
@@ -616,13 +625,13 @@
         "y": 33.88,
         "n": 1
        }
-      ],
-      "routedNet": false
+      ]
      },
      {
       "net": "CAM_D4",
       "pads": 2,
       "groups": 2,
+      "primGroups": 2,
       "pourDependent": false,
       "sample": [
        {
@@ -635,13 +644,13 @@
         "y": 33.88,
         "n": 1
        }
-      ],
-      "routedNet": false
+      ]
      },
      {
       "net": "CAM_D5",
       "pads": 2,
       "groups": 2,
+      "primGroups": 2,
       "pourDependent": false,
       "sample": [
        {
@@ -654,13 +663,13 @@
         "y": 33.88,
         "n": 1
        }
-      ],
-      "routedNet": false
+      ]
      },
      {
       "net": "CAM_D6",
       "pads": 2,
       "groups": 2,
+      "primGroups": 2,
       "pourDependent": false,
       "sample": [
        {
@@ -673,13 +682,13 @@
         "y": 33.88,
         "n": 1
        }
-      ],
-      "routedNet": false
+      ]
      },
      {
       "net": "CAM_D7",
       "pads": 2,
       "groups": 2,
+      "primGroups": 2,
       "pourDependent": false,
       "sample": [
        {
@@ -692,13 +701,13 @@
         "y": 33.88,
         "n": 1
        }
-      ],
-      "routedNet": false
+      ]
      },
      {
       "net": "CAM_PCLK",
       "pads": 2,
       "groups": 2,
+      "primGroups": 2,
       "pourDependent": false,
       "sample": [
        {
@@ -711,8 +720,7 @@
         "y": 30.89,
         "n": 1
        }
-      ],
-      "routedNet": false
+      ]
      }
     ],
     "splitsPourDependent": [
@@ -720,6 +728,7 @@
       "net": "GND",
       "pads": 185,
       "groups": 17,
+      "primGroups": 19,
       "pourDependent": true,
       "sample": [
        {
@@ -738,6 +747,7 @@
       "net": "LCD_3V3_SW",
       "pads": 7,
       "groups": 2,
+      "primGroups": 2,
       "pourDependent": true,
       "sample": [
        {
@@ -756,6 +766,7 @@
       "net": "CAM_DVDD_1V5_SW",
       "pads": 6,
       "groups": 3,
+      "primGroups": 3,
       "pourDependent": true,
       "sample": [
        {
@@ -774,6 +785,7 @@
       "net": "$3N259",
       "pads": 4,
       "groups": 2,
+      "primGroups": 2,
       "pourDependent": true,
       "sample": [
        {
@@ -792,6 +804,7 @@
       "net": "AGND",
       "pads": 35,
       "groups": 3,
+      "primGroups": 3,
       "pourDependent": true,
       "sample": [
        {
@@ -810,6 +823,7 @@
       "net": "CAM_AVDD_2V8_SW",
       "pads": 6,
       "groups": 2,
+      "primGroups": 2,
       "pourDependent": true,
       "sample": [
        {
@@ -840,9 +854,9 @@
    "loader": "epro2",
    "docUuid": "21339f5bdd88441886f7ddfd0ae97f1c",
    "bytes": 7002211,
-   "parseMs": 2346,
-   "connMs": 81462,
-   "sweepMs": 37661,
+   "parseMs": 2323,
+   "connMs": 80472,
+   "sweepMs": 38077,
    "sweepSkip": null,
    "copperLayers": 6,
    "prims": 44550,
@@ -878,8 +892,9 @@
      "pour-split": 1,
      "track-endpoint": 1,
      "pour-unreached:via": 1,
-     "pour-unreached:pad": 2,
+     "pour-antipad": 1,
      "track-via-gap": 2,
+     "pour-unreached:pad": 1,
      "no-wire-on-net": 1
     },
     "openFixes": {
@@ -891,6 +906,7 @@
     "netsWithPads": 929,
     "pourDependentNets": 70,
     "netsSplit": 0,
+    "netsWithDanglingCopper": 6,
     "netsSplitPourDependent": 6,
     "agreement": 1,
     "agreementRouted": 1,
@@ -911,6 +927,7 @@
       "net": "GND",
       "pads": 1672,
       "groups": 367,
+      "primGroups": 369,
       "pourDependent": true,
       "sample": [
        {
@@ -929,6 +946,7 @@
       "net": "+VCC1P05_PROC",
       "pads": 19,
       "groups": 2,
+      "primGroups": 2,
       "pourDependent": true,
       "sample": [
        {
@@ -947,6 +965,7 @@
       "net": "+5V_DUAL",
       "pads": 23,
       "groups": 3,
+      "primGroups": 6,
       "pourDependent": true,
       "sample": [
        {
@@ -965,6 +984,7 @@
       "net": "GND_AUD",
       "pads": 34,
       "groups": 7,
+      "primGroups": 7,
       "pourDependent": true,
       "sample": [
        {
@@ -983,6 +1003,7 @@
       "net": "+3.3VA",
       "pads": 12,
       "groups": 2,
+      "primGroups": 2,
       "pourDependent": true,
       "sample": [
        {
@@ -1001,6 +1022,7 @@
       "net": "+VCC1P8_PROC",
       "pads": 5,
       "groups": 2,
+      "primGroups": 2,
       "pourDependent": true,
       "sample": [
        {
@@ -1034,9 +1056,9 @@
    "loader": "epro2",
    "docUuid": "dd88ba56c6a8406e84b9fe4562b25cde",
    "bytes": 1370446,
-   "parseMs": 43,
-   "connMs": 168,
-   "sweepMs": 133,
+   "parseMs": 45,
+   "connMs": 169,
+   "sweepMs": 134,
    "sweepSkip": null,
    "copperLayers": 2,
    "prims": 2361,
@@ -1080,6 +1102,7 @@
     "netsWithPads": 46,
     "pourDependentNets": 3,
     "netsSplit": 1,
+    "netsWithDanglingCopper": 1,
     "netsSplitPourDependent": 2,
     "agreement": 0.9767,
     "agreementRouted": 0.9762,
@@ -1099,6 +1122,7 @@
       "net": "P212",
       "pads": 4,
       "groups": 2,
+      "primGroups": 2,
       "pourDependent": false,
       "sample": [
        {
@@ -1111,8 +1135,7 @@
         "y": -64.97,
         "n": 1
        }
-      ],
-      "routedNet": true
+      ]
      }
     ],
     "splitsPourDependent": [
@@ -1120,6 +1143,7 @@
       "net": "GND",
       "pads": 38,
       "groups": 3,
+      "primGroups": 3,
       "pourDependent": true,
       "sample": [
        {
@@ -1138,6 +1162,7 @@
       "net": "3V3",
       "pads": 18,
       "groups": 2,
+      "primGroups": 2,
       "pourDependent": true,
       "sample": [
        {
@@ -1176,9 +1201,9 @@
    "loader": "epro2",
    "docUuid": "d49778642d5238d5",
    "bytes": 1133264,
-   "parseMs": 16,
+   "parseMs": 15,
    "connMs": 2,
-   "sweepMs": 0,
+   "sweepMs": 1,
    "sweepSkip": null,
    "copperLayers": 4,
    "prims": 185,
@@ -1222,6 +1247,7 @@
     "netsWithPads": 4,
     "pourDependentNets": 2,
     "netsSplit": 0,
+    "netsWithDanglingCopper": 2,
     "netsSplitPourDependent": 1,
     "agreement": 1,
     "agreementRouted": null,
@@ -1242,6 +1268,7 @@
       "net": "GND",
       "pads": 3,
       "groups": 3,
+      "primGroups": 9,
       "pourDependent": true,
       "sample": [
        {
@@ -1277,7 +1304,7 @@
    "loader": "epro2",
    "docUuid": "d49778642d5238d5",
    "bytes": 882158,
-   "parseMs": 12,
+   "parseMs": 11,
    "connMs": 1,
    "sweepMs": 0,
    "sweepSkip": null,
@@ -1323,6 +1350,7 @@
     "netsWithPads": 4,
     "pourDependentNets": 2,
     "netsSplit": 0,
+    "netsWithDanglingCopper": 2,
     "netsSplitPourDependent": 1,
     "agreement": 1,
     "agreementRouted": null,
@@ -1343,6 +1371,7 @@
       "net": "GND",
       "pads": 3,
       "groups": 3,
+      "primGroups": 9,
       "pourDependent": true,
       "sample": [
        {
@@ -1392,9 +1421,9 @@
    "note": "单端胆机功放板，2 层，未布线为主，含覆铜",
    "loader": "kicadpcb",
    "bytes": 158878,
-   "parseMs": 7,
-   "connMs": 7,
-   "sweepMs": 8,
+   "parseMs": 10,
+   "connMs": 6,
+   "sweepMs": 6,
    "sweepSkip": null,
    "copperLayers": 2,
    "prims": 93,
@@ -1439,6 +1468,7 @@
     "netsWithPads": 9,
     "pourDependentNets": 1,
     "netsSplit": 0,
+    "netsWithDanglingCopper": 0,
     "netsSplitPourDependent": 1,
     "agreement": 1,
     "agreementRouted": 1,
@@ -1459,6 +1489,7 @@
       "net": "GND",
       "pads": 7,
       "groups": 2,
+      "primGroups": 2,
       "pourDependent": true,
       "sample": [
        {
@@ -1489,8 +1520,8 @@
    "loader": "kicadpcb",
    "bytes": 173660,
    "parseMs": 5,
-   "connMs": 8,
-   "sweepMs": 8,
+   "connMs": 9,
+   "sweepMs": 7,
    "sweepSkip": null,
    "copperLayers": 2,
    "prims": 88,
@@ -1535,6 +1566,7 @@
     "netsWithPads": 9,
     "pourDependentNets": 1,
     "netsSplit": 0,
+    "netsWithDanglingCopper": 0,
     "netsSplitPourDependent": 1,
     "agreement": 1,
     "agreementRouted": 1,
@@ -1555,6 +1587,7 @@
       "net": "GND",
       "pads": 7,
       "groups": 2,
+      "primGroups": 2,
       "pourDependent": true,
       "sample": [
        {
@@ -1584,9 +1617,9 @@
    "note": "PIC 编程器，2 层，370 段走线 + 6 过孔 + GND 覆铜",
    "loader": "kicadpcb",
    "bytes": 643403,
-   "parseMs": 50,
-   "connMs": 541,
-   "sweepMs": 153,
+   "parseMs": 49,
+   "connMs": 525,
+   "sweepMs": 154,
    "sweepSkip": null,
    "copperLayers": 2,
    "prims": 626,
@@ -1631,6 +1664,7 @@
     "netsWithPads": 34,
     "pourDependentNets": 1,
     "netsSplit": 0,
+    "netsWithDanglingCopper": 0,
     "netsSplitPourDependent": 1,
     "agreement": 1,
     "agreementRouted": 1,
@@ -1651,6 +1685,7 @@
       "net": "GND",
       "pads": 40,
       "groups": 16,
+      "primGroups": 18,
       "pourDependent": true,
       "sample": [
        {
@@ -1680,9 +1715,9 @@
    "note": "接口板，2 层",
    "loader": "kicadpcb",
    "bytes": 622284,
-   "parseMs": 66,
-   "connMs": 322,
-   "sweepMs": 140,
+   "parseMs": 65,
+   "connMs": 334,
+   "sweepMs": 128,
    "sweepSkip": null,
    "copperLayers": 2,
    "prims": 1217,
@@ -1727,6 +1762,7 @@
     "netsWithPads": 110,
     "pourDependentNets": 1,
     "netsSplit": 0,
+    "netsWithDanglingCopper": 1,
     "netsSplitPourDependent": 0,
     "agreement": 1,
     "agreementRouted": 1,
@@ -1757,9 +1793,9 @@
    "note": "层次原理图工程，器件较多",
    "loader": "kicadpcb",
    "bytes": 883812,
-   "parseMs": 45,
-   "connMs": 158,
-   "sweepMs": 151,
+   "parseMs": 43,
+   "connMs": 159,
+   "sweepMs": 150,
    "sweepSkip": null,
    "copperLayers": 2,
    "prims": 696,
@@ -1804,6 +1840,7 @@
     "netsWithPads": 50,
     "pourDependentNets": 50,
     "netsSplit": 0,
+    "netsWithDanglingCopper": 0,
     "netsSplitPourDependent": 1,
     "agreement": null,
     "agreementRouted": null,
@@ -1824,6 +1861,7 @@
       "net": "GND",
       "pads": 26,
       "groups": 5,
+      "primGroups": 5,
       "pourDependent": true,
       "sample": [
        {
@@ -1853,9 +1891,9 @@
    "note": "Xilinx 下载线，2 层",
    "loader": "kicadpcb",
    "bytes": 336473,
-   "parseMs": 10,
-   "connMs": 173,
-   "sweepMs": 32,
+   "parseMs": 12,
+   "connMs": 175,
+   "sweepMs": 31,
    "sweepSkip": null,
    "copperLayers": 2,
    "prims": 326,
@@ -1900,6 +1938,7 @@
     "netsWithPads": 26,
     "pourDependentNets": 2,
     "netsSplit": 0,
+    "netsWithDanglingCopper": 0,
     "netsSplitPourDependent": 1,
     "agreement": 1,
     "agreementRouted": 1,
@@ -1920,6 +1959,7 @@
       "net": "GND",
       "pads": 23,
       "groups": 4,
+      "primGroups": 4,
       "pourDependent": true,
       "sample": [
        {
@@ -1949,9 +1989,9 @@
    "note": "开发板，2 层，密度较高（2.7 MB）",
    "loader": "kicadpcb",
    "bytes": 2770404,
-   "parseMs": 88,
-   "connMs": 1652,
-   "sweepMs": 1121,
+   "parseMs": 91,
+   "connMs": 1605,
+   "sweepMs": 1111,
    "sweepSkip": null,
    "copperLayers": 4,
    "prims": 4034,
@@ -2000,6 +2040,7 @@
     "netsWithPads": 209,
     "pourDependentNets": 124,
     "netsSplit": 0,
+    "netsWithDanglingCopper": 0,
     "netsSplitPourDependent": 42,
     "agreement": 1,
     "agreementRouted": 1,
@@ -2020,6 +2061,7 @@
       "net": "+3.3V",
       "pads": 99,
       "groups": 3,
+      "primGroups": 3,
       "pourDependent": true,
       "sample": [
        {
@@ -2038,6 +2080,7 @@
       "net": "GND",
       "pads": 128,
       "groups": 4,
+      "primGroups": 6,
       "pourDependent": true,
       "sample": [
        {
@@ -2056,6 +2099,7 @@
       "net": "Net-(D201-K)",
       "pads": 5,
       "groups": 2,
+      "primGroups": 2,
       "pourDependent": true,
       "sample": [
        {
@@ -2074,6 +2118,7 @@
       "net": "/xilinx/TMS",
       "pads": 2,
       "groups": 2,
+      "primGroups": 2,
       "pourDependent": true,
       "sample": [
        {
@@ -2092,6 +2137,7 @@
       "net": "/xilinx/XIL_D0",
       "pads": 2,
       "groups": 2,
+      "primGroups": 2,
       "pourDependent": true,
       "sample": [
        {
@@ -2110,6 +2156,7 @@
       "net": "/xilinx/XIL_D1",
       "pads": 2,
       "groups": 2,
+      "primGroups": 2,
       "pourDependent": true,
       "sample": [
        {
@@ -2139,9 +2186,9 @@
    "note": "USB Hub，4 层，含内层覆铜",
    "loader": "kicadpcb",
    "bytes": 1063630,
-   "parseMs": 24,
-   "connMs": 392,
-   "sweepMs": 241,
+   "parseMs": 25,
+   "connMs": 382,
+   "sweepMs": 239,
    "sweepSkip": null,
    "copperLayers": 2,
    "prims": 1669,
@@ -2184,6 +2231,7 @@
     "netsWithPads": 45,
     "pourDependentNets": 31,
     "netsSplit": 0,
+    "netsWithDanglingCopper": 0,
     "netsSplitPourDependent": 0,
     "agreement": 1,
     "agreementRouted": 1,
@@ -2214,9 +2262,9 @@
    "note": "多通道混音器，多通道原理图（2 MB）",
    "loader": "kicadpcb",
    "bytes": 2000139,
-   "parseMs": 102,
-   "connMs": 961,
-   "sweepMs": 544,
+   "parseMs": 100,
+   "connMs": 947,
+   "sweepMs": 541,
    "sweepSkip": null,
    "copperLayers": 2,
    "prims": 941,
@@ -2261,6 +2309,7 @@
     "netsWithPads": 79,
     "pourDependentNets": 21,
     "netsSplit": 0,
+    "netsWithDanglingCopper": 0,
     "netsSplitPourDependent": 2,
     "agreement": 1,
     "agreementRouted": 1,
@@ -2281,6 +2330,7 @@
       "net": "GND",
       "pads": 28,
       "groups": 2,
+      "primGroups": 2,
       "pourDependent": true,
       "sample": [
        {
@@ -2299,6 +2349,7 @@
       "net": "vbias",
       "pads": 12,
       "groups": 2,
+      "primGroups": 2,
       "pourDependent": true,
       "sample": [
        {
@@ -2328,9 +2379,9 @@
    "note": "视频板，2 层，5.8 MB（KiCad 语料里最大的一块）",
    "loader": "kicadpcb",
    "bytes": 5787523,
-   "parseMs": 370,
-   "connMs": 6016,
-   "sweepMs": 4422,
+   "parseMs": 382,
+   "connMs": 5966,
+   "sweepMs": 4395,
    "sweepSkip": null,
    "copperLayers": 4,
    "prims": 10866,
@@ -2378,6 +2429,7 @@
     "netsWithPads": 371,
     "pourDependentNets": 320,
     "netsSplit": 0,
+    "netsWithDanglingCopper": 3,
     "netsSplitPourDependent": 89,
     "agreement": 1,
     "agreementRouted": 1,
@@ -2398,6 +2450,7 @@
       "net": "+5V",
       "pads": 140,
       "groups": 6,
+      "primGroups": 6,
       "pourDependent": true,
       "sample": [
        {
@@ -2416,6 +2469,7 @@
       "net": "/buspci.sch/P_GNT#",
       "pads": 2,
       "groups": 2,
+      "primGroups": 2,
       "pourDependent": true,
       "sample": [
        {
@@ -2434,6 +2488,7 @@
       "net": "GND",
       "pads": 250,
       "groups": 15,
+      "primGroups": 15,
       "pourDependent": true,
       "sample": [
        {
@@ -2452,6 +2507,7 @@
       "net": "/buspci.sch/P_AD30",
       "pads": 2,
       "groups": 2,
+      "primGroups": 2,
       "pourDependent": true,
       "sample": [
        {
@@ -2470,6 +2526,7 @@
       "net": "/buspci.sch/P_AD28",
       "pads": 2,
       "groups": 2,
+      "primGroups": 2,
       "pourDependent": true,
       "sample": [
        {
@@ -2488,6 +2545,7 @@
       "net": "/buspci.sch/P_AD26",
       "pads": 2,
       "groups": 2,
+      "primGroups": 2,
       "pourDependent": true,
       "sample": [
        {
@@ -2517,9 +2575,9 @@
    "note": "KiCad 官方 demo：cm5_minima/CM5_MINIMA_3.kicad_pcb",
    "loader": "kicadpcb",
    "bytes": 3382011,
-   "parseMs": 93,
-   "connMs": 2960,
-   "sweepMs": 2302,
+   "parseMs": 96,
+   "connMs": 2926,
+   "sweepMs": 2291,
    "sweepSkip": null,
    "copperLayers": 6,
    "prims": 3192,
@@ -2566,6 +2624,7 @@
     "netsWithPads": 158,
     "pourDependentNets": 44,
     "netsSplit": 0,
+    "netsWithDanglingCopper": 1,
     "netsSplitPourDependent": 3,
     "agreement": 1,
     "agreementRouted": 1,
@@ -2586,6 +2645,7 @@
       "net": "GND",
       "pads": 172,
       "groups": 119,
+      "primGroups": 120,
       "pourDependent": true,
       "sample": [
        {
@@ -2604,6 +2664,7 @@
       "net": "+5V",
       "pads": 30,
       "groups": 7,
+      "primGroups": 7,
       "pourDependent": true,
       "sample": [
        {
@@ -2622,6 +2683,7 @@
       "net": "M2_3V3",
       "pads": 20,
       "groups": 2,
+      "primGroups": 2,
       "pourDependent": true,
       "sample": [
        {
@@ -2663,7 +2725,7 @@
    "loader": "kicadpcb",
    "bytes": 85718,
    "parseMs": 1,
-   "connMs": 1,
+   "connMs": 0,
    "sweepMs": 0,
    "sweepSkip": null,
    "copperLayers": 2,
@@ -2707,6 +2769,7 @@
     "netsWithPads": 0,
     "pourDependentNets": 0,
     "netsSplit": 0,
+    "netsWithDanglingCopper": 0,
     "netsSplitPourDependent": 0,
     "agreement": null,
     "agreementRouted": null,
@@ -2737,9 +2800,9 @@
    "note": "KiCad 官方 demo：multichannel/multichannel_mixer-unrouted.kicad_pcb",
    "loader": "kicadpcb",
    "bytes": 1942567,
-   "parseMs": 99,
-   "connMs": 489,
-   "sweepMs": 96,
+   "parseMs": 97,
+   "connMs": 502,
+   "sweepMs": 93,
    "sweepSkip": null,
    "copperLayers": 2,
    "prims": 494,
@@ -2786,6 +2849,7 @@
     "netsWithPads": 79,
     "pourDependentNets": 9,
     "netsSplit": 54,
+    "netsWithDanglingCopper": 0,
     "netsSplitPourDependent": 7,
     "agreement": 0.2286,
     "agreementRouted": 1,
@@ -2805,6 +2869,7 @@
       "net": "Net-(C16-Pad2)",
       "pads": 3,
       "groups": 3,
+      "primGroups": 3,
       "pourDependent": false,
       "sample": [
        {
@@ -2817,13 +2882,13 @@
         "y": 115.47,
         "n": 1
        }
-      ],
-      "routedNet": false
+      ]
      },
      {
       "net": "Net-(C18-Pad1)",
       "pads": 2,
       "groups": 2,
+      "primGroups": 2,
       "pourDependent": false,
       "sample": [
        {
@@ -2836,13 +2901,13 @@
         "y": 119.77,
         "n": 1
        }
-      ],
-      "routedNet": false
+      ]
      },
      {
       "net": "Net-(C16-Pad1)",
       "pads": 3,
       "groups": 3,
+      "primGroups": 3,
       "pourDependent": false,
       "sample": [
        {
@@ -2855,13 +2920,13 @@
         "y": 100.36,
         "n": 1
        }
-      ],
-      "routedNet": false
+      ]
      },
      {
       "net": "Net-(IC1B-IN+)",
       "pads": 4,
       "groups": 4,
+      "primGroups": 4,
       "pourDependent": false,
       "sample": [
        {
@@ -2874,13 +2939,13 @@
         "y": 110.14,
         "n": 1
        }
-      ],
-      "routedNet": false
+      ]
      },
      {
       "net": "Net-(C4-Pad2)",
       "pads": 2,
       "groups": 2,
+      "primGroups": 2,
       "pourDependent": false,
       "sample": [
        {
@@ -2893,13 +2958,13 @@
         "y": 100.64,
         "n": 1
        }
-      ],
-      "routedNet": false
+      ]
      },
      {
       "net": "Net-(C26-Pad2)",
       "pads": 3,
       "groups": 3,
+      "primGroups": 3,
       "pourDependent": false,
       "sample": [
        {
@@ -2912,13 +2977,13 @@
         "y": 102.8,
         "n": 1
        }
-      ],
-      "routedNet": false
+      ]
      },
      {
       "net": "Net-(R33-Pad1)",
       "pads": 2,
       "groups": 2,
+      "primGroups": 2,
       "pourDependent": false,
       "sample": [
        {
@@ -2931,13 +2996,13 @@
         "y": 94.45,
         "n": 1
        }
-      ],
-      "routedNet": false
+      ]
      },
      {
       "net": "Net-(C26-Pad1)",
       "pads": 3,
       "groups": 3,
+      "primGroups": 3,
       "pourDependent": false,
       "sample": [
        {
@@ -2950,13 +3015,13 @@
         "y": 100.2,
         "n": 1
        }
-      ],
-      "routedNet": false
+      ]
      },
      {
       "net": "Net-(C14-Pad2)",
       "pads": 2,
       "groups": 2,
+      "primGroups": 2,
       "pourDependent": false,
       "sample": [
        {
@@ -2969,13 +3034,13 @@
         "y": 79.9,
         "n": 1
        }
-      ],
-      "routedNet": false
+      ]
      },
      {
       "net": "Net-(C23-Pad1)",
       "pads": 2,
       "groups": 2,
+      "primGroups": 2,
       "pourDependent": false,
       "sample": [
        {
@@ -2988,13 +3053,13 @@
         "y": 76.4,
         "n": 1
        }
-      ],
-      "routedNet": false
+      ]
      },
      {
       "net": "Net-(C23-Pad2)",
       "pads": 2,
       "groups": 2,
+      "primGroups": 2,
       "pourDependent": false,
       "sample": [
        {
@@ -3007,13 +3072,13 @@
         "y": 65.64,
         "n": 1
        }
-      ],
-      "routedNet": false
+      ]
      },
      {
       "net": "Net-(C13-Pad1)",
       "pads": 2,
       "groups": 2,
+      "primGroups": 2,
       "pourDependent": false,
       "sample": [
        {
@@ -3026,8 +3091,7 @@
         "y": 145.95,
         "n": 1
        }
-      ],
-      "routedNet": false
+      ]
      }
     ],
     "splitsPourDependent": [
@@ -3035,6 +3099,7 @@
       "net": "+12V",
       "pads": 12,
       "groups": 11,
+      "primGroups": 14,
       "pourDependent": true,
       "sample": [
        {
@@ -3053,6 +3118,7 @@
       "net": "GND",
       "pads": 28,
       "groups": 14,
+      "primGroups": 15,
       "pourDependent": true,
       "sample": [
        {
@@ -3071,6 +3137,7 @@
       "net": "vbias",
       "pads": 12,
       "groups": 11,
+      "primGroups": 15,
       "pourDependent": true,
       "sample": [
        {
@@ -3089,6 +3156,7 @@
       "net": "/CH1/OUT",
       "pads": 6,
       "groups": 6,
+      "primGroups": 6,
       "pourDependent": true,
       "sample": [
        {
@@ -3107,6 +3175,7 @@
       "net": "Net-(IC1A-OUT)",
       "pads": 3,
       "groups": 3,
+      "primGroups": 3,
       "pourDependent": true,
       "sample": [
        {
@@ -3125,6 +3194,7 @@
       "net": "Net-(IC2A-IN-)",
       "pads": 4,
       "groups": 4,
+      "primGroups": 4,
       "pourDependent": true,
       "sample": [
        {
@@ -3154,9 +3224,9 @@
    "note": "KiCad 官方 demo：openair-max/One-Air-Max.kicad_pcb",
    "loader": "kicadpcb",
    "bytes": 2433726,
-   "parseMs": 131,
-   "connMs": 4983,
-   "sweepMs": 2344,
+   "parseMs": 126,
+   "connMs": 4895,
+   "sweepMs": 2333,
    "sweepSkip": null,
    "copperLayers": 4,
    "prims": 2805,
@@ -3205,6 +3275,7 @@
     "netsWithPads": 121,
     "pourDependentNets": 59,
     "netsSplit": 1,
+    "netsWithDanglingCopper": 0,
     "netsSplitPourDependent": 12,
     "agreement": 0.9839,
     "agreementRouted": 1,
@@ -3224,6 +3295,7 @@
       "net": "Net-(C1-Pad2)",
       "pads": 6,
       "groups": 3,
+      "primGroups": 3,
       "pourDependent": false,
       "sample": [
        {
@@ -3236,8 +3308,7 @@
         "y": 121.42,
         "n": 2
        }
-      ],
-      "routedNet": false
+      ]
      }
     ],
     "splitsPourDependent": [
@@ -3245,6 +3316,7 @@
       "net": "PGND",
       "pads": 49,
       "groups": 12,
+      "primGroups": 12,
       "pourDependent": true,
       "sample": [
        {
@@ -3263,6 +3335,7 @@
       "net": "GND",
       "pads": 102,
       "groups": 41,
+      "primGroups": 41,
       "pourDependent": true,
       "sample": [
        {
@@ -3281,6 +3354,7 @@
       "net": "BAT-",
       "pads": 16,
       "groups": 2,
+      "primGroups": 2,
       "pourDependent": true,
       "sample": [
        {
@@ -3299,6 +3373,7 @@
       "net": "/Battery_holder/BAT2",
       "pads": 3,
       "groups": 2,
+      "primGroups": 2,
       "pourDependent": true,
       "sample": [
        {
@@ -3317,6 +3392,7 @@
       "net": "Net-(U6-SW)",
       "pads": 2,
       "groups": 2,
+      "primGroups": 3,
       "pourDependent": true,
       "sample": [
        {
@@ -3335,6 +3411,7 @@
       "net": "/VOUT6",
       "pads": 4,
       "groups": 2,
+      "primGroups": 2,
       "pourDependent": true,
       "sample": [
        {
@@ -3364,9 +3441,9 @@
    "note": "KiCad 官方 demo：royalblue54L_feather/RoyalBlue54L-Feather.kicad_pcb",
    "loader": "kicadpcb",
    "bytes": 3549654,
-   "parseMs": 146,
-   "connMs": 3859,
-   "sweepMs": 1006,
+   "parseMs": 160,
+   "connMs": 3801,
+   "sweepMs": 991,
    "sweepSkip": null,
    "copperLayers": 8,
    "prims": 1852,
@@ -3412,6 +3489,7 @@
     "netsWithPads": 68,
     "pourDependentNets": 65,
     "netsSplit": 0,
+    "netsWithDanglingCopper": 0,
     "netsSplitPourDependent": 3,
     "agreement": 1,
     "agreementRouted": 1,
@@ -3432,6 +3510,7 @@
       "net": "GND",
       "pads": 111,
       "groups": 8,
+      "primGroups": 9,
       "pourDependent": true,
       "sample": [
        {
@@ -3450,6 +3529,7 @@
       "net": "+BATT",
       "pads": 6,
       "groups": 2,
+      "primGroups": 2,
       "pourDependent": true,
       "sample": [
        {
@@ -3468,6 +3548,7 @@
       "net": "VSYS",
       "pads": 9,
       "groups": 2,
+      "primGroups": 2,
       "pourDependent": true,
       "sample": [
        {
@@ -3497,9 +3578,9 @@
    "note": "KiCad 官方 demo：royalblue54L_feather/nfc_antenna/RoyalBlue54L-NFC-Antenna/RoyalBlue54L-NFC-Antenna.kicad_pcb",
    "loader": "kicadpcb",
    "bytes": 147777,
-   "parseMs": 3,
-   "connMs": 1,
-   "sweepMs": 1,
+   "parseMs": 4,
+   "connMs": 0,
+   "sweepMs": 0,
    "sweepSkip": null,
    "copperLayers": 2,
    "prims": 164,
@@ -3542,6 +3623,7 @@
     "netsWithPads": 1,
     "pourDependentNets": 0,
     "netsSplit": 0,
+    "netsWithDanglingCopper": 0,
     "netsSplitPourDependent": 0,
     "agreement": 1,
     "agreementRouted": 1,
@@ -3572,9 +3654,9 @@
    "note": "KiCad 官方 demo：tiny_tapeout/tinytapeout-demo.kicad_pcb",
    "loader": "kicadpcb",
    "bytes": 4541774,
-   "parseMs": 307,
-   "connMs": 7561,
-   "sweepMs": 1577,
+   "parseMs": 288,
+   "connMs": 7441,
+   "sweepMs": 1559,
    "sweepSkip": null,
    "copperLayers": 4,
    "prims": 3409,
@@ -3621,6 +3703,7 @@
     "netsWithPads": 108,
     "pourDependentNets": 54,
     "netsSplit": 1,
+    "netsWithDanglingCopper": 0,
     "netsSplitPourDependent": 2,
     "agreement": 0.9815,
     "agreementRouted": 0.9796,
@@ -3640,6 +3723,7 @@
       "net": "Net-(C3-Pad1)",
       "pads": 6,
       "groups": 2,
+      "primGroups": 2,
       "pourDependent": false,
       "sample": [
        {
@@ -3652,8 +3736,7 @@
         "y": 59.5,
         "n": 2
        }
-      ],
-      "routedNet": true
+      ]
      }
     ],
     "splitsPourDependent": [
@@ -3661,6 +3744,7 @@
       "net": "GND",
       "pads": 272,
       "groups": 15,
+      "primGroups": 19,
       "pourDependent": true,
       "sample": [
        {
@@ -3679,6 +3763,7 @@
       "net": "/RP2040/QSPI_SD0",
       "pads": 4,
       "groups": 2,
+      "primGroups": 2,
       "pourDependent": true,
       "sample": [
        {
@@ -3719,7 +3804,7 @@
    "note": "KiCad 官方 QA 板：keepout_disallow/keepout_disallow.kicad_pcb",
    "loader": "kicadpcb",
    "bytes": 2496,
-   "parseMs": 1,
+   "parseMs": 0,
    "connMs": 0,
    "sweepMs": 0,
    "sweepSkip": null,
@@ -3764,6 +3849,7 @@
     "netsWithPads": 0,
     "pourDependentNets": 0,
     "netsSplit": 0,
+    "netsWithDanglingCopper": 0,
     "netsSplitPourDependent": 0,
     "agreement": null,
     "agreementRouted": null,
@@ -3806,7 +3892,7 @@
    "loader": "kicadpcb",
    "bytes": 4109,
    "parseMs": 0,
-   "connMs": 0,
+   "connMs": 1,
    "sweepMs": 0,
    "sweepSkip": null,
    "copperLayers": 2,
@@ -3850,6 +3936,7 @@
     "netsWithPads": 1,
     "pourDependentNets": 0,
     "netsSplit": 0,
+    "netsWithDanglingCopper": 0,
     "netsSplitPourDependent": 0,
     "agreement": 1,
     "agreementRouted": 1,
@@ -3882,7 +3969,7 @@
    "note": "KiCad 官方 QA 板：net_chains/chain_bridging_3pad_2net.kicad_pcb",
    "loader": "kicadpcb",
    "bytes": 5731,
-   "parseMs": 1,
+   "parseMs": 0,
    "connMs": 0,
    "sweepMs": 0,
    "sweepSkip": null,
@@ -3929,6 +4016,7 @@
     "netsWithPads": 2,
     "pourDependentNets": 0,
     "netsSplit": 1,
+    "netsWithDanglingCopper": 0,
     "netsSplitPourDependent": 0,
     "agreement": 0.5,
     "agreementRouted": 1,
@@ -3948,6 +4036,7 @@
       "net": "/NET_A",
       "pads": 2,
       "groups": 2,
+      "primGroups": 2,
       "pourDependent": false,
       "sample": [
        {
@@ -3960,8 +4049,7 @@
         "y": 83.5,
         "n": 1
        }
-      ],
-      "routedNet": false
+      ]
      }
     ],
     "splitsPourDependent": []
@@ -3981,7 +4069,7 @@
    "note": "KiCad 官方 QA 板：net_chains/stub_length_two_net.kicad_pcb",
    "loader": "kicadpcb",
    "bytes": 7891,
-   "parseMs": 1,
+   "parseMs": 0,
    "connMs": 0,
    "sweepMs": 0,
    "sweepSkip": null,
@@ -4026,6 +4114,7 @@
     "netsWithPads": 2,
     "pourDependentNets": 0,
     "netsSplit": 0,
+    "netsWithDanglingCopper": 0,
     "netsSplitPourDependent": 0,
     "agreement": 1,
     "agreementRouted": 1,
@@ -4058,7 +4147,7 @@
    "note": "KiCad 官方 QA 板：issue22102.kicad_pcb",
    "loader": "kicadpcb",
    "bytes": 10615,
-   "parseMs": 0,
+   "parseMs": 1,
    "connMs": 0,
    "sweepMs": 0,
    "sweepSkip": null,
@@ -4103,6 +4192,7 @@
     "netsWithPads": 2,
     "pourDependentNets": 0,
     "netsSplit": 0,
+    "netsWithDanglingCopper": 0,
     "netsSplitPourDependent": 0,
     "agreement": 1,
     "agreementRouted": null,
@@ -4146,7 +4236,7 @@
    "bytes": 20223,
    "parseMs": 1,
    "connMs": 0,
-   "sweepMs": 1,
+   "sweepMs": 0,
    "sweepSkip": null,
    "copperLayers": 2,
    "prims": 22,
@@ -4191,6 +4281,7 @@
     "netsWithPads": 2,
     "pourDependentNets": 1,
     "netsSplit": 0,
+    "netsWithDanglingCopper": 0,
     "netsSplitPourDependent": 1,
     "agreement": 1,
     "agreementRouted": 1,
@@ -4211,6 +4302,7 @@
       "net": "GND",
       "pads": 2,
       "groups": 2,
+      "primGroups": 2,
       "pourDependent": true,
       "sample": [
        {
@@ -4240,8 +4332,8 @@
    "note": "KiCad 官方 QA 板：issue5750.kicad_pcb",
    "loader": "kicadpcb",
    "bytes": 23311,
-   "parseMs": 0,
-   "connMs": 1,
+   "parseMs": 1,
+   "connMs": 0,
    "sweepMs": 0,
    "sweepSkip": null,
    "copperLayers": 2,
@@ -4287,6 +4379,7 @@
     "netsWithPads": 2,
     "pourDependentNets": 2,
     "netsSplit": 0,
+    "netsWithDanglingCopper": 1,
     "netsSplitPourDependent": 0,
     "agreement": null,
     "agreementRouted": null,
@@ -4318,7 +4411,7 @@
    "loader": "kicadpcb",
    "bytes": 25785,
    "parseMs": 1,
-   "connMs": 0,
+   "connMs": 1,
    "sweepMs": 0,
    "sweepSkip": null,
    "copperLayers": 6,
@@ -4364,6 +4457,7 @@
     "netsWithPads": 0,
     "pourDependentNets": 0,
     "netsSplit": 0,
+    "netsWithDanglingCopper": 0,
     "netsSplitPourDependent": 0,
     "agreement": null,
     "agreementRouted": null,
@@ -4396,7 +4490,7 @@
    "note": "KiCad 官方 QA 板：issue24264/issue24264.kicad_pcb",
    "loader": "kicadpcb",
    "bytes": 27586,
-   "parseMs": 1,
+   "parseMs": 0,
    "connMs": 0,
    "sweepMs": 0,
    "sweepSkip": null,
@@ -4441,6 +4535,7 @@
     "netsWithPads": 0,
     "pourDependentNets": 0,
     "netsSplit": 0,
+    "netsWithDanglingCopper": 0,
     "netsSplitPourDependent": 0,
     "agreement": null,
     "agreementRouted": null,
@@ -4472,8 +4567,8 @@
    "loader": "kicadpcb",
    "bytes": 34745,
    "parseMs": 1,
-   "connMs": 1,
-   "sweepMs": 0,
+   "connMs": 2,
+   "sweepMs": 1,
    "sweepSkip": null,
    "copperLayers": 2,
    "prims": 12,
@@ -4519,6 +4614,7 @@
     "netsWithPads": 2,
     "pourDependentNets": 2,
     "netsSplit": 0,
+    "netsWithDanglingCopper": 1,
     "netsSplitPourDependent": 1,
     "agreement": null,
     "agreementRouted": null,
@@ -4539,6 +4635,7 @@
       "net": "Net-(U1Power-V+)",
       "pads": 2,
       "groups": 2,
+      "primGroups": 2,
       "pourDependent": true,
       "sample": [
        {
@@ -4570,8 +4667,8 @@
    "note": "KiCad 官方 QA 板：issue24875/issue24875.kicad_pcb",
    "loader": "kicadpcb",
    "bytes": 37334,
-   "parseMs": 1,
-   "connMs": 0,
+   "parseMs": 0,
+   "connMs": 1,
    "sweepMs": 0,
    "sweepSkip": null,
    "copperLayers": 2,
@@ -4617,6 +4714,7 @@
     "netsWithPads": 0,
     "pourDependentNets": 0,
     "netsSplit": 0,
+    "netsWithDanglingCopper": 0,
     "netsSplitPourDependent": 0,
     "agreement": null,
     "agreementRouted": null,
@@ -4649,8 +4747,8 @@
    "note": "KiCad 官方 QA 板：issue6879.kicad_pcb",
    "loader": "kicadpcb",
    "bytes": 42480,
-   "parseMs": 1,
-   "connMs": 0,
+   "parseMs": 0,
+   "connMs": 1,
    "sweepMs": 0,
    "sweepSkip": null,
    "copperLayers": 2,
@@ -4694,6 +4792,7 @@
     "netsWithPads": 2,
     "pourDependentNets": 0,
     "netsSplit": 0,
+    "netsWithDanglingCopper": 0,
     "netsSplitPourDependent": 0,
     "agreement": 1,
     "agreementRouted": 1,
@@ -4769,6 +4868,7 @@
     "netsWithPads": 6,
     "pourDependentNets": 0,
     "netsSplit": 0,
+    "netsWithDanglingCopper": 0,
     "netsSplitPourDependent": 0,
     "agreement": 1,
     "agreementRouted": 1,
@@ -4801,8 +4901,8 @@
    "note": "KiCad 官方 QA 板：issue1358.kicad_pcb",
    "loader": "kicadpcb",
    "bytes": 61063,
-   "parseMs": 2,
-   "connMs": 4,
+   "parseMs": 1,
+   "connMs": 5,
    "sweepMs": 3,
    "sweepSkip": null,
    "copperLayers": 2,
@@ -4849,6 +4949,7 @@
     "netsWithPads": 17,
     "pourDependentNets": 5,
     "netsSplit": 1,
+    "netsWithDanglingCopper": 0,
     "netsSplitPourDependent": 1,
     "agreement": 0.9167,
     "agreementRouted": 1,
@@ -4868,6 +4969,7 @@
       "net": "+3V3",
       "pads": 2,
       "groups": 2,
+      "primGroups": 2,
       "pourDependent": false,
       "sample": [
        {
@@ -4880,8 +4982,7 @@
         "y": 122.43,
         "n": 1
        }
-      ],
-      "routedNet": false
+      ]
      }
     ],
     "splitsPourDependent": [
@@ -4889,6 +4990,7 @@
       "net": "GND",
       "pads": 6,
       "groups": 4,
+      "primGroups": 4,
       "pourDependent": true,
       "sample": [
        {
@@ -4918,7 +5020,7 @@
    "note": "KiCad 官方 QA 板：issue7975.kicad_pcb",
    "loader": "kicadpcb",
    "bytes": 67478,
-   "parseMs": 2,
+   "parseMs": 3,
    "connMs": 2,
    "sweepMs": 2,
    "sweepSkip": null,
@@ -4965,6 +5067,7 @@
     "netsWithPads": 2,
     "pourDependentNets": 0,
     "netsSplit": 0,
+    "netsWithDanglingCopper": 0,
     "netsSplitPourDependent": 0,
     "agreement": 1,
     "agreementRouted": 1,
@@ -4997,7 +5100,7 @@
    "bytes": 74531,
    "parseMs": 1,
    "connMs": 0,
-   "sweepMs": 1,
+   "sweepMs": 0,
    "sweepSkip": null,
    "copperLayers": 2,
    "prims": 75,
@@ -5040,6 +5143,7 @@
     "netsWithPads": 9,
     "pourDependentNets": 0,
     "netsSplit": 0,
+    "netsWithDanglingCopper": 0,
     "netsSplitPourDependent": 0,
     "agreement": 1,
     "agreementRouted": 1,
@@ -5073,7 +5177,7 @@
    "loader": "kicadpcb",
    "bytes": 84727,
    "parseMs": 2,
-   "connMs": 9,
+   "connMs": 11,
    "sweepMs": 4,
    "sweepSkip": null,
    "copperLayers": 4,
@@ -5120,6 +5224,7 @@
     "netsWithPads": 7,
     "pourDependentNets": 7,
     "netsSplit": 0,
+    "netsWithDanglingCopper": 0,
     "netsSplitPourDependent": 7,
     "agreement": null,
     "agreementRouted": null,
@@ -5140,6 +5245,7 @@
       "net": "/RS-485_Transceiver/ISO_RXD",
       "pads": 4,
       "groups": 3,
+      "primGroups": 3,
       "pourDependent": true,
       "sample": [
        {
@@ -5158,6 +5264,7 @@
       "net": "/RS-485_Transceiver/DE",
       "pads": 8,
       "groups": 7,
+      "primGroups": 7,
       "pourDependent": true,
       "sample": [
        {
@@ -5176,6 +5283,7 @@
       "net": "/RS-485_Transceiver/ISO_TXD",
       "pads": 4,
       "groups": 4,
+      "primGroups": 4,
       "pourDependent": true,
       "sample": [
        {
@@ -5194,6 +5302,7 @@
       "net": "ISO_GND",
       "pads": 4,
       "groups": 4,
+      "primGroups": 4,
       "pourDependent": true,
       "sample": [
        {
@@ -5212,6 +5321,7 @@
       "net": "Net-(U5-A)",
       "pads": 4,
       "groups": 4,
+      "primGroups": 4,
       "pourDependent": true,
       "sample": [
        {
@@ -5230,6 +5340,7 @@
       "net": "Net-(U5-B)",
       "pads": 4,
       "groups": 4,
+      "primGroups": 4,
       "pourDependent": true,
       "sample": [
        {
@@ -5259,8 +5370,8 @@
    "note": "KiCad 官方 QA 板：issue20479/WE_IC_LED.kicad_pcb",
    "loader": "kicadpcb",
    "bytes": 95586,
-   "parseMs": 2,
-   "connMs": 0,
+   "parseMs": 1,
+   "connMs": 1,
    "sweepMs": 0,
    "sweepSkip": null,
    "copperLayers": 2,
@@ -5304,6 +5415,7 @@
     "netsWithPads": 0,
     "pourDependentNets": 0,
     "netsSplit": 0,
+    "netsWithDanglingCopper": 0,
     "netsSplitPourDependent": 0,
     "agreement": null,
     "agreementRouted": null,
@@ -5335,8 +5447,8 @@
    "loader": "kicadpcb",
    "bytes": 133935,
    "parseMs": 2,
-   "connMs": 2,
-   "sweepMs": 1,
+   "connMs": 1,
+   "sweepMs": 2,
    "sweepSkip": null,
    "copperLayers": 2,
    "prims": 74,
@@ -5379,6 +5491,7 @@
     "netsWithPads": 4,
     "pourDependentNets": 1,
     "netsSplit": 0,
+    "netsWithDanglingCopper": 0,
     "netsSplitPourDependent": 0,
     "agreement": 1,
     "agreementRouted": 1,
@@ -5409,9 +5522,9 @@
    "note": "KiCad 官方 QA 板：issue24835/issue24835-min.kicad_pcb",
    "loader": "kicadpcb",
    "bytes": 148627,
-   "parseMs": 3,
+   "parseMs": 2,
    "connMs": 1,
-   "sweepMs": 1,
+   "sweepMs": 5,
    "sweepSkip": null,
    "copperLayers": 6,
    "prims": 533,
@@ -5460,6 +5573,7 @@
     "netsWithPads": 177,
     "pourDependentNets": 0,
     "netsSplit": 6,
+    "netsWithDanglingCopper": 3,
     "netsSplitPourDependent": 0,
     "agreement": 0.9661,
     "agreementRouted": 1,
@@ -5479,6 +5593,7 @@
       "net": "GND",
       "pads": 70,
       "groups": 70,
+      "primGroups": 70,
       "pourDependent": false,
       "sample": [
        {
@@ -5491,13 +5606,13 @@
         "y": 105.26,
         "n": 1
        }
-      ],
-      "routedNet": false
+      ]
      },
      {
       "net": "+1V8",
       "pads": 39,
       "groups": 39,
+      "primGroups": 39,
       "pourDependent": false,
       "sample": [
        {
@@ -5510,13 +5625,13 @@
         "y": 105.26,
         "n": 1
        }
-      ],
-      "routedNet": false
+      ]
      },
      {
       "net": "+3V3",
       "pads": 7,
       "groups": 7,
+      "primGroups": 7,
       "pourDependent": false,
       "sample": [
        {
@@ -5529,13 +5644,13 @@
         "y": 103.66,
         "n": 1
        }
-      ],
-      "routedNet": false
+      ]
      },
      {
       "net": "+1V35",
       "pads": 9,
       "groups": 9,
+      "primGroups": 9,
       "pourDependent": false,
       "sample": [
        {
@@ -5548,13 +5663,13 @@
         "y": 101.26,
         "n": 1
        }
-      ],
-      "routedNet": false
+      ]
      },
      {
       "net": "+1V0",
       "pads": 16,
       "groups": 16,
+      "primGroups": 16,
       "pourDependent": false,
       "sample": [
        {
@@ -5567,13 +5682,13 @@
         "y": 99.66,
         "n": 1
        }
-      ],
-      "routedNet": false
+      ]
      },
      {
       "net": "/DDR_VREF",
       "pads": 2,
       "groups": 2,
+      "primGroups": 2,
       "pourDependent": false,
       "sample": [
        {
@@ -5586,8 +5701,7 @@
         "y": 94.86,
         "n": 1
        }
-      ],
-      "routedNet": false
+      ]
      }
     ],
     "splitsPourDependent": []
@@ -5608,8 +5722,8 @@
    "loader": "kicadpcb",
    "bytes": 175689,
    "parseMs": 4,
-   "connMs": 55,
-   "sweepMs": 21,
+   "connMs": 51,
+   "sweepMs": 17,
    "sweepSkip": null,
    "copperLayers": 4,
    "prims": 185,
@@ -5656,6 +5770,7 @@
     "netsWithPads": 19,
     "pourDependentNets": 2,
     "netsSplit": 4,
+    "netsWithDanglingCopper": 1,
     "netsSplitPourDependent": 2,
     "agreement": 0.7647,
     "agreementRouted": 0.7273,
@@ -5675,6 +5790,7 @@
       "net": "Net-(R202-Pad1)",
       "pads": 3,
       "groups": 2,
+      "primGroups": 2,
       "pourDependent": false,
       "sample": [
        {
@@ -5687,13 +5803,13 @@
         "y": 107.83,
         "n": 1
        }
-      ],
-      "routedNet": true
+      ]
      },
      {
       "net": "/Power/PWR_LED_K",
       "pads": 2,
       "groups": 2,
+      "primGroups": 2,
       "pourDependent": false,
       "sample": [
        {
@@ -5706,13 +5822,13 @@
         "y": 107.5,
         "n": 1
        }
-      ],
-      "routedNet": true
+      ]
      },
      {
       "net": "/Modbus/CONN_RS485_A",
       "pads": 3,
       "groups": 2,
+      "primGroups": 2,
       "pourDependent": false,
       "sample": [
        {
@@ -5725,13 +5841,13 @@
         "y": 96.75,
         "n": 1
        }
-      ],
-      "routedNet": true
+      ]
      },
      {
       "net": "/MCU/~{RST}",
       "pads": 2,
       "groups": 2,
+      "primGroups": 4,
       "pourDependent": false,
       "sample": [
        {
@@ -5744,8 +5860,7 @@
         "y": 111.22,
         "n": 1
        }
-      ],
-      "routedNet": false
+      ]
      }
     ],
     "splitsPourDependent": [
@@ -5753,6 +5868,7 @@
       "net": "+3V3",
       "pads": 10,
       "groups": 4,
+      "primGroups": 4,
       "pourDependent": true,
       "sample": [
        {
@@ -5771,6 +5887,7 @@
       "net": "GND",
       "pads": 8,
       "groups": 7,
+      "primGroups": 7,
       "pourDependent": true,
       "sample": [
        {
@@ -5800,9 +5917,9 @@
    "note": "KiCad 官方 QA 板：issue23851/issue23851.kicad_pcb",
    "loader": "kicadpcb",
    "bytes": 208150,
-   "parseMs": 10,
-   "connMs": 10,
-   "sweepMs": 5,
+   "parseMs": 8,
+   "connMs": 8,
+   "sweepMs": 6,
    "sweepSkip": null,
    "copperLayers": 2,
    "prims": 119,
@@ -5847,6 +5964,7 @@
     "netsWithPads": 35,
     "pourDependentNets": 1,
     "netsSplit": 0,
+    "netsWithDanglingCopper": 0,
     "netsSplitPourDependent": 1,
     "agreement": 1,
     "agreementRouted": 1,
@@ -5867,6 +5985,7 @@
       "net": "GND",
       "pads": 19,
       "groups": 10,
+      "primGroups": 10,
       "pourDependent": true,
       "sample": [
        {
@@ -5896,9 +6015,9 @@
    "note": "KiCad 官方 QA 板：bad_triangulation_case.kicad_pcb",
    "loader": "kicadpcb",
    "bytes": 302968,
-   "parseMs": 7,
-   "connMs": 37,
-   "sweepMs": 0,
+   "parseMs": 5,
+   "connMs": 40,
+   "sweepMs": 1,
    "sweepSkip": null,
    "copperLayers": 2,
    "prims": 70,
@@ -5941,6 +6060,7 @@
     "netsWithPads": 0,
     "pourDependentNets": 0,
     "netsSplit": 0,
+    "netsWithDanglingCopper": 0,
     "netsSplitPourDependent": 0,
     "agreement": null,
     "agreementRouted": null,
@@ -5971,7 +6091,7 @@
    "note": "KiCad 官方 QA 板：line_ending_drc/line_ending_drc_pass.kicad_pcb",
    "loader": "kicadpcb",
    "bytes": 384036,
-   "parseMs": 6,
+   "parseMs": 4,
    "connMs": 1,
    "sweepMs": 0,
    "sweepSkip": null,
@@ -6016,6 +6136,7 @@
     "netsWithPads": 246,
     "pourDependentNets": 0,
     "netsSplit": 0,
+    "netsWithDanglingCopper": 0,
     "netsSplitPourDependent": 0,
     "agreement": 1,
     "agreementRouted": 1,
@@ -6046,9 +6167,9 @@
    "note": "KiCad 官方 QA 板：pns_regressions/boards/pic_programmer.kicad_pcb",
    "loader": "kicadpcb",
    "bytes": 631181,
-   "parseMs": 44,
-   "connMs": 511,
-   "sweepMs": 158,
+   "parseMs": 45,
+   "connMs": 523,
+   "sweepMs": 149,
    "sweepSkip": null,
    "copperLayers": 2,
    "prims": 598,
@@ -6093,6 +6214,7 @@
     "netsWithPads": 34,
     "pourDependentNets": 1,
     "netsSplit": 0,
+    "netsWithDanglingCopper": 0,
     "netsSplitPourDependent": 1,
     "agreement": 1,
     "agreementRouted": 1,
@@ -6113,6 +6235,7 @@
       "net": "GND",
       "pads": 38,
       "groups": 16,
+      "primGroups": 18,
       "pourDependent": true,
       "sample": [
        {
@@ -6142,9 +6265,9 @@
    "note": "KiCad 官方 QA 板：odbpp/pad_backdrill.kicad_pcb",
    "loader": "kicadpcb",
    "bytes": 867242,
-   "parseMs": 21,
-   "connMs": 55,
-   "sweepMs": 27,
+   "parseMs": 17,
+   "connMs": 58,
+   "sweepMs": 28,
    "sweepSkip": null,
    "copperLayers": 4,
    "prims": 1265,
@@ -6191,6 +6314,7 @@
     "netsWithPads": 64,
     "pourDependentNets": 19,
     "netsSplit": 0,
+    "netsWithDanglingCopper": 0,
     "netsSplitPourDependent": 3,
     "agreement": 1,
     "agreementRouted": 1,
@@ -6211,6 +6335,7 @@
       "net": "GND",
       "pads": 114,
       "groups": 4,
+      "primGroups": 4,
       "pourDependent": true,
       "sample": [
        {
@@ -6229,6 +6354,7 @@
       "net": "+3V3",
       "pads": 20,
       "groups": 2,
+      "primGroups": 2,
       "pourDependent": true,
       "sample": [
        {
@@ -6247,6 +6373,7 @@
       "net": "Shield",
       "pads": 6,
       "groups": 2,
+      "primGroups": 2,
       "pourDependent": true,
       "sample": [
        {
@@ -6278,9 +6405,9 @@
    "note": "KiCad 官方 QA 板：issue832.kicad_pcb",
    "loader": "kicadpcb",
    "bytes": 1019298,
-   "parseMs": 81,
-   "connMs": 1268,
-   "sweepMs": 500,
+   "parseMs": 82,
+   "connMs": 1254,
+   "sweepMs": 488,
    "sweepSkip": null,
    "copperLayers": 2,
    "prims": 2428,
@@ -6325,6 +6452,7 @@
     "netsWithPads": 193,
     "pourDependentNets": 1,
     "netsSplit": 0,
+    "netsWithDanglingCopper": 0,
     "netsSplitPourDependent": 1,
     "agreement": 1,
     "agreementRouted": 1,
@@ -6345,6 +6473,7 @@
       "net": "GNDD",
       "pads": 61,
       "groups": 3,
+      "primGroups": 3,
       "pourDependent": true,
       "sample": [
        {
@@ -6374,9 +6503,9 @@
    "note": "KiCad 官方 QA 板：issue7325.kicad_pcb",
    "loader": "kicadpcb",
    "bytes": 1836436,
-   "parseMs": 55,
-   "connMs": 1836,
-   "sweepMs": 753,
+   "parseMs": 61,
+   "connMs": 1804,
+   "sweepMs": 737,
    "sweepSkip": null,
    "copperLayers": 2,
    "prims": 1668,
@@ -6423,6 +6552,7 @@
     "netsWithPads": 114,
     "pourDependentNets": 52,
     "netsSplit": 0,
+    "netsWithDanglingCopper": 0,
     "netsSplitPourDependent": 10,
     "agreement": 1,
     "agreementRouted": 1,
@@ -6443,6 +6573,7 @@
       "net": "/5V ",
       "pads": 79,
       "groups": 3,
+      "primGroups": 3,
       "pourDependent": true,
       "sample": [
        {
@@ -6461,6 +6592,7 @@
       "net": "GND",
       "pads": 70,
       "groups": 10,
+      "primGroups": 10,
       "pourDependent": true,
       "sample": [
        {
@@ -6479,6 +6611,7 @@
       "net": "/230V & general interface/BTL6",
       "pads": 3,
       "groups": 2,
+      "primGroups": 2,
       "pourDependent": true,
       "sample": [
        {
@@ -6497,6 +6630,7 @@
       "net": "/230V & general interface/BTL3",
       "pads": 3,
       "groups": 2,
+      "primGroups": 2,
       "pourDependent": true,
       "sample": [
        {
@@ -6515,6 +6649,7 @@
       "net": "/230V & general interface/BTL1",
       "pads": 3,
       "groups": 2,
+      "primGroups": 2,
       "pourDependent": true,
       "sample": [
        {
@@ -6533,6 +6668,7 @@
       "net": "/230V & general interface/BTL7",
       "pads": 3,
       "groups": 2,
+      "primGroups": 2,
       "pourDependent": true,
       "sample": [
        {
@@ -6562,9 +6698,9 @@
    "note": "KiCad 官方 QA 板：issue6284.kicad_pcb",
    "loader": "kicadpcb",
    "bytes": 3355770,
-   "parseMs": 448,
-   "connMs": 9249,
-   "sweepMs": 3007,
+   "parseMs": 466,
+   "connMs": 9329,
+   "sweepMs": 3041,
    "sweepSkip": null,
    "copperLayers": 2,
    "prims": 3378,
@@ -6609,6 +6745,7 @@
     "netsWithPads": 182,
     "pourDependentNets": 1,
     "netsSplit": 0,
+    "netsWithDanglingCopper": 0,
     "netsSplitPourDependent": 1,
     "agreement": 1,
     "agreementRouted": 1,
@@ -6629,6 +6766,7 @@
       "net": "GND",
       "pads": 134,
       "groups": 20,
+      "primGroups": 20,
       "pourDependent": true,
       "sample": [
        {
@@ -6659,9 +6797,9 @@
    "loader": "epro2",
    "docUuid": "5dcea860a48dc051",
    "bytes": 15881581,
-   "parseMs": 3801,
-   "connMs": 16129,
-   "sweepMs": 9055,
+   "parseMs": 3721,
+   "connMs": 15910,
+   "sweepMs": 9167,
    "sweepSkip": null,
    "copperLayers": 10,
    "prims": 31169,
@@ -6710,6 +6848,7 @@
     "netsWithPads": 667,
     "pourDependentNets": 196,
     "netsSplit": 10,
+    "netsWithDanglingCopper": 0,
     "netsSplitPourDependent": 69,
     "agreement": 0.9788,
     "agreementRouted": 0.9954,
@@ -6729,6 +6868,7 @@
       "net": "$24N2612",
       "pads": 5,
       "groups": 2,
+      "primGroups": 2,
       "pourDependent": false,
       "sample": [
        {
@@ -6741,13 +6881,13 @@
         "y": 30.18,
         "n": 1
        }
-      ],
-      "routedNet": false
+      ]
      },
      {
       "net": "LPDDR5_WCK0P_A",
       "pads": 2,
       "groups": 2,
+      "primGroups": 2,
       "pourDependent": false,
       "sample": [
        {
@@ -6760,13 +6900,13 @@
         "y": 33.58,
         "n": 1
        }
-      ],
-      "routedNet": false
+      ]
      },
      {
       "net": "LPDDR5_DQ6_A",
       "pads": 2,
       "groups": 2,
+      "primGroups": 2,
       "pourDependent": false,
       "sample": [
        {
@@ -6779,13 +6919,13 @@
         "y": 32.73,
         "n": 1
        }
-      ],
-      "routedNet": false
+      ]
      },
      {
       "net": "LPDDR5_WCK0N_B",
       "pads": 2,
       "groups": 2,
+      "primGroups": 2,
       "pourDependent": false,
       "sample": [
        {
@@ -6798,13 +6938,13 @@
         "y": 40.18,
         "n": 1
        }
-      ],
-      "routedNet": false
+      ]
      },
      {
       "net": "$11N1797",
       "pads": 4,
       "groups": 2,
+      "primGroups": 2,
       "pourDependent": false,
       "sample": [
        {
@@ -6817,13 +6957,13 @@
         "y": 8.89,
         "n": 1
        }
-      ],
-      "routedNet": false
+      ]
      },
      {
       "net": "$11N2369",
       "pads": 4,
       "groups": 2,
+      "primGroups": 2,
       "pourDependent": false,
       "sample": [
        {
@@ -6836,13 +6976,13 @@
         "y": 28.06,
         "n": 1
        }
-      ],
-      "routedNet": false
+      ]
      },
      {
       "net": "$24N6676",
       "pads": 2,
       "groups": 2,
+      "primGroups": 2,
       "pourDependent": false,
       "sample": [
        {
@@ -6855,13 +6995,13 @@
         "y": 30.48,
         "n": 1
        }
-      ],
-      "routedNet": true
+      ]
      },
      {
       "net": "$24N6672",
       "pads": 2,
       "groups": 2,
+      "primGroups": 2,
       "pourDependent": false,
       "sample": [
        {
@@ -6874,13 +7014,13 @@
         "y": 29.48,
         "n": 1
        }
-      ],
-      "routedNet": false
+      ]
      },
      {
       "net": "$15N10343",
       "pads": 4,
       "groups": 2,
+      "primGroups": 2,
       "pourDependent": false,
       "sample": [
        {
@@ -6893,13 +7033,13 @@
         "y": 36.7,
         "n": 1
        }
-      ],
-      "routedNet": true
+      ]
      },
      {
       "net": "$14N10476",
       "pads": 4,
       "groups": 2,
+      "primGroups": 2,
       "pourDependent": false,
       "sample": [
        {
@@ -6912,8 +7052,7 @@
         "y": 43.78,
         "n": 1
        }
-      ],
-      "routedNet": false
+      ]
      }
     ],
     "splitsPourDependent": [
@@ -6921,6 +7060,7 @@
       "net": "$24N568",
       "pads": 5,
       "groups": 2,
+      "primGroups": 2,
       "pourDependent": true,
       "sample": [
        {
@@ -6939,6 +7079,7 @@
       "net": "VCC_3V3_S3",
       "pads": 52,
       "groups": 5,
+      "primGroups": 5,
       "pourDependent": true,
       "sample": [
        {
@@ -6957,6 +7098,7 @@
       "net": "GND",
       "pads": 1099,
       "groups": 31,
+      "primGroups": 35,
       "pourDependent": true,
       "sample": [
        {
@@ -6975,6 +7117,7 @@
       "net": "VCC5V0_SYS",
       "pads": 70,
       "groups": 3,
+      "primGroups": 3,
       "pourDependent": true,
       "sample": [
        {
@@ -6993,6 +7136,7 @@
       "net": "VDDQ_DDR_S0",
       "pads": 87,
       "groups": 4,
+      "primGroups": 4,
       "pourDependent": true,
       "sample": [
        {
@@ -7011,6 +7155,7 @@
       "net": "LPDDR5_DMI0_A",
       "pads": 2,
       "groups": 2,
+      "primGroups": 2,
       "pourDependent": true,
       "sample": [
        {
@@ -7046,9 +7191,9 @@
    "loader": "epro2",
    "docUuid": "ec385364f37c4c14b31eaa17f7bc5452",
    "bytes": 5217420,
-   "parseMs": 198,
-   "connMs": 632,
-   "sweepMs": 475,
+   "parseMs": 189,
+   "connMs": 612,
+   "sweepMs": 468,
    "sweepSkip": null,
    "copperLayers": 2,
    "prims": 4079,
@@ -7094,6 +7239,7 @@
     "netsWithPads": 123,
     "pourDependentNets": 5,
     "netsSplit": 1,
+    "netsWithDanglingCopper": 0,
     "netsSplitPourDependent": 4,
     "agreement": 0.9915,
     "agreementRouted": 0.9915,
@@ -7113,6 +7259,7 @@
       "net": "AGND",
       "pads": 4,
       "groups": 2,
+      "primGroups": 2,
       "pourDependent": false,
       "sample": [
        {
@@ -7125,8 +7272,7 @@
         "y": 15.72,
         "n": 1
        }
-      ],
-      "routedNet": true
+      ]
      }
     ],
     "splitsPourDependent": [
@@ -7134,6 +7280,7 @@
       "net": "GND",
       "pads": 61,
       "groups": 29,
+      "primGroups": 34,
       "pourDependent": true,
       "sample": [
        {
@@ -7152,6 +7299,7 @@
       "net": "3V3",
       "pads": 46,
       "groups": 34,
+      "primGroups": 36,
       "pourDependent": true,
       "sample": [
        {
@@ -7170,6 +7318,7 @@
       "net": "5V",
       "pads": 3,
       "groups": 3,
+      "primGroups": 5,
       "pourDependent": true,
       "sample": [
        {
@@ -7188,6 +7337,7 @@
       "net": "5V_DAP",
       "pads": 6,
       "groups": 5,
+      "primGroups": 8,
       "pourDependent": true,
       "sample": [
        {
@@ -7221,9 +7371,9 @@
    "loader": "epro2",
    "docUuid": "8bf562b0aa26021a",
    "bytes": 3103178,
-   "parseMs": 95,
-   "connMs": 234,
-   "sweepMs": 131,
+   "parseMs": 94,
+   "connMs": 223,
+   "sweepMs": 134,
    "sweepSkip": null,
    "copperLayers": 2,
    "prims": 1669,
@@ -7269,6 +7419,7 @@
     "netsWithPads": 50,
     "pourDependentNets": 14,
     "netsSplit": 3,
+    "netsWithDanglingCopper": 0,
     "netsSplitPourDependent": 4,
     "agreement": 0.9167,
     "agreementRouted": 1,
@@ -7288,6 +7439,7 @@
       "net": "$1N36",
       "pads": 5,
       "groups": 2,
+      "primGroups": 2,
       "pourDependent": false,
       "sample": [
        {
@@ -7300,13 +7452,13 @@
         "y": -6.86,
         "n": 2
        }
-      ],
-      "routedNet": false
+      ]
      },
      {
       "net": "$1N33",
       "pads": 9,
       "groups": 3,
+      "primGroups": 3,
       "pourDependent": false,
       "sample": [
        {
@@ -7319,13 +7471,13 @@
         "y": -6.86,
         "n": 2
        }
-      ],
-      "routedNet": false
+      ]
      },
      {
       "net": "$1N34",
       "pads": 5,
       "groups": 2,
+      "primGroups": 2,
       "pourDependent": false,
       "sample": [
        {
@@ -7338,8 +7490,7 @@
         "y": -6.86,
         "n": 2
        }
-      ],
-      "routedNet": false
+      ]
      }
     ],
     "splitsPourDependent": [
@@ -7347,6 +7498,7 @@
       "net": "GND",
       "pads": 97,
       "groups": 75,
+      "primGroups": 75,
       "pourDependent": true,
       "sample": [
        {
@@ -7365,6 +7517,7 @@
       "net": "+3.9V",
       "pads": 7,
       "groups": 2,
+      "primGroups": 2,
       "pourDependent": true,
       "sample": [
        {
@@ -7383,6 +7536,7 @@
       "net": "3.3V",
       "pads": 10,
       "groups": 2,
+      "primGroups": 2,
       "pourDependent": true,
       "sample": [
        {
@@ -7401,6 +7555,7 @@
       "net": "$1N22",
       "pads": 2,
       "groups": 2,
+      "primGroups": 3,
       "pourDependent": true,
       "sample": [
        {
@@ -7436,9 +7591,9 @@
    "loader": "epro2",
    "docUuid": "d672864cbfd3b7eb",
    "bytes": 1579053,
-   "parseMs": 76,
-   "connMs": 43,
-   "sweepMs": 27,
+   "parseMs": 74,
+   "connMs": 44,
+   "sweepMs": 28,
    "sweepSkip": null,
    "copperLayers": 2,
    "prims": 686,
@@ -7481,6 +7636,7 @@
     "netsWithPads": 33,
     "pourDependentNets": 6,
     "netsSplit": 0,
+    "netsWithDanglingCopper": 0,
     "netsSplitPourDependent": 3,
     "agreement": 1,
     "agreementRouted": 1,
@@ -7501,6 +7657,7 @@
       "net": "$1N4161",
       "pads": 2,
       "groups": 2,
+      "primGroups": 2,
       "pourDependent": true,
       "sample": [
        {
@@ -7519,6 +7676,7 @@
       "net": "+12V",
       "pads": 19,
       "groups": 3,
+      "primGroups": 3,
       "pourDependent": true,
       "sample": [
        {
@@ -7537,6 +7695,7 @@
       "net": "+3.3V",
       "pads": 8,
       "groups": 5,
+      "primGroups": 5,
       "pourDependent": true,
       "sample": [
        {
@@ -7571,9 +7730,9 @@
    "loader": "epro2",
    "docUuid": "89b901dc07fd43f1bb9cf763dbf1996d",
    "bytes": 2143857,
-   "parseMs": 77,
-   "connMs": 228,
-   "sweepMs": 96,
+   "parseMs": 80,
+   "connMs": 227,
+   "sweepMs": 100,
    "sweepSkip": null,
    "copperLayers": 2,
    "prims": 1235,
@@ -7621,6 +7780,7 @@
     "netsWithPads": 64,
     "pourDependentNets": 10,
     "netsSplit": 5,
+    "netsWithDanglingCopper": 0,
     "netsSplitPourDependent": 9,
     "agreement": 0.9074,
     "agreementRouted": 1,
@@ -7640,6 +7800,7 @@
       "net": "IO7",
       "pads": 2,
       "groups": 2,
+      "primGroups": 2,
       "pourDependent": false,
       "sample": [
        {
@@ -7652,13 +7813,13 @@
         "y": -11,
         "n": 1
        }
-      ],
-      "routedNet": false
+      ]
      },
      {
       "net": "IO1",
       "pads": 2,
       "groups": 2,
+      "primGroups": 2,
       "pourDependent": false,
       "sample": [
        {
@@ -7671,13 +7832,13 @@
         "y": -11,
         "n": 1
        }
-      ],
-      "routedNet": false
+      ]
      },
      {
       "net": "IO8",
       "pads": 2,
       "groups": 2,
+      "primGroups": 2,
       "pourDependent": false,
       "sample": [
        {
@@ -7690,13 +7851,13 @@
         "y": -13.6,
         "n": 1
        }
-      ],
-      "routedNet": false
+      ]
      },
      {
       "net": "IO9",
       "pads": 2,
       "groups": 2,
+      "primGroups": 2,
       "pourDependent": false,
       "sample": [
        {
@@ -7709,13 +7870,13 @@
         "y": -11,
         "n": 1
        }
-      ],
-      "routedNet": false
+      ]
      },
      {
       "net": "IO0",
       "pads": 2,
       "groups": 2,
+      "primGroups": 2,
       "pourDependent": false,
       "sample": [
        {
@@ -7728,8 +7889,7 @@
         "y": -13.6,
         "n": 1
        }
-      ],
-      "routedNet": false
+      ]
      }
     ],
     "splitsPourDependent": [
@@ -7737,6 +7897,7 @@
       "net": "GND",
       "pads": 83,
       "groups": 14,
+      "primGroups": 17,
       "pourDependent": true,
       "sample": [
        {
@@ -7755,6 +7916,7 @@
       "net": "VSYS",
       "pads": 11,
       "groups": 4,
+      "primGroups": 4,
       "pourDependent": true,
       "sample": [
        {
@@ -7773,6 +7935,7 @@
       "net": "+3V3",
       "pads": 24,
       "groups": 6,
+      "primGroups": 6,
       "pourDependent": true,
       "sample": [
        {
@@ -7791,6 +7954,7 @@
       "net": "LEDK",
       "pads": 2,
       "groups": 2,
+      "primGroups": 2,
       "pourDependent": true,
       "sample": [
        {
@@ -7809,6 +7973,7 @@
       "net": "LEDA",
       "pads": 2,
       "groups": 2,
+      "primGroups": 2,
       "pourDependent": true,
       "sample": [
        {
@@ -7827,6 +7992,7 @@
       "net": "IO6",
       "pads": 2,
       "groups": 2,
+      "primGroups": 2,
       "pourDependent": true,
       "sample": [
        {
@@ -7860,8 +8026,8 @@
    "docUuid": "8fdf89ba802948ecac98ac0eb4f88c15",
    "bytes": 1215919,
    "parseMs": 53,
-   "connMs": 275,
-   "sweepMs": 229,
+   "connMs": 263,
+   "sweepMs": 228,
    "sweepSkip": null,
    "copperLayers": 4,
    "prims": 2204,
@@ -7906,6 +8072,7 @@
     "netsWithPads": 68,
     "pourDependentNets": 10,
     "netsSplit": 0,
+    "netsWithDanglingCopper": 1,
     "netsSplitPourDependent": 5,
     "agreement": 1,
     "agreementRouted": 1,
@@ -7926,6 +8093,7 @@
       "net": "USBOC2",
       "pads": 4,
       "groups": 2,
+      "primGroups": 2,
       "pourDependent": true,
       "sample": [
        {
@@ -7944,6 +8112,7 @@
       "net": "VBUS3",
       "pads": 4,
       "groups": 2,
+      "primGroups": 2,
       "pourDependent": true,
       "sample": [
        {
@@ -7962,6 +8131,7 @@
       "net": "RESET",
       "pads": 3,
       "groups": 2,
+      "primGroups": 2,
       "pourDependent": true,
       "sample": [
        {
@@ -7980,6 +8150,7 @@
       "net": "VBUS2_P",
       "pads": 3,
       "groups": 2,
+      "primGroups": 2,
       "pourDependent": true,
       "sample": [
        {
@@ -7998,6 +8169,7 @@
       "net": "VBUS3_P",
       "pads": 3,
       "groups": 2,
+      "primGroups": 2,
       "pourDependent": true,
       "sample": [
        {
@@ -8041,9 +8213,9 @@
    "loader": "epro2",
    "docUuid": "e5f084ecc7bae6f6",
    "bytes": 1639798,
-   "parseMs": 115,
-   "connMs": 398,
-   "sweepMs": 291,
+   "parseMs": 117,
+   "connMs": 389,
+   "sweepMs": 308,
    "sweepSkip": null,
    "copperLayers": 4,
    "prims": 2481,
@@ -8085,6 +8257,7 @@
     "netsWithPads": 113,
     "pourDependentNets": 33,
     "netsSplit": 0,
+    "netsWithDanglingCopper": 0,
     "netsSplitPourDependent": 4,
     "agreement": 1,
     "agreementRouted": 1,
@@ -8105,6 +8278,7 @@
       "net": "VBUSC",
       "pads": 7,
       "groups": 2,
+      "primGroups": 2,
       "pourDependent": true,
       "sample": [
        {
@@ -8123,6 +8297,7 @@
       "net": "VBUSC_$IB2P",
       "pads": 7,
       "groups": 2,
+      "primGroups": 2,
       "pourDependent": true,
       "sample": [
        {
@@ -8141,6 +8316,7 @@
       "net": "VBUSC_$QW56",
       "pads": 7,
       "groups": 2,
+      "primGroups": 2,
       "pourDependent": true,
       "sample": [
        {
@@ -8159,6 +8335,7 @@
       "net": "VBUSC_$LZBT",
       "pads": 7,
       "groups": 2,
+      "primGroups": 2,
       "pourDependent": true,
       "sample": [
        {
@@ -8191,9 +8368,9 @@
    "loader": "epro2",
    "docUuid": "0eb912d9f77e480d946c9681ccae1fc1",
    "bytes": 3126059,
-   "parseMs": 125,
-   "connMs": 270,
-   "sweepMs": 210,
+   "parseMs": 121,
+   "connMs": 260,
+   "sweepMs": 206,
    "sweepSkip": null,
    "copperLayers": 4,
    "prims": 7596,
@@ -8241,6 +8418,7 @@
     "netsWithPads": 198,
     "pourDependentNets": 24,
     "netsSplit": 73,
+    "netsWithDanglingCopper": 3,
     "netsSplitPourDependent": 13,
     "agreement": 0.5805,
     "agreementRouted": 0.9861,
@@ -8260,6 +8438,7 @@
       "net": "C1_VBUS_EN",
       "pads": 4,
       "groups": 2,
+      "primGroups": 2,
       "pourDependent": false,
       "sample": [
        {
@@ -8272,13 +8451,13 @@
         "y": 12.63,
         "n": 1
        }
-      ],
-      "routedNet": false
+      ]
      },
      {
       "net": "C1_ADC/DET",
       "pads": 4,
       "groups": 2,
+      "primGroups": 2,
       "pourDependent": false,
       "sample": [
        {
@@ -8291,13 +8470,13 @@
         "y": 21.25,
         "n": 1
        }
-      ],
-      "routedNet": false
+      ]
      },
      {
       "net": "C0_VBUS_EN",
       "pads": 4,
       "groups": 2,
+      "primGroups": 2,
       "pourDependent": false,
       "sample": [
        {
@@ -8310,13 +8489,13 @@
         "y": 13.51,
         "n": 1
        }
-      ],
-      "routedNet": false
+      ]
      },
      {
       "net": "C0_ADC/DET",
       "pads": 2,
       "groups": 2,
+      "primGroups": 3,
       "pourDependent": false,
       "sample": [
        {
@@ -8329,13 +8508,13 @@
         "y": 13.51,
         "n": 1
        }
-      ],
-      "routedNet": false
+      ]
      },
      {
       "net": "$C1_1",
       "pads": 2,
       "groups": 2,
+      "primGroups": 2,
       "pourDependent": false,
       "sample": [
        {
@@ -8348,13 +8527,13 @@
         "y": 28.25,
         "n": 1
        }
-      ],
-      "routedNet": false
+      ]
      },
      {
       "net": "DP_HPD",
       "pads": 3,
       "groups": 2,
+      "primGroups": 2,
       "pourDependent": false,
       "sample": [
        {
@@ -8367,13 +8546,13 @@
         "y": 7.5,
         "n": 1
        }
-      ],
-      "routedNet": false
+      ]
      },
      {
       "net": "#2_4L_CHOEN",
       "pads": 2,
       "groups": 2,
+      "primGroups": 2,
       "pourDependent": false,
       "sample": [
        {
@@ -8386,13 +8565,13 @@
         "y": 28.25,
         "n": 1
        }
-      ],
-      "routedNet": false
+      ]
      },
      {
       "net": "SS_TX1_N",
       "pads": 2,
       "groups": 2,
+      "primGroups": 2,
       "pourDependent": false,
       "sample": [
        {
@@ -8405,13 +8584,13 @@
         "y": 53.49,
         "n": 1
        }
-      ],
-      "routedNet": false
+      ]
      },
      {
       "net": "SS_TX1_P",
       "pads": 2,
       "groups": 2,
+      "primGroups": 2,
       "pourDependent": false,
       "sample": [
        {
@@ -8424,13 +8603,13 @@
         "y": 53.49,
         "n": 1
        }
-      ],
-      "routedNet": false
+      ]
      },
      {
       "net": "#AUX_N",
       "pads": 3,
       "groups": 3,
+      "primGroups": 3,
       "pourDependent": false,
       "sample": [
        {
@@ -8443,13 +8622,13 @@
         "y": 12.51,
         "n": 1
        }
-      ],
-      "routedNet": false
+      ]
      },
      {
       "net": "#AUX_P",
       "pads": 3,
       "groups": 2,
+      "primGroups": 2,
       "pourDependent": false,
       "sample": [
        {
@@ -8462,13 +8641,13 @@
         "y": 12.51,
         "n": 1
        }
-      ],
-      "routedNet": false
+      ]
      },
      {
       "net": "#SSEQ0",
       "pads": 2,
       "groups": 2,
+      "primGroups": 2,
       "pourDependent": false,
       "sample": [
        {
@@ -8481,8 +8660,7 @@
         "y": 21.51,
         "n": 1
        }
-      ],
-      "routedNet": false
+      ]
      }
     ],
     "splitsPourDependent": [
@@ -8490,6 +8668,7 @@
       "net": "GND",
       "pads": 139,
       "groups": 28,
+      "primGroups": 30,
       "pourDependent": true,
       "sample": [
        {
@@ -8508,6 +8687,7 @@
       "net": "C0_VBUS",
       "pads": 11,
       "groups": 2,
+      "primGroups": 2,
       "pourDependent": true,
       "sample": [
        {
@@ -8526,6 +8706,7 @@
       "net": "$C2_1",
       "pads": 3,
       "groups": 2,
+      "primGroups": 2,
       "pourDependent": true,
       "sample": [
        {
@@ -8544,6 +8725,7 @@
       "net": "BUS_5V",
       "pads": 32,
       "groups": 11,
+      "primGroups": 11,
       "pourDependent": true,
       "sample": [
        {
@@ -8562,6 +8744,7 @@
       "net": "VHV",
       "pads": 13,
       "groups": 5,
+      "primGroups": 5,
       "pourDependent": true,
       "sample": [
        {
@@ -8580,6 +8763,7 @@
       "net": "C1_VBUS",
       "pads": 9,
       "groups": 2,
+      "primGroups": 2,
       "pourDependent": true,
       "sample": [
        {
@@ -8613,9 +8797,9 @@
    "loader": "epro2",
    "docUuid": "c074bb6aa155b4ed",
    "bytes": 3386929,
-   "parseMs": 145,
-   "connMs": 199,
-   "sweepMs": 73,
+   "parseMs": 144,
+   "connMs": 198,
+   "sweepMs": 76,
    "sweepSkip": null,
    "copperLayers": 4,
    "prims": 1805,
@@ -8657,6 +8841,7 @@
     "netsWithPads": 81,
     "pourDependentNets": 2,
     "netsSplit": 0,
+    "netsWithDanglingCopper": 0,
     "netsSplitPourDependent": 1,
     "agreement": 1,
     "agreementRouted": 1,
@@ -8677,6 +8862,7 @@
       "net": "GND",
       "pads": 115,
       "groups": 10,
+      "primGroups": 25,
       "pourDependent": true,
       "sample": [
        {
@@ -8710,9 +8896,9 @@
    "loader": "epro2",
    "docUuid": "6564dc61f5314c04a3bbea4c31a0d68e",
    "bytes": 2759036,
-   "parseMs": 139,
-   "connMs": 435,
-   "sweepMs": 201,
+   "parseMs": 130,
+   "connMs": 442,
+   "sweepMs": 207,
    "sweepSkip": null,
    "copperLayers": 4,
    "prims": 1753,
@@ -8755,6 +8941,7 @@
     "netsWithPads": 70,
     "pourDependentNets": 4,
     "netsSplit": 0,
+    "netsWithDanglingCopper": 0,
     "netsSplitPourDependent": 4,
     "agreement": 1,
     "agreementRouted": 1,
@@ -8775,6 +8962,7 @@
       "net": "GND",
       "pads": 90,
       "groups": 8,
+      "primGroups": 8,
       "pourDependent": true,
       "sample": [
        {
@@ -8793,6 +8981,7 @@
       "net": "7.4V",
       "pads": 5,
       "groups": 2,
+      "primGroups": 2,
       "pourDependent": true,
       "sample": [
        {
@@ -8811,6 +9000,7 @@
       "net": "VSS",
       "pads": 12,
       "groups": 6,
+      "primGroups": 6,
       "pourDependent": true,
       "sample": [
        {
@@ -8829,6 +9019,7 @@
       "net": "D+",
       "pads": 8,
       "groups": 8,
+      "primGroups": 9,
       "pourDependent": true,
       "sample": [
        {
@@ -8859,9 +9050,9 @@
    "loader": "epro2",
    "docUuid": "21cd22d796919df2",
    "bytes": 9148967,
-   "parseMs": 244,
-   "connMs": 266,
-   "sweepMs": 126,
+   "parseMs": 235,
+   "connMs": 255,
+   "sweepMs": 122,
    "sweepSkip": null,
    "copperLayers": 3,
    "prims": 1394,
@@ -8905,6 +9096,7 @@
     "netsWithPads": 64,
     "pourDependentNets": 19,
     "netsSplit": 1,
+    "netsWithDanglingCopper": 0,
     "netsSplitPourDependent": 7,
     "agreement": 0.9778,
     "agreementRouted": 1,
@@ -8924,6 +9116,7 @@
       "net": "VIN2",
       "pads": 15,
       "groups": 7,
+      "primGroups": 7,
       "pourDependent": false,
       "sample": [
        {
@@ -8936,8 +9129,7 @@
         "y": 25.23,
         "n": 1
        }
-      ],
-      "routedNet": false
+      ]
      }
     ],
     "splitsPourDependent": [
@@ -8945,6 +9137,7 @@
       "net": "GND",
       "pads": 104,
       "groups": 32,
+      "primGroups": 32,
       "pourDependent": true,
       "sample": [
        {
@@ -8963,6 +9156,7 @@
       "net": "CSNC1",
       "pads": 6,
       "groups": 2,
+      "primGroups": 2,
       "pourDependent": true,
       "sample": [
        {
@@ -8981,6 +9175,7 @@
       "net": "VBUSC",
       "pads": 8,
       "groups": 2,
+      "primGroups": 2,
       "pourDependent": true,
       "sample": [
        {
@@ -8999,6 +9194,7 @@
       "net": "DPC",
       "pads": 3,
       "groups": 2,
+      "primGroups": 2,
       "pourDependent": true,
       "sample": [
        {
@@ -9017,6 +9213,7 @@
       "net": "DMC_1",
       "pads": 3,
       "groups": 2,
+      "primGroups": 2,
       "pourDependent": true,
       "sample": [
        {
@@ -9035,6 +9232,7 @@
       "net": "VBUSC2",
       "pads": 8,
       "groups": 2,
+      "primGroups": 2,
       "pourDependent": true,
       "sample": [
        {
@@ -9067,9 +9265,9 @@
    "loader": "epro2",
    "docUuid": "eb429c87987bd667",
    "bytes": 1687132,
-   "parseMs": 109,
-   "connMs": 168,
-   "sweepMs": 63,
+   "parseMs": 107,
+   "connMs": 165,
+   "sweepMs": 65,
    "sweepSkip": null,
    "copperLayers": 4,
    "prims": 1746,
@@ -9111,6 +9309,7 @@
     "netsWithPads": 71,
     "pourDependentNets": 1,
     "netsSplit": 0,
+    "netsWithDanglingCopper": 0,
     "netsSplitPourDependent": 1,
     "agreement": 1,
     "agreementRouted": 1,
@@ -9131,6 +9330,7 @@
       "net": "GND",
       "pads": 105,
       "groups": 11,
+      "primGroups": 38,
       "pourDependent": true,
       "sample": [
        {
@@ -9205,6 +9405,7 @@
     "netsWithPads": 38,
     "pourDependentNets": 1,
     "netsSplit": 0,
+    "netsWithDanglingCopper": 1,
     "netsSplitPourDependent": 0,
     "agreement": 1,
     "agreementRouted": 1,
@@ -9238,9 +9439,9 @@
    "loader": "epro2",
    "docUuid": "60bd3c5408ad4d339f3b7f5038472bf0",
    "bytes": 3335069,
-   "parseMs": 212,
-   "connMs": 675,
-   "sweepMs": 576,
+   "parseMs": 210,
+   "connMs": 619,
+   "sweepMs": 530,
    "sweepSkip": null,
    "copperLayers": 3,
    "prims": 3603,
@@ -9284,6 +9485,7 @@
     "netsWithPads": 143,
     "pourDependentNets": 13,
     "netsSplit": 0,
+    "netsWithDanglingCopper": 0,
     "netsSplitPourDependent": 7,
     "agreement": 1,
     "agreementRouted": 1,
@@ -9304,6 +9506,7 @@
       "net": "VCC_5V",
       "pads": 27,
       "groups": 6,
+      "primGroups": 6,
       "pourDependent": true,
       "sample": [
        {
@@ -9322,6 +9525,7 @@
       "net": "GND",
       "pads": 147,
       "groups": 26,
+      "primGroups": 26,
       "pourDependent": true,
       "sample": [
        {
@@ -9340,6 +9544,7 @@
       "net": "+12V",
       "pads": 2,
       "groups": 2,
+      "primGroups": 2,
       "pourDependent": true,
       "sample": [
        {
@@ -9358,6 +9563,7 @@
       "net": "$3N48",
       "pads": 5,
       "groups": 2,
+      "primGroups": 2,
       "pourDependent": true,
       "sample": [
        {
@@ -9376,6 +9582,7 @@
       "net": "AVDD",
       "pads": 8,
       "groups": 5,
+      "primGroups": 5,
       "pourDependent": true,
       "sample": [
        {
@@ -9394,6 +9601,7 @@
       "net": "$3N53",
       "pads": 3,
       "groups": 2,
+      "primGroups": 2,
       "pourDependent": true,
       "sample": [
        {
@@ -9428,9 +9636,9 @@
    "loader": "epro2",
    "docUuid": "83fd793402ac43258ddf58fab1441572",
    "bytes": 631870,
-   "parseMs": 32,
-   "connMs": 134,
-   "sweepMs": 77,
+   "parseMs": 33,
+   "connMs": 131,
+   "sweepMs": 76,
    "sweepSkip": null,
    "copperLayers": 2,
    "prims": 1175,
@@ -9473,6 +9681,7 @@
     "netsWithPads": 38,
     "pourDependentNets": 9,
     "netsSplit": 0,
+    "netsWithDanglingCopper": 0,
     "netsSplitPourDependent": 7,
     "agreement": 1,
     "agreementRouted": 1,
@@ -9493,6 +9702,7 @@
       "net": "BAT+",
       "pads": 4,
       "groups": 4,
+      "primGroups": 4,
       "pourDependent": true,
       "sample": [
        {
@@ -9511,6 +9721,7 @@
       "net": "GND",
       "pads": 39,
       "groups": 3,
+      "primGroups": 3,
       "pourDependent": true,
       "sample": [
        {
@@ -9529,6 +9740,7 @@
       "net": "5V",
       "pads": 11,
       "groups": 6,
+      "primGroups": 6,
       "pourDependent": true,
       "sample": [
        {
@@ -9547,6 +9759,7 @@
       "net": "ADC",
       "pads": 8,
       "groups": 2,
+      "primGroups": 2,
       "pourDependent": true,
       "sample": [
        {
@@ -9565,6 +9778,7 @@
       "net": "$1N4337",
       "pads": 3,
       "groups": 3,
+      "primGroups": 3,
       "pourDependent": true,
       "sample": [
        {
@@ -9583,6 +9797,7 @@
       "net": "$1N4374",
       "pads": 3,
       "groups": 2,
+      "primGroups": 2,
       "pourDependent": true,
       "sample": [
        {
@@ -9616,9 +9831,9 @@
    "loader": "epro2",
    "docUuid": "422d3b3d9a304faeadc181f039b1e613",
    "bytes": 1511711,
-   "parseMs": 76,
-   "connMs": 376,
-   "sweepMs": 78,
+   "parseMs": 75,
+   "connMs": 356,
+   "sweepMs": 81,
    "sweepSkip": null,
    "copperLayers": 2,
    "prims": 731,
@@ -9660,6 +9875,7 @@
     "netsWithPads": 43,
     "pourDependentNets": 2,
     "netsSplit": 0,
+    "netsWithDanglingCopper": 0,
     "netsSplitPourDependent": 1,
     "agreement": 1,
     "agreementRouted": 1,
@@ -9680,6 +9896,7 @@
       "net": "GND",
       "pads": 55,
       "groups": 55,
+      "primGroups": 69,
       "pourDependent": true,
       "sample": [
        {
@@ -9710,9 +9927,9 @@
    "loader": "epro2",
    "docUuid": "1f7c8f24dd7a497b949a3ba99981f299",
    "bytes": 6824260,
-   "parseMs": 661,
-   "connMs": 1661,
-   "sweepMs": 804,
+   "parseMs": 656,
+   "connMs": 1630,
+   "sweepMs": 809,
    "sweepSkip": null,
    "copperLayers": 6,
    "prims": 6468,
@@ -9759,6 +9976,7 @@
     "netsWithPads": 178,
     "pourDependentNets": 72,
     "netsSplit": 12,
+    "netsWithDanglingCopper": 0,
     "netsSplitPourDependent": 25,
     "agreement": 0.8868,
     "agreementRouted": 1,
@@ -9778,6 +9996,7 @@
       "net": "EMMC_CMD",
       "pads": 3,
       "groups": 2,
+      "primGroups": 2,
       "pourDependent": false,
       "sample": [
        {
@@ -9790,13 +10009,13 @@
         "y": -46.04,
         "n": 1
        }
-      ],
-      "routedNet": false
+      ]
      },
      {
       "net": "$9N4362",
       "pads": 2,
       "groups": 2,
+      "primGroups": 2,
       "pourDependent": false,
       "sample": [
        {
@@ -9809,13 +10028,13 @@
         "y": -57.1,
         "n": 1
        }
-      ],
-      "routedNet": false
+      ]
      },
      {
       "net": "WL_BT_2_4G",
       "pads": 2,
       "groups": 2,
+      "primGroups": 2,
       "pourDependent": false,
       "sample": [
        {
@@ -9828,13 +10047,13 @@
         "y": -7.19,
         "n": 1
        }
-      ],
-      "routedNet": false
+      ]
      },
      {
       "net": "$8N397",
       "pads": 2,
       "groups": 2,
+      "primGroups": 2,
       "pourDependent": false,
       "sample": [
        {
@@ -9847,13 +10066,13 @@
         "y": -61.13,
         "n": 1
        }
-      ],
-      "routedNet": false
+      ]
      },
      {
       "net": "$21N10469",
       "pads": 4,
       "groups": 3,
+      "primGroups": 3,
       "pourDependent": false,
       "sample": [
        {
@@ -9866,13 +10085,13 @@
         "y": -52.43,
         "n": 1
        }
-      ],
-      "routedNet": false
+      ]
      },
      {
       "net": "AR_SWITCH",
       "pads": 3,
       "groups": 2,
+      "primGroups": 2,
       "pourDependent": false,
       "sample": [
        {
@@ -9885,13 +10104,13 @@
         "y": -61.54,
         "n": 1
        }
-      ],
-      "routedNet": false
+      ]
      },
      {
       "net": "USB_VBUS_EN",
       "pads": 3,
       "groups": 2,
+      "primGroups": 2,
       "pourDependent": false,
       "sample": [
        {
@@ -9904,13 +10123,13 @@
         "y": -56.89,
         "n": 1
        }
-      ],
-      "routedNet": false
+      ]
      },
      {
       "net": "$8N406",
       "pads": 2,
       "groups": 2,
+      "primGroups": 2,
       "pourDependent": false,
       "sample": [
        {
@@ -9923,13 +10142,13 @@
         "y": -61.94,
         "n": 1
        }
-      ],
-      "routedNet": false
+      ]
      },
      {
       "net": "PWR_VBAT_DET",
       "pads": 3,
       "groups": 2,
+      "primGroups": 2,
       "pourDependent": false,
       "sample": [
        {
@@ -9942,13 +10161,13 @@
         "y": -46.04,
         "n": 1
        }
-      ],
-      "routedNet": false
+      ]
      },
      {
       "net": "$21N20586",
       "pads": 2,
       "groups": 2,
+      "primGroups": 2,
       "pourDependent": false,
       "sample": [
        {
@@ -9961,13 +10180,13 @@
         "y": -62.23,
         "n": 1
        }
-      ],
-      "routedNet": false
+      ]
      },
      {
       "net": "$21N20628",
       "pads": 2,
       "groups": 2,
+      "primGroups": 2,
       "pourDependent": false,
       "sample": [
        {
@@ -9980,13 +10199,13 @@
         "y": -63.48,
         "n": 1
        }
-      ],
-      "routedNet": false
+      ]
      },
      {
       "net": "WIFI_EN",
       "pads": 4,
       "groups": 4,
+      "primGroups": 4,
       "pourDependent": false,
       "sample": [
        {
@@ -9999,8 +10218,7 @@
         "y": -24.72,
         "n": 1
        }
-      ],
-      "routedNet": false
+      ]
      }
     ],
     "splitsPourDependent": [
@@ -10008,6 +10226,7 @@
       "net": "ELVDD",
       "pads": 7,
       "groups": 2,
+      "primGroups": 2,
       "pourDependent": true,
       "sample": [
        {
@@ -10026,6 +10245,7 @@
       "net": "ELVSS",
       "pads": 6,
       "groups": 2,
+      "primGroups": 2,
       "pourDependent": true,
       "sample": [
        {
@@ -10044,6 +10264,7 @@
       "net": "GND",
       "pads": 293,
       "groups": 12,
+      "primGroups": 12,
       "pourDependent": true,
       "sample": [
        {
@@ -10062,6 +10283,7 @@
       "net": "VDD_3P3V",
       "pads": 60,
       "groups": 15,
+      "primGroups": 15,
       "pourDependent": true,
       "sample": [
        {
@@ -10080,6 +10302,7 @@
       "net": "VDD_1P8V",
       "pads": 47,
       "groups": 23,
+      "primGroups": 23,
       "pourDependent": true,
       "sample": [
        {
@@ -10098,6 +10321,7 @@
       "net": "$1N1046",
       "pads": 2,
       "groups": 2,
+      "primGroups": 2,
       "pourDependent": true,
       "sample": [
        {
@@ -10131,8 +10355,8 @@
    "docUuid": "8ef18954225641e99be4d821aaa7fad2",
    "bytes": 3353698,
    "parseMs": 182,
-   "connMs": 1472,
-   "sweepMs": 931,
+   "connMs": 1461,
+   "sweepMs": 932,
    "sweepSkip": null,
    "copperLayers": 4,
    "prims": 2992,
@@ -10175,6 +10399,7 @@
     "netsWithPads": 109,
     "pourDependentNets": 5,
     "netsSplit": 0,
+    "netsWithDanglingCopper": 0,
     "netsSplitPourDependent": 2,
     "agreement": 1,
     "agreementRouted": 1,
@@ -10195,6 +10420,7 @@
       "net": "PGND",
       "pads": 14,
       "groups": 7,
+      "primGroups": 7,
       "pourDependent": true,
       "sample": [
        {
@@ -10213,6 +10439,7 @@
       "net": "GND",
       "pads": 72,
       "groups": 54,
+      "primGroups": 61,
       "pourDependent": true,
       "sample": [
        {
@@ -10246,9 +10473,9 @@
    "loader": "epro2",
    "docUuid": "8d2d2fc77d61e129",
    "bytes": 1398866,
-   "parseMs": 71,
-   "connMs": 291,
-   "sweepMs": 177,
+   "parseMs": 73,
+   "connMs": 305,
+   "sweepMs": 173,
    "sweepSkip": null,
    "copperLayers": 2,
    "prims": 1454,
@@ -10290,6 +10517,7 @@
     "netsWithPads": 75,
     "pourDependentNets": 3,
     "netsSplit": 0,
+    "netsWithDanglingCopper": 0,
     "netsSplitPourDependent": 1,
     "agreement": 1,
     "agreementRouted": 1,
@@ -10310,6 +10538,7 @@
       "net": "GND",
       "pads": 97,
       "groups": 36,
+      "primGroups": 37,
       "pourDependent": true,
       "sample": [
        {
@@ -10340,9 +10569,9 @@
    "loader": "epro2",
    "docUuid": "7b7fac8556ca45acbb1f5179a4bce793",
    "bytes": 2798530,
-   "parseMs": 259,
-   "connMs": 375,
-   "sweepMs": 211,
+   "parseMs": 257,
+   "connMs": 371,
+   "sweepMs": 209,
    "sweepSkip": null,
    "copperLayers": 4,
    "prims": 2397,
@@ -10386,6 +10615,7 @@
     "netsWithPads": 137,
     "pourDependentNets": 20,
     "netsSplit": 0,
+    "netsWithDanglingCopper": 0,
     "netsSplitPourDependent": 9,
     "agreement": 1,
     "agreementRouted": 1,
@@ -10406,6 +10636,7 @@
       "net": "VCC3",
       "pads": 12,
       "groups": 2,
+      "primGroups": 2,
       "pourDependent": true,
       "sample": [
        {
@@ -10424,6 +10655,7 @@
       "net": "AGND",
       "pads": 135,
       "groups": 9,
+      "primGroups": 13,
       "pourDependent": true,
       "sample": [
        {
@@ -10442,6 +10674,7 @@
       "net": "VOUT_3V3",
       "pads": 3,
       "groups": 2,
+      "primGroups": 2,
       "pourDependent": true,
       "sample": [
        {
@@ -10460,6 +10693,7 @@
       "net": "VOUT_LOAD1",
       "pads": 19,
       "groups": 2,
+      "primGroups": 2,
       "pourDependent": true,
       "sample": [
        {
@@ -10478,6 +10712,7 @@
       "net": "$1N4923",
       "pads": 2,
       "groups": 2,
+      "primGroups": 2,
       "pourDependent": true,
       "sample": [
        {
@@ -10496,6 +10731,7 @@
       "net": "EARTH",
       "pads": 7,
       "groups": 4,
+      "primGroups": 4,
       "pourDependent": true,
       "sample": [
        {
@@ -10531,9 +10767,9 @@
    "loader": "epro2",
    "docUuid": "a6dd56640ad746eca77217b97240ab2c",
    "bytes": 2852264,
-   "parseMs": 142,
-   "connMs": 697,
-   "sweepMs": 141,
+   "parseMs": 139,
+   "connMs": 701,
+   "sweepMs": 144,
    "sweepSkip": null,
    "copperLayers": 2,
    "prims": 1092,
@@ -10575,6 +10811,7 @@
     "netsWithPads": 54,
     "pourDependentNets": 1,
     "netsSplit": 0,
+    "netsWithDanglingCopper": 0,
     "netsSplitPourDependent": 1,
     "agreement": 1,
     "agreementRouted": 1,
@@ -10595,6 +10832,7 @@
       "net": "GND",
       "pads": 55,
       "groups": 44,
+      "primGroups": 49,
       "pourDependent": true,
       "sample": [
        {
@@ -10628,9 +10866,9 @@
    "loader": "epro2",
    "docUuid": "6bf86ad55ed74b8f9b213f5596c64919",
    "bytes": 1785572,
-   "parseMs": 56,
-   "connMs": 406,
-   "sweepMs": 250,
+   "parseMs": 61,
+   "connMs": 390,
+   "sweepMs": 258,
    "sweepSkip": null,
    "copperLayers": 2,
    "prims": 1571,
@@ -10672,6 +10910,7 @@
     "netsWithPads": 104,
     "pourDependentNets": 1,
     "netsSplit": 0,
+    "netsWithDanglingCopper": 0,
     "netsSplitPourDependent": 1,
     "agreement": 1,
     "agreementRouted": 1,
@@ -10692,6 +10931,7 @@
       "net": "GND",
       "pads": 52,
       "groups": 19,
+      "primGroups": 19,
       "pourDependent": true,
       "sample": [
        {
@@ -10722,9 +10962,9 @@
    "loader": "epro2",
    "docUuid": "603c593a006f4ee289dee53fb32a2681",
    "bytes": 898887,
-   "parseMs": 37,
-   "connMs": 547,
-   "sweepMs": 401,
+   "parseMs": 38,
+   "connMs": 554,
+   "sweepMs": 408,
    "sweepSkip": null,
    "copperLayers": 2,
    "prims": 1646,
@@ -10766,6 +11006,7 @@
     "netsWithPads": 90,
     "pourDependentNets": 7,
     "netsSplit": 0,
+    "netsWithDanglingCopper": 0,
     "netsSplitPourDependent": 1,
     "agreement": 1,
     "agreementRouted": 1,
@@ -10786,6 +11027,7 @@
       "net": "GND",
       "pads": 116,
       "groups": 86,
+      "primGroups": 88,
       "pourDependent": true,
       "sample": [
        {
@@ -10820,9 +11062,9 @@
    "loader": "epro2",
    "docUuid": "68b7c78d133d4288a4a7190440daa990",
    "bytes": 1868431,
-   "parseMs": 156,
-   "connMs": 1481,
-   "sweepMs": 688,
+   "parseMs": 157,
+   "connMs": 1472,
+   "sweepMs": 685,
    "sweepSkip": null,
    "copperLayers": 4,
    "prims": 4326,
@@ -10870,6 +11112,7 @@
     "netsWithPads": 134,
     "pourDependentNets": 23,
     "netsSplit": 0,
+    "netsWithDanglingCopper": 4,
     "netsSplitPourDependent": 4,
     "agreement": 1,
     "agreementRouted": 1,
@@ -10890,6 +11133,7 @@
       "net": "GND",
       "pads": 125,
       "groups": 5,
+      "primGroups": 6,
       "pourDependent": true,
       "sample": [
        {
@@ -10908,6 +11152,7 @@
       "net": "P5V_2",
       "pads": 9,
       "groups": 2,
+      "primGroups": 2,
       "pourDependent": true,
       "sample": [
        {
@@ -10926,6 +11171,7 @@
       "net": "P5V_1",
       "pads": 9,
       "groups": 2,
+      "primGroups": 2,
       "pourDependent": true,
       "sample": [
        {
@@ -10944,6 +11190,7 @@
       "net": "VBUS_5V",
       "pads": 27,
       "groups": 3,
+      "primGroups": 6,
       "pourDependent": true,
       "sample": [
        {
@@ -10978,9 +11225,9 @@
    "loader": "epro2",
    "docUuid": "5b495382f9a34dc5bf8d85c0bb9f2eb1",
    "bytes": 520007,
-   "parseMs": 31,
-   "connMs": 165,
-   "sweepMs": 56,
+   "parseMs": 30,
+   "connMs": 159,
+   "sweepMs": 53,
    "sweepSkip": null,
    "copperLayers": 4,
    "prims": 883,
@@ -11020,6 +11267,7 @@
     "netsWithPads": 31,
     "pourDependentNets": 2,
     "netsSplit": 0,
+    "netsWithDanglingCopper": 0,
     "netsSplitPourDependent": 0,
     "agreement": 1,
     "agreementRouted": 1,
@@ -11055,9 +11303,9 @@
    "loader": "epro2",
    "docUuid": "3975df59c2cc4f099fda3afd834f3efe",
    "bytes": 1819649,
-   "parseMs": 66,
-   "connMs": 146,
-   "sweepMs": 97,
+   "parseMs": 56,
+   "connMs": 144,
+   "sweepMs": 96,
    "sweepSkip": null,
    "copperLayers": 2,
    "prims": 1202,
@@ -11099,6 +11347,7 @@
     "netsWithPads": 65,
     "pourDependentNets": 7,
     "netsSplit": 0,
+    "netsWithDanglingCopper": 1,
     "netsSplitPourDependent": 0,
     "agreement": 1,
     "agreementRouted": 1,
@@ -11133,9 +11382,9 @@
    "loader": "epro2",
    "docUuid": "f99de79250b44df99dd94acfc91de742",
    "bytes": 1371413,
-   "parseMs": 130,
-   "connMs": 570,
-   "sweepMs": 262,
+   "parseMs": 127,
+   "connMs": 556,
+   "sweepMs": 264,
    "sweepSkip": null,
    "copperLayers": 4,
    "prims": 2541,
@@ -11184,6 +11433,7 @@
     "netsWithPads": 140,
     "pourDependentNets": 29,
     "netsSplit": 4,
+    "netsWithDanglingCopper": 0,
     "netsSplitPourDependent": 15,
     "agreement": 0.964,
     "agreementRouted": 1,
@@ -11203,6 +11453,7 @@
       "net": "I2C3_SDA_M1",
       "pads": 3,
       "groups": 2,
+      "primGroups": 2,
       "pourDependent": false,
       "sample": [
        {
@@ -11215,13 +11466,13 @@
         "y": -48.13,
         "n": 1
        }
-      ],
-      "routedNet": false
+      ]
      },
      {
       "net": "MIPI_DSI_LED+",
       "pads": 5,
       "groups": 3,
+      "primGroups": 3,
       "pourDependent": false,
       "sample": [
        {
@@ -11234,13 +11485,13 @@
         "y": -61,
         "n": 1
        }
-      ],
-      "routedNet": false
+      ]
      },
      {
       "net": "MIPI_DSI_LED-",
       "pads": 6,
       "groups": 3,
+      "primGroups": 3,
       "pourDependent": false,
       "sample": [
        {
@@ -11253,13 +11504,13 @@
         "y": -60.2,
         "n": 1
        }
-      ],
-      "routedNet": false
+      ]
      },
      {
       "net": "MIPI_DSI_1P",
       "pads": 2,
       "groups": 2,
+      "primGroups": 2,
       "pourDependent": false,
       "sample": [
        {
@@ -11272,8 +11523,7 @@
         "y": -55.29,
         "n": 1
        }
-      ],
-      "routedNet": false
+      ]
      }
     ],
     "splitsPourDependent": [
@@ -11281,6 +11531,7 @@
       "net": "I2C3_SCL_M1",
       "pads": 3,
       "groups": 2,
+      "primGroups": 2,
       "pourDependent": true,
       "sample": [
        {
@@ -11299,6 +11550,7 @@
       "net": "VCC_3V3",
       "pads": 10,
       "groups": 3,
+      "primGroups": 3,
       "pourDependent": true,
       "sample": [
        {
@@ -11317,6 +11569,7 @@
       "net": "GND",
       "pads": 164,
       "groups": 116,
+      "primGroups": 119,
       "pourDependent": true,
       "sample": [
        {
@@ -11335,6 +11588,7 @@
       "net": "VBUS",
       "pads": 6,
       "groups": 2,
+      "primGroups": 2,
       "pourDependent": true,
       "sample": [
        {
@@ -11353,6 +11607,7 @@
       "net": "VCC3V3_SYS",
       "pads": 28,
       "groups": 2,
+      "primGroups": 2,
       "pourDependent": true,
       "sample": [
        {
@@ -11371,6 +11626,7 @@
       "net": "$12N1571",
       "pads": 3,
       "groups": 2,
+      "primGroups": 2,
       "pourDependent": true,
       "sample": [
        {
@@ -11405,8 +11661,8 @@
    "loader": "epro2",
    "docUuid": "0f2df82f3f1342a2851ffdb8162ec194",
    "bytes": 441519,
-   "parseMs": 38,
-   "connMs": 315,
+   "parseMs": 37,
+   "connMs": 292,
    "sweepMs": 103,
    "sweepSkip": null,
    "copperLayers": 4,
@@ -11449,6 +11705,7 @@
     "netsWithPads": 57,
     "pourDependentNets": 1,
     "netsSplit": 0,
+    "netsWithDanglingCopper": 0,
     "netsSplitPourDependent": 1,
     "agreement": 1,
     "agreementRouted": 1,
@@ -11469,6 +11726,7 @@
       "net": "GND",
       "pads": 58,
       "groups": 39,
+      "primGroups": 49,
       "pourDependent": true,
       "sample": [
        {
@@ -11502,9 +11760,9 @@
    "loader": "epro2",
    "docUuid": "6ff394b6685b4586a8fd2d23be7dae38",
    "bytes": 1404237,
-   "parseMs": 80,
-   "connMs": 307,
-   "sweepMs": 141,
+   "parseMs": 78,
+   "connMs": 302,
+   "sweepMs": 138,
    "sweepSkip": null,
    "copperLayers": 2,
    "prims": 906,
@@ -11546,6 +11804,7 @@
     "netsWithPads": 70,
     "pourDependentNets": 2,
     "netsSplit": 0,
+    "netsWithDanglingCopper": 0,
     "netsSplitPourDependent": 1,
     "agreement": 1,
     "agreementRouted": 1,
@@ -11566,6 +11825,7 @@
       "net": "GND",
       "pads": 45,
       "groups": 36,
+      "primGroups": 41,
       "pourDependent": true,
       "sample": [
        {
@@ -11601,8 +11861,8 @@
    "docUuid": "644ba8574f2447b398472f55de465678",
    "bytes": 583996,
    "parseMs": 16,
-   "connMs": 71,
-   "sweepMs": 47,
+   "connMs": 70,
+   "sweepMs": 38,
    "sweepSkip": null,
    "copperLayers": 4,
    "prims": 362,
@@ -11645,6 +11905,7 @@
     "netsWithPads": 32,
     "pourDependentNets": 2,
     "netsSplit": 0,
+    "netsWithDanglingCopper": 1,
     "netsSplitPourDependent": 1,
     "agreement": 1,
     "agreementRouted": 1,
@@ -11665,6 +11926,7 @@
       "net": "GND",
       "pads": 15,
       "groups": 2,
+      "primGroups": 2,
       "pourDependent": true,
       "sample": [
        {

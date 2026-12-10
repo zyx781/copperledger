@@ -54,9 +54,44 @@ test('机制：分不出来的组合要自述种类，不留黑桶', () => {
   assert.equal(mechanismFamily('track-endpoint'), 'track-endpoint');
 });
 
+test('机制（F73）：同网铜皮在自己的焊盘周围挖了洞 → pour-antipad，不是 pour-unreached', () => {
+  assert.equal(gapMechanism(pour(0, 0), pad(0, 0), true, { inPourHole: true }), 'pour-antipad');
+  assert.equal(gapMechanism(pour(0, 0), pad(0, 0), true), 'pour-unreached:pad', '没有洞的信息时不许猜');
+  assert.equal(gapMechanism(pour(0, 0), via(0, 0), true, { inPourHole: true }), 'pour-antipad');
+  assert.ok(MECHANISM_NOTE['pour-antipad'].includes('洞'));
+  assert.equal(mechanismNote('pour-antipad'), MECHANISM_NOTE['pour-antipad']);
+});
+
+test('机制（F73 端到端）：铜皮把同网焊盘圈在洞里 → 断口诊断为 pour-antipad', () => {
+  // 焊盘在 (0,0)，同网铜皮盖住 -2..20 的方块，但在焊盘周围挖了一个 3×3 的洞：
+  // 铜皮与焊盘同网、几何上不相连 → 这就是"热焊盘辐条一根都没连上"的形态。
+  // 用合成 IR 而不是 KiCad 文本：这里要验的是我们自己的洞语义（F22/F73），
+  // 不该被 KiCad 的 filled_polygon 写法差异干扰。
+  const LAYERS = [{ id: 1, name: 'Top', kind: 'copper' }];
+  const square = [[{ x: -2, y: -2 }, { x: 20, y: -2 }, { x: 20, y: 12 }, { x: -2, y: 12 }]];
+  const hole = [{ x: -1.5, y: -1.5 }, { x: 1.5, y: -1.5 }, { x: 1.5, y: 1.5 }, { x: -1.5, y: 1.5 }];
+  let uid = 0;
+  const prims = [
+    { uid: ++uid, id: 'p1', kind: 'pad', net: 'N1', layerIds: [1], x: 0, y: 0, rotation: 0, padNumber: '1', shape: ['RECT', 1, 1, 0], shapeMm: ['RECT', 1, 1, 0] },
+    { uid: ++uid, id: 't1', kind: 'track', net: 'N1', layerIds: [1], width: 0.2, points: [{ x: 8, y: 8 }, { x: 9, y: 8 }] },
+    { uid: ++uid, id: 'z1', kind: 'pour', net: 'N1', layerIds: [1], name: 'P', priority: 0, fillMethod: 'solid', lineWidthMm: 0.2, poly: square[0], holes: [hole] },
+  ];
+  const conn = buildConnectivity({ project: 't', layers: LAYERS, nets: [{ name: 'N1' }], prims, rules: [] }, { full: true, topN: 9 });
+  assert.equal(conn.opens.length, 1, `应当只有一个未连接网络，实际 ${conn.opens.length}`);
+  const g = conn.opens[0].gap;
+  assert.equal(g.mechanism, 'pour-antipad', `焊盘被同网铜皮挖洞圈住，实际机制 ${g.mechanism}`);
+  assert.equal(g.pair.a.includes('pour') || g.pair.a.includes('pad'), true);
+
+  // 对照组：同一个洞、但洞大到把焊盘之外也一起圈进来不会改变结论；
+  // 把洞拿掉（铜皮连成一片）则网络直接连通，不再有断口
+  const flat = prims.map((p) => (p.kind === 'pour' ? { ...p, holes: [] } : p));
+  const conn2 = buildConnectivity({ project: 't', layers: LAYERS, nets: [{ name: 'N1' }], prims: flat, rules: [] }, { full: true, topN: 9 });
+  assert.equal(conn2.opens.length, 0, '铜皮盖上焊盘后不该再报断口');
+});
+
 test('机制说明：每种已知机制都有一句人话', () => {
   for (const k of ['track-endpoint', 'track-interior', 'via-standoff', 'pad-to-pad', 'no-wire-on-net',
-    'track-via-gap', 'route-break', 'via-via-gap', 'pour-split', 'pour-unreached']) {
+    'track-via-gap', 'route-break', 'via-via-gap', 'pour-split', 'pour-unreached', 'pour-antipad']) {
     assert.ok(MECHANISM_NOTE[k] && MECHANISM_NOTE[k].length > 6, k);
     assert.equal(mechanismNote(k), MECHANISM_NOTE[k]);
   }

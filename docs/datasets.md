@@ -310,6 +310,7 @@ F65 之前这张榜上还有 `kicad-qa-issue832`（66）、`kicad-interf-u`（50
 | `via-via-gap` | via ↔ via | 两块同网过孔之间没有铜（F71） |
 | `pour-unreached:<k>` | pour ↔ pad/track/via | 同网铜皮边界离该图元还有距离（热焊盘辐条没连上 / 被削了一角）（F71） |
 | `pour-split` | pour ↔ pour | 同网铜皮被切成两块岛（F71） |
+| `pour-antipad` | pour ↔ pad/via，且焊盘中心落在同网铜皮的**洞**里 | 热焊盘辐条一根没连上（改灌铜设置，不是挪图元）（F73） |
 | `other:<种类↔种类>` | 其余 | 未分类，但自述两侧种类，不留黑桶 |
 
 每个断口还带一个**修复方向** `fix`：`{mm, from, toward, actionable}`。`mm` 是几何下界

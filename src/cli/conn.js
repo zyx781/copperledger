@@ -129,7 +129,8 @@ export function cmdConn(argv) {
           + ' via-standoff=过孔没接触 / no-wire-on-net=整组只有焊盘 /');
         console.log('              route-break=走线中间断了一处 / track-via-gap=走线没够到过孔 /'
           + ' pour-unreached=铜皮没覆盖到（热焊盘辐条/边界被削） /');
-        console.log('              pour-split=同网铜皮被切成两岛 / other:…=未分类且自述两侧种类）');
+        console.log('              pour-split=同网铜皮被切成两岛 / pour-antipad=同网铜皮把焊盘圈在洞里（辐条没连）/');
+        console.log('              other:…=未分类且自述两侧种类）');
         console.log('            「再挪 X mm」是几何下界（不是改完就合规）；带 ·微缝 的 X < 0.05 mm，'
           + '低于工艺可执行尺度，更像铜皮数据自身的缝隙。');
       }

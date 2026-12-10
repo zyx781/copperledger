@@ -154,6 +154,22 @@ function loadBoard(src) {
   throw new Error(`未知格式：${format}`);
 }
 
+/**
+ * 一条拆分记录的**摘要**：`splitRecords` 的记录里带整网的图元数组（F72），
+ * 直接序列化会把报告撑到几百 MB（2026-12-10 被 GitHub 的 100 MB 上限打回）。
+ * 只留能读懂这条分歧的字段，其余丢掉。
+ */
+function leanSplit(r) {
+  return {
+    net: r.net,
+    pads: r.pads,
+    groups: r.padGroups,
+    primGroups: r.primGroups,
+    pourDependent: r.pourDependent,
+    sample: r.sample,
+  };
+}
+
 /** 逐块扫描 */
 function scanOne(src) {
   // 一块板崩掉不许带走整轮扫描（2026-12-09：一块 QA 板的 NaN 坐标把 57 块的扫描打停在第一块之后）。
@@ -311,8 +327,10 @@ function scanOneInner(src) {
       orphanRate,
       // 未布通的板子给出的"不连通"不能算成我们的分歧
       routed: orphanRate === null ? 'unknown' : orphanRate > 0.2 ? 'partial' : 'routed',
-      splits: splits.slice(0, 12),
-      splitsPourDependent: splitsPourDependent.slice(0, 6),
+      // 只留摘要字段：splitRecords 的记录里带整网的图元数组（F72），
+      // 直接塞进 JSON 会把报告撑到几百 MB（2026-12-10 被 GitHub 的 100MB 上限打回）
+      splits: splits.slice(0, 12).map(leanSplit),
+      splitsPourDependent: splitsPourDependent.slice(0, 6).map(leanSplit),
     },
     geometryContacts: {
       contact: sweep.counts.contact,
@@ -343,8 +361,17 @@ const out = {
 const jsonPath = argOf('--json');
 if (jsonPath) {
   mkdirSync(dirname(resolve(jsonPath)), { recursive: true });
-  writeFileSync(resolve(jsonPath), JSON.stringify(out, null, 1), 'utf8');
+  const json = JSON.stringify(out, null, 1);
+  writeFileSync(resolve(jsonPath), json, 'utf8');
   console.log(`写出 ${resolve(jsonPath)}`);
+  // 体积门禁（2026-12-10 的教训）：报告里曾经混进整网的图元数组，撑到 440 MB，
+  // 被 GitHub 的 100 MB 上限直接打回。摘要字段必须走 leanSplit()，这里守住底线。
+  const mb = Buffer.byteLength(json, 'utf8') / 1024 / 1024;
+  if (mb > 5) {
+    console.error(`报告 ${mb.toFixed(1)} MB，超过 5 MB 上限：多半是有整网图元数组混进了摘要字段`
+      + '（看 leanSplit()）。不许提交这种文件，先瘦身。');
+    process.exitCode = 1;
+  }
 }
 
 // 控制台表（也用于 docs/datasets.md）

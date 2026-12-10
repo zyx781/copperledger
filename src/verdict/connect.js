@@ -203,8 +203,11 @@ function diagnoseOpenGap(comps, entryByUid, entries, netHasWire = true) {
   else verdict = 'not-routed';
 
   const at = verdict === 'missing-via' ? (cross.at ?? null) : (best.a ? centerOf(best.a.bbox) : null);
-  // 机制（F69）：只对"两端都是具体图元"的断口有意义；传的是 entry（entries[] 里带 prim 的那个）
-  const mech = gapMechanism(best.a, best.b, netHasWire);
+  // 机制（F69/F73）：只对"两端都是具体图元"的断口有意义；传的是 entry（entries[] 里带 prim 的那个）
+  // 同网反焊盘（F73）：铜皮在自己的焊盘周围挖了一圈洞 → 这不是"铜皮没盖到"，
+  // 是热焊盘辐条没连上/灌铜设置的问题，修法完全不同，必须单独成一类。
+  const antipad = pourAntipadAround(best.a, best.b) || pourAntipadAround(best.b, best.a);
+  const mech = gapMechanism(best.a, best.b, netHasWire, { inPourHole: antipad });
   // 修复方向（F71）：挪多少、从哪挪到哪。只有"两端都是具体图元且真的有间隙"时才给
   const fix = Number.isFinite(best.d) ? gapFix(best.a, best.b, best.d) : null;
   return {
@@ -227,6 +230,33 @@ function samplePoints(shape) {
   if (shape.type === 'capsule') return [shape.a, shape.b];
   if (shape.type === 'circle') return [shape.c];
   return shape.pts;
+}
+
+/**
+ * 同网反焊盘（F73）：铜皮在自己的**焊盘/过孔**周围挖了一圈洞。
+ *
+ * 和"铜皮边界没盖到焊盘"是两件事：
+ *   · 没盖到 → 差多少，把铜皮边界/走线挪过去就是了
+ *   · 挖了洞 → 洞里就是那块同网焊盘，热焊盘辐条一根都没连上（或灌铜把同网焊盘当异网处理），
+ *              改的是灌铜/热焊盘设置，挪图元没用
+ *
+ * 判据只用**量到的几何**：焊盘（或过孔）中心落在铜皮某个洞的环内。
+ * 走线不算——一条走线穿过洞是正常的（洞里没有铜，走线从旁边过）。
+ *
+ * @param {any} pourSide 断口一侧的 entry
+ * @param {any} other 另一侧
+ * @returns {boolean}
+ */
+function pourAntipadAround(pourSide, other) {
+  if (!pourSide || pourSide.kind !== 'pour' || !other) return false;
+  if (other.kind !== 'pad' && other.kind !== 'via') return false;
+  if (typeof other.x !== 'number' || typeof other.y !== 'number') return false;
+  const p = { x: other.x, y: other.y };
+  for (const s of pourSide.shapes ?? []) {
+    if (s.type !== 'region') continue;
+    for (const h of s.holes ?? []) if (pointInPolygon(h, p)) return true;
+  }
+  return false;
 }
 
 /**

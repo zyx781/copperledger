@@ -260,6 +260,7 @@ export function mechanismSummary(conn) {
     'via-via-gap': '同网过孔互不相连',
     'pour-split': '同网铜皮被切成两岛',
     'pour-unreached': '铜皮没覆盖到（辐条/边界）',
+    'pour-antipad': '铜皮把焊盘圈在洞里（辐条没连）',
   };
   const chips = list.map(([k, v]) => {
     const base = k.split(':')[0];
