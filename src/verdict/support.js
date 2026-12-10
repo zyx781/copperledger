@@ -166,6 +166,25 @@ export const SUPPORT = [
     evidence: ['src/evidence/pack.js', 'test/evidence.test.js'],
   },
   {
+    id: 'evidence.external-drc',
+    area: '外部 DRC 交叉验证（KiCad 官方 DRC 当第二条尺子）',
+    status: 'partial',
+    note: '读 `kicad-cli pcb drc --format json` 的报告，与我们的间距扫描/连通重建**逐对象对账**：'
+      + '接触轴零假设（shorting_items vs 我们的 contact）、间距轴需要显式给要求值、'
+      + '未连接轴按网络名对齐；配对优先按图元 uuid，缺 uuid 时按几何兜底且单独计数',
+    limits: [
+      '**端到端还没跑过**：开发机没装 KiCad，工具按设计退出 2（"没检查"不是"通过"）。'
+        + '解析器与对账逻辑有 13 项单测，字段来源是 KiCad 源码 rc_json_schema.h + CLI 文档，不是猜的',
+      '间距轴的要求值在 .kicad_pro 的网络类里，单文件 .kicad_pcb 没有 → 必须显式给 --required（默认 0.2 mm），'
+        + '这个值不是从板子里读出来的，输出里每次都写明',
+      'KiCad 判词里 type 不属于 clearance/shorting_items/tracks_crossing 的（courtyard/孔壁/差分对长度等）'
+        + '不参与对账，只逐类计数上报',
+      '未连接轴粒度不同（KiCad 是对象对、我们是网络名），只作定性对照',
+      '本工具不替人下"通过"结论：分歧数原样输出，自动判定会把"需要人看"变成"已经看过"',
+    ],
+    evidence: ['src/evidence/kicadDrc.js', 'src/evidence/drcCompare.js', 'tools/kicad-drc.mjs', 'test/kicad-drc.test.js', 'docs/findings.md F66'],
+  },
+  {
     id: 'format.epro2-native',
     area: '嘉立创EDA 原生离线工程（.epro2 / .epru）',
     status: 'supported',

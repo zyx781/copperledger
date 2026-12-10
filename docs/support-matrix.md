@@ -8,7 +8,7 @@
 | 状态 | 条数 | 含义 |
 |---|---|---|
 | supported | 10 | 已实现，且有测试/案例证明 |
-| partial | 8 | 实现了但有限制（限制见下表 limits 列） |
+| partial | 9 | 实现了但有限制（限制见下表 limits 列） |
 | unsupported | 5 | 明确没做 |
 | unresolved | 0 | 当前输入/证据不足，无法可靠裁定 |
 
@@ -30,6 +30,7 @@
 | `repair.minimal-edit` | 受约束修复（平移 / 收窄） | **partial** | G1–G7 七道闸，任何一闸失败即拒绝并记录原因 | 只搜索质心方向与四个轴向、固定步长；搜索空间内没找到不等于不存在解；不改变布线拓扑（不拆线、不加过孔）；规则要求值未知的对象对无法规划（unrepairable） | `src/verdict/repair.js` `test/repair-gates.test.js` |
 | `evidence.integrity` | 证据包完整性校验 | **supported** | 逐段 SHA-256 + 清单摘要 + 输入指纹 | — | `src/evidence/pack.js` `src/evidence/hash.js` `test/evidence.test.js` |
 | `evidence.recomputation` | 证据包独立复算 | **supported** | 包内嵌规范化输入，任何机器可重跑判定（可选连修复规划）并逐条比对 | 复算复现的是"同一份输入下的同一套算法"，不验证输入本身是否正确 | `src/evidence/pack.js` `test/evidence.test.js` |
+| `evidence.external-drc` | 外部 DRC 交叉验证（KiCad 官方 DRC 当第二条尺子） | **partial** | 读 `kicad-cli pcb drc --format json` 的报告，与我们的间距扫描/连通重建**逐对象对账**：接触轴零假设（shorting_items vs 我们的 contact）、间距轴需要显式给要求值、未连接轴按网络名对齐；配对优先按图元 uuid，缺 uuid 时按几何兜底且单独计数 | **端到端还没跑过**：开发机没装 KiCad，工具按设计退出 2（"没检查"不是"通过"）。解析器与对账逻辑有 13 项单测，字段来源是 KiCad 源码 rc_json_schema.h + CLI 文档，不是猜的；间距轴的要求值在 .kicad_pro 的网络类里，单文件 .kicad_pcb 没有 → 必须显式给 --required（默认 0.2 mm），这个值不是从板子里读出来的，输出里每次都写明；KiCad 判词里 type 不属于 clearance/shorting_items/tracks_crossing 的（courtyard/孔壁/差分对长度等）不参与对账，只逐类计数上报；未连接轴粒度不同（KiCad 是对象对、我们是网络名），只作定性对照；本工具不替人下"通过"结论：分歧数原样输出，自动判定会把"需要人看"变成"已经看过" | `src/evidence/kicadDrc.js` `src/evidence/drcCompare.js` `tools/kicad-drc.mjs` `test/kicad-drc.test.js` `docs/findings.md F66` |
 | `format.epro2-native` | 嘉立创EDA 原生离线工程（.epro2 / .epru） | **supported** | 专业版导出包直接读，没有格式转换这一层；官方样本 6 块板实测通过 | 只认 .epro2/.epru；编辑器私有工程（.eprj2，SQLite + 加密历史）不碰；包内没有 PCB 文档的工程（例如只含复用模块）解析结果为 0 图元，按"不适用"处理，不算通过；焊盘靠"器件 → Footprint 属性 → 封装文档"这条链实例化：链断了（器件没有 Footprint 属性、或封装里找不到对应 padId）焊盘就生成不出来。IR 会给出焊盘覆盖率（实际/声明）并出 warning，但**补不回来**——实测官方 H610 有 604/1060 个器件、1477/6529 个焊盘属于这种（见 F61） | `src/ir/project.js` `src/ir/pcbdoc.js` `tools/dataset-scan.mjs` `docs/datasets.md` |
 | `format.eprj3` | V3 离线工程格式（.eprj3） | **partial** | eprj3 目录里的文档源文件（pcb/*.epcb2、sch/*.esch2）就是记录流，可直接读；单文件 .eprj3（folder 清单）与目录索引不解析 | 把 .eprj3 当记录流读会得到 0 份文档（坏行 126–385）——这不是"零违规"，是"没读"；必须明确报错；实测官方 X86 主板：epro2 打包版与 eprj3 目录里的 pcb/PCB.epcb2 给出完全一致的图元构成（48931 个图元 / 1104 个网络）；样本与 sha256 记在 datasets/manifest.json 的 knownGaps.eprj3 | — |
 | `geom.copper-poly` | 铜层多边形（POLY） | **supported** | 铜层上的 POLY 按带网络的铜多边形建模（与覆铜结果同一实化路径） | 板框层/丝印层/机械层的 POLY 不参与铜几何（板框由 outline 单独处理）；POLY 的拓扑（自相交、挖洞）未做修复，按原始顶点序闭合 | `src/ir/pcbdoc.js` `test/pcbdoc.test.js` `docs/findings.md F47` |

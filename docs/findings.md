@@ -2483,3 +2483,86 @@ VIN 走线的端点正好落在 VIN 焊盘中心——短路消失。
 3. 这类错误不会报错、不会告警、也不会让任何测试变红——它只会让结论看起来"板子很烂"。
    `kicad-demo` 55% 的一致率在 README 上挂了很久，而那里面 339/409 是我们的错。
    **低一致率必须能被拆开看**，否则它就是一块遮羞布。
+
+---
+
+## F66 · 给"间距规则"这条链找第二条腿：拿 KiCad 自己的 DRC 逐对象对账
+
+**状态：管线已就绪并单测通过（13 项）；**端到端未跑**——本机没装 KiCad，工具按设计退出 2**
+
+到 F65 为止，本仓库的结论都只在**自己**的口径里被检验：
+连通重建可以拿"设计者网表"当独立真值（那是别人写的），但**间距规则**没有第二实现——
+`sweep` 判"这两块异网铜只有 0.15 mm，要求 0.2 mm"，这句对不对，一直没人对过。
+`docs/datasets.md` §4 把这条写在"不能证明什么"的第 2 条里：**没有 DRC 判词**。
+
+### 一、第二条腿在哪：`kicad-cli pcb drc`
+
+同一份 `.kicad_pcb`，KiCad 自己就能出 DRC 报告，而且是**结构化 JSON**：
+
+```
+kicad-cli pcb drc --format json --output out.json --units mm --severity-all board.kicad_pcb
+```
+
+字段不是猜的——来源是 KiCad 源码 `include/rc_json_schema.h`（doxygen 有全文）与
+[KiCad 10 CLI 文档](https://docs.kicad.org/10.0/en/cli/cli.html#pcb_drc)：
+
+```
+DRC_REPORT = { $schema, source, date, kicad_version, type:'drc', coordinate_units,
+               violations[], unconnected_items[], schematic_parity[],
+               included_severities[], ignored_checks[] }
+VIOLATION  = { type, description, severity, items[{uuid, description, pos{x,y}}],
+               pos?, layer?, excluded?, comment? }
+```
+
+`items[].uuid` 是关键：它就是文件里 `(uuid …)` 那个值。所以我们先给 KiCad 通道的每个图元
+补上了 `raw.uuid`（走线/弧/过孔/覆铜/焊盘 全覆盖，实测 pic-programmer 626/626），
+两侧才能按**对象对**对账，而不是靠坐标猜。
+
+另外 `--exit-code-violations`（有违规时退出码 5）和"Windows 安装包不加 PATH"
+这两条也记在工具里：前者说明我们不能靠退出码判断结果，后者说明必须自己找 `kicad-cli`。
+
+### 二、两条轴，假设量不一样，必须分开算
+
+| 轴 | KiCad 侧 | 我方侧 | 需要什么假设 |
+|---|---|---|---|
+| 接触/重叠 | `shorting_items` / `tracks_crossing` | `sweep` 的 `state === 'contact'` | **零假设**（只看两块异网铜有没有贴上） |
+| 间距违规 | `clearance` | `sweep` 的 `state === 'violation'` | 需要"要求值"——而它在 `.kicad_pro` 的网络类里，单文件板子没有 |
+| 未连接 | `unconnected_items`（对象对） | `conn.opens`（网络） | 粒度不同，只作定性对照 |
+
+第二行的"要求值"是这个工具最容易变成谎话的地方，所以规则写死：
+**必须显式给**（`--required`，默认 0.2 mm = KiCad 默认网络类），并且每一行输出都带着
+"这个值不是从板子里读出来的"。产品路径仍然不许套默认值——
+为此只给 `requiredForNetPair()` 加了一个可选 `fallbackMm` 参数，注释里写明"只用于对照实验"。
+
+配对方式也有纪律：优先 uuid 对；任一侧缺 uuid 时按**几何**（点到线段 ≤1 µm）兜底，
+兜底命中的单独计数（`rescuedByPos`），**不许混进 `matched`**。
+KiCad 判词里 `type` 不在上面三类的（courtyard_overlap / hole_clearance / skew …）
+不参与对账，但逐类计数上报（`outOfScope`）——不许悄悄塞进分母。
+
+### 三、本机验证到了哪一步（这条要写清楚）
+
+- **单元测试 13 项**：解析（含"把 ERC 报告递进来必须拒绝"、"单位 px 必须拒绝"、
+  "字段缺失记进 unknown 而不是补空"）、分类、两条轴的对账、位置兜底、
+  "KiCad 只有单项的判词不许算成配对"、"汇总句里不许出现'通过'"。
+- **管线预演**：拿 pic-programmer 自己的判词伪造一份 KiCad 格式报告（`--report`），
+  工具正确对上 3/3、并把"只有我们报的 10 对"如实列出来——说明 uuid 映射、轴拆分、
+  计数与输出都通。
+- **没验到的**：真实 KiCad 输出。本机 `where kicad-cli` 为空、`C:\Program Files\KiCad` 不存在，
+  工具按设计**退出 2** 并打印找过的每个路径（"没检查"不是"通过"）。
+
+评审那边只要有 KiCad 8/9/10，一条命令就能跑：
+
+```bash
+node tools/kicad-drc.mjs datasets/cache/kicad-pic-programmer.kicad_pcb --json out.json
+```
+
+### 四、为什么这条比"再加一个判词"重要
+
+它第一次让"我们判得对不对"变成可以被别人复核的问题：
+分歧会分成四类——两边都报（可信）、只有 KiCad 报（**我们漏了**）、
+只有我们报（可能误报，也可能 KiCad 按网络类/排除项没查）、口径外（不计）。
+前两类之外的数字都不许出现在"通过率"里。
+
+顺带也定下了下一步的入口：真跑起来之后，"只有 KiCad 报"的那些点就是
+`sweep` 的漏报样本，"只有我们报"的那些点是候选误报——比现在拿 435 个分歧
+凭几何分类要准得多。

@@ -40,6 +40,13 @@ node tools/pad-anchor-check.mjs           # 旋转约定的方向必须胜出（
 node tools/dataset-scan.mjs --json datasets/scan-report.json --md datasets/scan-table.md
 ```
 
+装了 KiCad 的机器再加一条（拿官方 DRC 当第二条尺子，F66）：
+
+```bash
+node tools/kicad-drc.mjs datasets/cache/<board>.kicad_pcb --json out.json
+# 没装 kicad-cli 时退出 2，这是"没检查"，不是"通过"
+```
+
 ## 不许做的事
 
 - 不许 `git commit` 里夹带 `datasets/cache/`（板文件 250+ MB，已 gitignore；只钉 URL + sha256）。

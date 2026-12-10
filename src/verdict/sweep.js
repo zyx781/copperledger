@@ -82,14 +82,21 @@ export function rulesFromDrc(drc) {
 
 /**
  * 网络对的要求值：报告里学到的优先；学不到就返回 null（→ unresolved）。
+ *
+ * `fallbackMm` 只用于**对照实验**（例如拿 KiCad 自己的 DRC 当尺子时，
+ * 板子里没有网络类、只能显式给一个假设值）。产品路径不许传它——
+ * 套一个默认间距会把"未裁定"变成"违规"，那是编数字。
+ *
  * @param {{requiredByNetPair:Map<string,number>}} rules
  * @param {string} netA
  * @param {string} netB
+ * @param {number|null} [fallbackMm]
  */
-export function requiredForNetPair(rules, netA, netB) {
+export function requiredForNetPair(rules, netA, netB, fallbackMm = null) {
   if (!netA || !netB) return null;
   const v = rules?.requiredByNetPair?.get(netPairKey(netA, netB));
-  return typeof v === 'number' ? v : null;
+  if (typeof v === 'number') return v;
+  return typeof fallbackMm === 'number' ? fallbackMm : null;
 }
 
 /**
@@ -179,7 +186,7 @@ export function sweepClearance(ir, rules, opts = {}) {
       if (!(d <= maxGap)) continue;
       pairsNear++;
       const eps = (A.err ?? 0) + (B.err ?? 0) + 1e-9;
-      const required = requiredForNetPair(rules, A.prim.net, B.prim.net);
+      const required = requiredForNetPair(rules, A.prim.net, B.prim.net, opts.assumedRequiredMm ?? null);
       const dec = decideClearance({ dHatMm: d, epsMm: eps, requiredMm: required, contactTolMm: contactTol });
       findings.push({
         aUid: A.prim.uid, bUid: B.prim.uid,

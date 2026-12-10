@@ -74,6 +74,19 @@ const nums = (node) => (node ?? []).slice(1).filter((x) => typeof x === 'string'
 /** 取子节点的字符串参数（跳过第一个 tag） */
 const strs = (node) => (node ?? []).slice(1).filter((x) => typeof x === 'string' && !/^-?\d/.test(x));
 
+/**
+ * 读图元的 `(uuid …)`。
+ *
+ * 为什么要留它：KiCad 自己的 DRC 报告（`kicad-cli pcb drc --format json`）用 uuid 指认
+ * "这条违规是哪两个对象"，而我们只能用位置去猜。留着 uuid 就能做**逐对象对账**
+ * （见 src/evidence/drcCompare.js）：同一个对象对在两边都能对上，才谈得上"交叉验证"。
+ * 文件里没有 uuid 的板（很老的格式）留空字符串，对账时退化为按位置匹配。
+ */
+const uuidOf = (node) => {
+  const u = child(node, 'uuid');
+  return u && typeof u[1] === 'string' ? u[1] : '';
+};
+
 /* ───────────────────────── 层映射 ───────────────────────── */
 
 /**
@@ -463,7 +476,7 @@ export function kicadPcbToIr(text, opts = {}) {
     push({
       id: `seg${uid + 1}`, kind: 'track', net: netOf(seg), layerIds: [lid], locked: false,
       width: w, points: [{ x: x0, y: y0 }, { x: x1, y: y1 }],
-      approxErrMm: 0, raw: { from: 'kicad:segment', unit: 'mm' },
+      approxErrMm: 0, raw: { from: 'kicad:segment', unit: 'mm', uuid: uuidOf(seg) },
     });
   }
 
@@ -485,7 +498,7 @@ export function kicadPcbToIr(text, opts = {}) {
       width: w,
       points: [{ x: x0, y: y0 }, ...res.pts],
       approxErrMm: res.sagitta,
-      raw: { from: 'kicad:arc', unit: 'mm', sagMm: res.sagitta, r: res.r },
+      raw: { from: 'kicad:arc', unit: 'mm', sagMm: res.sagitta, r: res.r, uuid: uuidOf(arcNode) },
     });
   }
 
@@ -499,7 +512,7 @@ export function kicadPcbToIr(text, opts = {}) {
     push({
       id: `via${uid + 1}`, kind: 'via', net: netOf(via), layerIds: copperLayerIds.slice(), locked: false,
       x, y, diameter: size, hole: drill > 0 ? drill : size * 0.5,
-      approxErrMm: 0, raw: { from: 'kicad:via', unit: 'mm' },
+      approxErrMm: 0, raw: { from: 'kicad:via', unit: 'mm', uuid: uuidOf(via) },
     });
   }
 
@@ -523,7 +536,7 @@ export function kicadPcbToIr(text, opts = {}) {
         id: `zone${uid + 1}`, kind: 'pour', net, layerIds: [fLayer], locked: false,
         name: '', priority: 0, poly: pts, holes: [],
         geometrySource: 'filled', approxErrMm: 0,
-        raw: { from: 'kicad:filled_polygon', unit: 'mm' },
+        raw: { from: 'kicad:filled_polygon', unit: 'mm', uuid: uuidOf(zone) },
       });
     }
   }
@@ -687,7 +700,7 @@ export function kicadPcbToIr(text, opts = {}) {
         x: wx, y: wy, rotation: pro + fro, padNumber: String(padName), padType: type,
         shape: shapeMm, shapeMm, polyAbsoluteMm: polyAbs, partsAbsMm: partsAbs,
         approxErrMm: padErr,
-        raw: { from: 'kicad:pad', shape, unit: 'mm' },
+        raw: { from: 'kicad:pad', shape, unit: 'mm', uuid: uuidOf(pad) },
       });
     }
   }
