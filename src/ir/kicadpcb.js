@@ -569,6 +569,20 @@ export function kicadPcbToIr(text, opts = {}) {
     const fa = (fro * Math.PI) / 180;
     const fcos = Math.cos(fa);
     const fsin = Math.sin(fa);
+    /**
+     * 绕原点旋转 `deg` 度，**KiCad 约定**（F65）。
+     *
+     * KiCad 的板坐标是 y 向下，而它的 `RotatePoint()` 用的是
+     * `rx = x·cos + y·sin, ry = −x·sin + y·cos`——正是"屏幕上逆时针"。
+     * 之前这里写的是数学课本里的 `(x·cos − y·sin, x·sin + y·cos)`，
+     * 等于把**所有转过角度的器件**沿 y 镜像了一遍：
+     * 90° 的器件里，(1,0) 的焊盘会落到 (0,+1) 而不是 (0,−1)。
+     *
+     * 这不是靠读源码定的，是拿语料当标尺量出来的：同网走线端点常被画在焊盘中心，
+     * 用四种候选公式去命中"端点 ⇄ 焊盘中心"（1 µm 内），
+     * 现有公式唯一命中 **0** 次、本公式唯一命中 **24** 次（另 115 次两式重合，多为 180°）。
+     */
+    const rot = (x, y) => ({ x: x * fcos + y * fsin, y: -x * fsin + y * fcos });
     for (const pad of children(fp, 'pad')) {
       const padName = pad[1] ?? '';
       const type = String(pad[2] ?? '');
@@ -587,19 +601,18 @@ export function kicadPcbToIr(text, opts = {}) {
       if (shape !== 'custom' && (!(size[0] > 0) || !(size[1] > 0))) { stats.padsUnsupported++; continue; }
 
       // 焊盘位置：KiCad 把 `(at x y)` 存在**器件局部未旋转**坐标系里，
-      // 渲染时再整体乘上器件角度。所以世界坐标 = 器件原点 + R(器件角)·(x, y)。
+      // 渲染时再整体乘上器件角度。所以世界坐标 = 器件原点 + R(器件角)·(x, y)（R 见上面的 rot）。
       // 焊盘自己的角度只影响**形状朝向**，不参与位置旋转——
       // 这里如果重复乘一次焊盘角度，180° 的器件会把焊盘镜像到错误的一侧（实测过）。
-      const wx = fx + px * fcos - py * fsin;
-      const wy = fy + px * fsin + py * fcos;
+      const w = rot(px, py);
+      const wx = fx + w.x;
+      const wy = fy + w.y;
 
       let shapeMm = null;
       /** @type {{x:number,y:number}[]|null} custom 焊盘的绝对多边形（单部件时的兼容字段） */
       let polyAbs = null;
       /** @type {any[]|null} custom 焊盘的绝对部件并集（F64） */
       let partsAbs = null;
-      let ox = 0;
-      let oy = 0;
       let padErr = 0;
       if (shape === 'circle') shapeMm = ['ELLIPSE', size[0], size[0], 0];
       else if (shape === 'oval') shapeMm = ['ELLIPSE', size[0], size[1], 0];
@@ -628,15 +641,16 @@ export function kicadPcbToIr(text, opts = {}) {
           for (const why of g.rejected) stats.customPartRejected[why] = (stats.customPartRejected[why] ?? 0) + 1;
         }
         padErr = g.approxErrMm;
-        // 全部部件都在**焊盘自身**坐标系里：先乘焊盘角，再加锚点偏移，最后乘器件变换。
-        // 圆心/线段端点与多边形顶点走同一套变换，不许只对多边形生效。
+        // 全部部件都在**焊盘自身**坐标系里：先乘焊盘角（同一套 KiCad 旋转约定），
+        // 再乘器件变换。圆心/线段端点与多边形顶点走同一套变换，不许只对多边形生效。
         const pr = (pro * Math.PI) / 180;
         const pcos = Math.cos(pr);
         const psin = Math.sin(pr);
         const toAbs = (q) => {
-          const lx = px + q.x * pcos - q.y * psin;
-          const ly = py + q.x * psin + q.y * pcos;
-          return { x: fx + lx * fcos - ly * fsin, y: fy + lx * fsin + ly * fcos };
+          const lx = px + (q.x * pcos + q.y * psin);
+          const ly = py + (-q.x * psin + q.y * pcos);
+          const f = rot(lx, ly);
+          return { x: fx + f.x, y: fy + f.y };
         };
         partsAbs = g.parts.map((part) => {
           if (part.t === 'circle') return { type: 'circle', c: toAbs(part.c), r: part.r };
@@ -667,13 +681,10 @@ export function kicadPcbToIr(text, opts = {}) {
         stats.padsUnsupported++; // trapezoid：语料里只有 2 个，如实计数，不猜几何
         continue;
       }
-      const hasOffset = ox !== 0 || oy !== 0;
-      const cwx = hasOffset ? fx + (px + ox) * fcos - (py + oy) * fsin : wx;
-      const cwy = hasOffset ? fy + (px + ox) * fsin + (py + oy) * fcos : wy;
       stats.padsModeled++;
       push({
         id: `pad${uid + 1}`, kind: 'pad', net, layerIds: through ? [12] : [lid], locked: false,
-        x: cwx, y: cwy, rotation: pro + fro, padNumber: String(padName), padType: type,
+        x: wx, y: wy, rotation: pro + fro, padNumber: String(padName), padType: type,
         shape: shapeMm, shapeMm, polyAbsoluteMm: polyAbs, partsAbsMm: partsAbs,
         approxErrMm: padErr,
         raw: { from: 'kicad:pad', shape, unit: 'mm' },

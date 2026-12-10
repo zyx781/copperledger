@@ -168,8 +168,10 @@ test('新写法：器件位置来自 (transform translate/rotate)，焊盘落在
   const pads = ir.prims.filter((p) => p.kind === 'pad');
   assert.equal(pads.length, 1, '只有那颗写法正确的器件收焊盘');
   const p = pads[0];
-  // translate(10,20) + R(90°)·(2,0) = (10, 22)
-  assert.ok(Math.abs(p.x - 10) < 1e-9 && Math.abs(p.y - 22) < 1e-9, `实际 (${p.x}, ${p.y})`);
+  // translate(10,20) + R(90°)·(2,0) = (10, 18)
+  // R 是 KiCad 的约定（F65）：板坐标 y 向下，`RotatePoint()` 用 (x·cos+y·sin, −x·sin+y·cos)，
+  // 即"屏幕上逆时针"。旧的课本写法会给出 (10, 22)，那是把器件沿 y 镜像了。
+  assert.ok(Math.abs(p.x - 10) < 1e-9 && Math.abs(p.y - 18) < 1e-9, `实际 (${p.x}, ${p.y})`);
   assert.equal(stats.footprintsViaTransform, 1);
   assert.equal(stats.footprintsNoPosition, 1, '没有位置的器件必须计数');
   assert.equal(stats.footprintsScaled, 1, '镜像/缩放器件必须计数');
@@ -177,6 +179,39 @@ test('新写法：器件位置来自 (transform translate/rotate)，焊盘落在
   assert.ok(warnings.some((w) => w.includes('scale')));
   // 关键：任何一个焊盘都不许是 NaN
   for (const q of pads) assert.ok(Number.isFinite(q.x) && Number.isFinite(q.y));
+});
+
+test('器件旋转的符号：90° 器件把局部 +x 转到世界 −y（F65 —— 语料里 24:0 的实测证据）', () => {
+  // 两个器件同一局部坐标、只差旋转，用来钉住旋转矩阵的方向（90°/270° 会互换成镜像）
+  const text = `(kicad_pcb (version 20240108) (generator test)
+  (layers ("F.Cu" signal) ("B.Cu" signal))
+  (net 0 "") (net 1 "N1")
+  (footprint "fpA" (layer "F.Cu") (at 100 100 90)
+    (pad "1" smd rect (at 1 0) (size 0.5 0.5) (layers "F.Cu") (net 1 "N1")))
+  (footprint "fpB" (layer "F.Cu") (at 200 200 270)
+    (pad "1" smd rect (at 1 0) (size 0.5 0.5) (layers "F.Cu") (net 1 "N1")))
+)`;
+  const { ir } = kicadPcbToIr(text, { project: 't' });
+  const [a, b] = ir.prims.filter((p) => p.kind === 'pad');
+  assert.ok(Math.abs(a.x - 100) < 1e-9 && Math.abs(a.y - 99) < 1e-9, `90° 器件实际 (${a.x}, ${a.y})`);
+  assert.ok(Math.abs(b.x - 200) < 1e-9 && Math.abs(b.y - 201) < 1e-9, `270° 器件实际 (${b.x}, ${b.y})`);
+  // 端点画在焊盘中心上的同网走线，必须判成接触（这是语料里用来定符号的那个巧合）
+  const conn = buildConnectivity(ir, {});
+  assert.equal(conn.summary.contactPairs, 0, '这段文本里没有走线，先确认基线');
+});
+
+test('器件旋转下的焊盘必须与"画在焊盘中心上的同网走线"接触（F65 回归）', () => {
+  const text = `(kicad_pcb (version 20240108) (generator test)
+  (layers ("F.Cu" signal) ("B.Cu" signal))
+  (net 0 "") (net 1 "N1")
+  (footprint "fp" (layer "F.Cu") (at 100 100 90)
+    (pad "1" smd rect (at 1 0) (size 0.5 0.5) (layers "F.Cu") (net 1 "N1")))
+  (segment (start 100 99) (end 90 99) (width 0.2) (layer "F.Cu") (net 1))
+)`;
+  const { ir } = kicadPcbToIr(text, { project: 't' });
+  const conn = buildConnectivity(ir, {});
+  assert.equal(conn.summary.contactPairs, 1, '走线端点就在焊盘中心，必须判成接触（符号错了就判不上）');
+  assert.equal(conn.summary.openNets, 0);
 });
 
 test('新写法：NaN 坐标的板不会把连通重建带崩（整轮扫描不许被一块板打断）', () => {

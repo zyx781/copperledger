@@ -161,16 +161,19 @@ test('非 custom 焊盘尺寸为 0 时仍算未支持（尺寸门槛只对 custo
   assert.equal(stats.padCoverage, 0);
 });
 
-test('焊盘旋转：焊盘角 90° 时所有部件（含锚点）一起转，不许只转图元', () => {
-  // 焊盘 (at 0 0 90)，锚点 1×0.5 旋转后变成 0.5 宽 × 1 高；多边形 (0,0)-(2,0)-(2,1) 旋转后 x∈[-1,0]、y∈[0,2]
+test('焊盘旋转：焊盘角 90° 时所有部件（含锚点）一起转，且按 KiCad 约定转（F65）', () => {
+  // 焊盘 (at 0 0 90)。KiCad 约定 R(x,y) = (x·cos+y·sin, −x·sin+y·cos)，90° 即 (x,y)→(y,−x)：
+  //   多边形 (0,0)(2,0)(2,1)(0,1) → x∈[0,1]、y∈[−2,0]
+  //   锚点 1×0.5 的四个角 → x∈[−0.25,0.25]、y∈[−0.5,0.5]
   const text = boardWithPad('custom (at 0 0 90) (size 1 0.5) (layers "F.Cu") (options (anchor rect)) (primitives (gr_poly (pts (xy 0 0) (xy 2 0) (xy 2 1) (xy 0 1)) (width 0) (fill yes)))');
   const { ir } = kicadPcbToIr(text, { project: 't' });
   const pad = padOf(ir);
   const all = polys(pad.partsAbsMm).flatMap((q) => q.pts);
   const bb = bboxOf(all);
-  assert.ok(Math.abs(bb.x0 - -1) < 1e-9, `x 最小应为 -1，实际 ${bb.x0}`);
-  assert.ok(Math.abs(bb.x1 - 0.25) < 1e-9, `锚点旋转后 x 最大应为 0.25，实际 ${bb.x1}`);
-  assert.ok(Math.abs(bb.y1 - 2) < 1e-9, `y 最大应为 2，实际 ${bb.y1}`);
+  assert.ok(Math.abs(bb.x0 - -0.25) < 1e-9, `x 最小应为 −0.25（锚点角），实际 ${bb.x0}`);
+  assert.ok(Math.abs(bb.x1 - 1) < 1e-9, `x 最大应为 1，实际 ${bb.x1}`);
+  assert.ok(Math.abs(bb.y0 - -2) < 1e-9, `y 最小应为 −2，实际 ${bb.y0}`);
+  assert.ok(Math.abs(bb.y1 - 0.5) < 1e-9, `y 最大应为 0.5（锚点角），实际 ${bb.y1}`);
 });
 
 test('判定层接口：partsAbsMm 与 realizePrim 的形状一一对应（并集的距离语义靠这个）', () => {
