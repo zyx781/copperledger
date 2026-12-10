@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CopperLedger · 判词工作台</title>
+<link rel="stylesheet" href="app.css">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%231d4ed8'/%3E%3Cpath d='M8 22V10h10v4h-6v4h5v4H8z' fill='white'/%3E%3C/svg%3E">
+</head>
+<body>
+<div class="shell" id="shell">
+
+  <header class="topbar">
+    <div class="brand">
+      <span class="mark" aria-hidden="true"><i></i></span>
+      <div class="brand-text">
+        <strong>CopperLedger</strong>
+        <span>判词工作台</span>
+      </div>
+    </div>
+
+    <div class="subject" id="subject">
+      <span class="subject-name">未载入工程</span>
+      <span class="subject-meta">从左侧选一个案例，或把板文件拖进来</span>
+    </div>
+
+    <div class="actions">
+      <button class="btn" id="btn-report" disabled title="单文件 HTML 报告（零外部资源）">
+        <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 1.5h6l3 3v10h-9z" fill="none" stroke="currentColor" stroke-width="1.2"/><path d="M9.5 1.5v3.2h3.2M5.5 8h5M5.5 10.5h5" fill="none" stroke="currentColor" stroke-width="1.2"/></svg>
+        导出报告
+      </button>
+      <button class="btn" id="btn-verdict" disabled title="完整的判词归因 JSON（可复算）">
+        <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 2.5h10v11H3z" fill="none" stroke="currentColor" stroke-width="1.2"/><path d="M5.5 6h5M5.5 8.5h5M5.5 11h3" fill="none" stroke="currentColor" stroke-width="1.2"/></svg>
+        判词 JSON
+      </button>
+      <button class="btn" id="btn-opens" disabled title="未连接网络的断口清单（CSV，可直接排期）">
+        <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 3.5h4v3H3zM9 9.5h4v3H9z" fill="none" stroke="currentColor" stroke-width="1.2"/><path d="M7 5h2v6" fill="none" stroke="currentColor" stroke-width="1.2"/></svg>
+        断口 CSV
+      </button>
+      <span class="sep" aria-hidden="true"></span>
+      <button class="btn ghost" id="btn-copy" disabled title="可复现的等价命令">
+        <svg viewBox="0 0 16 16" aria-hidden="true"><rect x="5" y="5" width="8" height="8" rx="1.2" fill="none" stroke="currentColor" stroke-width="1.2"/><path d="M3 10V3.6c0-.3.3-.6.6-.6H10" fill="none" stroke="currentColor" stroke-width="1.2"/></svg>
+        复现命令
+      </button>
+    </div>
+  </header>
+
+  <div class="body">
+
+    <aside class="rail" id="rail">
+      <div class="rail-head">
+        <h2>案例库</h2>
+        <span class="count" id="case-count">—</span>
+      </div>
+      <div class="case-list" id="case-list" role="listbox" aria-label="案例库"></div>
+
+      <div class="rail-foot">
+        <div class="drop" id="drop" tabindex="0" role="button" aria-label="上传板文件">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4m0 0 4 4m-4-4L8 8" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M5 15v3.5c0 .8.7 1.5 1.5 1.5h11c.8 0 1.5-.7 1.5-1.5V15" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+          <b>把板文件拖到这里</b>
+          <span>ir.json + drc.json ／ *.epro2 ／ *.kicad_pcb</span>
+          <input id="file" type="file" multiple hidden>
+        </div>
+        <p class="rail-note">只读：上传文件只落在本机 <code>.cl-ui/</code>，不上传任何服务器。</p>
+      </div>
+    </aside>
+
+    <main class="stage">
+      <section class="kpis" id="kpis" aria-label="总览"></section>
+
+      <section class="workspace">
+        <div class="board-pane">
+          <div class="toolbar">
+            <div class="tool-group" id="layer-chips" aria-label="铜层"></div>
+            <div class="tool-group" id="overlay-chips" aria-label="叠加层"></div>
+            <div class="tool-spacer"></div>
+            <div class="zoombox">
+              <button class="icon-btn" id="zoom-out" title="缩小（-）" aria-label="缩小">−</button>
+              <span id="zoom-level">100%</span>
+              <button class="icon-btn" id="zoom-in" title="放大（+）" aria-label="放大">＋</button>
+              <button class="icon-btn wide" id="fit" title="适配视图（F）">适配</button>
+            </div>
+          </div>
+          <div class="toolbar second">
+            <div class="tool-group" id="class-chips" aria-label="判词类别"></div>
+          </div>
+
+          <div class="canvas-wrap" id="canvas-wrap">
+            <canvas id="board" aria-label="板图与判词分布"></canvas>
+            <div class="tip" id="tip" hidden></div>
+            <div class="canvas-empty" id="canvas-empty">
+              <b>还没有载入板</b>
+              <span>选左侧案例，或拖入 ir.json + drc.json</span>
+            </div>
+          </div>
+
+          <div class="statusbar">
+            <span id="status-coord" class="mono">x — , y —</span>
+            <span id="status-view" class="mono">— mm / px</span>
+            <span id="status-visible" class="mono">—</span>
+            <span class="grow"></span>
+            <span id="status-hint">拖拽平移 · 滚轮缩放 · 点标记看证据</span>
+            <span class="ro">只读 · 127.0.0.1</span>
+          </div>
+        </div>
+
+        <aside class="inspector" id="inspector">
+          <div class="tabs" role="tablist">
+            <button class="tab active" data-tab="sel" role="tab" aria-selected="true">选中</button>
+            <button class="tab" data-tab="opens" role="tab" aria-selected="false">断口 <em id="tab-opens-count"></em></button>
+            <button class="tab" data-tab="checks" role="tab" aria-selected="false">断言 <em id="tab-checks-count"></em></button>
+            <button class="tab" data-tab="notes" role="tab" aria-selected="false">说明</button>
+          </div>
+          <div class="panel" id="panel-sel"></div>
+          <div class="panel" id="panel-opens" hidden></div>
+          <div class="panel" id="panel-checks" hidden></div>
+          <div class="panel" id="panel-notes" hidden></div>
+        </aside>
+      </section>
+
+      <section class="table-pane">
+        <div class="table-head">
+          <h2>判词明细</h2>
+          <span class="sub" id="table-sub">载入后按严重度排序</span>
+          <div class="table-tools">
+            <input id="search" type="search" placeholder="搜证据 / 网络 / 图元 / 坐标" autocomplete="off">
+            <div class="seg" id="sort-seg" role="group" aria-label="排序">
+              <button class="seg-btn active" data-sort="sev">严重度</button>
+              <button class="seg-btn" data-sort="pos">位置</button>
+              <button class="seg-btn" data-sort="gap">间距</button>
+            </div>
+          </div>
+        </div>
+        <div class="table-scroll">
+          <table class="items">
+            <thead>
+              <tr>
+                <th class="c-cls">类别</th>
+                <th class="c-pos">位置 mm</th>
+                <th class="c-pair">图元对</th>
+                <th class="c-num">实测</th>
+                <th class="c-num">要求</th>
+                <th class="c-evi">证据</th>
+              </tr>
+            </thead>
+            <tbody id="rows"></tbody>
+          </table>
+          <div class="table-empty" id="table-empty" hidden>没有匹配的判词。清掉搜索条件或切换筛选。</div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+</div>
+
+<script type="module" src="app.js"></script>
+</body>
+</html>

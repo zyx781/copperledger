@@ -29,6 +29,7 @@ import { cmdSite } from './site.js';
 import { cmdRepair } from './repair.js';
 import { cmdPack, cmdVerify } from './pack.js';
 import { cmdKicad } from './kicad.js';
+import { cmdUi } from './ui.js';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(HERE, '..', '..');
@@ -57,6 +58,7 @@ const COMMANDS = [
   { name: 'current', status: 'ready', args: '<ir.json> --config cur.json', desc: '载流能力（IPC-2221 温升估算）' },
   { name: 'report', status: 'ready', args: '<ir.json> [--verdict V] [--conn C]', desc: '生成单文件 HTML 报告（可直接给评委看）' },
   { name: 'site', status: 'ready', args: '[--dir cases] [--out site]', desc: '把全部案例渲染成静态网页（总览 + 每案例一页）' },
+  { name: 'ui', status: 'ready', args: '[--port 4318] [--open] [--dir cases]', desc: '启动本地判词工作台（选案例 / 上传板 / 点开证据 / 导出）' },
   { name: 'repair', status: 'ready', args: '<ir.json> --drc drc.json [--apply patched.json]', desc: '对每条真实违规规划最小修复，并验证改完不更差' },
   { name: 'kicad', status: 'ready', args: '<board.kicad_pcb> [--out ir.json]', desc: 'KiCad 板文件转 IR（外部语料通道，拿设计网表当独立真值）' },
   { name: 'pack', status: 'ready', args: '<ir.json> --drc drc.json [--out evidence.json] [--with-repair]', desc: '打包可复算证据（输入 + 参数 + 算法版本 + 结论 + 逐条证据）' },
@@ -203,6 +205,8 @@ export async function main(argv) {
       return cmdReport(rest);
     case 'site':
       return cmdSite(rest);
+    case 'ui':
+      return cmdUi(rest);
     case 'repair':
       return cmdRepair(rest);
     case 'kicad':

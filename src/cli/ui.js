@@ -1,0 +1,81 @@
+/**
+ * `copperledger ui` —— 启动本地判词工作台。
+ *
+ * 用法：
+ *   copperledger ui [--port 4318] [--open] [--dir cases]
+ *
+ * 它跟 `site` 的区别：`site` 生成静态网页（只有仓库里那几块板，结论是提前算好的），
+ * `ui` 起一个只绑 127.0.0.1 的本地服务，可以现场选案例、上传板文件、改筛选、
+ * 点开每一条判词的原始证据，并把结论导出成报告 / JSON / CSV。
+ *
+ * 退出码：服务启动失败返回 2；正常退出（Ctrl+C）返回 0。
+ */
+
+import { spawn } from 'node:child_process';
+import { existsSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { startServer } from '../web/server.js';
+
+/** 打开系统默认浏览器（只在本机，不联网） */
+function openBrowser(url) {
+  try {
+    if (process.platform === 'win32') {
+      spawn('cmd', ['/c', 'start', '', url], { detached: true, stdio: 'ignore', windowsHide: true }).unref();
+    } else if (process.platform === 'darwin') {
+      spawn('open', [url], { detached: true, stdio: 'ignore' }).unref();
+    } else {
+      spawn('xdg-open', [url], { detached: true, stdio: 'ignore' }).unref();
+    }
+  } catch {
+    // 打不开浏览器不影响服务本身，URL 已经打印出来了
+  }
+}
+
+/**
+ * @param {string[]} argv
+ * @returns {Promise<number>}
+ */
+export async function cmdUi(argv) {
+  const a = { _: [] };
+  for (let i = 0; i < argv.length; i++) {
+    const t = argv[i];
+    if (!t.startsWith('--')) { a._.push(t); continue; }
+    const k = t.slice(2);
+    const next = argv[i + 1];
+    if (next === undefined || next.startsWith('--')) a[k] = true;
+    else { a[k] = next; i++; }
+  }
+
+  const port = Number(a.port ?? 4318);
+  const casesDir = a.dir ? resolve(String(a.dir)) : resolve('cases');
+  if (!existsSync(casesDir)) {
+    console.error(`案例目录不存在：${casesDir}（用 --dir 指定，或先跑一遍 cases）`);
+    return 2;
+  }
+
+  let started;
+  try {
+    started = await startServer({ port, casesDir });
+  } catch (e) {
+    console.error(`工作台起不来：${e?.message ?? e}`);
+    return 2;
+  }
+  const { server, url } = started;
+
+  console.log(`CopperLedger 工作台  ${url}`);
+  console.log(`  案例目录  ${casesDir}`);
+  console.log('  只读 · 只绑 127.0.0.1 · 上传文件落在 .cl-ui/');
+  console.log('  按 Ctrl+C 停止。');
+  if (a.open) openBrowser(url);
+
+  await new Promise((resolvePromise) => {
+    const stop = () => {
+      server.close(() => resolvePromise(undefined));
+      // 有长连接（导出的下载）时 close 不会立刻回调，兜个底
+      setTimeout(() => resolvePromise(undefined), 800);
+    };
+    process.once('SIGINT', stop);
+    process.once('SIGTERM', stop);
+  });
+  return 0;
+}

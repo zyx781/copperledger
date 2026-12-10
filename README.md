@@ -18,8 +18,8 @@ node bin/copperledger.js cases        # 全部案例与断言，全部离线
 <!-- facts:start -->
 <!-- 本块由 tools/facts.mjs 生成，请勿手改 -->
 - 版本 v0.1.0
-- 命令 20/20 已实现
-- 单元测试 **359** 项（35 个文件；通过与否由 CI 的 node --test 保证）
+- 命令 21/21 已实现
+- 单元测试 **367** 项（36 个文件；通过与否由 CI 的 node --test 保证）
 - 自检 **22/22** 通过
 - 案例 **5** 个、断言 **88/88** 通过
 - DRC 基准单位 0.254000365 mm（残差 0.000001437）
@@ -90,8 +90,14 @@ PCB 设计完成后，"这块板对不对"完全依赖 DRC。但 DRC 的输出**
 >
 > 只想看结果？双击打开 [**site/index.html**](site/index.html) —— 四块案例板的判词构成、
 > 真实违规位置、每条期望值断言都在里面，单文件零外链，不需要装任何东西。
+>
+> 想自己动手查？跑 `node bin/copperledger.js ui` 起一个本地工作台：选案例或拖入自己的板，
+> 在板图上点标记看每一条判词的实测间距、误差区间和两个图元，导出报告 / 判词 JSON / 断口 CSV。
+> 界面只绑 `127.0.0.1`、只读、零依赖，见 [docs/ui.md](docs/ui.md)。
 
 ![案例总览](docs/img/site-index.png)
+
+![判词工作台](docs/img/ui-workbench.png)
 
 ```
 ✔ import      离线读工程导出包（.epro2）生成 IR          （已实现）
@@ -105,6 +111,7 @@ PCB 设计完成后，"这块板对不对"完全依赖 DRC。但 DRC 的输出**
 ✔ current     载流能力（IPC-2221 温升估算）           （已实现）
 ✔ report      单文件 HTML 报告（可直接给评委看）      （已实现）
 ✔ site        全部案例 → 静态网页（总览 + 每案例一页）（已实现）
+✔ ui          本地判词工作台（选案例 / 上传板 / 点开证据 / 导出）（已实现）
 ✔ units       DRC 报告值的单位归一化 + 换算回归自检    （已实现）
 ✔ cases       跑全部案例并对照期望值（不需要 EDA）    （已实现）
 ✔ selftest    几何与单位核心自检                      （已实现）
@@ -410,6 +417,7 @@ src/ir/                  IR 定义、单位归一化、工程导出包读取（z
 src/verdict/             连通重建、判词归因、回归对照、电气、载流、输入契约（inputs.js）
 src/gerber/              RS-274X 解析、面积、转图元、连通、覆盖率、对账
 src/report/              单文件 HTML 报告 + 静态站点（style/报告页/站点页共用一套 CSS 与配色）
+src/web/                 本地判词工作台：视图模型（model.js）+ 零依赖 HTTP 服务 + 前端三件套
 src/cli/                 命令分发与 selftest
 test/                    node:test 单元测试（零测试框架依赖）
 test/fixtures/           合成 .epro2 夹具（1 KB，端到端覆盖离线通道）

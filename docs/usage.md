@@ -610,6 +610,58 @@ file:///D:/新建文件夹/copperledger/site/index.html
 
 ---
 
+## 7B. 自己查：工作台 `ui`
+
+`report` 与 `site` 是**只读的成品**：结论提前算好，页面不能改筛选、不能换板。
+要现场查一块板、点开每一条判词的原始证据、把自己的工程拖进来，用工作台：
+
+```bash
+node bin/copperledger.js ui            # 默认 http://127.0.0.1:4318
+node bin/copperledger.js ui --open     # 顺手打开浏览器
+node bin/copperledger.js ui --port 8080 --dir cases
+```
+
+工作台能做四件事（每件都对应一条 CLI 能力，界面不重算判定）：
+
+| 界面动作 | 背后发生什么 | 等价命令 |
+|---|---|---|
+| 点左侧案例 | 读 `cases/<slug>/ir.json` + `drc.json` → 判词归因 → 连通重建 | `verdict` + `conn` |
+| 拖入 `ir.json` + `drc.json` | 同一套判定，输入换成你上传的文件 | `verdict ir.json --drc drc.json` |
+| 拖入 `*.epro2` / `*.kicad_pcb` | 离线生成 IR；没有 DRC 判词时只做连通重建 | `import` / `kicad` + `conn` |
+| 点「导出报告 / 判词 JSON / 断口 CSV」 | 服务端用同一份分析对象现生成 | `report` / `verdict --out` |
+
+**界面上有什么**
+
+- 板图（面包屑：铜层可开关、滚轮缩放、拖拽平移）：真实违规红点、间距不足橙点、未裁定黄点，
+  蓝方块是未连接网络的分段位置，虚线红圈是短路连通体；
+- 右侧检查器：选中一条判词后给出**实测净间距、要求值、引擎报的值、误差区间、判定状态、
+  两个图元的 uid / 网络 / 层**，以及那句人可读的证据；「断口」页给每个未连接网络的
+  断口机制与修复方向（几何下界）；「断言」页是这个案例的期望值断言逐条结果；
+- 下方明细表：按严重度排序，可搜证据 / 网络 / 图元 / 坐标，可换排序；
+- 顶栏 KPI 可点，等价于按类别筛选。
+
+**边界（写进实现，不只是口号）**
+
+- 服务只监听 `127.0.0.1`，不做局域网分发；
+- 全程只读：上传文件落在仓库根的 `.cl-ui/`（已 gitignore），不写回任何工程、不碰 EDA；
+- 前端不重算任何几何：所有数字来自 `/api/analyze` 返回的视图模型，与 `verdict` 同一份代码路径；
+- 断口列表按规模只列前若干条，但**总数单独给出**（`summary.openNets`），不把"没列出来"写成"没有"。
+
+**接口**（便于二次开发；都返回 JSON）
+
+```
+GET  /api/health
+GET  /api/library                      案例库 + 真实跑出来的断言结果
+POST /api/analyze  {slug} | {upload}   返回视图模型（board + verdict + conn）
+POST /api/upload?name=文件名&session=ID 原始字节上传（多文件同 session 落同一目录）
+GET  /api/export/:id/report.html|verdict.json|model.json|opens.csv
+```
+
+> 想改界面：`src/web/public/` 下三个文件（`index.html` / `app.css` / `app.js`），
+> 没有构建步骤，改完刷新即可。视图模型的字段说明在 `src/web/model.js` 顶部。
+
+---
+
 ## 8. 接进 CI
 
 最小门禁（离线，无客户端）：
