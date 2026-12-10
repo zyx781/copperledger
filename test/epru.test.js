@@ -105,6 +105,85 @@ test('圆弧：跨角越大，离散出的点越多', () => {
   assert.ok(big.length > small.length);
 });
 
+// ---- F60：CIRCLE / CARC 两个记号 ----
+// 真实工程里 `['CIRCLE', cx, cy, r]` 是"整条路径就是一个圆"，第三参数是**半径**；
+// `CARC` 是 `ARC` 的另一种写法（同参数布局、同旋向口径）。这两个以前落到未知记号分支，
+// 于是圆形铜/圆形禁布区整块消失、板框面积归零，而输出里只有一行"没有可用的 BOARD_OUTER"。
+
+test('路径：CIRCLE 简写按 中心+半径 解析成闭合圆（F60）', () => {
+  const p = parsePath(['CIRCLE', 100, 50, 25], { scale: 1, tolMm: 0.002 });
+  assert.equal(p.form, 'circle');
+  assert.equal(p.unparsed.length, 0);
+  assert.equal(p.open.length, 0, '圆必须直接是闭合环');
+  assert.equal(p.rings.length, 1);
+  const ring = p.rings[0];
+  for (const pt of ring) {
+    assert.ok(Math.abs(Math.hypot(pt.x - 100, pt.y - 50) - 25) < 1e-9, '每个点都必须落在半径 25 上');
+  }
+  // 面积 ≈ πr²（离散化误差远小于 0.1%）
+  let a = 0;
+  for (let i = 0; i < ring.length; i++) {
+    const q = ring[(i + 1) % ring.length];
+    a += ring[i].x * q.y - q.x * ring[i].y;
+  }
+  a = Math.abs(a) / 2;
+  assert.ok(Math.abs(a - Math.PI * 625) / (Math.PI * 625) < 1e-3, `面积应≈${(Math.PI * 625).toFixed(1)}，实际 ${a.toFixed(1)}`);
+});
+
+test('路径：CIRCLE 也能当一个子环（多环路径）', () => {
+  const p = parsePath([['CIRCLE', 0, 0, 5], [10, 10, 'L', 20, 10, 20, 20]], { scale: 1 });
+  assert.equal(p.rings.length + p.open.length, 2);
+  assert.equal(p.rings[0].length > 8, true, '圆子环必须被离散成多点');
+  assert.equal(p.unparsed.length, 0);
+});
+
+test('路径：CIRCLE 的单位换算与其他形态一致（只乘一次 scale）', () => {
+  const mil = parsePath(['CIRCLE', 0, 0, 40], { scale: 0.0254 });
+  const maxR = Math.max(...mil.rings[0].map((q) => Math.hypot(q.x, q.y)));
+  assert.ok(Math.abs(maxR - 40 * 0.0254) < 1e-9, `半径应为 ${40 * 0.0254} mm，实际 ${maxR}`);
+});
+
+test('路径：半径非正 / 参数缺失的 CIRCLE 被记为未识别，而不是静默产出空环（F60）', () => {
+  const zero = parsePath(['CIRCLE', 0, 0, 0], { scale: 1 });
+  assert.equal(zero.rings.length, 0);
+  assert.deepEqual(zero.unparsed, ['circle-radius']);
+  const bad = parsePath(['CIRCLE', 0, 0], { scale: 1 });
+  assert.equal(bad.rings.length, 0);
+  assert.deepEqual(bad.unparsed, ['circle-args']);
+});
+
+test('路径：CARC 与 ARC 同参数布局、同旋向（F60）', () => {
+  const arc = parsePath([0, 0, 'L', 10, 0, 'ARC', 90, 10, 10, 'L', 0, 10], { scale: 1, arcSense: 1 });
+  const carc = parsePath([0, 0, 'L', 10, 0, 'CARC', 90, 10, 10, 'L', 0, 10], { scale: 1, arcSense: 1 });
+  assert.equal(carc.unparsed.length, 0);
+  assert.deepEqual(carc.rings, arc.rings, 'CARC 必须与 ARC 逐点一致（不是"差不多"）');
+});
+
+test('板框：四段 CARC 圆弧拼出的圆环能闭合且面积正确（moji2 那种写法，F60）', () => {
+  // 半径 10 的圆，用 4 段 90° CARC 接起来：命中点必须是"同号旋向"，
+  // 反号时圆心会跑到弦的另一侧，拼出来的不是圆而是自交的星形（实测 moji2 板框就是这样差 124 mm²）。
+  const p = parsePath([10, 0, 'CARC', 90, 0, 10, 'CARC', 90, -10, 0, 'CARC', 90, 0, -10, 'CARC', 90, 10, 0], {
+    scale: 1,
+    arcSense: 1,
+    openPaths: 'endpoint',
+  });
+  assert.equal(p.unparsed.length, 0);
+  assert.equal(p.open.length, 0, '四段要接成闭环，不能留开口段');
+  assert.equal(p.rings.length, 1);
+  const ring = p.rings[0];
+  const maxR = Math.max(...ring.map((q) => Math.hypot(q.x, q.y)));
+  const minR = Math.min(...ring.map((q) => Math.hypot(q.x, q.y)));
+  assert.ok(Math.abs(maxR - 10) < 0.05, `最远点应≈10，实际 ${maxR.toFixed(3)}`);
+  assert.ok(Math.abs(minR - 10) < 0.05, `最近点也应≈10，实际 ${minR.toFixed(3)}`);
+  let a = 0;
+  for (let i = 0; i < ring.length; i++) {
+    const q = ring[(i + 1) % ring.length];
+    a += ring[i].x * q.y - q.x * ring[i].y;
+  }
+  a = Math.abs(a) / 2;
+  assert.ok(Math.abs(a - Math.PI * 100) / (Math.PI * 100) < 0.01, `面积应≈${(Math.PI * 100).toFixed(1)}，实际 ${a.toFixed(1)}`);
+});
+
 test('zip 判别：普通文本不是 zip', () => {
   assert.equal(isZip(Buffer.from('{"type":"DOCHEAD"}||{}|', 'utf8')), false);
   assert.equal(isZip(Buffer.from([0x50, 0x4b, 0x03, 0x04, 0, 0])), true);

@@ -179,7 +179,8 @@ export function cmdImport(argv) {
   if (m.teardropsSkipped || m.slotFillsSkipped) {
     console.log(`  未建模    泪滴 ${m.teardropsSkipped} / 槽孔填充 ${m.slotFillsSkipped}`);
   }
-  if (m.unparsedTokens.length) console.log(`  未识别记号 ${m.unparsedTokens.join(',')}`);
+  // 未识别记号不在这里另起一行：`m.warnings` 里那条带计数与"铜没进 IR"的说明更完整，
+  // 两处各说一遍只会让人以为其中一条是另一条的补充。
   if (m.transformSearch) {
     const s = m.transformSearch;
     console.log(`  器件变换  ${m.transform.rotSign > 0 ? '角度取正' : '角度取负'} + 底层镜像${m.transform.mirror === 'none' ? '（无）' : m.transform.mirror + '轴'}` +

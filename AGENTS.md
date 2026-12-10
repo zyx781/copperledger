@@ -33,8 +33,9 @@ node tools/gen-support.mjs --check                                 # 支撑矩�
 动了语料或解析器，再加：
 
 ```bash
-node tools/fetch-datasets.mjs --list      # 57 块 sha256 全部"校验通过"
+node tools/fetch-datasets.mjs --list      # 65 个来源 sha256 全部"校验通过"
 node tools/probe-nan.mjs                  # 0 个非有限包围盒（F50 的守门人）
+node tools/path-tokens.mjs                # 0 条路径含未识别记号（F60 的守门人）
 node tools/dataset-scan.mjs --json datasets/scan-report.json --md datasets/scan-table.md
 ```
 
@@ -42,5 +43,8 @@ node tools/dataset-scan.mjs --json datasets/scan-report.json --md datasets/scan-
 
 - 不许 `git commit` 里夹带 `datasets/cache/`（板文件 250+ MB，已 gitignore；只钉 URL + sha256）。
 - 不许为了让门禁变绿而放宽断言；结论变差但更真实时，**保留更真实的数字**并写进 findings。
-- 不许把"没读到"写成"没有"（F25/F32/F49 是同一种错误的三次复发）。
+- 不许把"没读到"写成"没有"（F25/F32/F49/F59/F60 是同一种错误的五次复发）。
+  新写的解析失败提示一律带一句"**没进 IR，不是没有**"，让读者不可能把缺失当正常。
 - 任何"准确率 / 通过率"必须先有逐条归因；没有归因就只写分歧数。
+- 临时诊断脚本用 `_` 前缀或 `.cl-*`（后者已 gitignore）；同一个问题只留**一个**能重跑的工具，
+  一次性探查用完即删——不然 `tools/` 会变成一堆没人敢动的半成品。

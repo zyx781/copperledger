@@ -182,7 +182,7 @@ export const SUPPORT = [
     note: 'eprj3 目录里的文档源文件（pcb/*.epcb2、sch/*.esch2）就是记录流，可直接读；单文件 .eprj3（folder 清单）与目录索引不解析',
     limits: [
       '把 .eprj3 当记录流读会得到 0 份文档（坏行 126–385）——这不是"零违规"，是"没读"；必须明确报错',
-      '实测官方 X86 主板：epro2 打包版与 eprj3 目录里的 pcb/PCB.epcb2 给出完全一致的图元构成（48910 个图元 / 1104 个网络）',
+      '实测官方 X86 主板：epro2 打包版与 eprj3 目录里的 pcb/PCB.epcb2 给出完全一致的图元构成（48931 个图元 / 1104 个网络）',
       '样本与 sha256 记在 datasets/manifest.json 的 knownGaps.eprj3',
     ],
   },

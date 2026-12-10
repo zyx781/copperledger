@@ -9,9 +9,9 @@
  */
 
 import { existsSync, readFileSync, readdirSync, statSync, writeFileSync, mkdirSync } from 'node:fs';
-import { basename, dirname, extname, join, resolve } from 'node:path';
+import { basename, dirname, join, resolve } from 'node:path';
 
-import { findEntry, listZipEntries, readZipEntry } from '../ir/zip.js';
+import { listZipEntries, readZipEntry } from '../ir/zip.js';
 import { parseGerber } from '../gerber/parse.js';
 import { summarizeGerber } from '../gerber/measure.js';
 import { layerOfFile, reconcile } from '../gerber/reconcile.js';

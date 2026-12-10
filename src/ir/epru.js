@@ -182,6 +182,25 @@ export function keyedId(id) {
  * 不做"取弦"的偷懒近似，因为实测一段 116° 的避让弧弦高可达 1.7 mm，取弦会把
  * 覆铜挖空区域算错。
  *
+ * 记号不止 `L`/`R`/`ARC` 三种，这一点是 2026-12-10 才被真实用户工程逼出来的（F60）：
+ *
+ *  - `'CARC'`：**与 `ARC` 完全同一个参数布局**（角度, x, y），只是另一种写法。
+ *    全语料 58 次，跨角有正有负（+54 / −4），说明记号本身不携带旋向。
+ *    判据不是"看着像"：`moji2` 的板框全靠 4 段 `CARC`，按同号解析得到 81 点、
+ *    面积 623.4 mm²、**自交 0** 的简单多边形；把角度取反则自交 1 处、面积掉到
+ *    499.6 mm²（板框凹进去一块）。所以同号。
+ *  - `'CIRCLE'`：**整条路径就是一个圆**，形如 `['CIRCLE', cx, cy, r]`，
+ *    既可以当扁平路径的头，也可以当一个子环。第三个标量是**半径不是直径**：
+ *    esp32s31 有 31 个、tspi3m 有 127 个圆形禁铜区恰好套在 `viaDiameter=14 mil` 的过孔上，
+ *    半径读数 8.04–21.97 mil（必须 > 铜环半径 7 mil 才可能是挖空区）；若当成直径则半径
+ *    4.02–11 mil，最小的那个落在过孔铜环**自身里面**，物理上不成立。
+ *    htx-bench 的丝印圆同一结论（157.48 mil 焊盘配 93.82 mil 半径丝印环，环在焊盘外 15 mil；
+ *    当直径则半径 46.9 mil < 焊盘半宽 78.7 mil，丝印会画进焊盘里）。
+ *
+ * 这两个记号以前落到"未知记号"分支：`CIRCLE` 后面的三个数被当成一个点再落单 →
+ * `dangling-number` → **整条路径没有环**，圆形铜、圆形禁布区、圆形槽孔全部静默消失。
+ * 这正是 F25/F32/F49/F59 同一个错误（把"没读到"当成"没有"）的第四次复发。
+ *
  * @param {any} path
  * @param {{scale?:number, arcSense?:1|-1, tolMm?:number, openPaths?:'never'|'endpoint'}} [opts]
  *   scale：路径单位 → mm；arcSense：圆弧旋向；tolMm：弦高容差（mm）；
@@ -232,7 +251,11 @@ const CLOSE_TOL = 1e-4;
     /** @type {{x:number,y:number}[][]} */
     const open = [];
     for (const sub of path) {
-      const r = sub[0] === 'R' ? rectRing(sub, unparsed, track) : parseRing(sub, sense, sag, unparsed, track);
+      const r = sub[0] === 'R'
+        ? rectRing(sub, unparsed, track)
+        : sub[0] === 'CIRCLE'
+          ? circleRing(sub, unparsed, track, sag)
+          : parseRing(sub, sense, sag, unparsed, track);
       // 单位换算集中在这里做一次：rectRing / parseRing 一律返回**未换算**的点集
       const s = split(r.map((p) => ({ x: p.x * k, y: p.y * k })));
       if (!s) continue;
@@ -245,6 +268,12 @@ const CLOSE_TOL = 1e-4;
   if (path[0] === 'R') {
     const r = rectRing(path, unparsed, track).map((p) => ({ x: p.x * k, y: p.y * k }));
     return { rings: r.length >= 3 ? [r] : [], open: [], form: 'rect', unparsed, approxErrMm: track.maxSag * Math.abs(k) };
+  }
+
+  // 圆简写 `['CIRCLE', cx, cy, r]`（半径）——同样是闭合的（F60）
+  if (path[0] === 'CIRCLE') {
+    const r = circleRing(path, unparsed, track, sag).map((p) => ({ x: p.x * k, y: p.y * k }));
+    return { rings: r.length >= 3 ? [r] : [], open: [], form: 'circle', unparsed, approxErrMm: track.maxSag * Math.abs(k) };
   }
 
   // 单环扁平点流
@@ -286,8 +315,8 @@ function rectRing(src, unparsed, track = { maxSag: 0 }) {
   if (rr <= 0) {
     pts.push({ x: minX, y: minY }, { x: maxX, y: minY }, { x: maxX, y: maxY }, { x: minX, y: maxY });
   } else {
-    // 圆角半径 rr 用 12 段近似 90°：弦高 = rr·(1 − cos(π/48))，也要计入误差预算
-    track.maxSag = Math.max(track.maxSag, Math.abs(rr) * (1 - Math.cos(Math.PI / 2 / arcSteps / 2)));
+    // 圆角半径 rr 用 12 段近似 90°：弦高也要计入误差预算
+    track.maxSag = Math.max(track.maxSag, sagittaOf(rr, Math.PI / 2, arcSteps));
     const corners = [
       { cx: maxX - rr, cy: minY + rr, a0: -Math.PI / 2 },
       { cx: maxX - rr, cy: maxY - rr, a0: 0 },
@@ -304,6 +333,68 @@ function rectRing(src, unparsed, track = { maxSag: 0 }) {
   const center = { x: (minX + maxX) / 2, y: (minY + maxY) / 2 };
   const rotRad = typeof rot === 'number' ? (rot * Math.PI) / 180 : 0;
   return rotRad ? rotatePts(pts, center, rotRad) : pts;
+}
+
+/**
+ * 弦高容差 → 每步圆心角（弧度）。
+ *
+ * `sag = R·(1 − cos(Δ/2))` 反解，Δ 是每步扫过的角度。圆弧离散与圆的离散共用这一条，
+ * 以前两处各写一遍，改一处忘一处的风险是真的。
+ *
+ * @param {number} radius 半径（已取绝对值前也可以传，内部取绝对值）
+ * @param {number} sag 请求的弦高上限（单位与半径相同）
+ * @returns {number} 每步圆心角（≥1e-3，避免除零）
+ */
+function stepAngleForSag(radius, sag) {
+  const ratio = Math.max(-1, Math.min(1, 1 - sag / Math.max(Math.abs(radius), 1e-9)));
+  return Math.max(1e-3, 2 * Math.acos(ratio));
+}
+
+/**
+ * 已知半径、总扫角、段数，反算**实际**弦高（段数取整后通常小于请求值）。
+ * 这个数是 IR 的 `approxErrMm` 来源，必须如实上报，不能报"请求值"。
+ *
+ * @param {number} radius
+ * @param {number} sweep 总扫角（弧度，符号无关）
+ * @param {number} steps
+ */
+function sagittaOf(radius, sweep, steps) {
+  return Math.abs(radius) * (1 - Math.cos(Math.abs(sweep) / steps / 2));
+}
+
+/**
+ * 圆简写 `['CIRCLE', cx, cy, r]` → 点集（**未做单位换算**）。第三参数是半径（见 F60）。
+ *
+ * 离散段数由弦高容差决定，不是固定 32 段：一块 r=141.6 mil 的圆铜在 0.002 mm 容差下
+ * 要 130 段左右，固定 32 段会把弦高做到 0.01 mm 量级——和间距规则同量级，判定就不可信了。
+ *
+ * @param {any[]} src
+ * @param {string[]} unparsed
+ * @param {{maxSag:number}} track
+ * @param {number} sag 弦高容差（路径自身单位）
+ * @returns {{x:number,y:number}[]}
+ */
+function circleRing(src, unparsed, track = { maxSag: 0 }, sag = 0) {
+  const [, cx, cy, r] = src;
+  if (![cx, cy, r].every((v) => typeof v === 'number')) {
+    unparsed.push('circle-args');
+    return [];
+  }
+  if (!(r > 0)) {
+    unparsed.push('circle-radius');
+    return [];
+  }
+  const TAU = 2 * Math.PI;
+  const steps = Math.max(8, Math.min(512, Math.ceil(TAU / stepAngleForSag(r, Math.abs(sag)))));
+  /** @type {{x:number,y:number}[]} */
+  const pts = [];
+  for (let i = 0; i < steps; i++) {
+    const a = (TAU * i) / steps;
+    pts.push({ x: cx + r * Math.cos(a), y: cy + r * Math.sin(a) });
+  }
+  // 实际弦高（段数取整后通常小于请求值）：这个数会一路带到 IR 的 approxErrMm
+  track.maxSag = Math.max(track.maxSag, sagittaOf(r, TAU, steps));
+  return pts;
 }
 
 /**
@@ -341,7 +432,8 @@ function parseRing(src, sense, sag, unparsed, track = { maxSag: 0 }) {
       i += 1;
       continue;
     }
-    if (tok === 'ARC' || tok === 'A') {
+    // CARC 与 ARC 同参数布局、同旋向口径（F60 的判据见文件头注释）
+    if (tok === 'ARC' || tok === 'A' || tok === 'CARC') {
       const ang = src[i + 1];
       const x = src[i + 2];
       const y = src[i + 3];
@@ -419,8 +511,7 @@ export function arcPointsWithSag(p0, p1, angleDeg, sense, sagitta = ARC_SAGITTA_
   const a0 = Math.atan2(p0.y - cy, p0.x - cx);
   const sweep = dir * theta;
   // 每步的圆心角，使弦高 ≤ sagitta
-  const ratio = Math.max(-1, Math.min(1, 1 - sagitta / Math.max(Math.abs(R), 1e-9)));
-  const stepAngle = Math.max(1e-3, 2 * Math.acos(ratio));
+  const stepAngle = stepAngleForSag(R, sagitta);
   const steps = Math.max(2, Math.min(256, Math.ceil(Math.abs(sweep) / stepAngle)));
   /** @type {{x:number,y:number}[]} */
   const out = [];
@@ -431,8 +522,7 @@ export function arcPointsWithSag(p0, p1, angleDeg, sense, sagitta = ARC_SAGITTA_
   // 终点精确落位，避免累积误差（圆弧离散的意义在于形状，端点必须严丝合缝）
   out[out.length - 1] = { x: p1.x, y: p1.y };
   // 实际弦高：按**实际**每步圆心角算，取整后通常小于请求值（报告里要用这个数）
-  const actualSag = Math.abs(R) * (1 - Math.cos(Math.abs(sweep) / steps / 2));
-  return { pts: out, sagitta: actualSag, radius: Math.abs(R), steps };
+  return { pts: out, sagitta: sagittaOf(R, sweep, steps), radius: Math.abs(R), steps };
 }
 
 /**

@@ -58,7 +58,7 @@
  * @property {RuleCell[]} rules
  */
 
-import { polyBBox, area, signedArea } from '../geom/poly.js';
+import { signedArea } from '../geom/poly.js';
 import { outlineArea, outlineBBox, outlinePolys } from './outline.js';
 
 /** 当前 IR 结构版本。结构不兼容变更时递增。 */

@@ -11,7 +11,7 @@
  */
 
 import { readFileSync, existsSync, readdirSync, statSync } from 'node:fs';
-import { resolve, join, dirname } from 'node:path';
+import { resolve, join } from 'node:path';
 import { classifyViolations } from '../verdict/classify.js';
 import { regress } from '../verdict/regress.js';
 import { checkIsolation } from '../verdict/elec.js';

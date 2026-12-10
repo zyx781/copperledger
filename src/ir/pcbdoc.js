@@ -294,6 +294,10 @@ export function docToBoard(doc, docsByUuid, opts = {}) {
       if (outlineAsm.ambiguous.length) {
         why.push('端点歧义 ' + outlineAsm.ambiguous.map((a) => `@${a.at.x.toFixed(2)},${a.at.y.toFixed(2)} 接了 ${a.degree} 段`).join('、'));
       }
+      if (outlineAsm.unparsed.length) {
+        // 只说"不完整"没用：要说出是哪个记号读不懂（`CARC`/`CIRCLE` 就是这样整块板框归零的，F60）
+        why.push(`未识别路径记号 ${[...new Set(outlineAsm.unparsed)].join(',')}`);
+      }
       warnings.push(
         `板框不完整：共 ${outlineAsm.pieces} 条 BOARD_OUTLINE、${outlineAsm.openSegments} 个开口段、得到 ${outlineAsm.polys.length} 个轮廓。` +
         (why.length ? why.join('；') + '。' : '') +
@@ -310,6 +314,7 @@ export function docToBoard(doc, docsByUuid, opts = {}) {
     warnings.push(
       `没有可用的 BOARD_OUTLINE：共 ${outlineAsm.pieces} 条、其中 ${outlineAsm.openSegments} 条是开口段，接续后仍未闭合` +
       (outlineAsm.openChains.length ? `（最大缝隙 ${outlineAsm.openChains[0].gapMm}mm @${outlineAsm.openChains[0].at.x},${outlineAsm.openChains[0].at.y}）` : '') +
+      (outlineAsm.unparsed.length ? `；未识别路径记号 ${[...new Set(outlineAsm.unparsed)].join(',')}` : '') +
       '；板框相关结论（含"板框外"统计）全部不成立',
     );
   }
@@ -318,7 +323,49 @@ export function docToBoard(doc, docsByUuid, opts = {}) {
   /** @type {any[]} */
   const copper = [];
   let uid = 1;
-  const unparsedTokens = [];
+  /**
+   * 路径解析失败/降级统计（F60）：`CIRCLE` 曾落到"未知记号"分支，于是圆形铜、
+   * 圆形禁布区**整块消失**而只留一个 token 名字在 exportMeta 里——没人看就等于没有。
+   * 这里按"路径"计数并强制出 warning；`byToken` 是唯一真相，对外暴露的
+   * `unparsedTokens` 由它推导，不再并排维护第二个数组。
+   */
+  const parseFail = { paths: 0, droppedRings: 0, partialRings: 0, byToken: new Map() };
+  /**
+   * @param {{unparsed:string[], rings:any[]}} parsed
+   * @param {string} what 记录类型（POLY/FILL/POURED/REGION）
+   */
+  const notePath = (parsed, what) => {
+    if (!parsed.unparsed.length) return;
+    parseFail.paths++;
+    for (const tok of new Set(parsed.unparsed)) {
+      const key = `${what}:${tok}`;
+      parseFail.byToken.set(key, (parseFail.byToken.get(key) ?? 0) + 1);
+    }
+    if (parsed.rings.length) parseFail.partialRings++;
+    else parseFail.droppedRings++;
+  };
+  /**
+   * 把一条已解析的铜环登记成 `pour` 图元。FILL 与 POLY 是同一件事，只差溯源字段
+   * （以前两处各写 14 行几乎一样的对象字面量，改一处就会漏一处）。
+   *
+   * @param {{x:number,y:number}[]} ring
+   * @param {{id:string, net:string, layerId:number, locked:boolean, approxErrMm:number, raw:any}} o
+   */
+  const pushCopperPoly = (ring, o) => {
+    copper.push({
+      uid: uid++,
+      id: o.id,
+      kind: 'pour',
+      net: o.net,
+      layerIds: [o.layerId],
+      locked: o.locked,
+      name: '',
+      priority: 0,
+      poly: ring,
+      approxErrMm: o.approxErrMm,
+      raw: o.raw,
+    });
+  };
   let arcTrackSegments = 0;
   let teardrops = 0;
   let slotFills = 0;
@@ -430,19 +477,13 @@ export function docToBoard(doc, docsByUuid, opts = {}) {
       continue;
     }
     const parsed = parsePath(b.path, { scale: MIL, arcSense });
-    unparsedTokens.push(...parsed.unparsed);
-    const net = String(b.netName ?? '');
+    notePath(parsed, 'FILL');
     for (const ring of parsed.rings) {
-      copper.push({
-        uid: uid++,
+      pushCopperPoly(ring, {
         id: String(r.hdr.id),
-        kind: 'pour',
-        net,
-        layerIds: [Number(b.layerId ?? 0)],
+        net: String(b.netName ?? ''),
+        layerId: Number(b.layerId ?? 0),
         locked: !!b.locked,
-        name: '',
-        priority: 0,
-        poly: ring,
         approxErrMm: parsed.approxErrMm ?? 0,
         raw: { from: 'FILL', fillStyle: b.fillStyle, unit: 'mil', wMm: b.width },
       });
@@ -461,19 +502,13 @@ export function docToBoard(doc, docsByUuid, opts = {}) {
     const layerId = Number(b.layerId ?? 0);
     if (!copperLayers.includes(layerId)) continue;
     const parsed = parsePath(b.path, { scale: MIL, arcSense });
-    unparsedTokens.push(...parsed.unparsed);
-    const net = String(b.netName ?? '');
+    notePath(parsed, 'POLY');
     for (const ring of parsed.rings) {
-      copper.push({
-        uid: uid++,
+      pushCopperPoly(ring, {
         id: String(r.hdr.id),
-        kind: 'pour',
-        net,
-        layerIds: [layerId],
+        net: String(b.netName ?? ''),
+        layerId,
         locked: !!b.locked,
-        name: '',
-        priority: 0,
-        poly: ring,
         approxErrMm: parsed.approxErrMm ?? 0,
         raw: { from: 'POLY', polyType: b.polyType, unit: 'mil' },
       });
@@ -510,7 +545,7 @@ export function docToBoard(doc, docsByUuid, opts = {}) {
     let pourErrMm = 0;
     for (const part of filled.pourFill) {
       const parsed = parsePath(part.path, { scale: POURED_UNIT, arcSense });
-      unparsedTokens.push(...parsed.unparsed);
+      notePath(parsed, 'POURED');
       pourErrMm = Math.max(pourErrMm, parsed.approxErrMm ?? 0);
       for (const ring of parsed.rings) {
         pourMeta.rings++;
@@ -563,7 +598,7 @@ export function docToBoard(doc, docsByUuid, opts = {}) {
     // layerId 12 = MULTI（多层伪层）→ 对所有铜层生效；否则只对该层生效
     const layerIds = lid === 12 ? copperLayers.slice() : [lid];
     const parsed = parsePath(b.path, { scale: MIL, arcSense });
-    unparsedTokens.push(...parsed.unparsed);
+    notePath(parsed, 'REGION');
     const rings = parsed.rings.filter((x) => x.length >= 3);
     if (!rings.length) { regionMeta.skippedNoPath++; continue; }
     regionMeta.withPoly++;
@@ -743,6 +778,20 @@ export function docToBoard(doc, docsByUuid, opts = {}) {
   if (instMeta.missingFootprintDocs > 0) {
     warnings.push(`${instMeta.missingFootprintDocs} 个器件引用的封装文档不在包里——这些器件的焊盘一个都没收（不是"没有焊盘"）`);
   }
+  // 路径解析失败必须在第一屏说出来（F60）：以前只有 exportMeta 里躺着个 token 名字，
+  // 而"圆形铜整块消失"这条结论根本不会出现在任何一行输出里。
+  /** 被读不懂的记号（裸 token 名，按出现次数降序） */
+  const badTokens = [...parseFail.byToken.entries()].sort((x, y) => y[1] - x[1]);
+  if (badTokens.length) {
+    const detail = badTokens
+      .slice(0, 6)
+      .map(([k, v]) => `${k}×${v}`)
+      .join(' ');
+    warnings.push(
+      `${parseFail.paths} 条路径含未识别记号（${detail}）：其中 ${parseFail.droppedRings} 条**一个环都没解析出来**`
+      + `（这些图元的铜/禁布区完全没进 IR，不是"这块板没有这块铜"），${parseFail.partialRings} 条只解析出部分几何`,
+    );
+  }
 
   const prims = [...copper, ...padPrims];
   // 重新编号 uid，保证全板唯一且连续
@@ -776,7 +825,13 @@ export function docToBoard(doc, docsByUuid, opts = {}) {
     arcTrackSegments,
     teardropsSkipped: teardrops,
     slotFillsSkipped: slotFills,
-    unparsedTokens: [...new Set(unparsedTokens)],
+    unparsedTokens: [...new Set(badTokens.map(([k]) => k.slice(k.indexOf(':') + 1)))],
+    parseFail: {
+      paths: parseFail.paths,
+      droppedRings: parseFail.droppedRings,
+      partialRings: parseFail.partialRings,
+      byToken: Object.fromEntries(badTokens),
+    },
     warnings,
   };
   return { board, meta: board.exportMeta };

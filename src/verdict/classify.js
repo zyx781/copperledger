@@ -29,7 +29,7 @@
  */
 
 import { drcUnitsToMm } from '../ir/units.js';
-import { realizePrim, shapeDist, CONTACT_TOL, primApproxErrMm } from './shapes.js';
+import { realizePrim, shapeDist, primApproxErrMm } from './shapes.js';
 import { decideClearance, decisionToClass, pairEpsMm, legacyApproxErrMm } from './decision.js';
 import { supportMatrix } from './support.js';
 

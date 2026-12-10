@@ -17,6 +17,8 @@ cases/**/raw/
 /tmp/
 /out/
 *.tmp
+# `bin/copperledger.js import` 默认写出的 IR（诊断用，不入库）
+/ir.json
 # CI 脚本的临时文件（一律用相对路径，见 F56）
 .ci-*
 .site-out/

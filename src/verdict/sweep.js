@@ -19,7 +19,7 @@
 
 import { UniformGrid, suggestCellSize } from '../geom/grid.js';
 import { primApproxErrMm, realizePrim, shapeDist, CONTACT_TOL } from '../verdict/shapes.js';
-import { decideClearance, decisionToClass, pairEpsMm } from '../verdict/decision.js';
+import { decideClearance, decisionToClass } from '../verdict/decision.js';
 import { primLayers } from '../verdict/shapes.js';
 
 /** 网络对的无序键 */

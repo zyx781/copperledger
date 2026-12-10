@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 
 import { parseRecordStream, splitDocuments } from '../src/ir/epru.js';
 import { docToBoard, inferTransform, inventoryBoards, listBoards, pickBoardDoc } from '../src/ir/pcbdoc.js';
-import { assembleOutline, outlineArea, outlineBBox, outlinePolys, pointInOutline, stitchLoops } from '../src/ir/outline.js';
+import { assembleOutline, outlineArea, pointInOutline, stitchLoops } from '../src/ir/outline.js';
 import { area } from '../src/geom/poly.js';
 import { validateIR } from '../src/ir/schema.js';
 
@@ -306,4 +306,79 @@ test('离线通道：板框外焊盘被单独统计，而不是混进连通结�
   assert.equal(board.exportMeta.offBoard.bySource.PAD, 1);
   assert.ok(board.exportMeta.warnings.some((w) => w.includes('板框外')));
   void pcb;
+});
+
+// ---- F60：圆形铜 / 圆形禁布区 / 未知记号 ----
+
+test('铜几何：`CIRCLE` 写法的圆铜必须建模，且带近似误差上界（F60）', () => {
+  // x86 真实写法：POLY { layerId: 1, netName: 'GND', width: 15, polyType: 'NORMAL', path: ['CIRCLE', cx, cy, r] }
+  // 以前这 9 块圆形铜整块消失，只留一个 tok:CIRCLE 在 exportMeta 里。
+  const lines = [
+    rec('DOCHEAD', undefined, { docType: 'PCB', uuid: 'pcb-circle' }),
+    rec('LAYER', '["LAYER",1]', { layerType: 'TOP', layerName: 'Top', use: true }),
+    rec('LAYER', '["LAYER",2]', { layerType: 'BOTTOM', layerName: 'Bottom', use: true }),
+    rec('LAYER', '["LAYER",11]', { layerType: 'OUTLINE', layerName: 'Board Outline Layer', use: true }),
+    rec('POLY', 'b1', { layerId: 11, netName: '', width: 10, polyType: 'BOARD_OUTLINE', path: ['R', -2000, 2000, 4000, 4000, 0, 0] }),
+    rec('POLY', 'c1', { layerId: 1, netName: 'GND', width: 15, polyType: 'NORMAL', path: ['CIRCLE', 0, 0, 100] }),
+    rec('FILL', 'c2', { layerId: 2, netName: 'GND', width: 0.2, fillStyle: 'SOLID', path: [['CIRCLE', 500, 500, 50]] }),
+    // 丝印层上的圆不是铜
+    rec('POLY', 'c3', { layerId: 3, netName: '', width: 4, polyType: 'NORMAL', path: ['CIRCLE', 0, 0, 80] }),
+  ];
+  const ds = splitDocuments(parseRecordStream(lines.join('\n')).records);
+  const { board } = docToBoard(ds[0], new Map(), {});
+  const circles = board.prims.filter((p) => p.raw?.from === 'POLY' || p.raw?.from === 'FILL');
+  assert.equal(circles.length, 2, '铜层上的两个圆要收，丝印那个不算');
+  assert.deepEqual(board.exportMeta.unparsedTokens, [], '不能再有未识别记号');
+  assert.equal(board.exportMeta.parseFail.paths, 0);
+  for (const c of circles) {
+    assert.ok(c.poly.length >= 8, '圆必须被离散成多点环');
+    assert.ok(c.approxErrMm > 0 && c.approxErrMm < 0.01, `近似误差必须如实带上界，实际 ${c.approxErrMm}`);
+  }
+  // 半径换算：r=100 mil → 2.54 mm
+  const poly = circles.find((c) => c.raw.from === 'POLY');
+  const cx = poly.poly.reduce((n, q) => n + q.x, 0) / poly.poly.length;
+  const cy = poly.poly.reduce((n, q) => n + q.y, 0) / poly.poly.length;
+  for (const q of poly.poly) {
+    assert.ok(Math.abs(Math.hypot(q.x - cx, q.y - cy) - 2.54) < 2e-3, '半径应为 2.54 mm');
+  }
+});
+
+test('禁布区：`CIRCLE` 写法的圆形禁铜区要收成 keepout（F60）', () => {
+  // 官方样本 x86/esp32s31/tspi3m 里的过孔反焊盘就是这么写的，共 202 个
+  const lines = [
+    rec('DOCHEAD', undefined, { docType: 'PCB', uuid: 'pcb-region-circle' }),
+    rec('LAYER', '["LAYER",1]', { layerType: 'TOP', layerName: 'Top', use: true }),
+    rec('LAYER', '["LAYER",2]', { layerType: 'BOTTOM', layerName: 'Bottom', use: true }),
+    rec('LAYER', '["LAYER",12]', { layerType: 'MULTI', layerName: 'Multi', use: true }),
+    rec('LAYER', '["LAYER",11]', { layerType: 'OUTLINE', layerName: 'Board Outline Layer', use: true }),
+    rec('POLY', 'b1', { layerId: 11, netName: '', width: 10, polyType: 'BOARD_OUTLINE', path: ['R', -2000, 2000, 4000, 4000, 0, 0] }),
+    rec('REGION', 'r1', { layerId: 12, regionType: 'PROHIBIT', prohibitType: ['COPPER'], name: 'k', path: [['CIRCLE', 0, 0, 60]] }),
+  ];
+  const ds = splitDocuments(parseRecordStream(lines.join('\n')).records);
+  const { board } = docToBoard(ds[0], new Map(), {});
+  assert.equal(board.keepouts.length, 1, '圆形禁铜区必须进 keepouts');
+  assert.equal(board.keepouts[0].polys.length, 1);
+  assert.equal(board.keepouts[0].layerIds.length, 2, 'layerId 12 = 多层，对两个铜层都生效');
+  assert.deepEqual(board.exportMeta.unparsedTokens, []);
+});
+
+test('未识别记号：铜路径解析不出环时必须出 warning，而不是只留个 token 名字（F60）', () => {
+  const lines = [
+    rec('DOCHEAD', undefined, { docType: 'PCB', uuid: 'pcb-unparsed' }),
+    rec('LAYER', '["LAYER",1]', { layerType: 'TOP', layerName: 'Top', use: true }),
+    rec('LAYER', '["LAYER",11]', { layerType: 'OUTLINE', layerName: 'Board Outline Layer', use: true }),
+    rec('POLY', 'b1', { layerId: 11, netName: '', width: 10, polyType: 'BOARD_OUTLINE', path: ['R', -2000, 2000, 4000, 4000, 0, 0] }),
+    // 编一个还不认识的记号：路径整条读不出环
+    rec('POLY', 'x1', { layerId: 1, netName: 'GND', width: 15, polyType: 'NORMAL', path: ['ELLIPSE', 0, 0, 100, 50] }),
+  ];
+  const ds = splitDocuments(parseRecordStream(lines.join('\n')).records);
+  const { board } = docToBoard(ds[0], new Map(), {});
+  assert.equal(board.prims.filter((p) => p.raw?.from === 'POLY').length, 0);
+  assert.deepEqual(board.exportMeta.unparsedTokens, ['tok:ELLIPSE']);
+  assert.equal(board.exportMeta.parseFail.paths, 1);
+  assert.equal(board.exportMeta.parseFail.droppedRings, 1, '这条路径一个环都没解析出来');
+  const w = board.exportMeta.warnings.find((x) => x.includes('未识别记号'));
+  assert.ok(w, '必须有一条 warning 把"铜没进 IR"说出来');
+  assert.ok(w.includes('POLY:tok:ELLIPSE'), `warning 要指出是哪类记录哪个记号：${w}`);
+  assert.ok(w.includes('不是"这块板没有这块铜"'), 'warning 必须点明"没读到"≠"没有"');
 });

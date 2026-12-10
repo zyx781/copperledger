@@ -15,7 +15,7 @@
  * 单位：KiCad 文件里就是 mm，不需要换算；层号映射见 LAYER_MAP 注释。
  */
 
-import { ARC_SAGITTA_MM, arcPointsWithSag } from './epru.js';
+import { ARC_SAGITTA_MM } from './epru.js';
 import { pointInPolygon } from '../geom/poly.js';
 
 /* ───────────────────────── S-expression 解析 ───────────────────────── */
