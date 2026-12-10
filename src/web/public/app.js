@@ -352,6 +352,48 @@ class BoardCanvas {
     ctx.restore();
   }
 
+  /**
+   * 画一个焊盘的路径。
+   *
+   * 这里有一个**必须分清**的区别（曾经写错，导致自定义焊盘跟着缩放漂移）：
+   *   · RECT / OVAL / 圆角矩形：坐标是**相对焊盘中心**的，要先 translate 到 (x,y) 再转；
+   *   · POLYGON 焊盘：`polyAbsoluteMm` 是**绝对坐标且已含旋转**，画的时候直接投到屏幕，
+   *     既不能再 translate，也不能再 rotate——否则会被平移/旋转两遍，缩放时越飘越远。
+   *
+   * 冒烟里有一条像素级断言守这个约定（`test` 不跑，见 docs/ui.md 的"踩过的坑"）。
+   */
+  padPath(p) {
+    const ctx = this.ctx;
+    const g = p.g;
+    ctx.beginPath();
+    if (g.s === 'poly' && g.ring) {
+      g.ring.forEach(([x, y], i) => {
+        const [px, py] = this.toScreen(x, y);
+        if (i) ctx.lineTo(px, py); else ctx.moveTo(px, py);
+      });
+      ctx.closePath();
+      return;
+    }
+    const [sx, sy] = this.toScreen(p.x, p.y);
+    const k = this.view.k;
+    ctx.save();
+    ctx.translate(sx, sy);
+    ctx.rotate(-(g.rot || 0) * Math.PI / 180);
+    const pw = Math.max(g.w * k, 0.7);
+    const ph = Math.max(g.h * k, 0.7);
+    if (g.s === 'oval') {
+      if (Math.abs(g.w - g.h) < 1e-6) ctx.arc(0, 0, pw / 2, 0, Math.PI * 2);
+      else if (ctx.roundRect) ctx.roundRect(-pw / 2, -ph / 2, pw, ph, Math.min(pw, ph) / 2);
+      else ctx.rect(-pw / 2, -ph / 2, pw, ph);
+    } else if (g.s === 'roundrect' && ctx.roundRect) {
+      ctx.roundRect(-pw / 2, -ph / 2, pw, ph, Math.min(Math.max(g.r * k, 0), Math.min(pw, ph) / 2));
+    } else {
+      ctx.rect(-pw / 2, -ph / 2, pw, ph);
+    }
+    // 路径在构建时已经按当时的 CTM 落到设备坐标，restore 之后再 fill/stroke 不会变形
+    ctx.restore();
+  }
+
   draw() {
     const { ctx, w, h, dpr } = this;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -415,33 +457,9 @@ class BoardCanvas {
 
     // 焊盘
     for (const p of m.prims) {
-      if (p.t !== 'pad' || !this.primVisible(p)) continue;
-      const [sx, sy] = this.toScreen(p.x, p.y);
-      const g = p.g;
+      if (p.t !== 'pad' || !this.primVisible(p) || !p.g) continue;
       const color = this.colorOf(p);
-      ctx.save();
-      ctx.translate(sx, sy);
-      ctx.rotate(-(g.rot || 0) * Math.PI / 180);
-      ctx.beginPath();
-      if (g.s === 'poly' && g.ring) {
-        g.ring.forEach(([x, y], i) => {
-          const [px, py] = this.toScreen(x, y);
-          if (i) ctx.lineTo(px, py); else ctx.moveTo(px, py);
-        });
-        ctx.closePath();
-      } else {
-        const pw = Math.max(g.w * k, 0.7);
-        const ph = Math.max(g.h * k, 0.7);
-        if (g.s === 'oval') {
-          if (Math.abs(g.w - g.h) < 1e-6) ctx.arc(0, 0, pw / 2, 0, Math.PI * 2);
-          else if (ctx.roundRect) ctx.roundRect(-pw / 2, -ph / 2, pw, ph, Math.min(pw, ph) / 2);
-          else ctx.rect(-pw / 2, -ph / 2, pw, ph);
-        } else if (g.s === 'roundrect' && ctx.roundRect) {
-          ctx.roundRect(-pw / 2, -ph / 2, pw, ph, Math.min(Math.max(g.r * k, 0), Math.min(pw, ph) / 2));
-        } else {
-          ctx.rect(-pw / 2, -ph / 2, pw, ph);
-        }
-      }
+      this.padPath(p);
       if (p.mt) {
         ctx.fillStyle = color;
         ctx.globalAlpha = 0.5;
@@ -459,7 +477,7 @@ class BoardCanvas {
         ctx.stroke();
         ctx.setLineDash([]);
       }
-      ctx.restore();
+      ctx.globalAlpha = 1;
     }
 
     // 过孔
@@ -590,15 +608,10 @@ class BoardCanvas {
         ctx.beginPath();
         ctx.arc(sx, sy, Math.max((p.d * k) / 2 + 2, 5), 0, Math.PI * 2);
         ctx.stroke();
-      } else if (p.t === 'pad') {
-        const [sx, sy] = this.toScreen(p.x, p.y);
-        ctx.save();
-        ctx.translate(sx, sy);
-        ctx.rotate(-(p.g.rot || 0) * Math.PI / 180);
-        const pw = Math.max(p.g.w * k, 4);
-        const ph = Math.max(p.g.h * k, 4);
-        ctx.strokeRect(-pw / 2 - 1.5, -ph / 2 - 1.5, pw + 3, ph + 3);
-        ctx.restore();
+      } else if (p.t === 'pad' && p.g) {
+        this.padPath(p);
+        ctx.lineWidth = 2;
+        ctx.stroke();
       } else if (p.t === 'pour') {
         ctx.beginPath();
         for (const ring of p.rings) {
@@ -643,8 +656,19 @@ class BoardCanvas {
       const p = ref && this.primByUid.get(ref.uid);
       if (!p) continue;
       if (p.t === 'track') p.pts.forEach(([x, y]) => add(x, y));
-      else if (p.t === 'pad' || p.t === 'via') { add(p.x - (p.g?.w ?? p.d ?? 1) / 2, p.y - (p.g?.h ?? p.d ?? 1) / 2); add(p.x + (p.g?.w ?? p.d ?? 1) / 2, p.y + (p.g?.h ?? p.d ?? 1) / 2); }
-      else if (p.rings) p.rings[0].forEach(([x, y]) => add(x, y));
+      else if (p.t === 'pad' && p.g) {
+        if (p.g.s === 'poly' && p.g.ring) p.g.ring.forEach(([x, y]) => add(x, y));
+        else {
+          const w = p.g.w ?? 1;
+          const h = p.g.h ?? 1;
+          add(p.x - w / 2, p.y - h / 2);
+          add(p.x + w / 2, p.y + h / 2);
+        }
+      } else if (p.t === 'via') {
+        const d = p.d ?? 1;
+        add(p.x - d / 2, p.y - d / 2);
+        add(p.x + d / 2, p.y + d / 2);
+      } else if (p.rings) p.rings[0].forEach(([x, y]) => add(x, y));
     }
     add(it.x, it.y);
     const span = Math.max(box.maxX - box.minX, box.maxY - box.minY, 0.5);
@@ -1424,6 +1448,9 @@ document.addEventListener('keydown', (e) => {
 });
 
 /* ── 启动 ─────────────────────────────────────────────── */
+
+// 给自动化冒烟用的最小接口（本机工具，不做鉴权；只读同一个 state，不额外开计算路径）
+window.__cl = { board, state, selectItem };
 
 syncZoom();
 loadLibrary();
