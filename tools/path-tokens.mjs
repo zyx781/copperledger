@@ -122,4 +122,11 @@ if (rows.length) {
   process.exit(1);
 }
 
+if (!files.length) {
+  // 一条假绿比一条红灯危险：没有语料时必须明说"一块板都没检查"
+  console.error('没有可检查的板（datasets/cache 里没有 .epro2）——这是"没检查"，不是"通过"');
+  console.error('先取语料：node tools/fetch-datasets.mjs');
+  process.exit(2);
+}
+
 console.log(`${files.length} 块板：所有走 parsePath 的路径都被读通了（0 条路径含未识别记号）`);

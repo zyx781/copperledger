@@ -35,7 +35,7 @@ node tools/gen-support.mjs --check                                 # 支撑矩�
 ```bash
 node tools/fetch-datasets.mjs --list      # 65 个来源 sha256 全部"校验通过"
 node tools/probe-nan.mjs                  # 0 个非有限包围盒（F50 的守门人）
-node tools/path-tokens.mjs                # 0 条路径含未识别记号（F60 的守门人）
+node tools/path-tokens.mjs                # 0 条路径含未识别记号（F60 的守门人；语料不在时退出 2，不许假绿）
 node tools/dataset-scan.mjs --json datasets/scan-report.json --md datasets/scan-table.md
 ```
 
