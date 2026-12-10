@@ -35,6 +35,7 @@ import { docToBoard, pickBoardDoc } from '../src/ir/pcbdoc.js';
 import { boardStats, validateIR } from '../src/ir/schema.js';
 import { buildConnectivity } from '../src/verdict/connect.js';
 import { netRoutability } from '../src/verdict/intent.js';
+import { splitRecords } from '../src/verdict/splits.js';
 import { sweepClearance } from '../src/verdict/sweep.js';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -49,6 +50,9 @@ const argOf = (k) => {
 };
 const only = (argOf('--only') ?? '').split(',').filter(Boolean);
 const familyOf = argOf('--family');
+/** `other:*` 允许的比例上限（F71 的守门人）：超过说明出现了没被认识的断口形态 */
+const mechOtherMax = Number(argOf('--mech-other-max') ?? 0.1);
+const mechCheck = args.includes('--mech-check');
 /** 超过这个图元数就跳过间距扫描（只报 skipped，不报 0）——慢不等于没跑，但也不能假装跑过 */
 const sweepCap = Number(argOf('--sweep-cap') ?? 60000);
 
@@ -197,56 +201,13 @@ function scanOneInner(src) {
 
   // 设计意图 vs 几何连通
   //
-  // 这里必须分成两组，否则数字会撒谎：GND / 电源这类网络是**靠覆铜连起来的**，
-  // 而覆铜填充语义我们只做保守处理（epro2 里没有计算结果的覆铜直接按"未建模"跳过；
-  // KiCad 里含异网焊盘中心就降级 unknown，见 F15/R07）。把这类网络算进"一致率"，
-  // 等于把自己的已知边界记成"引擎错了"。所以：
+  // 判据在 src/verdict/splits.js（F72）：两边工具共用一份，不再各写一遍。
   //   · 纯走线/过孔/焊盘连通（pour-free）的网络 → 计入一致率，这是真正被检验的部分
   //   · 依赖覆铜的网络 → 单独计数，报"未计入"，并给出具体是哪些网络
-  const pourUids = new Set(ir.prims.filter((p) => p.kind === 'pour').map((p) => p.uid));
-  const compOf = new Map();
-  for (const c of conn.components ?? []) for (const u of c.uids) compOf.set(u, c.id);
-  const compHasPour = new Set();
-  for (const c of conn.components ?? []) if (c.uids.some((u) => pourUids.has(u))) compHasPour.add(c.id);
-
-  const netPads = new Map();
-  const netPrims = new Map();
-  for (const p of ir.prims) {
-    if (!p.net) continue;
-    if (!netPrims.has(p.net)) netPrims.set(p.net, []);
-    netPrims.get(p.net).push(p);
-    if (p.kind !== 'pad') continue;
-    if (/^unconnected-/.test(p.net)) continue; // 设计者自己标了"未连接"，不参与一致率
-    if (!netPads.has(p.net)) netPads.set(p.net, []);
-    netPads.get(p.net).push(p);
-  }
-  const splits = [];
-  const splitsPourDependent = [];
-  const pourDepNets = new Set();
-  let pourDependentNets = 0;
-  for (const [net, pads] of netPads) {
-    const dependsOnPour = (netPrims.get(net) ?? []).some((p) => p.kind === 'pour')
-      || pads.some((p) => compHasPour.has(compOf.get(p.uid)));
-    if (dependsOnPour) { pourDependentNets++; pourDepNets.add(net); }
-    const groups = new Map();
-    for (const p of pads) {
-      const cid = compOf.get(p.uid);
-      if (cid === undefined) continue;
-      if (!groups.has(cid)) groups.set(cid, []);
-      groups.get(cid).push(p);
-    }
-    if (groups.size <= 1) continue;
-    const order = [...groups.values()].sort((a, b) => b.length - a.length);
-    const rec = {
-      net,
-      pads: pads.length,
-      groups: groups.size,
-      pourDependent: dependsOnPour,
-      sample: order.slice(0, 2).map((g) => ({ x: +g[0].x.toFixed(2), y: +g[0].y.toFixed(2), n: g.length })),
-    };
-    if (dependsOnPour) splitsPourDependent.push(rec);
-    else splits.push(rec);
-  }
+  const rsplit = splitRecords(ir, conn, { rout: netRoutability(ir) });
+  const { netPads, splits, splitsPourDependent, pourDependentSet, pourFreeNets } = rsplit;
+  const pourDependentNets = rsplit.pourDependentNets;
+  const pourDepNets = pourDependentSet;
   const crossNet = (conn.components ?? []).filter((c) => c.nets.length >= 2);
 
   // "焊盘孤儿率"：设计者到底有没有把这块板布通。判据在 src/verdict/intent.js（有单测）。
@@ -265,8 +226,7 @@ function scanOneInner(src) {
   // 后者才是"在我们有能力判的范围内，我们判对了吗"。
   const routableOf = (net) => rout.perNet.get(net)?.routed === true;
   const routedNets = [...netPads.keys()].filter(routableOf);
-  const routedPourFree = routedNets.filter((n) => !pourDepNets.has(n)).length;
-  const pourFreeNets = netPads.size - pourDependentNets;
+  const routedPourFree = rsplit.routedPourFreeNets;
   const splitsInRouted = splits.filter((s) => routableOf(s.net)).length;
   const splitsInUnrouted = splits.length - splitsInRouted;
   for (const s of splits) s.routedNet = routableOf(s.net);
@@ -317,11 +277,20 @@ function scanOneInner(src) {
       floating: conn.summary.floating,
       unrealized: conn.summary.unrealized,
       contactPairs: conn.summary.contactPairs,
+      // 断口机制分布（F69/F71）：同样一句"断开"，修法不同
+      openMechanisms: conn.summary.openMechanisms ?? {},
+      // 修复方向的可执行性（F71）：低于 0.05mm 的间距不是"再拉一点"的活
+      openFixes: {
+        actionable: (conn.opens ?? []).filter((o) => o.gap?.fix?.actionable).length,
+        micro: (conn.opens ?? []).filter((o) => o.gap?.fix && !o.gap.fix.actionable).length,
+      },
     },
     designIntent: {
       netsWithPads: totalNets,
       pourDependentNets,
       netsSplit: splits.length,
+      // 更严口径（F72）：焊盘都连着、但有悬空的同网铜
+      netsWithDanglingCopper: rsplit.primsOnlySplits.length,
       netsSplitPourDependent: splitsPourDependent.length,
       agreement: pourFreeNets > 0
         ? +(1 - splits.length / pourFreeNets).toFixed(4)
@@ -424,6 +393,34 @@ for (const fam of [...new Set(ok.map((r) => r.family))]) {
     const bad = covs.filter((x) => x.c < 1);
     lines.push(`${' '.repeat(fam.length)}  焊盘覆盖：最低 ${(worst.c * 100).toFixed(1)}%（${worst.id}）/ 中位 ${(med * 100).toFixed(1)}%`
       + (bad.length ? `；${bad.length}/${covs.length} 块不完整 → 这些板的一致率只覆盖已进 IR 的焊盘` : '；全部 100%'));
+  }
+}
+// 断口机制（F69/F71）：族级分布 + "再拉多少就能接上"的量级
+const mechAll = {};
+for (const r of ok) for (const [k, v] of Object.entries(r.connectivity.openMechanisms ?? {})) mechAll[k] = (mechAll[k] ?? 0) + v;
+const mechTot = Object.values(mechAll).reduce((a, b) => a + b, 0);
+if (mechTot) {
+  const otherN = Object.entries(mechAll).filter(([k]) => k.startsWith('other')).reduce((a, [, v]) => a + v, 0);
+  lines.push('');
+  lines.push('断口机制（全语料 ' + mechTot + ' 个断口）：'
+    + Object.entries(mechAll).sort((a, b) => b[1] - a[1]).map(([k, v]) => k + ' ' + v).join(' / '));
+  lines.push('  未分类 other:* 占 ' + (otherN / mechTot * 100).toFixed(1) + '%'
+    + (otherN ? '（' + Object.entries(mechAll).filter(([k]) => k.startsWith('other')).map(([k, v]) => k + ' ' + v).join(' ') + '）' : ''));
+  // 修复方向的可执行性（F71）：几何下界里，有多少低于工艺可执行尺度
+  const fixA = ok.reduce((a, r) => a + (r.connectivity.openFixes?.actionable ?? 0), 0);
+  const fixM = ok.reduce((a, r) => a + (r.connectivity.openFixes?.micro ?? 0), 0);
+  if (fixA + fixM) {
+    lines.push(`  可给修复方向 ${fixA + fixM} 条：其中 ${fixM} 条（${(fixM / (fixA + fixM) * 100).toFixed(0)}%）`
+      + '净间距 < 0.05mm，低于工艺可执行尺度——这些标 ·微缝，不当作"再拉一点"的活');
+  }
+}
+if (mechCheck && mechTot) {
+  const otherN2 = Object.entries(mechAll).filter(([k]) => k.startsWith('other')).reduce((a, [, v]) => a + v, 0);
+  const otherShare = otherN2 / mechTot;
+  if (otherShare > mechOtherMax) {
+    console.error(`断口机制里 other:* 占 ${(otherShare * 100).toFixed(1)}%，超过上限 ${(mechOtherMax * 100).toFixed(0)}%：`
+      + '出现了没被认识的断口形态，先去 docs/findings.md F69 补分类，别让它躺在 other 里');
+    process.exitCode = 1;
   }
 }
 lines.push('注意：分歧未逐条复核前，不能当作"本工具的准确率"，也不能当作"板子有缺陷"。');

@@ -19,7 +19,7 @@ node bin/copperledger.js cases        # 全部案例与断言，全部离线
 <!-- 本块由 tools/facts.mjs 生成，请勿手改 -->
 - 版本 v0.1.0
 - 命令 20/20 已实现
-- 单元测试 **347** 项（34 个文件；通过与否由 CI 的 node --test 保证）
+- 单元测试 **354** 项（35 个文件；通过与否由 CI 的 node --test 保证）
 - 自检 **22/22** 通过
 - 案例 **5** 个、断言 **88/88** 通过
 - DRC 基准单位 0.254000365 mm（残差 0.000001437）
@@ -327,7 +327,7 @@ node bin/copperledger.js units --check
 
 ---
 
-## 外部语料：65 个来源、60 块可判板，一条命令复现
+## 外部语料：87 个来源、82 块可判板，一条命令复现
 
 自有板只有 4 块，不足以支撑任何关于"准不准"的说法。所以语料分四族跑，**同一套判定内核、同一张表**：
 
@@ -336,7 +336,8 @@ node bin/copperledger.js units --check
 | **`jlc-official`** | 嘉立创EDA 官方仓库自带 **epro2 导出包** | **原生**（无转换） | 6 | 101830 | 2126 | 28（98.7% 一致） |
 | **`oshwhub-user`** | oshwhub 公开分享的 **pro 工程**（系统抽样 22 块 + F59 那批 8 块） | **原生**（经客户端 API 取件） | 30 | 93040 | 2616 | 109（95.8% 一致） |
 | `kicad-demo` | KiCad 官方 demo `.kicad_pcb` | 转换 | 17 | 32480 | 694 | 56（91.9% 一致） |
-| `kicad-qa` | KiCad 官方 QA 板（边角语义） | 转换 | 29 | 11137 | 1029 | 12（98.8% 一致） |
+| `kicad-qa` | KiCad 官方 QA 板（边角语义） | 转换 | 29 | 11139 | 1029 | 12（98.8% 一致） |
+| 合计 | | | **82**（87 个来源，另 5 个包里没有可判的铜 → 记"不适用"，不记通过） | 238489 | 6465 | 205（96.8% 一致；只算"设计者真布通了"的网络则 9 / 5249 = 99.8%） |
 
 > KiCad 两族的分歧从 407（55.2% / 80.5%）降到 68（91.9% / 98.8%），
 > 差的那 339 个全是一个 bug：**器件旋转的符号算反了**，于是每个转过角度的器件，
@@ -358,7 +359,7 @@ node bin/copperledger.js units --check
 剩下一个如实记为不支持：eprj3 目录索引。
 
 ```bash
-node tools/fetch-datasets.mjs                      # 按 manifest 下载 + 校验 sha256（65 个来源）
+node tools/fetch-datasets.mjs                      # 按 manifest 下载 + 校验 sha256（87 个来源）
 node tools/dataset-scan.mjs --family jlc-official  # 只跑官方语料，出表
 node tools/path-tokens.mjs                          # 记号覆盖门禁：有没有路径被静默丢弃
 ```

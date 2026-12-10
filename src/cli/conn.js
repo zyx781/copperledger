@@ -110,8 +110,13 @@ export function cmdConn(argv) {
       };
       for (const x of report.opens.slice(0, 12)) {
         const cs = x.components.map((c) => `${c.size}@${c.position.x},${c.position.y}`).join('  ');
+        // 修复方向（F71）：几何下界——挪多少、往哪挪。低于工艺可执行尺度的要标出来
+        const fx = x.gap?.fix
+          ? `  再挪 ${x.gap.fix.mm} mm（${x.gap.fix.from.x},${x.gap.fix.from.y} → ${x.gap.fix.toward.x},${x.gap.fix.toward.y}）`
+            + (x.gap.fix.actionable ? '' : '·微缝')
+          : '';
         console.log(`  ${x.net.padEnd(14)} ${String(x.parts).padStart(3)} 段 / ${String(x.prims).padStart(4)} 图元   `
-          + `${gapText(x.gap)}${x.gap?.where ? `@ ${x.gap.where.x},${x.gap.where.y}  ` : ''}${cs}`);
+          + `${gapText(x.gap)}${x.gap?.where ? `@ ${x.gap.where.x},${x.gap.where.y}  ` : ''}${cs}${fx}`);
       }
       if (report.opens.length > 12) console.log(`  … 其余 ${report.opens.length - 12} 条见输出文件`);
       console.log('  断口类别：microgap=铜只差几微米（打样即开路）/ missing-via=换层处少了过孔 /');
@@ -121,7 +126,12 @@ export function cmdConn(argv) {
       if (mechList.length) {
         console.log('  断口机制  ' + mechList.map(([k, v]) => `${k} ${v}`).join(' / '));
         console.log('            （track-endpoint=走线端点差一步没够到 / track-interior=走线从旁边路过 /'
-          + ' via-standoff=过孔没接触 / no-wire-on-net=整组只有焊盘 / other:…=未分类且自述两侧种类）');
+          + ' via-standoff=过孔没接触 / no-wire-on-net=整组只有焊盘 /');
+        console.log('              route-break=走线中间断了一处 / track-via-gap=走线没够到过孔 /'
+          + ' pour-unreached=铜皮没覆盖到（热焊盘辐条/边界被削） /');
+        console.log('              pour-split=同网铜皮被切成两岛 / other:…=未分类且自述两侧种类）');
+        console.log('            「再挪 X mm」是几何下界（不是改完就合规）；带 ·微缝 的 X < 0.05 mm，'
+          + '低于工艺可执行尺度，更像铜皮数据自身的缝隙。');
       }
     }
     if (report.floating.length) {

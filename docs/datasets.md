@@ -296,16 +296,29 @@ F65 之前这张榜上还有 `kicad-qa-issue832`（66）、`kicad-interf-u`（50
 | `near-miss` | 10 µm – 0.2 mm 且两侧的铜本来都接着 | 可疑带：可能是我们算错，也可能是设计者留的空隙 |
 | `contact-separated` | 几何上已接触却判成两组 | **引擎缺陷**，必须当场点名 |
 
-`pad-unreached` 再往下还有一层**机制**（F69，`src/verdict/gapmech.js`，产品与工具共用同一份）：
+`pad-unreached` 再往下还有一层**机制**（F69/F71，`src/verdict/gapmech.js`，产品与工具共用同一份）：
 
 | 机制 | 判据 | 人话 |
 |---|---|---|
-| `track-endpoint` | 最近点落在同网走线的端点 | 差一步没够到（四族 82 / 88，占 93%） |
+| `track-endpoint` | 最近点落在同网走线的端点 | 差一步没够到（真实用户族 136 / 321 个断口，仍占四成） |
 | `track-interior` | 最近点落在同网走线的中段 | 走线从焊盘旁边路过（按同网间距绕开了一块没连的焊盘） |
 | `via-standoff` | pad ↔ via | 同网过孔没接触 |
 | `pad-to-pad` | pad ↔ pad | 两块同网焊盘之间没有铜 |
 | `no-wire-on-net` | 该网络没有任何走线/过孔 | 整组只有焊盘，真·没布通 |
-| `other:<种类↔种类>` | 其余 | 未分类，但自述两侧种类（如 `other:pad↔pour`），不留黑桶 |
+| `track-via-gap` | track ↔ via | 走线没够到过孔（F71） |
+| `route-break` | track ↔ track | 同一网络的走线中间断了一处，不是差一步（F71） |
+| `via-via-gap` | via ↔ via | 两块同网过孔之间没有铜（F71） |
+| `pour-unreached:<k>` | pour ↔ pad/track/via | 同网铜皮边界离该图元还有距离（热焊盘辐条没连上 / 被削了一角）（F71） |
+| `pour-split` | pour ↔ pour | 同网铜皮被切成两块岛（F71） |
+| `other:<种类↔种类>` | 其余 | 未分类，但自述两侧种类，不留黑桶 |
+
+每个断口还带一个**修复方向** `fix`：`{mm, from, toward, actionable}`。`mm` 是几何下界
+（把这一侧朝对方平移这么多，两块铜正好接触），**不含 DRC 余量**；`actionable=false`
+表示净间距 < 0.05 mm，低于工艺可执行尺度——报告里标 `·微缝`，不当作"再拉一点"的活（F71）。
+铜皮侧没有"中心"，所以铜皮参与的断口不给平移方向。
+
+门禁（F71）：`node tools/dataset-scan.mjs --mech-check` —— `other:*` 超过 10% 就退出 1。
+理由是分类器的兜底分支一多就等于没有分类。全语料当前 677 个断口、`other` 7 个（1.0%）。
 
 官方 6 块板的结果（两个口径分开归因，避免"分歧数"被读成两回事）：
 

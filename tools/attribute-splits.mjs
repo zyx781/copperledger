@@ -41,6 +41,7 @@ import { readProjectFile, indexDocs } from '../src/ir/project.js';
 import { docToBoard, pickBoardDoc } from '../src/ir/pcbdoc.js';
 import { buildConnectivity } from '../src/verdict/connect.js';
 import { netRoutability } from '../src/verdict/intent.js';
+import { splitRecords } from '../src/verdict/splits.js';
 import { realizePrim, shapeDist, primLayers, CONTACT_TOL } from '../src/verdict/shapes.js';
 import { gapMechanism } from '../src/verdict/gapmech.js';
 
@@ -159,44 +160,20 @@ for (const src of sources) {
 
   const copper = (ir.layers ?? []).filter((l) => l.kind === 'copper').map((l) => l.id);
   const conn = buildConnectivity(ir, { full: true, topN: 1e9 });
-  const compOf = new Map();
-  for (const c of conn.components ?? []) for (const u of c.uids) compOf.set(u, c.id);
 
-  // 与 dataset-scan 同口径：只看"不依赖覆铜"的网络
-  const pourNets = new Set(ir.prims.filter((p) => p.kind === 'pour' && p.net).map((p) => p.net));
-  const compHasPour = new Set((conn.components ?? []).filter((c) => c.uids.some((u) => (ir.prims.find((p) => p.uid === u)?.kind === 'pour'))).map((c) => c.id));
-
-  const byNet = new Map();
-  for (const p of ir.prims) {
-    if (!p.net || p.kind === 'outline') continue;
-    if (!byNet.has(p.net)) byNet.set(p.net, []);
-    byNet.get(p.net).push(p);
-  }
-
-  // 这个网络"设计者到底有没有布通"（判据见 src/verdict/intent.js）。
-  // 分歧落在已布通网络上，才是**真正需要人看**的那一类：设计者布完了、我们却说没连。
+  // 哪条网络算"被拆开"，判据只有一份：src/verdict/splits.js（F72）。
+  // 以前本工具自己数"全部图元分成几块"，dataset-scan 数"焊盘分成几块"，
+  // 于是 oshwhub-b13 出现 1 vs 0、issue16182 出现 5 vs 4 —— 两份实现等于零份。
+  // 现在两边都调这一个函数：一致率用焊盘口径，悬空铜单独报一条。
   const rout = netRoutability(ir);
   const routedOf = (net) => rout.perNet.get(net)?.routed === true;
+  const rsplit = splitRecords(ir, conn, { rout });
 
   const splits = [];
-  for (const [net, prims] of byNet) {
-    if (pourNets.has(net)) continue;
-    const pads = prims.filter((p) => p.kind === 'pad');
-    if (pads.length < 2) continue;
-    const groups = new Map();
-    for (const p of prims) {
-      const cid = compOf.get(p.uid);
-      if (cid === undefined) continue;
-      if (!groups.has(cid)) groups.set(cid, []);
-      groups.get(cid).push(p);
-    }
-    if (groups.size <= 1) continue;
-    // 与 dataset-scan 完全同口径：只有"焊盘所在分量含覆铜"才算覆铜依赖。
-    // 之前用"任一分量含覆铜"太宽——openair-max 的 /A0、/A1 各有走线落进含覆铜的分量
-    // （焊盘侧都不含覆铜），按宽口径会被整网跳掉，导致本工具比 dataset-scan 少算 2 个。
-    if (pads.some((p) => compHasPour.has(compOf.get(p.uid)))) continue;
-
-    const gl = [...groups.values()].sort((a, b) => b.length - a.length);
+  for (const rec of rsplit.splits) {
+    const prims = rec.prims;
+    const pads = rec.padList;
+    const gl = rec.primGroupList;
     let minD = { d: Infinity, a: null, b: null };
     for (let i = 0; i < gl.length; i++) {
       for (let j = i + 1; j < gl.length; j++) {
@@ -213,8 +190,10 @@ for (const src of sources) {
     // 实测两例：openair-max `+5V`（pad2600 距同网 track 0.170mm）、
     //           issue16182 `/MCU/~{RST}`（pad175 距同网 track 0.150mm），
     //           两块焊盘都是"组内仅此一个图元"。见 F54。
-    const lone = (p) => p && p.kind === 'pad' && (groups.get(compOf.get(p.uid)) ?? []).length === 1
-      && groups.get(compOf.get(p.uid)).every((q) => q.kind === 'pad');
+    const groupOfUid = new Map();
+    for (const g of gl) for (const p of g) groupOfUid.set(p.uid, g);
+    const lone = (p) => p && p.kind === 'pad' && (groupOfUid.get(p.uid) ?? []).length === 1
+      && (groupOfUid.get(p.uid) ?? []).every((q) => q.kind === 'pad');
     const nearestIsLonePad = lone(minD.a) || lone(minD.b);
 
     // 跨层端点重合（缺过孔）：只有在"同层量不出东西"时才有意义——
@@ -233,13 +212,11 @@ for (const src of sources) {
     else if (unmodeled) verdict = 'unmodeled-near';
     else verdict = 'not-routed';
 
-    // 两个口径：焊盘级（与 dataset-scan 一致率同口径）与整块铜级（更严）
-    const padComps = new Set(pads.map((p) => compOf.get(p.uid)).filter((c) => c !== undefined));
-
+    // 两个口径（F72）：焊盘级 = 一致率口径（与 dataset-scan 同一个函数）；铜图元级 = 更严
     splits.push({
-      net,
+      net: rec.net,
       pads: pads.length,
-      padGroups: padComps.size,
+      padGroups: rec.padGroups,
       groups: gl.length,
       minGapMm: Number.isFinite(minD.d) ? +minD.d.toFixed(6) : null,
       where: verdict === 'missing-via' && xLayer.at
@@ -253,7 +230,7 @@ for (const src of sources) {
       crossLayerEndpointMm: Number.isFinite(xLayer.d) ? +xLayer.d.toFixed(6) : null,
       groupSizes: gl.map((g) => g.length),
       groupsWithoutWire: gl.filter((g) => g.every((p) => p.kind === 'pad')).length,
-      routedNet: routedOf(net),
+      routedNet: rec.routedNet,
       verdict,
       note: verdict === 'missing-via'
         ? `跨层端点重合：${xLayer.a?.kind}#${xLayer.a?.id}[L${(xLayer.la ?? []).join(',')}] ↔ ${xLayer.b?.kind}#${xLayer.b?.id}[L${(xLayer.lb ?? []).join(',')}]`
@@ -266,14 +243,16 @@ for (const src of sources) {
   for (const s of kept) counts[s.verdict] = (counts[s.verdict] ?? 0) + 1;
   const padSplits = kept.filter((s) => s.padGroups > 1).length;
   out.boards.push({
-    id: src.id, family: src.family, nets: byNet.size,
+    id: src.id, family: src.family, nets: rsplit.pourFreeNets,
     splits: kept.length, padSplits, objectSplits: kept.length,
+    // 焊盘都连着、但有悬空的同网铜：更严的口径才看得见，单独记，不混进上面的数
+    danglingOnly: rsplit.primsOnlySplits.length,
     splitsInRouted: splits.filter((s) => s.routedNet).length,
     counts, detail: kept,
   });
   if (verbose) {
-    console.log(`${src.id}: 焊盘级分歧 ${padSplits} / 铜图元级 ${kept.length}  ${JSON.stringify(counts)}`
-      + `（落在已布通网络上 ${splits.filter((s) => s.routedNet).length} 个）`);
+    console.log(`${src.id}: 焊盘级分歧 ${padSplits} / 铜图元级 ${kept.length}（另有 ${rsplit.primsOnlySplits.length} 条只有悬空铜）`
+      + `  ${JSON.stringify(counts)}（落在已布通网络上 ${splits.filter((s) => s.routedNet).length} 个）`);
     for (const s of kept) {
       console.log(`  ${s.verdict.padEnd(18)} ${String(s.minGapMm).padStart(10)}mm  ${String(s.pairKinds).padEnd(14)} ${s.net}  @${s.where?.x},${s.where?.y}  组 ${s.groupSizes.join('+')}${s.routedNet ? '  [已布通]' : ''}${s.note ? '  ' + s.note : ''}`);
     }
@@ -299,8 +278,29 @@ if (!verbose) {
   if (Object.keys(mech).length) {
     console.log('pad-unreached 的机制：'
       + Object.entries(mech).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k} ${v}`).join(' / '));
+    // track-endpoint 的"差多少"分布（F71）：这些是"再拉一点就能接上"的那一类
+    const te = [];
+    for (const b of out.boards) {
+      for (const s of b.detail ?? []) if (s.mechanism === 'track-endpoint' && typeof s.minGapMm === 'number') te.push(s.minGapMm);
+    }
+    if (te.length) {
+      te.sort((a, b) => a - b);
+      const bucket = (lo, hi) => te.filter((g) => g >= lo && g < hi).length;
+      const med = te[Math.floor(te.length / 2)];
+      console.log(`  track-endpoint 的间隙分布（n=${te.length}）：`
+        + `<10µm ${bucket(0, 0.01)} / 10–50µm ${bucket(0.01, 0.05)} / 50–100µm ${bucket(0.05, 0.1)}`
+        + ` / 100–200µm ${bucket(0.1, 0.2001)}；中位 ${(med * 1000).toFixed(1)} µm`
+        + `，最小 ${(te[0] * 1000).toFixed(2)} µm，最大 ${(te[te.length - 1] * 1000).toFixed(1)} µm`);
+    }
   }
   console.log('口径：not-routed / pad-unreached 只说明"这两块同网铜之间没有任何可连的铜"');
   console.log('      （板子没布通 / 靠覆铜 / 待飞线），不是我们的结论；');
   console.log('      near-miss 与 contact-separated 才是需要人看的信号。');
+  // 上面这些是"焊盘级"口径（一致率用它）。焊盘都连着、只有一段同网铜悬空的，不计入，
+  // 但要报出来，否则读者会以为"没算就是没有"（F25 那类错误，F72）。
+  const dangling = out.boards.reduce((a, b) => a + (b.danglingOnly ?? 0), 0);
+  if (dangling) {
+    console.log(`另有 ${dangling} 条网络：焊盘都连着，但有悬空的同网铜（走线自成一体、没接到任何焊盘）。`);
+    console.log('      它们不进上面的汇总，也不进一致率：改板的人要清掉这段铜，但它不是"网表没连上"。');
+  }
 }

@@ -23,7 +23,7 @@
 import { UniformGrid, suggestCellSize } from '../geom/grid.js';
 import { realizePrim, regionContainsPoint, shapeDist, pourGeometrySource, boardPourSource, CONTACT_TOL, MICROGAP_MM, NEAR_MISS_MM, MISSING_VIA_TOL_MM } from './shapes.js';
 import { pointInPolygon } from '../geom/poly.js';
-import { gapMechanism, mechanismNote } from './gapmech.js';
+import { gapMechanism, mechanismNote, gapFix } from './gapmech.js';
 
 /** @typedef {ReturnType<typeof realizePrim>} Realized */
 
@@ -205,10 +205,13 @@ function diagnoseOpenGap(comps, entryByUid, entries, netHasWire = true) {
   const at = verdict === 'missing-via' ? (cross.at ?? null) : (best.a ? centerOf(best.a.bbox) : null);
   // 机制（F69）：只对"两端都是具体图元"的断口有意义；传的是 entry（entries[] 里带 prim 的那个）
   const mech = gapMechanism(best.a, best.b, netHasWire);
+  // 修复方向（F71）：挪多少、从哪挪到哪。只有"两端都是具体图元且真的有间隙"时才给
+  const fix = Number.isFinite(best.d) ? gapFix(best.a, best.b, best.d) : null;
   return {
     verdict,
     mechanism: mech,
     mechanismNote: mechanismNote(mech),
+    fix,
     gapMm: Number.isFinite(best.d) ? +best.d.toFixed(6) : null,
     crossLayerEndpointMm: Number.isFinite(cross.d) ? +cross.d.toFixed(6) : null,
     where: at ? { x: +at.x.toFixed(4), y: +at.y.toFixed(4) } : null,
