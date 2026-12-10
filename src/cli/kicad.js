@@ -68,7 +68,11 @@ export function cmdKicad(argv) {
   console.log(`KiCad 板 → IR：${ir.project}`);
   console.log(`  铜层      ${ir.copperLayers.join(',')}（F.Cu=1 / B.Cu=2 / In<k>=100+k）`);
   console.log(`  图元      ${ir.prims.length}（走线 ${stats.segments}、弧 ${stats.arcs}、过孔 ${stats.vias}、覆铜 ${stats.zonePolygons}、焊盘 ${stats.pads}）`);
-  if (stats.padsUnsupported) console.log(`  未支持    ${stats.padsUnsupported} 个 trapezoid/custom 焊盘（如实计数，未丢弃结论）`);
+  if (stats.pads) {
+    console.log(`  焊盘      ${stats.padsModeled} / 声明 ${stats.pads}`
+      + `（覆盖率 ${stats.padCoverage === null ? 'n/a' : (stats.padCoverage * 100).toFixed(1) + '%'}）`
+      + (stats.customPads ? `  其中 custom ${stats.customModeled}/${stats.customPads} 已建模` : ''));
+  }
   if (stats.zonesWithoutFill) console.log(`  未填充    ${stats.zonesWithoutFill} 个 zone 没有 filled_polygon，按"没有铜"处理并计数`);
   if (stats.pourSemanticsUnresolved) console.log(`  覆铜语义  ${stats.pourSemanticsUnresolved} 块 filled_polygon 含异网焊盘中心 → 降级为 unknown（其连通关系按未裁定）`);
   if (stats.arcSagittaMaxMm) console.log(`  弧误差界  实际最大弦高 ${stats.arcSagittaMaxMm.toExponential(3)} mm`);

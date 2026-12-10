@@ -1,5 +1,5 @@
 {
- "generatedAt": "2026-12-10T11:24:34.759Z",
+ "generatedAt": "2026-12-10T11:46:28.600Z",
  "corpus": {
   "manifest": "datasets/manifest.json",
   "boards": 65,
@@ -17,9 +17,9 @@
    "loader": "epro2",
    "docUuid": "c79c9d432c293f85",
    "bytes": 27011696,
-   "parseMs": 5656,
-   "connMs": 17780,
-   "sweepMs": 9763,
+   "parseMs": 5413,
+   "connMs": 18283,
+   "sweepMs": 9388,
    "sweepSkip": null,
    "copperLayers": 4,
    "prims": 48931,
@@ -38,7 +38,8 @@
     "padsDeclared": 6500,
     "padsInIr": 6488,
     "padCoverage": 0.9982,
-    "componentsNoFootprintAttr": 3
+    "componentsNoFootprintAttr": 3,
+    "padLossReason": "无 Footprint 属性的器件 3 个"
    },
    "boardAreaMm2": 40458.41,
    "connectivity": {
@@ -407,9 +408,9 @@
    "loader": "epro2",
    "docUuid": "68c42f56805b0d99",
    "bytes": 2140556,
-   "parseMs": 278,
-   "connMs": 1923,
-   "sweepMs": 1200,
+   "parseMs": 269,
+   "connMs": 2099,
+   "sweepMs": 1259,
    "sweepSkip": null,
    "copperLayers": 6,
    "prims": 5619,
@@ -428,7 +429,8 @@
     "padsDeclared": 939,
     "padsInIr": 939,
     "padCoverage": 1,
-    "componentsNoFootprintAttr": 0
+    "componentsNoFootprintAttr": 0,
+    "padLossReason": ""
    },
    "boardAreaMm2": 1462.79,
    "connectivity": {
@@ -812,9 +814,9 @@
    "loader": "epro2",
    "docUuid": "21339f5bdd88441886f7ddfd0ae97f1c",
    "bytes": 7002211,
-   "parseMs": 2263,
-   "connMs": 82250,
-   "sweepMs": 39039,
+   "parseMs": 2471,
+   "connMs": 83243,
+   "sweepMs": 37419,
    "sweepSkip": null,
    "copperLayers": 6,
    "prims": 44550,
@@ -833,7 +835,8 @@
     "padsDeclared": 6529,
     "padsInIr": 5052,
     "padCoverage": 0.7738,
-    "componentsNoFootprintAttr": 604
+    "componentsNoFootprintAttr": 604,
+    "padLossReason": "无 Footprint 属性的器件 604 个"
    },
    "boardAreaMm2": 40460.82,
    "connectivity": {
@@ -973,9 +976,9 @@
    "loader": "epro2",
    "docUuid": "dd88ba56c6a8406e84b9fe4562b25cde",
    "bytes": 1370446,
-   "parseMs": 45,
-   "connMs": 185,
-   "sweepMs": 153,
+   "parseMs": 48,
+   "connMs": 170,
+   "sweepMs": 141,
    "sweepSkip": null,
    "copperLayers": 2,
    "prims": 2361,
@@ -994,7 +997,8 @@
     "padsDeclared": 175,
     "padsInIr": 164,
     "padCoverage": 0.9371,
-    "componentsNoFootprintAttr": 4
+    "componentsNoFootprintAttr": 4,
+    "padLossReason": "无 Footprint 属性的器件 4 个"
    },
    "boardAreaMm2": 1218.22,
    "connectivity": {
@@ -1105,9 +1109,9 @@
    "loader": "epro2",
    "docUuid": "d49778642d5238d5",
    "bytes": 1133264,
-   "parseMs": 17,
-   "connMs": 2,
-   "sweepMs": 1,
+   "parseMs": 13,
+   "connMs": 3,
+   "sweepMs": 0,
    "sweepSkip": null,
    "copperLayers": 4,
    "prims": 185,
@@ -1126,7 +1130,8 @@
     "padsDeclared": 58,
     "padsInIr": 58,
     "padCoverage": 1,
-    "componentsNoFootprintAttr": 0
+    "componentsNoFootprintAttr": 0,
+    "padLossReason": ""
    },
    "boardAreaMm2": 9472.27,
    "connectivity": {
@@ -1196,7 +1201,7 @@
    "loader": "epro2",
    "docUuid": "d49778642d5238d5",
    "bytes": 882158,
-   "parseMs": 12,
+   "parseMs": 10,
    "connMs": 1,
    "sweepMs": 0,
    "sweepSkip": null,
@@ -1217,7 +1222,8 @@
     "padsDeclared": 58,
     "padsInIr": 58,
     "padCoverage": 1,
-    "componentsNoFootprintAttr": 0
+    "componentsNoFootprintAttr": 0,
+    "padLossReason": ""
    },
    "boardAreaMm2": 0,
    "connectivity": {
@@ -1302,8 +1308,8 @@
    "loader": "kicadpcb",
    "bytes": 158878,
    "parseMs": 6,
-   "connMs": 9,
-   "sweepMs": 9,
+   "connMs": 10,
+   "sweepMs": 6,
    "sweepSkip": null,
    "copperLayers": 2,
    "prims": 93,
@@ -1318,7 +1324,12 @@
     "zonesWithoutFill": 0,
     "pourSemanticsUnresolved": 1,
     "arcSagittaMaxMm": 0,
-    "teardropsSkipped": 0
+    "teardropsSkipped": 0,
+    "padsDeclared": 33,
+    "padsInIr": 33,
+    "padCoverage": 1,
+    "componentsNoFootprintAttr": 0,
+    "padLossReason": ""
    },
    "boardAreaMm2": 0,
    "connectivity": {
@@ -1422,7 +1433,7 @@
    "bytes": 173660,
    "parseMs": 4,
    "connMs": 10,
-   "sweepMs": 9,
+   "sweepMs": 7,
    "sweepSkip": null,
    "copperLayers": 2,
    "prims": 88,
@@ -1437,7 +1448,12 @@
     "zonesWithoutFill": 0,
     "pourSemanticsUnresolved": 0,
     "arcSagittaMaxMm": 0,
-    "teardropsSkipped": 0
+    "teardropsSkipped": 0,
+    "padsDeclared": 34,
+    "padsInIr": 34,
+    "padCoverage": 1,
+    "componentsNoFootprintAttr": 0,
+    "padLossReason": ""
    },
    "boardAreaMm2": 0,
    "connectivity": {
@@ -1540,24 +1556,29 @@
    "note": "PIC 编程器，2 层，370 段走线 + 6 过孔 + GND 覆铜",
    "loader": "kicadpcb",
    "bytes": 643403,
-   "parseMs": 38,
-   "connMs": 693,
-   "sweepMs": 156,
+   "parseMs": 34,
+   "connMs": 585,
+   "sweepMs": 175,
    "sweepSkip": null,
    "copperLayers": 2,
-   "prims": 624,
+   "prims": 626,
    "kinds": {
     "track": 370,
     "via": 6,
-    "pad": 245,
+    "pad": 247,
     "pour": 3
    },
    "import": {
-    "padsUnsupported": 2,
+    "padsUnsupported": 0,
     "zonesWithoutFill": 0,
     "pourSemanticsUnresolved": 1,
     "arcSagittaMaxMm": 0,
-    "teardropsSkipped": 0
+    "teardropsSkipped": 0,
+    "padsDeclared": 247,
+    "padsInIr": 247,
+    "padCoverage": 1,
+    "componentsNoFootprintAttr": 0,
+    "padLossReason": ""
    },
    "boardAreaMm2": 0,
    "connectivity": {
@@ -1566,7 +1587,7 @@
     "openNets": 15,
     "floating": 2,
     "unrealized": 0,
-    "contactPairs": 581
+    "contactPairs": 583
    },
    "designIntent": {
     "netsWithPads": 34,
@@ -1583,20 +1604,20 @@
     "splitsInUnrouted": 13,
     "crossNetMerges": 7,
     "orphanPads": 136,
-    "countedPads": 234,
-    "orphanRate": 0.5812,
+    "countedPads": 236,
+    "orphanRate": 0.5763,
     "routed": "partial",
     "splits": [
      {
       "net": "VCC",
-      "pads": 11,
+      "pads": 12,
       "groups": 3,
       "pourDependent": false,
       "sample": [
        {
         "x": 110.49,
         "y": 78.87,
-        "n": 9
+        "n": 10
        },
        {
         "x": 115.57,
@@ -1868,9 +1889,9 @@
    "note": "接口板，2 层",
    "loader": "kicadpcb",
    "bytes": 622284,
-   "parseMs": 21,
-   "connMs": 398,
-   "sweepMs": 148,
+   "parseMs": 20,
+   "connMs": 345,
+   "sweepMs": 133,
    "sweepSkip": null,
    "copperLayers": 2,
    "prims": 1217,
@@ -1885,7 +1906,12 @@
     "zonesWithoutFill": 0,
     "pourSemanticsUnresolved": 1,
     "arcSagittaMaxMm": 0,
-    "teardropsSkipped": 0
+    "teardropsSkipped": 0,
+    "padsDeclared": 379,
+    "padsInIr": 379,
+    "padCoverage": 1,
+    "componentsNoFootprintAttr": 0,
+    "padLossReason": ""
    },
    "boardAreaMm2": 0,
    "connectivity": {
@@ -2268,9 +2294,9 @@
    "note": "层次原理图工程，器件较多",
    "loader": "kicadpcb",
    "bytes": 883812,
-   "parseMs": 30,
-   "connMs": 268,
-   "sweepMs": 176,
+   "parseMs": 23,
+   "connMs": 237,
+   "sweepMs": 144,
    "sweepSkip": null,
    "copperLayers": 2,
    "prims": 696,
@@ -2285,7 +2311,12 @@
     "zonesWithoutFill": 0,
     "pourSemanticsUnresolved": 2,
     "arcSagittaMaxMm": 0,
-    "teardropsSkipped": 0
+    "teardropsSkipped": 0,
+    "padsDeclared": 165,
+    "padsInIr": 165,
+    "padCoverage": 1,
+    "componentsNoFootprintAttr": 0,
+    "padLossReason": ""
    },
    "boardAreaMm2": 0,
    "connectivity": {
@@ -2439,9 +2470,9 @@
    "note": "Xilinx 下载线，2 层",
    "loader": "kicadpcb",
    "bytes": 336473,
-   "parseMs": 10,
-   "connMs": 239,
-   "sweepMs": 40,
+   "parseMs": 11,
+   "connMs": 188,
+   "sweepMs": 32,
    "sweepSkip": null,
    "copperLayers": 2,
    "prims": 326,
@@ -2456,7 +2487,12 @@
     "zonesWithoutFill": 0,
     "pourSemanticsUnresolved": 1,
     "arcSagittaMaxMm": 0,
-    "teardropsSkipped": 0
+    "teardropsSkipped": 0,
+    "padsDeclared": 108,
+    "padsInIr": 108,
+    "padCoverage": 1,
+    "componentsNoFootprintAttr": 0,
+    "padLossReason": ""
    },
    "boardAreaMm2": 0,
    "connectivity": {
@@ -2520,9 +2556,9 @@
    "note": "开发板，2 层，密度较高（2.7 MB）",
    "loader": "kicadpcb",
    "bytes": 2770404,
-   "parseMs": 94,
-   "connMs": 1955,
-   "sweepMs": 1208,
+   "parseMs": 97,
+   "connMs": 1794,
+   "sweepMs": 1247,
    "sweepSkip": null,
    "copperLayers": 4,
    "prims": 4034,
@@ -2537,7 +2573,12 @@
     "zonesWithoutFill": 0,
     "pourSemanticsUnresolved": 6,
     "arcSagittaMaxMm": 0,
-    "teardropsSkipped": 0
+    "teardropsSkipped": 0,
+    "padsDeclared": 825,
+    "padsInIr": 825,
+    "padCoverage": 1,
+    "componentsNoFootprintAttr": 0,
+    "padLossReason": ""
    },
    "boardAreaMm2": 0,
    "connectivity": {
@@ -2920,9 +2961,9 @@
    "note": "USB Hub，4 层，含内层覆铜",
    "loader": "kicadpcb",
    "bytes": 1063630,
-   "parseMs": 20,
-   "connMs": 552,
-   "sweepMs": 277,
+   "parseMs": 18,
+   "connMs": 500,
+   "sweepMs": 225,
    "sweepSkip": null,
    "copperLayers": 2,
    "prims": 1667,
@@ -2937,7 +2978,12 @@
     "zonesWithoutFill": 0,
     "pourSemanticsUnresolved": 11,
     "arcSagittaMaxMm": 0.0019269812469909235,
-    "teardropsSkipped": 0
+    "teardropsSkipped": 0,
+    "padsDeclared": 278,
+    "padsInIr": 276,
+    "padCoverage": 0.9928,
+    "componentsNoFootprintAttr": 0,
+    "padLossReason": "custom/trapezoid 未建模 2 个"
    },
    "boardAreaMm2": 0,
    "connectivity": {
@@ -3217,7 +3263,9 @@
     "unresolvedNoRule": 948,
     "unresolvedPrims": 0
    },
-   "warnings": []
+   "warnings": [
+    "2 个焊盘没有进 IR（声明 278 个，建模 276 个，覆盖率 99.3%）：multi:3poly+0circle×1 multi:2poly+0circle×1——不是\"这些焊盘不存在\"，缺的焊盘不会以\"未连接\"的形式报出来"
+   ]
   },
   {
    "id": "kicad-multichannel",
@@ -3226,8 +3274,8 @@
    "loader": "kicadpcb",
    "bytes": 2000139,
    "parseMs": 40,
-   "connMs": 1052,
-   "sweepMs": 592,
+   "connMs": 934,
+   "sweepMs": 637,
    "sweepSkip": null,
    "copperLayers": 2,
    "prims": 941,
@@ -3242,7 +3290,12 @@
     "zonesWithoutFill": 4,
     "pourSemanticsUnresolved": 7,
     "arcSagittaMaxMm": 0,
-    "teardropsSkipped": 0
+    "teardropsSkipped": 0,
+    "padsDeclared": 327,
+    "padsInIr": 327,
+    "padCoverage": 1,
+    "componentsNoFootprintAttr": 0,
+    "padLossReason": ""
    },
    "boardAreaMm2": 0,
    "connectivity": {
@@ -3568,9 +3621,9 @@
    "note": "视频板，2 层，5.8 MB（KiCad 语料里最大的一块）",
    "loader": "kicadpcb",
    "bytes": 5787523,
-   "parseMs": 376,
-   "connMs": 6763,
-   "sweepMs": 4777,
+   "parseMs": 381,
+   "connMs": 6490,
+   "sweepMs": 4686,
    "sweepSkip": null,
    "copperLayers": 4,
    "prims": 10866,
@@ -3585,7 +3638,12 @@
     "zonesWithoutFill": 0,
     "pourSemanticsUnresolved": 3,
     "arcSagittaMaxMm": 0,
-    "teardropsSkipped": 0
+    "teardropsSkipped": 0,
+    "padsDeclared": 2118,
+    "padsInIr": 2118,
+    "padCoverage": 1,
+    "componentsNoFootprintAttr": 0,
+    "padLossReason": ""
    },
    "boardAreaMm2": 0,
    "connectivity": {
@@ -3873,9 +3931,9 @@
    "note": "KiCad 官方 demo：cm5_minima/CM5_MINIMA_3.kicad_pcb",
    "loader": "kicadpcb",
    "bytes": 3382011,
-   "parseMs": 91,
-   "connMs": 3492,
-   "sweepMs": 2609,
+   "parseMs": 95,
+   "connMs": 3572,
+   "sweepMs": 2628,
    "sweepSkip": null,
    "copperLayers": 6,
    "prims": 3192,
@@ -3890,7 +3948,12 @@
     "zonesWithoutFill": 1,
     "pourSemanticsUnresolved": 13,
     "arcSagittaMaxMm": 0.001959744064991109,
-    "teardropsSkipped": 0
+    "teardropsSkipped": 0,
+    "padsDeclared": 633,
+    "padsInIr": 633,
+    "padCoverage": 1,
+    "componentsNoFootprintAttr": 0,
+    "padLossReason": ""
    },
    "boardAreaMm2": 0,
    "connectivity": {
@@ -4301,7 +4364,12 @@
     "zonesWithoutFill": 0,
     "pourSemanticsUnresolved": 0,
     "arcSagittaMaxMm": 0,
-    "teardropsSkipped": 0
+    "teardropsSkipped": 0,
+    "padsDeclared": 8,
+    "padsInIr": 8,
+    "padCoverage": 1,
+    "componentsNoFootprintAttr": 0,
+    "padLossReason": ""
    },
    "boardAreaMm2": 0,
    "connectivity": {
@@ -4346,9 +4414,9 @@
    "note": "KiCad 官方 demo：multichannel/multichannel_mixer-unrouted.kicad_pcb",
    "loader": "kicadpcb",
    "bytes": 1942567,
-   "parseMs": 28,
-   "connMs": 598,
-   "sweepMs": 108,
+   "parseMs": 30,
+   "connMs": 600,
+   "sweepMs": 111,
    "sweepSkip": null,
    "copperLayers": 2,
    "prims": 494,
@@ -4363,7 +4431,12 @@
     "zonesWithoutFill": 4,
     "pourSemanticsUnresolved": 5,
     "arcSagittaMaxMm": 0,
-    "teardropsSkipped": 0
+    "teardropsSkipped": 0,
+    "padsDeclared": 327,
+    "padsInIr": 327,
+    "padCoverage": 1,
+    "componentsNoFootprintAttr": 0,
+    "padLossReason": ""
    },
    "boardAreaMm2": 0,
    "connectivity": {
@@ -4746,50 +4819,55 @@
    "note": "KiCad 官方 demo：openair-max/One-Air-Max.kicad_pcb",
    "loader": "kicadpcb",
    "bytes": 2433726,
-   "parseMs": 122,
-   "connMs": 6599,
-   "sweepMs": 2793,
+   "parseMs": 126,
+   "connMs": 5858,
+   "sweepMs": 2427,
    "sweepSkip": null,
    "copperLayers": 4,
-   "prims": 2793,
+   "prims": 2801,
    "kinds": {
     "track": 1654,
     "via": 410,
-    "pad": 643,
+    "pad": 651,
     "pour": 86
    },
    "import": {
-    "padsUnsupported": 12,
+    "padsUnsupported": 4,
     "zonesWithoutFill": 3,
     "pourSemanticsUnresolved": 46,
     "arcSagittaMaxMm": 0.0015090819718596208,
-    "teardropsSkipped": 0
+    "teardropsSkipped": 0,
+    "padsDeclared": 655,
+    "padsInIr": 651,
+    "padCoverage": 0.9939,
+    "componentsNoFootprintAttr": 0,
+    "padLossReason": "custom/trapezoid 未建模 4 个"
    },
    "boardAreaMm2": 0,
    "connectivity": {
-    "components": 203,
-    "shorts": 39,
-    "openNets": 82,
+    "components": 201,
+    "shorts": 38,
+    "openNets": 83,
     "floating": 2,
     "unrealized": 0,
-    "contactPairs": 4243
+    "contactPairs": 4264
    },
    "designIntent": {
     "netsWithPads": 121,
-    "pourDependentNets": 75,
-    "netsSplit": 20,
-    "netsSplitPourDependent": 59,
-    "agreement": 0.5652,
+    "pourDependentNets": 77,
+    "netsSplit": 21,
+    "netsSplitPourDependent": 61,
+    "agreement": 0.5227,
     "agreementRouted": 1,
-    "pourFreeNets": 46,
-    "routedPourFreeNets": 20,
-    "netsRouted": 21,
-    "netsUnrouted": 100,
+    "pourFreeNets": 44,
+    "routedPourFreeNets": 19,
+    "netsRouted": 20,
+    "netsUnrouted": 101,
     "splitsInRouted": 0,
-    "splitsInUnrouted": 20,
-    "crossNetMerges": 39,
-    "orphanPads": 400,
-    "countedPads": 636,
+    "splitsInUnrouted": 21,
+    "crossNetMerges": 38,
+    "orphanPads": 405,
+    "countedPads": 644,
     "orphanRate": 0.6289,
     "routed": "partial",
     "splits": [
@@ -5025,7 +5103,7 @@
     "splitsPourDependent": [
      {
       "net": "/Solar_module/Solar+",
-      "pads": 11,
+      "pads": 12,
       "groups": 5,
       "pourDependent": true,
       "sample": [
@@ -5037,25 +5115,25 @@
        {
         "x": 175.09,
         "y": 66.08,
-        "n": 3
+        "n": 4
        }
       ]
      },
      {
       "net": "PGND",
-      "pads": 48,
-      "groups": 15,
+      "pads": 49,
+      "groups": 14,
       "pourDependent": true,
       "sample": [
        {
         "x": 182.55,
         "y": 116.62,
-        "n": 32
+        "n": 33
        },
        {
         "x": 191.56,
         "y": 60.52,
-        "n": 3
+        "n": 4
        }
       ]
      },
@@ -5134,11 +5212,13 @@
     ]
    },
    "geometryContacts": {
-    "contact": 516,
-    "unresolvedNoRule": 431,
+    "contact": 528,
+    "unresolvedNoRule": 448,
     "unresolvedPrims": 0
    },
-   "warnings": []
+   "warnings": [
+    "4 个焊盘没有进 IR（声明 655 个，建模 651 个，覆盖率 99.4%）：circle-crosses-poly-edge×4——不是\"这些焊盘不存在\"，缺的焊盘不会以\"未连接\"的形式报出来"
+   ]
   },
   {
    "id": "kicad-demo-royalblue54l-feather-royalblue54l-feather",
@@ -5146,51 +5226,56 @@
    "note": "KiCad 官方 demo：royalblue54L_feather/RoyalBlue54L-Feather.kicad_pcb",
    "loader": "kicadpcb",
    "bytes": 3549654,
-   "parseMs": 124,
-   "connMs": 3986,
-   "sweepMs": 1040,
+   "parseMs": 133,
+   "connMs": 4090,
+   "sweepMs": 1164,
    "sweepSkip": null,
    "copperLayers": 8,
-   "prims": 1813,
+   "prims": 1850,
    "kinds": {
     "track": 943,
     "via": 183,
-    "pad": 389,
+    "pad": 426,
     "pour": 298
    },
    "import": {
-    "padsUnsupported": 39,
+    "padsUnsupported": 2,
     "zonesWithoutFill": 0,
-    "pourSemanticsUnresolved": 35,
+    "pourSemanticsUnresolved": 36,
     "arcSagittaMaxMm": 0,
-    "teardropsSkipped": 0
+    "teardropsSkipped": 0,
+    "padsDeclared": 428,
+    "padsInIr": 426,
+    "padCoverage": 0.9953,
+    "componentsNoFootprintAttr": 0,
+    "padLossReason": "custom/trapezoid 未建模 2 个"
    },
    "boardAreaMm2": 0,
    "connectivity": {
-    "components": 129,
+    "components": 141,
     "shorts": 16,
-    "openNets": 50,
+    "openNets": 54,
     "floating": 0,
     "unrealized": 0,
-    "contactPairs": 3384
+    "contactPairs": 3447
    },
    "designIntent": {
     "netsWithPads": 68,
     "pourDependentNets": 64,
     "netsSplit": 4,
-    "netsSplitPourDependent": 46,
+    "netsSplitPourDependent": 50,
     "agreement": 0,
     "agreementRouted": null,
     "pourFreeNets": 4,
     "routedPourFreeNets": 0,
-    "netsRouted": 7,
-    "netsUnrouted": 61,
+    "netsRouted": 3,
+    "netsUnrouted": 65,
     "splitsInRouted": 0,
     "splitsInUnrouted": 4,
     "crossNetMerges": 16,
-    "orphanPads": 254,
-    "countedPads": 371,
-    "orphanRate": 0.6846,
+    "orphanPads": 266,
+    "countedPads": 387,
+    "orphanRate": 0.6873,
     "routed": "partial",
     "splits": [
      {
@@ -5273,14 +5358,14 @@
     "splitsPourDependent": [
      {
       "net": "/Debugger/nRF52_VDD",
-      "pads": 13,
-      "groups": 3,
+      "pads": 15,
+      "groups": 4,
       "pourDependent": true,
       "sample": [
        {
         "x": 153.23,
         "y": 101.81,
-        "n": 11
+        "n": 12
        },
        {
         "x": 143.11,
@@ -5291,14 +5376,14 @@
      },
      {
       "net": "GND",
-      "pads": 108,
+      "pads": 111,
       "groups": 18,
       "pourDependent": true,
       "sample": [
        {
         "x": 154.19,
         "y": 101.81,
-        "n": 87
+        "n": 90
        },
        {
         "x": 176.52,
@@ -5309,8 +5394,8 @@
      },
      {
       "net": "VDD",
-      "pads": 15,
-      "groups": 5,
+      "pads": 16,
+      "groups": 6,
       "pourDependent": true,
       "sample": [
        {
@@ -5345,8 +5430,8 @@
      },
      {
       "net": "/Connectors/UART.RX",
-      "pads": 3,
-      "groups": 2,
+      "pads": 4,
+      "groups": 3,
       "pourDependent": true,
       "sample": [
        {
@@ -5363,8 +5448,8 @@
      },
      {
       "net": "/Connectors/UART.TX",
-      "pads": 3,
-      "groups": 2,
+      "pads": 4,
+      "groups": 3,
       "pourDependent": true,
       "sample": [
        {
@@ -5386,7 +5471,9 @@
     "unresolvedNoRule": 2053,
     "unresolvedPrims": 0
    },
-   "warnings": []
+   "warnings": [
+    "2 个焊盘没有进 IR（声明 428 个，建模 426 个，覆盖率 99.5%）：circle-crosses-poly-edge×2——不是\"这些焊盘不存在\"，缺的焊盘不会以\"未连接\"的形式报出来"
+   ]
   },
   {
    "id": "kicad-demo-royalblue54l-feather-nfc-antenna-royalblue54l-nfc-antenna-royalblue54l-nfc-antenna",
@@ -5394,9 +5481,9 @@
    "note": "KiCad 官方 demo：royalblue54L_feather/nfc_antenna/RoyalBlue54L-NFC-Antenna/RoyalBlue54L-NFC-Antenna.kicad_pcb",
    "loader": "kicadpcb",
    "bytes": 147777,
-   "parseMs": 2,
-   "connMs": 1,
-   "sweepMs": 0,
+   "parseMs": 3,
+   "connMs": 0,
+   "sweepMs": 1,
    "sweepSkip": null,
    "copperLayers": 2,
    "prims": 164,
@@ -5411,7 +5498,12 @@
     "zonesWithoutFill": 0,
     "pourSemanticsUnresolved": 0,
     "arcSagittaMaxMm": 0.0019943407992046155,
-    "teardropsSkipped": 0
+    "teardropsSkipped": 0,
+    "padsDeclared": 2,
+    "padsInIr": 2,
+    "padCoverage": 1,
+    "componentsNoFootprintAttr": 0,
+    "padLossReason": ""
    },
    "boardAreaMm2": 0,
    "connectivity": {
@@ -5456,9 +5548,9 @@
    "note": "KiCad 官方 demo：tiny_tapeout/tinytapeout-demo.kicad_pcb",
    "loader": "kicadpcb",
    "bytes": 4541774,
-   "parseMs": 179,
-   "connMs": 9027,
-   "sweepMs": 1746,
+   "parseMs": 182,
+   "connMs": 9219,
+   "sweepMs": 1794,
    "sweepSkip": null,
    "copperLayers": 4,
    "prims": 3393,
@@ -5473,7 +5565,12 @@
     "zonesWithoutFill": 0,
     "pourSemanticsUnresolved": 25,
     "arcSagittaMaxMm": 0,
-    "teardropsSkipped": 0
+    "teardropsSkipped": 0,
+    "padsDeclared": 757,
+    "padsInIr": 741,
+    "padCoverage": 0.9789,
+    "componentsNoFootprintAttr": 0,
+    "padLossReason": "custom/trapezoid 未建模 16 个"
    },
    "boardAreaMm2": 0,
    "connectivity": {
@@ -5848,7 +5945,9 @@
     "unresolvedNoRule": 119,
     "unresolvedPrims": 0
    },
-   "warnings": []
+   "warnings": [
+    "16 个焊盘没有进 IR（声明 757 个，建模 741 个，覆盖率 97.9%）：circle-crosses-poly-edge×16——不是\"这些焊盘不存在\"，缺的焊盘不会以\"未连接\"的形式报出来"
+   ]
   },
   {
    "id": "kicad-qa-issue25650-issue25650",
@@ -5884,7 +5983,12 @@
     "zonesWithoutFill": 1,
     "pourSemanticsUnresolved": 0,
     "arcSagittaMaxMm": 0,
-    "teardropsSkipped": 0
+    "teardropsSkipped": 0,
+    "padsDeclared": 0,
+    "padsInIr": 0,
+    "padCoverage": null,
+    "componentsNoFootprintAttr": 0,
+    "padLossReason": ""
    },
    "boardAreaMm2": 0,
    "connectivity": {
@@ -5940,7 +6044,7 @@
    "note": "KiCad 官方 QA 板：teardrop_arc_anchor.kicad_pcb",
    "loader": "kicadpcb",
    "bytes": 4109,
-   "parseMs": 1,
+   "parseMs": 0,
    "connMs": 0,
    "sweepMs": 0,
    "sweepSkip": null,
@@ -5957,7 +6061,12 @@
     "zonesWithoutFill": 0,
     "pourSemanticsUnresolved": 0,
     "arcSagittaMaxMm": 0.0018608377873243018,
-    "teardropsSkipped": 0
+    "teardropsSkipped": 0,
+    "padsDeclared": 1,
+    "padsInIr": 1,
+    "padCoverage": 1,
+    "componentsNoFootprintAttr": 0,
+    "padLossReason": ""
    },
    "boardAreaMm2": 0,
    "connectivity": {
@@ -6004,7 +6113,7 @@
    "note": "KiCad 官方 QA 板：net_chains/chain_bridging_3pad_2net.kicad_pcb",
    "loader": "kicadpcb",
    "bytes": 5731,
-   "parseMs": 0,
+   "parseMs": 1,
    "connMs": 0,
    "sweepMs": 0,
    "sweepSkip": null,
@@ -6021,7 +6130,12 @@
     "zonesWithoutFill": 0,
     "pourSemanticsUnresolved": 0,
     "arcSagittaMaxMm": 0,
-    "teardropsSkipped": 0
+    "teardropsSkipped": 0,
+    "padsDeclared": 3,
+    "padsInIr": 3,
+    "padCoverage": 1,
+    "componentsNoFootprintAttr": 0,
+    "padLossReason": ""
    },
    "boardAreaMm2": 0,
    "connectivity": {
@@ -6088,7 +6202,7 @@
    "note": "KiCad 官方 QA 板：net_chains/stub_length_two_net.kicad_pcb",
    "loader": "kicadpcb",
    "bytes": 7891,
-   "parseMs": 1,
+   "parseMs": 0,
    "connMs": 0,
    "sweepMs": 0,
    "sweepSkip": null,
@@ -6105,7 +6219,12 @@
     "zonesWithoutFill": 0,
     "pourSemanticsUnresolved": 0,
     "arcSagittaMaxMm": 0,
-    "teardropsSkipped": 0
+    "teardropsSkipped": 0,
+    "padsDeclared": 2,
+    "padsInIr": 2,
+    "padCoverage": 1,
+    "componentsNoFootprintAttr": 0,
+    "padLossReason": ""
    },
    "boardAreaMm2": 0,
    "connectivity": {
@@ -6169,7 +6288,12 @@
     "zonesWithoutFill": 0,
     "pourSemanticsUnresolved": 0,
     "arcSagittaMaxMm": 0.0016467283766430712,
-    "teardropsSkipped": 0
+    "teardropsSkipped": 0,
+    "padsDeclared": 2,
+    "padsInIr": 2,
+    "padCoverage": 1,
+    "componentsNoFootprintAttr": 0,
+    "padLossReason": ""
    },
    "boardAreaMm2": 0,
    "connectivity": {
@@ -6226,8 +6350,8 @@
    "loader": "kicadpcb",
    "bytes": 20223,
    "parseMs": 1,
-   "connMs": 1,
-   "sweepMs": 1,
+   "connMs": 2,
+   "sweepMs": 0,
    "sweepSkip": null,
    "copperLayers": 2,
    "prims": 22,
@@ -6242,7 +6366,12 @@
     "zonesWithoutFill": 0,
     "pourSemanticsUnresolved": 1,
     "arcSagittaMaxMm": 0,
-    "teardropsSkipped": 0
+    "teardropsSkipped": 0,
+    "padsDeclared": 5,
+    "padsInIr": 5,
+    "padCoverage": 1,
+    "componentsNoFootprintAttr": 0,
+    "padLossReason": ""
    },
    "boardAreaMm2": 0,
    "connectivity": {
@@ -6306,8 +6435,8 @@
    "note": "KiCad 官方 QA 板：issue5750.kicad_pcb",
    "loader": "kicadpcb",
    "bytes": 23311,
-   "parseMs": 0,
-   "connMs": 1,
+   "parseMs": 1,
+   "connMs": 0,
    "sweepMs": 0,
    "sweepSkip": null,
    "copperLayers": 2,
@@ -6323,7 +6452,12 @@
     "zonesWithoutFill": 0,
     "pourSemanticsUnresolved": 1,
     "arcSagittaMaxMm": 0,
-    "teardropsSkipped": 0
+    "teardropsSkipped": 0,
+    "padsDeclared": 2,
+    "padsInIr": 2,
+    "padCoverage": 1,
+    "componentsNoFootprintAttr": 0,
+    "padLossReason": ""
    },
    "boardAreaMm2": 0,
    "connectivity": {
@@ -6373,23 +6507,28 @@
    "sweepMs": 0,
    "sweepSkip": null,
    "copperLayers": 6,
-   "prims": 20,
+   "prims": 22,
    "kinds": {
     "track": 0,
     "via": 16,
-    "pad": 4,
+    "pad": 6,
     "pour": 0
    },
    "import": {
-    "padsUnsupported": 4,
+    "padsUnsupported": 2,
     "zonesWithoutFill": 0,
     "pourSemanticsUnresolved": 0,
     "arcSagittaMaxMm": 0,
-    "teardropsSkipped": 0
+    "teardropsSkipped": 0,
+    "padsDeclared": 8,
+    "padsInIr": 6,
+    "padCoverage": 0.75,
+    "componentsNoFootprintAttr": 0,
+    "padLossReason": "custom/trapezoid 未建模 2 个"
    },
    "boardAreaMm2": 0,
    "connectivity": {
-    "components": 20,
+    "components": 22,
     "shorts": 0,
     "openNets": 2,
     "floating": 12,
@@ -6423,6 +6562,7 @@
     "unresolvedPrims": 0
    },
    "warnings": [
+    "2 个焊盘没有进 IR（声明 8 个，建模 6 个，覆盖率 75.0%）：mixed:gr_arc+gr_bbox+gr_line+gr_rect×1——不是\"这些焊盘不存在\"，缺的焊盘不会以\"未连接\"的形式报出来",
     "7 个器件的位置来自 (transform …) 新写法（KiCad version 20260623 起），已按 translate/rotate 换算"
    ]
   },
@@ -6449,7 +6589,12 @@
     "zonesWithoutFill": 0,
     "pourSemanticsUnresolved": 0,
     "arcSagittaMaxMm": 0,
-    "teardropsSkipped": 0
+    "teardropsSkipped": 0,
+    "padsDeclared": 4,
+    "padsInIr": 4,
+    "padCoverage": 1,
+    "componentsNoFootprintAttr": 0,
+    "padLossReason": ""
    },
    "boardAreaMm2": 0,
    "connectivity": {
@@ -6494,9 +6639,9 @@
    "note": "KiCad 官方 QA 板：issue25265.kicad_pcb",
    "loader": "kicadpcb",
    "bytes": 34745,
-   "parseMs": 0,
-   "connMs": 2,
-   "sweepMs": 0,
+   "parseMs": 1,
+   "connMs": 1,
+   "sweepMs": 1,
    "sweepSkip": null,
    "copperLayers": 2,
    "prims": 12,
@@ -6511,7 +6656,12 @@
     "zonesWithoutFill": 0,
     "pourSemanticsUnresolved": 2,
     "arcSagittaMaxMm": 0,
-    "teardropsSkipped": 0
+    "teardropsSkipped": 0,
+    "padsDeclared": 10,
+    "padsInIr": 10,
+    "padCoverage": 1,
+    "componentsNoFootprintAttr": 0,
+    "padLossReason": ""
    },
    "boardAreaMm2": 0,
    "connectivity": {
@@ -6595,7 +6745,12 @@
     "zonesWithoutFill": 0,
     "pourSemanticsUnresolved": 0,
     "arcSagittaMaxMm": 0,
-    "teardropsSkipped": 0
+    "teardropsSkipped": 0,
+    "padsDeclared": 2,
+    "padsInIr": 1,
+    "padCoverage": 0.5,
+    "componentsNoFootprintAttr": 0,
+    "padLossReason": "custom/trapezoid 未建模 1 个"
    },
    "boardAreaMm2": 0,
    "connectivity": {
@@ -6633,6 +6788,7 @@
     "unresolvedPrims": 0
    },
    "warnings": [
+    "1 个焊盘没有进 IR（声明 2 个，建模 1 个，覆盖率 50.0%）：尺寸为 0 或 trapezoid——不是\"这些焊盘不存在\"，缺的焊盘不会以\"未连接\"的形式报出来",
     "1 个器件的位置来自 (transform …) 新写法（KiCad version 20260623 起），已按 translate/rotate 换算"
    ]
   },
@@ -6659,7 +6815,12 @@
     "zonesWithoutFill": 0,
     "pourSemanticsUnresolved": 0,
     "arcSagittaMaxMm": 0,
-    "teardropsSkipped": 0
+    "teardropsSkipped": 0,
+    "padsDeclared": 8,
+    "padsInIr": 8,
+    "padCoverage": 1,
+    "componentsNoFootprintAttr": 0,
+    "padLossReason": ""
    },
    "boardAreaMm2": 0,
    "connectivity": {
@@ -6741,7 +6902,12 @@
     "zonesWithoutFill": 0,
     "pourSemanticsUnresolved": 0,
     "arcSagittaMaxMm": 0,
-    "teardropsSkipped": 0
+    "teardropsSkipped": 0,
+    "padsDeclared": 40,
+    "padsInIr": 40,
+    "padCoverage": 1,
+    "componentsNoFootprintAttr": 0,
+    "padLossReason": ""
    },
    "boardAreaMm2": 0,
    "connectivity": {
@@ -6788,7 +6954,7 @@
    "note": "KiCad 官方 QA 板：issue1358.kicad_pcb",
    "loader": "kicadpcb",
    "bytes": 61063,
-   "parseMs": 2,
+   "parseMs": 1,
    "connMs": 7,
    "sweepMs": 4,
    "sweepSkip": null,
@@ -6805,7 +6971,12 @@
     "zonesWithoutFill": 0,
     "pourSemanticsUnresolved": 2,
     "arcSagittaMaxMm": 0,
-    "teardropsSkipped": 0
+    "teardropsSkipped": 0,
+    "padsDeclared": 23,
+    "padsInIr": 23,
+    "padCoverage": 1,
+    "componentsNoFootprintAttr": 0,
+    "padLossReason": ""
    },
    "boardAreaMm2": 0,
    "connectivity": {
@@ -6906,7 +7077,12 @@
     "zonesWithoutFill": 0,
     "pourSemanticsUnresolved": 0,
     "arcSagittaMaxMm": 0,
-    "teardropsSkipped": 0
+    "teardropsSkipped": 0,
+    "padsDeclared": 32,
+    "padsInIr": 32,
+    "padCoverage": 1,
+    "componentsNoFootprintAttr": 0,
+    "padLossReason": ""
    },
    "boardAreaMm2": 0,
    "connectivity": {
@@ -6953,7 +7129,7 @@
    "bytes": 74531,
    "parseMs": 1,
    "connMs": 0,
-   "sweepMs": 1,
+   "sweepMs": 0,
    "sweepSkip": null,
    "copperLayers": 2,
    "prims": 75,
@@ -6968,7 +7144,12 @@
     "zonesWithoutFill": 0,
     "pourSemanticsUnresolved": 0,
     "arcSagittaMaxMm": 0,
-    "teardropsSkipped": 0
+    "teardropsSkipped": 0,
+    "padsDeclared": 60,
+    "padsInIr": 60,
+    "padCoverage": 1,
+    "componentsNoFootprintAttr": 0,
+    "padLossReason": ""
    },
    "boardAreaMm2": 0,
    "connectivity": {
@@ -7015,9 +7196,9 @@
    "note": "KiCad 官方 QA 板：issue25580.kicad_pcb",
    "loader": "kicadpcb",
    "bytes": 84727,
-   "parseMs": 1,
+   "parseMs": 3,
    "connMs": 11,
-   "sweepMs": 6,
+   "sweepMs": 4,
    "sweepSkip": null,
    "copperLayers": 4,
    "prims": 184,
@@ -7032,7 +7213,12 @@
     "zonesWithoutFill": 1,
     "pourSemanticsUnresolved": 3,
     "arcSagittaMaxMm": 0,
-    "teardropsSkipped": 0
+    "teardropsSkipped": 0,
+    "padsDeclared": 32,
+    "padsInIr": 32,
+    "padCoverage": 1,
+    "componentsNoFootprintAttr": 0,
+    "padLossReason": ""
    },
    "boardAreaMm2": 0,
    "connectivity": {
@@ -7186,8 +7372,8 @@
    "note": "KiCad 官方 QA 板：issue20479/WE_IC_LED.kicad_pcb",
    "loader": "kicadpcb",
    "bytes": 95586,
-   "parseMs": 1,
-   "connMs": 1,
+   "parseMs": 2,
+   "connMs": 0,
    "sweepMs": 0,
    "sweepSkip": null,
    "copperLayers": 2,
@@ -7203,7 +7389,12 @@
     "zonesWithoutFill": 0,
     "pourSemanticsUnresolved": 0,
     "arcSagittaMaxMm": 0,
-    "teardropsSkipped": 0
+    "teardropsSkipped": 0,
+    "padsDeclared": 4,
+    "padsInIr": 4,
+    "padCoverage": 1,
+    "componentsNoFootprintAttr": 0,
+    "padLossReason": ""
    },
    "boardAreaMm2": 0,
    "connectivity": {
@@ -7248,9 +7439,9 @@
    "note": "KiCad 官方 QA 板：issue14130.kicad_pcb",
    "loader": "kicadpcb",
    "bytes": 133935,
-   "parseMs": 2,
+   "parseMs": 3,
    "connMs": 2,
-   "sweepMs": 1,
+   "sweepMs": 2,
    "sweepSkip": null,
    "copperLayers": 2,
    "prims": 74,
@@ -7265,7 +7456,12 @@
     "zonesWithoutFill": 0,
     "pourSemanticsUnresolved": 0,
     "arcSagittaMaxMm": 0,
-    "teardropsSkipped": 0
+    "teardropsSkipped": 0,
+    "padsDeclared": 15,
+    "padsInIr": 15,
+    "padCoverage": 1,
+    "componentsNoFootprintAttr": 0,
+    "padLossReason": ""
    },
    "boardAreaMm2": 0,
    "connectivity": {
@@ -7310,9 +7506,9 @@
    "note": "KiCad 官方 QA 板：issue24835/issue24835-min.kicad_pcb",
    "loader": "kicadpcb",
    "bytes": 148627,
-   "parseMs": 3,
+   "parseMs": 2,
    "connMs": 2,
-   "sweepMs": 1,
+   "sweepMs": 2,
    "sweepSkip": null,
    "copperLayers": 6,
    "prims": 533,
@@ -7327,7 +7523,12 @@
     "zonesWithoutFill": 8,
     "pourSemanticsUnresolved": 0,
     "arcSagittaMaxMm": 0,
-    "teardropsSkipped": 0
+    "teardropsSkipped": 0,
+    "padsDeclared": 484,
+    "padsInIr": 484,
+    "padCoverage": 1,
+    "componentsNoFootprintAttr": 0,
+    "padLossReason": ""
    },
    "boardAreaMm2": 0,
    "connectivity": {
@@ -7490,8 +7691,8 @@
    "loader": "kicadpcb",
    "bytes": 175689,
    "parseMs": 4,
-   "connMs": 74,
-   "sweepMs": 22,
+   "connMs": 73,
+   "sweepMs": 20,
    "sweepSkip": null,
    "copperLayers": 4,
    "prims": 185,
@@ -7506,7 +7707,12 @@
     "zonesWithoutFill": 1,
     "pourSemanticsUnresolved": 4,
     "arcSagittaMaxMm": 0,
-    "teardropsSkipped": 0
+    "teardropsSkipped": 0,
+    "padsDeclared": 56,
+    "padsInIr": 56,
+    "padCoverage": 1,
+    "componentsNoFootprintAttr": 0,
+    "padLossReason": ""
    },
    "boardAreaMm2": 0,
    "connectivity": {
@@ -7719,7 +7925,7 @@
    "note": "KiCad 官方 QA 板：issue23851/issue23851.kicad_pcb",
    "loader": "kicadpcb",
    "bytes": 208150,
-   "parseMs": 10,
+   "parseMs": 9,
    "connMs": 10,
    "sweepMs": 5,
    "sweepSkip": null,
@@ -7736,7 +7942,12 @@
     "zonesWithoutFill": 0,
     "pourSemanticsUnresolved": 1,
     "arcSagittaMaxMm": 0,
-    "teardropsSkipped": 0
+    "teardropsSkipped": 0,
+    "padsDeclared": 77,
+    "padsInIr": 77,
+    "padCoverage": 1,
+    "componentsNoFootprintAttr": 0,
+    "padLossReason": ""
    },
    "boardAreaMm2": 0,
    "connectivity": {
@@ -7916,8 +8127,8 @@
    "loader": "kicadpcb",
    "bytes": 302968,
    "parseMs": 7,
-   "connMs": 48,
-   "sweepMs": 1,
+   "connMs": 46,
+   "sweepMs": 0,
    "sweepSkip": null,
    "copperLayers": 2,
    "prims": 70,
@@ -7932,7 +8143,12 @@
     "zonesWithoutFill": 1,
     "pourSemanticsUnresolved": 0,
     "arcSagittaMaxMm": 0,
-    "teardropsSkipped": 0
+    "teardropsSkipped": 0,
+    "padsDeclared": 0,
+    "padsInIr": 0,
+    "padCoverage": null,
+    "componentsNoFootprintAttr": 0,
+    "padLossReason": ""
    },
    "boardAreaMm2": 0,
    "connectivity": {
@@ -7977,9 +8193,9 @@
    "note": "KiCad 官方 QA 板：line_ending_drc/line_ending_drc_pass.kicad_pcb",
    "loader": "kicadpcb",
    "bytes": 384036,
-   "parseMs": 6,
-   "connMs": 1,
-   "sweepMs": 0,
+   "parseMs": 5,
+   "connMs": 0,
+   "sweepMs": 1,
    "sweepSkip": null,
    "copperLayers": 2,
    "prims": 294,
@@ -7994,7 +8210,12 @@
     "zonesWithoutFill": 0,
     "pourSemanticsUnresolved": 0,
     "arcSagittaMaxMm": 0.0018656256385942913,
-    "teardropsSkipped": 0
+    "teardropsSkipped": 0,
+    "padsDeclared": 246,
+    "padsInIr": 246,
+    "padCoverage": 1,
+    "componentsNoFootprintAttr": 0,
+    "padLossReason": ""
    },
    "boardAreaMm2": 0,
    "connectivity": {
@@ -8039,24 +8260,29 @@
    "note": "KiCad 官方 QA 板：pns_regressions/boards/pic_programmer.kicad_pcb",
    "loader": "kicadpcb",
    "bytes": 631181,
-   "parseMs": 30,
-   "connMs": 652,
-   "sweepMs": 157,
+   "parseMs": 27,
+   "connMs": 580,
+   "sweepMs": 171,
    "sweepSkip": null,
    "copperLayers": 2,
-   "prims": 596,
+   "prims": 598,
    "kinds": {
     "track": 370,
     "via": 6,
-    "pad": 217,
+    "pad": 219,
     "pour": 3
    },
    "import": {
-    "padsUnsupported": 2,
+    "padsUnsupported": 0,
     "zonesWithoutFill": 0,
     "pourSemanticsUnresolved": 1,
     "arcSagittaMaxMm": 0,
-    "teardropsSkipped": 0
+    "teardropsSkipped": 0,
+    "padsDeclared": 219,
+    "padsInIr": 219,
+    "padCoverage": 1,
+    "componentsNoFootprintAttr": 0,
+    "padLossReason": ""
    },
    "boardAreaMm2": 0,
    "connectivity": {
@@ -8065,7 +8291,7 @@
     "openNets": 15,
     "floating": 2,
     "unrealized": 0,
-    "contactPairs": 574
+    "contactPairs": 576
    },
    "designIntent": {
     "netsWithPads": 34,
@@ -8082,20 +8308,20 @@
     "splitsInUnrouted": 13,
     "crossNetMerges": 7,
     "orphanPads": 112,
-    "countedPads": 206,
-    "orphanRate": 0.5437,
+    "countedPads": 208,
+    "orphanRate": 0.5385,
     "routed": "partial",
     "splits": [
      {
       "net": "VCC",
-      "pads": 11,
+      "pads": 12,
       "groups": 3,
       "pourDependent": false,
       "sample": [
        {
         "x": 110.49,
         "y": 78.87,
-        "n": 9
+        "n": 10
        },
        {
         "x": 115.57,
@@ -8367,9 +8593,9 @@
    "note": "KiCad 官方 QA 板：odbpp/pad_backdrill.kicad_pcb",
    "loader": "kicadpcb",
    "bytes": 867242,
-   "parseMs": 21,
+   "parseMs": 18,
    "connMs": 158,
-   "sweepMs": 30,
+   "sweepMs": 27,
    "sweepSkip": null,
    "copperLayers": 4,
    "prims": 1264,
@@ -8384,7 +8610,12 @@
     "zonesWithoutFill": 0,
     "pourSemanticsUnresolved": 12,
     "arcSagittaMaxMm": 0,
-    "teardropsSkipped": 0
+    "teardropsSkipped": 0,
+    "padsDeclared": 532,
+    "padsInIr": 531,
+    "padCoverage": 0.9981,
+    "componentsNoFootprintAttr": 0,
+    "padLossReason": "custom/trapezoid 未建模 1 个"
    },
    "boardAreaMm2": 0,
    "connectivity": {
@@ -8760,6 +8991,7 @@
     "unresolvedPrims": 0
    },
    "warnings": [
+    "1 个焊盘没有进 IR（声明 532 个，建模 531 个，覆盖率 99.8%）：mixed:gr_bbox×1——不是\"这些焊盘不存在\"，缺的焊盘不会以\"未连接\"的形式报出来",
     "81 个器件的位置来自 (transform …) 新写法（KiCad version 20260623 起），已按 translate/rotate 换算"
    ]
   },
@@ -8770,8 +9002,8 @@
    "loader": "kicadpcb",
    "bytes": 1019298,
    "parseMs": 83,
-   "connMs": 1455,
-   "sweepMs": 560,
+   "connMs": 1539,
+   "sweepMs": 552,
    "sweepSkip": null,
    "copperLayers": 2,
    "prims": 2428,
@@ -8786,7 +9018,12 @@
     "zonesWithoutFill": 0,
     "pourSemanticsUnresolved": 7,
     "arcSagittaMaxMm": 0,
-    "teardropsSkipped": 0
+    "teardropsSkipped": 0,
+    "padsDeclared": 397,
+    "padsInIr": 397,
+    "padCoverage": 1,
+    "componentsNoFootprintAttr": 0,
+    "padLossReason": ""
    },
    "boardAreaMm2": 0,
    "connectivity": {
@@ -9151,9 +9388,9 @@
    "note": "KiCad 官方 QA 板：issue7325.kicad_pcb",
    "loader": "kicadpcb",
    "bytes": 1836436,
-   "parseMs": 48,
-   "connMs": 2109,
-   "sweepMs": 781,
+   "parseMs": 44,
+   "connMs": 2127,
+   "sweepMs": 862,
    "sweepSkip": null,
    "copperLayers": 2,
    "prims": 1668,
@@ -9168,7 +9405,12 @@
     "zonesWithoutFill": 0,
     "pourSemanticsUnresolved": 6,
     "arcSagittaMaxMm": 0,
-    "teardropsSkipped": 0
+    "teardropsSkipped": 0,
+    "padsDeclared": 485,
+    "padsInIr": 485,
+    "padCoverage": 1,
+    "componentsNoFootprintAttr": 0,
+    "padLossReason": ""
    },
    "boardAreaMm2": 0,
    "connectivity": {
@@ -9551,9 +9793,9 @@
    "note": "KiCad 官方 QA 板：issue6284.kicad_pcb",
    "loader": "kicadpcb",
    "bytes": 3355770,
-   "parseMs": 221,
-   "connMs": 11241,
-   "sweepMs": 3299,
+   "parseMs": 220,
+   "connMs": 10947,
+   "sweepMs": 3322,
    "sweepSkip": null,
    "copperLayers": 2,
    "prims": 3378,
@@ -9568,7 +9810,12 @@
     "zonesWithoutFill": 0,
     "pourSemanticsUnresolved": 4,
     "arcSagittaMaxMm": 0,
-    "teardropsSkipped": 0
+    "teardropsSkipped": 0,
+    "padsDeclared": 665,
+    "padsInIr": 665,
+    "padCoverage": 1,
+    "componentsNoFootprintAttr": 0,
+    "padLossReason": ""
    },
    "boardAreaMm2": 0,
    "connectivity": {
@@ -9952,9 +10199,9 @@
    "loader": "epro2",
    "docUuid": "5dcea860a48dc051",
    "bytes": 15881581,
-   "parseMs": 3948,
-   "connMs": 18620,
-   "sweepMs": 10077,
+   "parseMs": 4163,
+   "connMs": 18346,
+   "sweepMs": 10260,
    "sweepSkip": null,
    "copperLayers": 10,
    "prims": 31169,
@@ -9973,7 +10220,8 @@
     "padsDeclared": 3800,
     "padsInIr": 3778,
     "padCoverage": 0.9942,
-    "componentsNoFootprintAttr": 5
+    "componentsNoFootprintAttr": 5,
+    "padLossReason": "无 Footprint 属性的器件 5 个"
    },
    "boardAreaMm2": 4837.19,
    "connectivity": {
@@ -10324,9 +10572,9 @@
    "loader": "epro2",
    "docUuid": "ec385364f37c4c14b31eaa17f7bc5452",
    "bytes": 5217420,
-   "parseMs": 203,
-   "connMs": 729,
-   "sweepMs": 463,
+   "parseMs": 208,
+   "connMs": 737,
+   "sweepMs": 558,
    "sweepSkip": null,
    "copperLayers": 2,
    "prims": 4079,
@@ -10345,7 +10593,8 @@
     "padsDeclared": 593,
     "padsInIr": 303,
     "padCoverage": 0.511,
-    "componentsNoFootprintAttr": 23
+    "componentsNoFootprintAttr": 23,
+    "padLossReason": "无 Footprint 属性的器件 23 个"
    },
    "boardAreaMm2": 3137.17,
    "connectivity": {
@@ -10487,9 +10736,9 @@
    "loader": "epro2",
    "docUuid": "8bf562b0aa26021a",
    "bytes": 3103178,
-   "parseMs": 100,
-   "connMs": 271,
-   "sweepMs": 161,
+   "parseMs": 99,
+   "connMs": 259,
+   "sweepMs": 143,
    "sweepSkip": null,
    "copperLayers": 2,
    "prims": 1669,
@@ -10508,7 +10757,8 @@
     "padsDeclared": 351,
     "padsInIr": 264,
     "padCoverage": 0.7521,
-    "componentsNoFootprintAttr": 2
+    "componentsNoFootprintAttr": 2,
+    "padLossReason": "无 Footprint 属性的器件 2 个"
    },
    "boardAreaMm2": 4610.79,
    "connectivity": {
@@ -10690,9 +10940,9 @@
    "loader": "epro2",
    "docUuid": "d672864cbfd3b7eb",
    "bytes": 1579053,
-   "parseMs": 81,
-   "connMs": 53,
-   "sweepMs": 36,
+   "parseMs": 74,
+   "connMs": 49,
+   "sweepMs": 28,
    "sweepSkip": null,
    "copperLayers": 2,
    "prims": 686,
@@ -10711,7 +10961,8 @@
     "padsDeclared": 187,
     "padsInIr": 179,
     "padCoverage": 0.9572,
-    "componentsNoFootprintAttr": 0
+    "componentsNoFootprintAttr": 0,
+    "padLossReason": "封装里找不到 padId 的绑定 8 条"
    },
    "boardAreaMm2": 2731.79,
    "connectivity": {
@@ -10816,9 +11067,9 @@
    "loader": "epro2",
    "docUuid": "89b901dc07fd43f1bb9cf763dbf1996d",
    "bytes": 2143857,
-   "parseMs": 98,
-   "connMs": 278,
-   "sweepMs": 115,
+   "parseMs": 90,
+   "connMs": 240,
+   "sweepMs": 118,
    "sweepSkip": null,
    "copperLayers": 2,
    "prims": 1235,
@@ -10837,7 +11088,8 @@
     "padsDeclared": 284,
     "padsInIr": 284,
     "padCoverage": 1,
-    "componentsNoFootprintAttr": 0
+    "componentsNoFootprintAttr": 0,
+    "padLossReason": ""
    },
    "boardAreaMm2": 623.4,
    "connectivity": {
@@ -11090,9 +11342,9 @@
    "loader": "epro2",
    "docUuid": "8fdf89ba802948ecac98ac0eb4f88c15",
    "bytes": 1215919,
-   "parseMs": 52,
-   "connMs": 321,
-   "sweepMs": 281,
+   "parseMs": 51,
+   "connMs": 312,
+   "sweepMs": 271,
    "sweepSkip": null,
    "copperLayers": 4,
    "prims": 2204,
@@ -11111,7 +11363,8 @@
     "padsDeclared": 308,
     "padsInIr": 236,
     "padCoverage": 0.7662,
-    "componentsNoFootprintAttr": 12
+    "componentsNoFootprintAttr": 12,
+    "padLossReason": "无 Footprint 属性的器件 12 个"
    },
    "boardAreaMm2": 920.24,
    "connectivity": {
@@ -11261,9 +11514,9 @@
    "loader": "epro2",
    "docUuid": "e5f084ecc7bae6f6",
    "bytes": 1639798,
-   "parseMs": 122,
-   "connMs": 479,
-   "sweepMs": 362,
+   "parseMs": 119,
+   "connMs": 456,
+   "sweepMs": 338,
    "sweepSkip": null,
    "copperLayers": 4,
    "prims": 2481,
@@ -11282,7 +11535,8 @@
     "padsDeclared": 540,
     "padsInIr": 540,
     "padCoverage": 1,
-    "componentsNoFootprintAttr": 0
+    "componentsNoFootprintAttr": 0,
+    "padLossReason": ""
    },
    "boardAreaMm2": 4000,
    "connectivity": {
@@ -11403,9 +11657,9 @@
    "loader": "epro2",
    "docUuid": "0eb912d9f77e480d946c9681ccae1fc1",
    "bytes": 3126059,
-   "parseMs": 137,
-   "connMs": 298,
-   "sweepMs": 242,
+   "parseMs": 128,
+   "connMs": 306,
+   "sweepMs": 246,
    "sweepSkip": null,
    "copperLayers": 4,
    "prims": 7596,
@@ -11424,7 +11678,8 @@
     "padsDeclared": 755,
     "padsInIr": 699,
     "padCoverage": 0.9258,
-    "componentsNoFootprintAttr": 4
+    "componentsNoFootprintAttr": 4,
+    "padLossReason": "无 Footprint 属性的器件 4 个"
    },
    "boardAreaMm2": 4520.59,
    "connectivity": {

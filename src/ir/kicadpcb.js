@@ -139,6 +139,90 @@ export function arcThrough3Points(p0, pm, p1, sagittaMm = ARC_SAGITTA_MM) {
   return { pts, sagitta: actualSag, r };
 }
 
+/* ───────────────────────── custom 焊盘 ───────────────────────── */
+
+/**
+ * 读 custom 焊盘的 `(primitives ...)`，只认**能精确表达**的组合（F63）。
+ *
+ * 全语料 77 个 custom 焊盘的组合分布：
+ *
+ *   gr_poly 37 · gr_circle+gr_poly 22 · gr_circle 16 · 六图元混合 1 · gr_bbox 1
+ *
+ * 于是建模规则是：
+ *   · 单个 `gr_poly`（≥3 点）            → 多边形（精确）
+ *   · 单个 `gr_circle`（center + end）    → 圆（精确；半径 = |end − center|）
+ *   · `gr_circle` + `gr_poly`，且圆**完全落在多边形内** → 多边形（精确：圆的贡献是空的）
+ *   · 其它（多图元拼合、gr_arc/gr_line/gr_rect/gr_bbox）→ 拒绝并记原因，不猜
+ *
+ * 坐标系：primitives 的点是**焊盘自身坐标**（相对锚点、未旋转），
+ * 调用方负责先乘焊盘角、再乘器件变换。
+ *
+ * @param {any[]} pad `(pad ...)` 节点
+ * @returns {{kind:'poly', pts:{x:number,y:number}[]}|{kind:'circle', cx:number, cy:number, r:number}|{reject:string}}
+ */
+export function customPadGeometry(pad) {
+  const prims = child(pad, 'primitives');
+  if (!prims) return { reject: 'no-primitives' };
+  const polyNodes = children(prims, 'gr_poly');
+  const circleNodes = children(prims, 'gr_circle');
+  const others = prims.filter((x) => Array.isArray(x) && /^gr_/.test(String(x[0] ?? ''))
+    && x[0] !== 'gr_poly' && x[0] !== 'gr_circle');
+  if (others.length) return { reject: `mixed:${[...new Set(others.map((x) => x[0]))].sort().join('+')}` };
+
+  const readPoly = (node) => {
+    const ptsNode = child(node, 'pts');
+    if (!ptsNode) return null;
+    const out = [];
+    for (const xy of children(ptsNode, 'xy')) {
+      const [x, y] = nums(xy);
+      if (!Number.isFinite(x) || !Number.isFinite(y)) return null;
+      out.push({ x, y });
+    }
+    return out.length >= 3 ? out : null;
+  };
+  const readCircle = (node) => {
+    const c = nums(child(node, 'center'));
+    const e = nums(child(node, 'end'));
+    if (c.length < 2 || e.length < 2) return null;
+    const r = Math.hypot(e[0] - c[0], e[1] - c[1]);
+    return r > 0 ? { cx: c[0], cy: c[1], r } : null;
+  };
+
+  if (polyNodes.length === 1 && circleNodes.length === 0) {
+    const pts = readPoly(polyNodes[0]);
+    return pts ? { kind: 'poly', pts } : { reject: 'gr_poly-unparsed' };
+  }
+  if (circleNodes.length === 1 && polyNodes.length === 0) {
+    const c = readCircle(circleNodes[0]);
+    return c ? { kind: 'circle', ...c } : { reject: 'gr_circle-unparsed' };
+  }
+  // 一个 gr_poly + 任意个 gr_circle：只要**每个圆都完全落在多边形内**，多边形就是精确解
+  // （圆的贡献是空的）。语料里 `1poly+2circle` 有 22 个，属于这一类。
+  if (polyNodes.length === 1 && circleNodes.length >= 1) {
+    const pts = readPoly(polyNodes[0]);
+    if (!pts) return { reject: 'gr_poly-unparsed' };
+    const circles = circleNodes.map(readCircle);
+    if (circles.some((c) => !c)) return { reject: 'gr_circle-unparsed' };
+    for (const c of circles) {
+      if (!pointInPolygon(pts, { x: c.cx, y: c.cy })) return { reject: 'circle-not-inside-poly' };
+      let minEdge = Infinity;
+      for (let i = 0, n = pts.length; i < n; i++) {
+        const a = pts[i];
+        const b = pts[(i + 1) % n];
+        const dx = b.x - a.x;
+        const dy = b.y - a.y;
+        const len2 = dx * dx + dy * dy;
+        const t = len2 > 0 ? ((c.cx - a.x) * dx + (c.cy - a.y) * dy) / len2 : 0;
+        const tc = Math.max(0, Math.min(1, t));
+        minEdge = Math.min(minEdge, Math.hypot(c.cx - (a.x + tc * dx), c.cy - (a.y + tc * dy)));
+      }
+      if (minEdge < c.r) return { reject: 'circle-crosses-poly-edge' };
+    }
+    return { kind: 'poly', pts };
+  }
+  return { reject: `multi:${polyNodes.length}poly+${circleNodes.length}circle` };
+}
+
 /* ───────────────────────── 主转换 ───────────────────────── */
 
 /**
@@ -159,6 +243,14 @@ export function kicadPcbToIr(text, opts = {}) {
     segments: 0, arcs: 0, vias: 0, zones: 0, zonesWithoutFill: 0,
     footprints: 0, pads: 0, padsUnsupported: 0, netsDeclared: 0,
     arcSagittaMaxMm: 0, zonePolygons: 0,
+    /** 实际进了 IR 的焊盘（与 `pads` 之差就是没读进来的） */
+    padsModeled: 0,
+    /** 焊盘覆盖率的两个口径（F63）：声明（(pad ...) 条数）与建模 */
+    padCoverage: null,
+    /** custom 焊盘里哪些组合被建模 / 被拒绝（原因 → 个数） */
+    customPads: 0,
+    customModeled: 0,
+    customRejected: {},
     /** 器件位置读不出来（既没有 (at) 也没有可用 (transform)）→ 其焊盘一个都不许按 NaN 收 */
     footprintsNoPosition: 0,
     /** 器件用了 (transform ... (scale −1 ...)) 镜像，当前未建模 → 整器件跳过并计数 */
@@ -351,7 +443,9 @@ export function kicadPcbToIr(text, opts = {}) {
       const through = layerNames.includes('*.Cu');
       const lid = through ? null : layerIdOf(layerNames[0] ?? '') ?? fpLayer;
       stats.pads++;
-      if (!(size[0] > 0) || !(size[1] > 0)) { stats.padsUnsupported++; continue; }
+      // custom 焊盘的真实几何在 `(primitives ...)` 里，(size) 只是锚点尺寸（常常是 0），
+      // 所以"尺寸必须 > 0"这条门槛不能套在 custom 上（F63）。
+      if (shape !== 'custom' && (!(size[0] > 0) || !(size[1] > 0))) { stats.padsUnsupported++; continue; }
 
       // 焊盘位置：KiCad 把 `(at x y)` 存在**器件局部未旋转**坐标系里，
       // 渲染时再整体乘上器件角度。所以世界坐标 = 器件原点 + R(器件角)·(x, y)。
@@ -361,20 +455,55 @@ export function kicadPcbToIr(text, opts = {}) {
       const wy = fy + px * fsin + py * fcos;
 
       let shapeMm = null;
+      /** @type {{x:number,y:number}[]|null} custom 焊盘的绝对多边形 */
+      let polyAbs = null;
+      let ox = 0;
+      let oy = 0;
       if (shape === 'circle') shapeMm = ['ELLIPSE', size[0], size[0], 0];
       else if (shape === 'oval') shapeMm = ['ELLIPSE', size[0], size[1], 0];
       else if (shape === 'rect') shapeMm = ['RECT', size[0], size[1], 0];
       else if (shape === 'roundrect') {
         const ratio = Number(nums(child(pad, 'roundrect_rratio'))[0] ?? 0.25);
         shapeMm = ['RECT', size[0], size[1], Math.min(size[0], size[1]) * ratio];
+      } else if (shape === 'custom') {
+        stats.customPads++;
+        const g = customPadGeometry(pad);
+        if (!g || g.reject) {
+          const why = g?.reject ?? 'unparsed';
+          stats.customRejected[why] = (stats.customRejected[why] ?? 0) + 1;
+          stats.padsUnsupported++;
+          continue;
+        }
+        stats.customModeled++;
+        if (g.kind === 'circle') {
+          // 圆心相对锚点的偏移：与焊盘位置同样在"器件局部未旋转"坐标系里
+          ox = g.cx;
+          oy = g.cy;
+          shapeMm = ['ELLIPSE', 2 * g.r, 2 * g.r, 0];
+        } else {
+          // 多边形在**焊盘自身**坐标系里：先按焊盘角旋转，再加锚点偏移，最后乘器件变换
+          const pr = (pro * Math.PI) / 180;
+          polyAbs = g.pts.map((q) => {
+            const rx = q.x * Math.cos(pr) - q.y * Math.sin(pr);
+            const ry = q.x * Math.sin(pr) + q.y * Math.cos(pr);
+            const lx = px + rx;
+            const ly = py + ry;
+            return { x: fx + lx * fcos - ly * fsin, y: fy + lx * fsin + ly * fcos };
+          });
+          shapeMm = ['POLYGON', 0, 0, 0];
+        }
       } else {
-        stats.padsUnsupported++; // trapezoid / custom：如实计数，不假装支持
+        stats.padsUnsupported++; // trapezoid：语料里只有 2 个，如实计数，不猜几何
         continue;
       }
+      const hasOffset = ox !== 0 || oy !== 0;
+      const cwx = hasOffset ? fx + (px + ox) * fcos - (py + oy) * fsin : wx;
+      const cwy = hasOffset ? fy + (px + ox) * fsin + (py + oy) * fcos : wy;
+      stats.padsModeled++;
       push({
         id: `pad${uid + 1}`, kind: 'pad', net, layerIds: through ? [12] : [lid], locked: false,
-        x: wx, y: wy, rotation: pro + fro, padNumber: String(padName), padType: type,
-        shape: shapeMm, shapeMm, polyAbsoluteMm: null, approxErrMm: 0,
+        x: cwx, y: cwy, rotation: pro + fro, padNumber: String(padName), padType: type,
+        shape: shapeMm, shapeMm, polyAbsoluteMm: polyAbs, approxErrMm: 0,
         raw: { from: 'kicad:pad', shape, unit: 'mm' },
       });
     }
@@ -403,6 +532,22 @@ export function kicadPcbToIr(text, opts = {}) {
   }
   stats.pourSemanticsUnresolved = pourSemanticsUnresolved;
 
+  // 焊盘覆盖率（F63，口径与 .epro2 通道的 F61 对齐）：声明 = 读到的 (pad …) 条数，
+  // 建模 = 真进了 IR 的焊盘数。差值不是"这块板就这么多焊盘"，是我们没读进来。
+  stats.padCoverage = stats.pads ? +(stats.padsModeled / stats.pads).toFixed(4) : null;
+  if (stats.padsUnsupported > 0) {
+    const why = Object.entries(stats.customRejected ?? {})
+      .sort((a, b) => b[1] - a[1])
+      .map(([k, v]) => `${k}×${v}`)
+      .join(' ');
+    warnings.push(
+      `${stats.padsUnsupported} 个焊盘没有进 IR（声明 ${stats.pads} 个，建模 ${stats.padsModeled} 个`
+      + `，覆盖率 ${stats.padCoverage === null ? 'n/a' : (stats.padCoverage * 100).toFixed(1) + '%'}）`
+      + (why ? `：${why}` : '：尺寸为 0 或 trapezoid')
+      + '——不是"这些焊盘不存在"，缺的焊盘不会以"未连接"的形式报出来',
+    );
+  }
+
   const ir = {
     irVersion: 1,
     project: opts.project ?? 'kicad-pcb',
@@ -425,7 +570,7 @@ export function kicadPcbToIr(text, opts = {}) {
       notes: [
         '只取 filled_polygon 作为覆铜（真实填充结果），未填充的 zone 会计数上报',
         '过孔按贯通全部铜层处理（KiCad 的盲埋孔未区分）',
-        'trapezoid / custom 焊盘未支持，计数见 stats.padsUnsupported',
+        'custom 焊盘：单 gr_poly / 单 gr_circle / (gr_circle 落在 gr_poly 内) 三种组合已建模；多图元拼合与 trapezoid 未支持，计数见 stats.padsUnsupported / stats.customRejected',
         '不支持非铜层图形与多板框拼接',
       ],
     },

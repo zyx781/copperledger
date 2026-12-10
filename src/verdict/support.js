@@ -218,11 +218,12 @@ export const SUPPORT = [
     status: 'partial',
     note: '走线/弧/过孔/焊盘/filled_polygon 都能读；器件位置两种写法（(at …) 与 2026 起的 (transform …)）都支持',
     limits: [
-      'trapezoid / custom 焊盘未支持（计数见 stats.padsUnsupported）',
+      'custom 焊盘：单 gr_poly / 单 gr_circle / 圆严格落在 gr_poly 内三种组合已建模（51/77）；其余 26 个与 trapezoid 未建模，按原因计数见 stats.customRejected，并出覆盖率 warning（F63）',
+      '一个焊盘只能表达一个形状：多边形 + 跨边圆的并集（22 个）无法精确表达，因此拒绝而不是猜',
       '(transform … (scale …)) 镜像/缩放器件整器件跳过并计数（镜像轴语义未验证，不许猜）',
       '不含非铜层图形、多板框拼接、盲埋孔区分（过孔按贯通处理）',
     ],
-    evidence: ['src/ir/kicadpcb.js', 'test/kicadpcb.test.js', 'docs/findings.md F50'],
+    evidence: ['src/ir/kicadpcb.js', 'test/kicadpcb.test.js', 'test/custompad.test.js', 'docs/findings.md F50 / F63'],
   },
   {
     id: 'scale.large-board',

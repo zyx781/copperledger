@@ -90,6 +90,12 @@ function loadBoard(src) {
         pourSemanticsUnresolved: stats.pourSemanticsUnresolved ?? 0,
         arcSagittaMaxMm: stats.arcSagittaMaxMm ?? null,
         teardropsSkipped: 0,
+        // 与 .epro2 通道同一口径（F63/F61）：声明 vs 建模
+        padsDeclared: stats.pads ?? null,
+        padsInIr: stats.padsModeled ?? null,
+        padCoverage: stats.padCoverage ?? null,
+        componentsNoFootprintAttr: 0,
+        padLossReason: (stats.padsUnsupported ?? 0) > 0 ? `custom/trapezoid 未建模 ${stats.padsUnsupported} 个` : '',
       },
     };
   }
@@ -127,6 +133,9 @@ function loadBoard(src) {
         padsInIr: m.instance?.padInstances ?? null,
         padCoverage: m.instance?.padCoverage ?? null,
         componentsNoFootprintAttr: m.instance?.componentsNoFootprintAttr ?? 0,
+        padLossReason: (m.instance?.componentsNoFootprintAttr ?? 0) > 0
+          ? `无 Footprint 属性的器件 ${m.instance.componentsNoFootprintAttr} 个`
+          : ((m.instance?.padInstanceUnresolved ?? 0) > 0 ? `封装里找不到 padId 的绑定 ${m.instance.padInstanceUnresolved} 条` : ''),
       },
     };
   }
@@ -417,10 +426,10 @@ lines.push('注意：分歧未逐条复核前，不能当作"本工具的准确�
 const partial = ok.filter((r) => typeof r.import.padCoverage === 'number' && r.import.padCoverage < 1);
 if (partial.length) {
   lines.push('');
-  lines.push(`焊盘覆盖不完整：${partial.length}/${ok.length} 块板（缺封装绑定的器件，其焊盘没进 IR）`);
+  lines.push(`焊盘覆盖不完整：${partial.length}/${ok.length} 块板（这些焊盘没进 IR，不会以"未连接"的形式报出来）`);
   for (const r of partial.sort((a, b) => a.import.padCoverage - b.import.padCoverage)) {
     lines.push(`  ${pad(r.id, 26)} 覆盖 ${(r.import.padCoverage * 100).toFixed(1)}%`
-      + `（声明 ${r.import.padsDeclared} / 进 IR ${r.import.padsInIr}，无 Footprint 属性的器件 ${r.import.componentsNoFootprintAttr} 个）`);
+      + `（声明 ${r.import.padsDeclared} / 进 IR ${r.import.padsInIr}${r.import.padLossReason ? `，${r.import.padLossReason}` : ''}）`);
   }
 }
 const mdPath = argOf('--md');
