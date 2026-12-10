@@ -64,4 +64,6 @@ code { background:#f3f4f6; padding:1px 5px; border-radius:4px; font-family:ui-mo
 .casecard .rows b { font-variant-numeric:tabular-nums; }
 .tag { font-size:11.5px; color:var(--muted); border:1px solid var(--line); border-radius:6px; padding:1px 6px; margin-right:5px; }
 .note { font-size:12.5px; color:var(--muted); margin-top:8px; }
+.chip { display:inline-block; padding:1px 7px; margin:2px 4px 2px 0; border:1px solid var(--line); border-radius:999px; background:var(--card); font-size:12px; }
+.chip b { color:#1d4ed8; }
 `;

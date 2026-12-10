@@ -34,6 +34,34 @@ const CONN = {
   opens: [{ net: 'VCC', parts: 2, components: [{ id: 1, size: 2, position: { x: 5, y: 2 } }] }],
 };
 
+// 带断口机制与修复方向的连通结果（F69/F71）：报告里要能直接看出"差多少、往哪挪"
+const CONN_MECH = {
+  summary: {
+    components: 4, shorts: 0, openNets: 2,
+    openMechanisms: { 'track-endpoint': 1, 'pour-unreached:pad': 1 },
+  },
+  opens: [
+    {
+      net: 'VCC', parts: 2, prims: 7,
+      gap: {
+        verdict: 'pad-unreached', mechanism: 'track-endpoint',
+        mechanismNote: '同网走线的端点停在焊盘外一点点，差一步没够到',
+        gapMm: 0.152, where: { x: 12.34, y: 5.67 },
+        fix: { mm: 0.152, from: { x: 0, y: 1 }, toward: { x: 0, y: 0 }, actionable: true },
+      },
+    },
+    {
+      net: 'GND', parts: 3, prims: 21,
+      gap: {
+        verdict: 'pad-unreached', mechanism: 'pour-unreached:pad',
+        mechanismNote: '同网铜皮的边界离该图元还有距离（断口另一侧是 pad）',
+        gapMm: 0.0142, where: { x: 3, y: 4 },
+        fix: { mm: 0.0142, from: { x: 3, y: 4 }, toward: { x: 3, y: 4.014 }, actionable: false },
+      },
+    },
+  ],
+};
+
 test('报告是完整 HTML 且单文件（无外部资源）', () => {
   const html = buildHtmlReport(IR, VERDICT, CONN);
   assert.match(html, /^<!DOCTYPE html>/);
@@ -80,4 +108,28 @@ test('HTML 特殊字符被转义（工程名里的尖括号不会破坏结构）
   const html = buildHtmlReport(ir2, null, null);
   assert.ok(!html.includes('<script>alert(1)</script>'), '工程名必须被转义');
   assert.ok(html.includes('&lt;script&gt;'));
+});
+
+test('断口机制与修复方向出现在报告里（F69/F71）', () => {
+  const html = buildHtmlReport(IR, VERDICT, CONN_MECH);
+  // 机制名与那句人话都要在：光有名字，看报告的人还是不知道"这是哪种断"
+  assert.match(html, /track-endpoint/);
+  assert.match(html, /差一步没够到/);
+  assert.match(html, /pour-unreached:pad/);
+  // 修复方向：几何下界 + 从哪到哪
+  assert.match(html, /0\.152 mm　<span class="muted">\(0, 1\) → \(0, 0\)<\/span>/);
+  // 微缝要标出来，且只有那一条（表格里一处；汇总那句里只有说明文字，不带 <b>）
+  assert.equal((html.match(/<b>·微缝<\/b>/g) ?? []).length, 1, '只有 14.2µm 那条该标微缝');
+  // 汇总：可给方向 2 条，其中 1 条是微缝
+  assert.match(html, /能给修复方向 2 条，其中 1 条净间距 &lt; 0\.05 mm/);
+  // 机制分布 chip 总数要对得上
+  assert.match(html, /track-endpoint <b>1<\/b>/);
+  assert.match(html, /pour-unreached:pad <b>1<\/b>/);
+});
+
+test('断口表：没有机制信息时不编（老数据兼容）', () => {
+  const html = buildHtmlReport(IR, VERDICT, CONN);
+  assert.match(html, /VCC/);
+  assert.match(html, /同层无可比形状对|—/);
+  assert.ok(!html.includes('·微缝'), '没有 fix 就不该出现微缝标记');
 });

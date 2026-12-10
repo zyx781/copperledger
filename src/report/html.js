@@ -207,6 +207,71 @@ export function statsRow(verdict, conn) {
   ].join('\n    ');
 }
 
+/**
+ * 未连接网络的断口表（F69/F71）：光说"断了"没用，要说清**是哪一种断法、差多少、往哪挪**。
+ *
+ * 三列信息缺一不可：
+ *   · 机制 —— 差一步 / 路线断了 / 铜皮没盖到 / 根本没布，修法完全不同
+ *   · 净间距 + 方向 —— 几何下界，不是"改完就合规"
+ *   · 微缝标记 —— 净间距 < 0.05 mm 时提示"更像数据自身的缝隙"，别让人去改一个改不动的东西
+ */
+export function opensTable(opens, { limit = 40 } = {}) {
+  if (!opens?.length) return '<p class="muted">没有未连接网络。</p>';
+  const sorted = [...opens].sort((a, b) => (b.prims ?? 0) - (a.prims ?? 0));
+  const rows = sorted.slice(0, limit).map((o) => {
+    const g = o.gap ?? {};
+    const gap = g.gapMm === null || g.gapMm === undefined ? '同层无可比形状对' : `${g.gapMm} mm`;
+    const fx = g.fix
+      ? `${g.fix.mm} mm　<span class="muted">(${g.fix.from.x}, ${g.fix.from.y}) → (${g.fix.toward.x}, ${g.fix.toward.y})</span>`
+        + (g.fix.actionable ? '' : ' <b>·微缝</b>')
+      : '<span class="muted">—</span>';
+    return `<tr>
+      <td class="mono">${esc(o.net)}</td>
+      <td>${esc(o.parts)} 段 / ${esc(o.prims)} 图元</td>
+      <td>${esc(g.verdict ?? '')}</td>
+      <td>${g.mechanism ? `<span class="mono">${esc(g.mechanism)}</span><br><span class="muted">${esc(g.mechanismNote ?? '')}</span>` : '<span class="muted">—</span>'}</td>
+      <td class="mono">${gap}</td>
+      <td class="mono">${fx}</td>
+      <td class="mono">${g.where ? `${g.where.x}, ${g.where.y}` : ''}</td>
+    </tr>`;
+  }).join('\n');
+  const more = sorted.length > limit ? `<p class="note">仅列出前 ${limit} 条（共 ${sorted.length} 条）。</p>` : '';
+  return `<table>
+  <thead><tr><th>网络</th><th>规模</th><th>类别</th><th>断口机制</th><th>净间距</th><th>修复方向（几何下界）</th><th>位置 (mm)</th></tr></thead>
+  <tbody>${rows}</tbody>
+</table>${more}`;
+}
+
+/** 断口机制分布 + 修复建议里有多少是可执行的（F71） */
+export function mechanismSummary(conn) {
+  const m = conn?.summary?.openMechanisms ?? {};
+  const list = Object.entries(m).sort((a, b) => b[1] - a[1]);
+  if (!list.length) return '';
+  const fixable = (conn?.opens ?? []).filter((o) => o.gap?.fix);
+  const micro = fixable.filter((o) => !o.gap.fix.actionable).length;
+  const legend = {
+    'track-endpoint': '走线端点差一步没够到',
+    'track-interior': '走线从焊盘旁边路过',
+    'via-standoff': '同网过孔没接触',
+    'pad-to-pad': '同网焊盘之间没铜',
+    'no-wire-on-net': '整组只有焊盘（真没布）',
+    'track-via-gap': '走线没够到过孔',
+    'route-break': '走线中间断了一处',
+    'via-via-gap': '同网过孔互不相连',
+    'pour-split': '同网铜皮被切成两岛',
+    'pour-unreached': '铜皮没覆盖到（辐条/边界）',
+  };
+  const chips = list.map(([k, v]) => {
+    const base = k.split(':')[0];
+    const tip = legend[base] ?? '未分类';
+    return `<span class="chip mono" title="${esc(tip)}">${esc(k)} <b>${v}</b></span>`;
+  }).join(' ');
+  return `<p class="note">断口机制：${chips}</p>
+  <p class="note">${micro
+    ? `能给修复方向 ${fixable.length} 条，其中 ${micro} 条净间距 &lt; 0.05 mm（标 ·微缝：低于工艺可执行尺度，更像数据自身的缝隙）`
+    : `能给修复方向 ${fixable.length} 条，净间距都不低于 0.05 mm`}</p>`;
+}
+
 /** 违规明细表（真实违规优先，可折叠） */
 export function itemsTable(items, { limit = 200 } = {}) {
   if (!items?.length) return '<p class="muted">没有判词条目。</p>';
@@ -276,6 +341,13 @@ export function buildHtmlReport(ir, verdict, conn, opts = {}) {
   <section>
     <h2>板图与判词分布<span class="hint">悬停标记看坐标与证据</span></h2>
     <div class="svgbox">${boardSvg(ir, verdict, conn, opts)}</div>
+  </section>
+  <section>
+    <details${(conn?.opens?.length ?? 0) ? ' open' : ''}>
+      <summary>未连接网络与断口机制（${(conn?.opens ?? []).length} 条）</summary>
+      ${mechanismSummary(conn)}
+      ${opensTable(conn?.opens ?? [])}
+    </details>
   </section>
   <section>
     <details>
