@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>case5-mech · 机制夹具：每个网络故意造成一种断口（合成几何，只验机制，不算检出率）</title>
+<style>
+:root { color-scheme: light; --ink:#111827; --muted:#6b7280; --line:#e5e7eb; --bg:#f9fafb; --card:#ffffff; }
+* { box-sizing: border-box; }
+body { margin:0; font:14px/1.65 -apple-system,"Segoe UI","Microsoft YaHei",sans-serif; color:var(--ink); background:var(--bg); }
+a { color:#1d4ed8; text-decoration:none; }
+a:hover { text-decoration:underline; }
+header.top { padding:26px 32px 10px; }
+header.top h1 { font-size:21px; margin:0 0 6px; letter-spacing:.2px; }
+header.top .sub { color:var(--muted); font-size:13px; }
+main { padding:6px 32px 40px; max-width:1180px; }
+section { margin:22px 0 0; }
+h2 { font-size:15px; margin:0 0 10px; font-weight:600; }
+h2 .hint { font-weight:400; color:var(--muted); font-size:12.5px; margin-left:8px; }
+.card { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:16px 18px; }
+.grid { display:grid; gap:14px; }
+.grid.cards { grid-template-columns:repeat(auto-fill,minmax(280px,1fr)); }
+.grid.kpi { grid-template-columns:repeat(auto-fill,minmax(150px,1fr)); }
+.kpi .card { padding:12px 14px; }
+.kpi .n { font-size:24px; font-weight:650; line-height:1.2; }
+.kpi .l { color:var(--muted); font-size:12.5px; }
+.kpi .n small { font-size:12px; color:var(--muted); font-weight:500; margin-left:3px; }
+.pill { display:inline-flex; align-items:center; gap:6px; font-size:12px; padding:2px 9px; border-radius:999px; border:1px solid var(--line); background:#fff; color:var(--muted); }
+.pill.ok { color:#166534; border-color:#bbf7d0; background:#f0fdf4; }
+.pill.bad { color:#991b1b; border-color:#fecaca; background:#fef2f2; }
+.dot { width:9px; height:9px; border-radius:50%; display:inline-block; flex:none; }
+.legend { display:flex; flex-wrap:wrap; gap:16px; font-size:12.5px; color:#374151; }
+.legend .item { display:flex; align-items:center; gap:7px; }
+table { width:100%; border-collapse:collapse; font-size:12.5px; }
+th, td { text-align:left; padding:6px 8px; border-bottom:1px solid var(--line); vertical-align:top; }
+th { color:var(--muted); font-weight:600; background:#fbfbfc; position:sticky; top:0; }
+td.num { text-align:right; font-variant-numeric:tabular-nums; }
+tbody tr:hover { background:#f8fafc; }
+.mono { font-family:ui-monospace,SFMono-Regular,Consolas,monospace; font-size:12px; }
+.muted { color:var(--muted); }
+.svgbox { background:#fff; border:1px solid var(--line); border-radius:10px; padding:10px; }
+svg { display:block; max-width:100%; height:auto; }
+details { border:1px solid var(--line); border-radius:10px; background:#fff; padding:10px 14px; }
+details > summary { cursor:pointer; font-weight:600; font-size:13.5px; }
+details[open] > summary { margin-bottom:10px; }
+footer { padding:0 32px 32px; color:var(--muted); font-size:12px; }
+code { background:#f3f4f6; padding:1px 5px; border-radius:4px; font-family:ui-monospace,SFMono-Regular,Consolas,monospace; font-size:12px; }
+.casecard h3 { margin:0 0 2px; font-size:15px; }
+.casecard .meta { color:var(--muted); font-size:12.5px; margin-bottom:10px; }
+.casecard .rows { display:grid; grid-template-columns:1fr auto; gap:3px 10px; font-size:12.5px; margin-bottom:10px; }
+.casecard .rows b { font-variant-numeric:tabular-nums; }
+.tag { font-size:11.5px; color:var(--muted); border:1px solid var(--line); border-radius:6px; padding:1px 6px; margin-right:5px; }
+.note { font-size:12.5px; color:var(--muted); margin-top:8px; }
+.chip { display:inline-block; padding:1px 7px; margin:2px 4px 2px 0; border:1px solid var(--line); border-radius:999px; background:var(--card); font-size:12px; }
+.chip b { color:#1d4ed8; }
+</style>
+</head>
+<body>
+<header class="top">
+  <h1>case5-mech · 机制夹具：每个网络故意造成一种断口（合成几何，只验机制，不算检出率）</h1>
+  <div class="sub">机制夹具：每个网络故意造成一种断口（合成几何，只验机制，不算检出率） · 期望值全部满足</div>
+</header>
+<main>
+  <p><a href="index.html">← 返回总览</a></p>
+  <section><div class="grid kpi"><div class="card">
+  <div class="n">0</div>
+  <div class="l">判词条数</div>
+</div>
+<div class="card">
+  <div class="n">0</div>
+  <div class="l">真实违规</div>
+</div>
+<div class="card">
+  <div class="n">0</div>
+  <div class="l">未裁定</div>
+</div>
+<div class="card">
+  <div class="n">1</div>
+  <div class="l">连通短路</div>
+</div>
+<div class="card">
+  <div class="n">10</div>
+  <div class="l">未连接网络</div>
+</div>
+<div class="card">
+  <div class="n">15/15</div>
+  <div class="l">本案例断言</div>
+</div></div></section>
+  <section>
+    <h2>判词构成</h2>
+    <div class="card" style="padding:12px 14px">
+      <svg viewBox="0 0 862 38" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="几何判词分类堆叠条">
+  <text x="0" y="17" font-size="12.5" fill="#111827">case5-mech</text>
+  <rect x="130" y="4" width="640" height="16" fill="#f3f4f6" rx="3" />
+  <text x="138" y="16.5" font-size="11.5" fill="#9ca3af">没有几何判词</text>
+  <text x="778.0" y="17" font-size="11.5" fill="#6b7280"></text>
+</svg>
+      <div style="margin-top:10px"><div class="legend"><span class="item"><span class="dot" style="background:#dc2626"></span>真实短路</span><span class="item"><span class="dot" style="background:#ea580c"></span>间距不足</span><span class="item"><span class="dot" style="background:#9ca3af"></span>同网接触（可豁免）</span><span class="item"><span class="dot" style="background:#6b7280"></span>引擎噪声（可豁免）</span><span class="item"><span class="dot" style="background:#eab308"></span>未裁定</span><span class="item"><span class="dot" style="background:#2563eb"></span>连通性（非几何）</span><span class="item"><span class="dot" style="background:#7c3aed"></span>网表不一致（非几何）</span></div></div>
+    </div>
+  </section>
+  <section>
+    <h2>板图与判词分布<span class="hint">悬停标记看坐标与证据；蓝框是未连接网络的分段位置</span></h2>
+    <div class="svgbox"><svg viewBox="0 0 1000 700" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="板图与判词分布">
+  <rect x="0" y="0" width="1000" height="700" fill="#ffffff" />
+  <line x1="103.3" y1="588.0" x2="182.7" y2="588.0" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="267.2" y1="588.0" x2="341.3" y2="588.0" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="420.7" y1="588.0" x2="460.3" y2="588.0" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="462.3" y1="588.0" x2="500.0" y2="588.0" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="583.3" y1="588.0" x2="658.7" y2="588.0" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="420.7" y1="429.3" x2="420.7" y2="381.7" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="539.7" y1="231.0" x2="579.3" y2="231.0" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="817.3" y1="429.3" x2="857.0" y2="429.3" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="858.6" y1="429.3" x2="896.7" y2="429.3" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="738.0" y1="588.0" x2="777.7" y2="588.0" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="753.9" y1="603.9" x2="753.9" y2="572.1" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="817.3" y1="588.0" x2="857.0" y2="588.0" stroke="#1d4ed8" stroke-width="1.00" opacity="0.35" />
+  <line x1="857.0" y1="588.0" x2="896.7" y2="588.0" stroke="#93c5fd" stroke-width="1.00" opacity="0.35" />
+  <path d="M103.3,270.7 L182.7,270.7 L182.7,191.3 L103.3,191.3 Z" fill="#86efac" fill-opacity="0.12" fill-rule="evenodd" stroke="#16a34a" stroke-width="0.8" stroke-opacity="0.5" />
+  <path d="M184.3,270.7 L262.0,270.7 L262.0,191.3 L184.3,191.3 Z" fill="#86efac" fill-opacity="0.12" fill-rule="evenodd" stroke="#16a34a" stroke-width="0.8" stroke-opacity="0.5" />
+  <path d="M420.7,270.7 L500.0,270.7 L500.0,191.3 L420.7,191.3 Z" fill="#86efac" fill-opacity="0.12" fill-rule="evenodd" stroke="#16a34a" stroke-width="0.8" stroke-opacity="0.5" />
+  <path d="M24.0,667.3 L976.0,667.3 L976.0,32.7 L24.0,32.7 Z" fill="none" stroke="#111827" stroke-width="1.6" />
+  <rect x="416.7" y="403.1" width="8" height="8" fill="none" stroke="#2563eb" stroke-width="1.6"><title>未连接 N_PAD2PAD（该网络被拆成 2 段）</title></rect>
+  <rect x="440.5" y="425.3" width="8" height="8" fill="none" stroke="#2563eb" stroke-width="1.6"><title>未连接 N_PAD2PAD（该网络被拆成 2 段）</title></rect>
+  <rect x="553.9" y="227.0" width="8" height="8" fill="none" stroke="#2563eb" stroke-width="1.6"><title>未连接 N_POURGAP（该网络被拆成 2 段）</title></rect>
+  <rect x="456.3" y="227.0" width="8" height="8" fill="none" stroke="#2563eb" stroke-width="1.6"><title>未连接 N_POURGAP（该网络被拆成 2 段）</title></rect>
+  <rect x="258.0" y="584.0" width="8" height="8" fill="none" stroke="#2563eb" stroke-width="1.6"><title>未连接 N_END（该网络被拆成 2 段）</title></rect>
+  <rect x="300.2" y="584.0" width="8" height="8" fill="none" stroke="#2563eb" stroke-width="1.6"><title>未连接 N_END（该网络被拆成 2 段）</title></rect>
+  <rect x="436.5" y="584.0" width="8" height="8" fill="none" stroke="#2563eb" stroke-width="1.6"><title>未连接 N_BREAK（该网络被拆成 2 段）</title></rect>
+  <rect x="477.2" y="584.0" width="8" height="8" fill="none" stroke="#2563eb" stroke-width="1.6"><title>未连接 N_BREAK（该网络被拆成 2 段）</title></rect>
+  <rect x="575.3" y="584.0" width="8" height="8" fill="none" stroke="#2563eb" stroke-width="1.6"><title>未连接 N_TRACKVIA（该网络被拆成 2 段）</title></rect>
+  <rect x="617.0" y="584.0" width="8" height="8" fill="none" stroke="#2563eb" stroke-width="1.6"><title>未连接 N_TRACKVIA（该网络被拆成 2 段）</title></rect>
+  <rect x="99.3" y="425.3" width="8" height="8" fill="none" stroke="#2563eb" stroke-width="1.6"><title>未连接 N_VIAVIA（该网络被拆成 2 段）</title></rect>
+  <rect x="104.9" y="425.3" width="8" height="8" fill="none" stroke="#2563eb" stroke-width="1.6"><title>未连接 N_VIAVIA（该网络被拆成 2 段）</title></rect>
+  <rect x="258.0" y="425.3" width="8" height="8" fill="none" stroke="#2563eb" stroke-width="1.6"><title>未连接 N_NOWIRE（该网络被拆成 2 段）</title></rect>
+  <rect x="297.7" y="425.3" width="8" height="8" fill="none" stroke="#2563eb" stroke-width="1.6"><title>未连接 N_NOWIRE（该网络被拆成 2 段）</title></rect>
+  <rect x="139.0" y="227.0" width="8" height="8" fill="none" stroke="#2563eb" stroke-width="1.6"><title>未连接 N_SPLIT（该网络被拆成 2 段）</title></rect>
+  <rect x="219.1" y="227.0" width="8" height="8" fill="none" stroke="#2563eb" stroke-width="1.6"><title>未连接 N_SPLIT（该网络被拆成 2 段）</title></rect>
+  <rect x="833.2" y="425.3" width="8" height="8" fill="none" stroke="#2563eb" stroke-width="1.6"><title>未连接 N_MICRO（该网络被拆成 2 段）</title></rect>
+  <rect x="873.6" y="425.3" width="8" height="8" fill="none" stroke="#2563eb" stroke-width="1.6"><title>未连接 N_MICRO（该网络被拆成 2 段）</title></rect>
+  <rect x="833.2" y="584.0" width="8" height="8" fill="none" stroke="#2563eb" stroke-width="1.6"><title>未连接 N_MISSVIA（该网络被拆成 2 段）</title></rect>
+  <rect x="872.8" y="584.0" width="8" height="8" fill="none" stroke="#2563eb" stroke-width="1.6"><title>未连接 N_MISSVIA（该网络被拆成 2 段）</title></rect>
+</svg></div>
+    <p class="note">图上只标几何判词（0 条）。
+    0 条连通性 / 网表判词不画点——
+    它们是"某个焊盘没连上"这类逐点条目，画出来会把真正的几何问题盖掉，逐条见下方明细表。</p>
+  </section>
+  <section>
+    <details>
+      <summary>逐条判词明细（0 条，按严重度排序）</summary>
+      <p class="muted">没有判词条目。</p>
+    </details>
+  </section>
+  
+  <section>
+    <details >
+      <summary>期望值断言（15/15）</summary>
+      <table><thead><tr><th>结果</th><th>断言</th><th>详情</th></tr></thead><tbody><tr>
+    <td><span class="pill ok">ok</span></td>
+    <td>图元 track</td>
+    <td class="mono">期望 13，实际 13</td>
+  </tr>
+<tr>
+    <td><span class="pill ok">ok</span></td>
+    <td>图元 pad</td>
+    <td class="mono">期望 7，实际 7</td>
+  </tr>
+<tr>
+    <td><span class="pill ok">ok</span></td>
+    <td>图元 via</td>
+    <td class="mono">期望 4，实际 4</td>
+  </tr>
+<tr>
+    <td><span class="pill ok">ok</span></td>
+    <td>图元 pour</td>
+    <td class="mono">期望 3，实际 3</td>
+  </tr>
+<tr>
+    <td><span class="pill ok">ok</span></td>
+    <td>图元总数</td>
+    <td class="mono">期望 27，实际 27</td>
+  </tr>
+<tr>
+    <td><span class="pill ok">ok</span></td>
+    <td>连通 prims</td>
+    <td class="mono">期望 27，实际 27</td>
+  </tr>
+<tr>
+    <td><span class="pill ok">ok</span></td>
+    <td>连通 realized</td>
+    <td class="mono">期望 27，实际 27</td>
+  </tr>
+<tr>
+    <td><span class="pill ok">ok</span></td>
+    <td>连通 unrealized</td>
+    <td class="mono">期望 0，实际 0</td>
+  </tr>
+<tr>
+    <td><span class="pill ok">ok</span></td>
+    <td>连通 components</td>
+    <td class="mono">期望 23，实际 23</td>
+  </tr>
+<tr>
+    <td><span class="pill ok">ok</span></td>
+    <td>连通 shorts</td>
+    <td class="mono">期望 1，实际 1</td>
+  </tr>
+<tr>
+    <td><span class="pill ok">ok</span></td>
+    <td>连通 openNets</td>
+    <td class="mono">期望 10，实际 10</td>
+  </tr>
+<tr>
+    <td><span class="pill ok">ok</span></td>
+    <td>连通 floating</td>
+    <td class="mono">期望 15，实际 15</td>
+  </tr>
+<tr>
+    <td><span class="pill ok">ok</span></td>
+    <td>连通 microgaps</td>
+    <td class="mono">期望 1，实际 1</td>
+  </tr>
+<tr>
+    <td><span class="pill ok">ok</span></td>
+    <td>连通 contactPairs</td>
+    <td class="mono">期望 4，实际 4</td>
+  </tr>
+<tr>
+    <td><span class="pill ok">ok</span></td>
+    <td>连通 unnamedGroups</td>
+    <td class="mono">期望 0，实际 0</td>
+  </tr></tbody></table>
+    </details>
+  </section>
+</main>
+<footer><span class="tag">图元 27</span><span class="tag">网络 14</span> · 由 <code>copperledger site</code> 生成</footer>
+</body>
+</html>

@@ -8,10 +8,10 @@
 |---|---|---|
 | 工具版本 | **v0.1.0** | `node bin/copperledger.js --version` |
 | 命令数（已实现 / 计划中） | **22 / 0** | `node bin/copperledger.js --help` |
-| 单元测试（注册数 / 文件数） | **381 / 40** | `node --test`（通过与否由 CI 该步骤保证） |
+| 单元测试（注册数 / 文件数） | **386 / 41** | `node --test`（通过与否由 CI 该步骤保证） |
 | 自检（通过 / 总数） | **22 / 22** | `node bin/copperledger.js selftest` |
-| 案例（通过 / 总数） | **5 / 5** | `node bin/copperledger.js cases` |
-| 案例断言（通过 / 总数） | **88 / 88** | `node bin/copperledger.js cases -v` |
+| 案例（通过 / 总数） | **6 / 6** | `node bin/copperledger.js cases` |
+| 案例断言（通过 / 总数） | **103 / 103** | `node bin/copperledger.js cases -v` |
 | DRC 基准单位（推断 / 期望） | **0.254000365 / 0.254 mm** | `node bin/copperledger.js units --check` |
 | 单位自检最大相对误差 | **0.000001437** | 同上 |
 

@@ -4,7 +4,7 @@
 
 ```bash
 node bin/copperledger.js cases
-# => case1-driver / case2-sic / case3-seeded / case4-pfc / 跨案例回归 全部对照期望值
+# => case1-driver / case2-sic / case3-seeded / case4-pfc / case5-mech / 跨案例回归 全部对照期望值
 # => 精确计数见 docs/facts.md（由 tools/facts.mjs 生成，不手写）
 ```
 
@@ -98,6 +98,34 @@ node bin/copperledger.js cases
 
 「制造输出里没有多余的跨网连接」是这一栏最值钱的一条：Gerber 没有网络名，把版图的
 网络名按**真正接触**贴上去之后，156 个连通体里没有一个是跨网的——与版图侧"0 短路"的结论互为印证。
+
+## case5-mech · 机制夹具（合成，只验机制）
+
+**这块板不是真实工程**：`tools/make-fixture-mech.mjs` 用设计值合成 27 个图元 / 14 个网络，
+每个网络故意造成**一种**断口，用来把 F69/F71/F73 的机制分类逐格钉住。
+
+| 网络 | 设计断口 | 期望类别 | 期望机制 | 净间距 |
+|---|---|---|---|---|
+| `N_END` | 走线端点停在焊盘外 0.05 mm | `pad-unreached` | `track-endpoint` | 0.05 |
+| `N_BREAK` | 两段同网走线之间 0.05 mm | `near-miss` | `route-break` | 0.05 |
+| `N_TRACKVIA` | 走线没够到同网过孔（0.1） | `near-miss` | `track-via-gap` | 0.1 |
+| `N_VIAVIA` | 两个同网过孔相距 0.7（0.1 缝） | `near-miss` | `via-via-gap` | 0.1 |
+| `N_NOWIRE` | 两块同网焊盘，中间没有任何铜 | `not-routed` | `no-wire-on-net` | 4 |
+| `N_PAD2PAD` | 一块焊盘接着线，另一块孤零零 | `not-routed` | `pad-to-pad` | 2 |
+| `N_SPLIT` | 同网铜皮被切成两岛（0.2） | `near-miss` | `pour-split`（F74） | 0.2 |
+| `N_POURGAP` | 铜皮边界没盖到同网焊盘（4.5） | `not-routed` | `pour-unreached:pad` | 4.5 |
+| `N_MICRO` | 同网走线差 0.005（低于 0.01 微缝阈值） | `microgap` | `route-break` | 0.005 |
+| `N_MISSVIA` | 两段同网走线分处上下层、端点重合 | `missing-via` | `missing-via`（F75） | 跨层，无同层值 |
+
+另有一个真短路（`N_SHORT_A × N_SHORT_B` 交叉）与一个孤立过孔（悬空 1）。
+`N_OK` 是负向对照：焊盘 + 走线连上了，不该出现在断口里。
+
+**它不能用来算检出率或准确率**——几何是设计值，不是真实板。那类数字必须来自
+真实板（见 `docs/acceptance.md` M3）。
+
+改这块板的方式：改 `tools/make-fixture-mech.mjs`，跑 `node tools/make-fixture-mech.mjs --write`，
+再改 `case.json` 的期望值（**先想清楚该是多少，再看输出**）。
+`test/mech-fixture.test.js` 会检查仓库里的 `ir.json` 与生成器逐字节一致，手改会被抓。
 
 ## 跨案例回归（case1 ⇐ regress ⇐ case3）
 

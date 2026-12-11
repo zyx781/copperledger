@@ -1,0 +1,869 @@
+{
+ "irVersion": 1,
+ "project": "mech-fixture",
+ "source": "tools/make-fixture-mech.mjs（合成机制夹具，几何为设计值）",
+ "units": "mm",
+ "exportedAt": "2026-12-11T00:00:00.000Z",
+ "layers": [
+  {
+   "id": 1,
+   "name": "Top Layer",
+   "kind": "copper"
+  },
+  {
+   "id": 2,
+   "name": "Bottom Layer",
+   "kind": "copper"
+  },
+  {
+   "id": 3,
+   "name": "Top Silkscreen Layer",
+   "kind": "silk"
+  },
+  {
+   "id": 11,
+   "name": "Board Outline Layer",
+   "kind": "board"
+  }
+ ],
+ "nets": [
+  {
+   "name": "N_BREAK",
+   "role": "unknown",
+   "padCount": 0,
+   "pins": []
+  },
+  {
+   "name": "N_END",
+   "role": "unknown",
+   "padCount": 0,
+   "pins": []
+  },
+  {
+   "name": "N_FLOAT",
+   "role": "unknown",
+   "padCount": 0,
+   "pins": []
+  },
+  {
+   "name": "N_MICRO",
+   "role": "unknown",
+   "padCount": 0,
+   "pins": []
+  },
+  {
+   "name": "N_MISSVIA",
+   "role": "unknown",
+   "padCount": 0,
+   "pins": []
+  },
+  {
+   "name": "N_NOWIRE",
+   "role": "unknown",
+   "padCount": 0,
+   "pins": []
+  },
+  {
+   "name": "N_OK",
+   "role": "unknown",
+   "padCount": 0,
+   "pins": []
+  },
+  {
+   "name": "N_PAD2PAD",
+   "role": "unknown",
+   "padCount": 0,
+   "pins": []
+  },
+  {
+   "name": "N_POURGAP",
+   "role": "unknown",
+   "padCount": 0,
+   "pins": []
+  },
+  {
+   "name": "N_SHORT_A",
+   "role": "unknown",
+   "padCount": 0,
+   "pins": []
+  },
+  {
+   "name": "N_SHORT_B",
+   "role": "unknown",
+   "padCount": 0,
+   "pins": []
+  },
+  {
+   "name": "N_SPLIT",
+   "role": "unknown",
+   "padCount": 0,
+   "pins": []
+  },
+  {
+   "name": "N_TRACKVIA",
+   "role": "unknown",
+   "padCount": 0,
+   "pins": []
+  },
+  {
+   "name": "N_VIAVIA",
+   "role": "unknown",
+   "padCount": 0,
+   "pins": []
+  }
+ ],
+ "outline": {
+  "uid": 0,
+  "id": "BOARD_OUTLINE",
+  "kind": "outline",
+  "net": "",
+  "layerIds": [
+   11
+  ],
+  "locked": false,
+  "poly": [
+   {
+    "x": 0,
+    "y": 0
+   },
+   {
+    "x": 120,
+    "y": 0
+   },
+   {
+    "x": 120,
+    "y": 80
+   },
+   {
+    "x": 0,
+    "y": 80
+   }
+  ],
+  "raw": {}
+ },
+ "prims": [
+  {
+   "uid": 1,
+   "id": "pad1",
+   "kind": "pad",
+   "net": "N_OK",
+   "layerIds": [
+    1
+   ],
+   "locked": false,
+   "x": 10,
+   "y": 10,
+   "rotation": 0,
+   "padNumber": "1",
+   "metallization": true,
+   "shape": [
+    "RECT",
+    39.37007874015748,
+    39.37007874015748,
+    0
+   ],
+   "shapeMm": [
+    "RECT",
+    1,
+    1,
+    0
+   ],
+   "polyAbsoluteMm": null,
+   "approxErrMm": 0,
+   "raw": {}
+  },
+  {
+   "uid": 2,
+   "id": "track2",
+   "kind": "track",
+   "net": "N_OK",
+   "layerIds": [
+    1
+   ],
+   "locked": false,
+   "width": 0.2,
+   "points": [
+    {
+     "x": 10,
+     "y": 10
+    },
+    {
+     "x": 20,
+     "y": 10
+    }
+   ],
+   "approxErrMm": 0,
+   "raw": {
+    "from": "LINE"
+   }
+  },
+  {
+   "uid": 3,
+   "id": "pad3",
+   "kind": "pad",
+   "net": "N_END",
+   "layerIds": [
+    1
+   ],
+   "locked": false,
+   "x": 30,
+   "y": 10,
+   "rotation": 0,
+   "padNumber": "1",
+   "metallization": true,
+   "shape": [
+    "RECT",
+    39.37007874015748,
+    39.37007874015748,
+    0
+   ],
+   "shapeMm": [
+    "RECT",
+    1,
+    1,
+    0
+   ],
+   "polyAbsoluteMm": null,
+   "approxErrMm": 0,
+   "raw": {}
+  },
+  {
+   "uid": 4,
+   "id": "track4",
+   "kind": "track",
+   "net": "N_END",
+   "layerIds": [
+    1
+   ],
+   "locked": false,
+   "width": 0.2,
+   "points": [
+    {
+     "x": 30.65,
+     "y": 10
+    },
+    {
+     "x": 40,
+     "y": 10
+    }
+   ],
+   "approxErrMm": 0,
+   "raw": {
+    "from": "LINE"
+   }
+  },
+  {
+   "uid": 5,
+   "id": "track5",
+   "kind": "track",
+   "net": "N_BREAK",
+   "layerIds": [
+    1
+   ],
+   "locked": false,
+   "width": 0.2,
+   "points": [
+    {
+     "x": 50,
+     "y": 10
+    },
+    {
+     "x": 55,
+     "y": 10
+    }
+   ],
+   "approxErrMm": 0,
+   "raw": {
+    "from": "LINE"
+   }
+  },
+  {
+   "uid": 6,
+   "id": "track6",
+   "kind": "track",
+   "net": "N_BREAK",
+   "layerIds": [
+    1
+   ],
+   "locked": false,
+   "width": 0.2,
+   "points": [
+    {
+     "x": 55.25,
+     "y": 10
+    },
+    {
+     "x": 60,
+     "y": 10
+    }
+   ],
+   "approxErrMm": 0,
+   "raw": {
+    "from": "LINE"
+   }
+  },
+  {
+   "uid": 7,
+   "id": "via7",
+   "kind": "via",
+   "net": "N_TRACKVIA",
+   "layerIds": [
+    1,
+    2
+   ],
+   "locked": false,
+   "x": 70,
+   "y": 10,
+   "diameter": 0.6,
+   "hole": 0.3,
+   "approxErrMm": 0,
+   "raw": {}
+  },
+  {
+   "uid": 8,
+   "id": "track8",
+   "kind": "track",
+   "net": "N_TRACKVIA",
+   "layerIds": [
+    1
+   ],
+   "locked": false,
+   "width": 0.2,
+   "points": [
+    {
+     "x": 70.5,
+     "y": 10
+    },
+    {
+     "x": 80,
+     "y": 10
+    }
+   ],
+   "approxErrMm": 0,
+   "raw": {
+    "from": "LINE"
+   }
+  },
+  {
+   "uid": 9,
+   "id": "via9",
+   "kind": "via",
+   "net": "N_VIAVIA",
+   "layerIds": [
+    1,
+    2
+   ],
+   "locked": false,
+   "x": 10,
+   "y": 30,
+   "diameter": 0.6,
+   "hole": 0.3,
+   "approxErrMm": 0,
+   "raw": {}
+  },
+  {
+   "uid": 10,
+   "id": "via10",
+   "kind": "via",
+   "net": "N_VIAVIA",
+   "layerIds": [
+    1,
+    2
+   ],
+   "locked": false,
+   "x": 10.7,
+   "y": 30,
+   "diameter": 0.6,
+   "hole": 0.3,
+   "approxErrMm": 0,
+   "raw": {}
+  },
+  {
+   "uid": 11,
+   "id": "pad11",
+   "kind": "pad",
+   "net": "N_NOWIRE",
+   "layerIds": [
+    1
+   ],
+   "locked": false,
+   "x": 30,
+   "y": 30,
+   "rotation": 0,
+   "padNumber": "1",
+   "metallization": true,
+   "shape": [
+    "RECT",
+    39.37007874015748,
+    39.37007874015748,
+    0
+   ],
+   "shapeMm": [
+    "RECT",
+    1,
+    1,
+    0
+   ],
+   "polyAbsoluteMm": null,
+   "approxErrMm": 0,
+   "raw": {}
+  },
+  {
+   "uid": 12,
+   "id": "pad12",
+   "kind": "pad",
+   "net": "N_NOWIRE",
+   "layerIds": [
+    1
+   ],
+   "locked": false,
+   "x": 35,
+   "y": 30,
+   "rotation": 0,
+   "padNumber": "1",
+   "metallization": true,
+   "shape": [
+    "RECT",
+    39.37007874015748,
+    39.37007874015748,
+    0
+   ],
+   "shapeMm": [
+    "RECT",
+    1,
+    1,
+    0
+   ],
+   "polyAbsoluteMm": null,
+   "approxErrMm": 0,
+   "raw": {}
+  },
+  {
+   "uid": 13,
+   "id": "pad13",
+   "kind": "pad",
+   "net": "N_PAD2PAD",
+   "layerIds": [
+    1
+   ],
+   "locked": false,
+   "x": 50,
+   "y": 30,
+   "rotation": 0,
+   "padNumber": "1",
+   "metallization": true,
+   "shape": [
+    "RECT",
+    39.37007874015748,
+    39.37007874015748,
+    0
+   ],
+   "shapeMm": [
+    "RECT",
+    1,
+    1,
+    0
+   ],
+   "polyAbsoluteMm": null,
+   "approxErrMm": 0,
+   "raw": {}
+  },
+  {
+   "uid": 14,
+   "id": "track14",
+   "kind": "track",
+   "net": "N_PAD2PAD",
+   "layerIds": [
+    1
+   ],
+   "locked": false,
+   "width": 0.2,
+   "points": [
+    {
+     "x": 50,
+     "y": 30
+    },
+    {
+     "x": 50,
+     "y": 36
+    }
+   ],
+   "approxErrMm": 0,
+   "raw": {
+    "from": "LINE"
+   }
+  },
+  {
+   "uid": 15,
+   "id": "pad15",
+   "kind": "pad",
+   "net": "N_PAD2PAD",
+   "layerIds": [
+    1
+   ],
+   "locked": false,
+   "x": 53,
+   "y": 30,
+   "rotation": 0,
+   "padNumber": "1",
+   "metallization": true,
+   "shape": [
+    "RECT",
+    39.37007874015748,
+    39.37007874015748,
+    0
+   ],
+   "shapeMm": [
+    "RECT",
+    1,
+    1,
+    0
+   ],
+   "polyAbsoluteMm": null,
+   "approxErrMm": 0,
+   "raw": {}
+  },
+  {
+   "uid": 16,
+   "id": "pour16",
+   "kind": "pour",
+   "net": "N_SPLIT",
+   "layerIds": [
+    1
+   ],
+   "locked": false,
+   "name": "POUR16",
+   "priority": 0,
+   "fillMethod": "solid",
+   "lineWidthMm": 0.2,
+   "poly": [
+    {
+     "x": 10,
+     "y": 50
+    },
+    {
+     "x": 20,
+     "y": 50
+    },
+    {
+     "x": 20,
+     "y": 60
+    },
+    {
+     "x": 10,
+     "y": 60
+    }
+   ],
+   "holes": [],
+   "approxErrMm": 0,
+   "raw": {}
+  },
+  {
+   "uid": 17,
+   "id": "pour17",
+   "kind": "pour",
+   "net": "N_SPLIT",
+   "layerIds": [
+    1
+   ],
+   "locked": false,
+   "name": "POUR17",
+   "priority": 0,
+   "fillMethod": "solid",
+   "lineWidthMm": 0.2,
+   "poly": [
+    {
+     "x": 20.2,
+     "y": 50
+    },
+    {
+     "x": 30,
+     "y": 50
+    },
+    {
+     "x": 30,
+     "y": 60
+    },
+    {
+     "x": 20.2,
+     "y": 60
+    }
+   ],
+   "holes": [],
+   "approxErrMm": 0,
+   "raw": {}
+  },
+  {
+   "uid": 18,
+   "id": "pour18",
+   "kind": "pour",
+   "net": "N_POURGAP",
+   "layerIds": [
+    1
+   ],
+   "locked": false,
+   "name": "POUR18",
+   "priority": 0,
+   "fillMethod": "solid",
+   "lineWidthMm": 0.2,
+   "poly": [
+    {
+     "x": 50,
+     "y": 50
+    },
+    {
+     "x": 60,
+     "y": 50
+    },
+    {
+     "x": 60,
+     "y": 60
+    },
+    {
+     "x": 50,
+     "y": 60
+    }
+   ],
+   "holes": [],
+   "approxErrMm": 0,
+   "raw": {}
+  },
+  {
+   "uid": 19,
+   "id": "pad19",
+   "kind": "pad",
+   "net": "N_POURGAP",
+   "layerIds": [
+    1
+   ],
+   "locked": false,
+   "x": 65,
+   "y": 55,
+   "rotation": 0,
+   "padNumber": "1",
+   "metallization": true,
+   "shape": [
+    "RECT",
+    39.37007874015748,
+    39.37007874015748,
+    0
+   ],
+   "shapeMm": [
+    "RECT",
+    1,
+    1,
+    0
+   ],
+   "polyAbsoluteMm": null,
+   "approxErrMm": 0,
+   "raw": {}
+  },
+  {
+   "uid": 20,
+   "id": "track20",
+   "kind": "track",
+   "net": "N_POURGAP",
+   "layerIds": [
+    1
+   ],
+   "locked": false,
+   "width": 0.2,
+   "points": [
+    {
+     "x": 65,
+     "y": 55
+    },
+    {
+     "x": 70,
+     "y": 55
+    }
+   ],
+   "approxErrMm": 0,
+   "raw": {
+    "from": "LINE"
+   }
+  },
+  {
+   "uid": 21,
+   "id": "track21",
+   "kind": "track",
+   "net": "N_MICRO",
+   "layerIds": [
+    1
+   ],
+   "locked": false,
+   "width": 0.2,
+   "points": [
+    {
+     "x": 100,
+     "y": 30
+    },
+    {
+     "x": 105,
+     "y": 30
+    }
+   ],
+   "approxErrMm": 0,
+   "raw": {
+    "from": "LINE"
+   }
+  },
+  {
+   "uid": 22,
+   "id": "track22",
+   "kind": "track",
+   "net": "N_MICRO",
+   "layerIds": [
+    1
+   ],
+   "locked": false,
+   "width": 0.2,
+   "points": [
+    {
+     "x": 105.205,
+     "y": 30
+    },
+    {
+     "x": 110,
+     "y": 30
+    }
+   ],
+   "approxErrMm": 0,
+   "raw": {
+    "from": "LINE"
+   }
+  },
+  {
+   "uid": 23,
+   "id": "track23",
+   "kind": "track",
+   "net": "N_SHORT_A",
+   "layerIds": [
+    1
+   ],
+   "locked": false,
+   "width": 0.2,
+   "points": [
+    {
+     "x": 90,
+     "y": 10
+    },
+    {
+     "x": 95,
+     "y": 10
+    }
+   ],
+   "approxErrMm": 0,
+   "raw": {
+    "from": "LINE"
+   }
+  },
+  {
+   "uid": 24,
+   "id": "track24",
+   "kind": "track",
+   "net": "N_SHORT_B",
+   "layerIds": [
+    1
+   ],
+   "locked": false,
+   "width": 0.2,
+   "points": [
+    {
+     "x": 92,
+     "y": 8
+    },
+    {
+     "x": 92,
+     "y": 12
+    }
+   ],
+   "approxErrMm": 0,
+   "raw": {
+    "from": "LINE"
+   }
+  },
+  {
+   "uid": 25,
+   "id": "track25",
+   "kind": "track",
+   "net": "N_MISSVIA",
+   "layerIds": [
+    1
+   ],
+   "locked": false,
+   "width": 0.2,
+   "points": [
+    {
+     "x": 100,
+     "y": 10
+    },
+    {
+     "x": 105,
+     "y": 10
+    }
+   ],
+   "approxErrMm": 0,
+   "raw": {
+    "from": "LINE"
+   }
+  },
+  {
+   "uid": 26,
+   "id": "track26",
+   "kind": "track",
+   "net": "N_MISSVIA",
+   "layerIds": [
+    2
+   ],
+   "locked": false,
+   "width": 0.2,
+   "points": [
+    {
+     "x": 105,
+     "y": 10
+    },
+    {
+     "x": 110,
+     "y": 10
+    }
+   ],
+   "approxErrMm": 0,
+   "raw": {
+    "from": "LINE"
+   }
+  },
+  {
+   "uid": 27,
+   "id": "via27",
+   "kind": "via",
+   "net": "N_FLOAT",
+   "layerIds": [
+    1,
+    2
+   ],
+   "locked": false,
+   "x": 100,
+   "y": 60,
+   "diameter": 0.6,
+   "hole": 0.3,
+   "approxErrMm": 0,
+   "raw": {}
+  }
+ ],
+ "rules": [],
+ "exportMeta": {
+  "synthetic": true,
+  "note": "机制夹具：每个网络故意造成一种断口；**不能**用来计算检出率或准确率（那需要真实板）",
+  "designGapsMm": {
+   "N_END": 0.05,
+   "N_BREAK": 0.05,
+   "N_TRACKVIA": 0.1,
+   "N_VIAVIA": 0.1,
+   "N_PAD2PAD": 2,
+   "N_SPLIT": 0.2,
+   "N_POURGAP": 4.5,
+   "N_MICRO": 0.005
+  }
+ }
+}

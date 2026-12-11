@@ -51,6 +51,8 @@ code { background:#f3f4f6; padding:1px 5px; border-radius:4px; font-family:ui-mo
 .casecard .rows b { font-variant-numeric:tabular-nums; }
 .tag { font-size:11.5px; color:var(--muted); border:1px solid var(--line); border-radius:6px; padding:1px 6px; margin-right:5px; }
 .note { font-size:12.5px; color:var(--muted); margin-top:8px; }
+.chip { display:inline-block; padding:1px 7px; margin:2px 4px 2px 0; border:1px solid var(--line); border-radius:999px; background:var(--card); font-size:12px; }
+.chip b { color:#1d4ed8; }
 </style>
 </head>
 <body>
@@ -187,17 +189,17 @@ code { background:#f3f4f6; padding:1px 5px; border-radius:4px; font-family:ui-mo
   <path d="M456.5,142.0 L456.5,119.0 L503.5,119.0 L503.5,167.1 L429.2,167.1 L429.2,142.0 L456.5,142.0 Z" fill="#86efac" fill-opacity="0.12" fill-rule="evenodd" stroke="#16a34a" stroke-width="0.8" stroke-opacity="0.5" />
   <path d="M823.4,676.0 L825.7,675.9 L827.9,675.4 L830.0,674.7 L832.0,673.7 L833.9,672.4 L835.6,671.0 L837.1,669.3 L838.3,667.4 L839.3,665.4 L840.1,663.2 L840.5,661.0 L840.6,658.8 L840.6,41.2 L840.5,39.0 L840.1,36.8 L839.3,34.6 L838.3,32.6 L837.1,30.7 L835.6,29.0 L833.9,27.6 L832.0,26.3 L830.0,25.3 L827.9,24.6 L825.7,24.1 L823.4,24.0 L176.6,24.0 L174.3,24.1 L172.1,24.6 L170.0,25.3 L168.0,26.3 L166.1,27.6 L164.4,29.0 L162.9,30.7 L161.7,32.6 L160.7,34.6 L159.9,36.8 L159.5,39.0 L159.4,41.2 L159.4,658.8 L159.5,661.0 L159.9,663.2 L160.7,665.4 L161.7,667.4 L162.9,669.3 L164.4,671.0 L166.1,672.4 L168.0,673.7 L170.0,674.7 L172.1,675.4 L174.3,675.9 L176.6,676.0 Z" fill="none" stroke="#111827" stroke-width="1.6" />
   <circle cx="190.8" cy="33.2" r="6" fill="#dc2626" fill-opacity="0.95" stroke="#fff" stroke-width="0.8"><title>real-short Safe Spacing @61.944,-5.763
-异网接触：GND × VCC_3.3V，实测净间距 -0.0000 mm</title></circle>
+异网接触：GND × VCC_3.3V，实测净间距 -0.0000 mm，真实距离区间 [-0.0000, 0.0000]（ε=1.00e-9 mm）</title></circle>
   <circle cx="190.8" cy="2.8" r="5" fill="#ea580c" fill-opacity="0.95" stroke="#fff" stroke-width="0.8"><title>real-clearance Safe Spacing @61.944,-2.238
-异网间距不足：实测 0.0500 mm &lt; 要求 0.1020 mm（GND × VCC_3.3V）</title></circle>
+异网间距不足：实测 0.0500 mm &lt; 要求 0.1020 mm，真实距离区间 [0.0500, 0.0500]（ε=1.00e-9 mm） 全部低于要求（GND × VCC_3.3V）</title></circle>
   <circle cx="190.8" cy="-27.4" r="5" fill="#ea580c" fill-opacity="0.95" stroke="#fff" stroke-width="0.8"><title>real-clearance Safe Spacing @61.944,1.282
-异网间距不足：实测 0.0900 mm &lt; 要求 0.1020 mm（GND × VCC_3.3V）</title></circle>
+异网间距不足：实测 0.0900 mm &lt; 要求 0.1020 mm，真实距离区间 [0.0900, 0.0900]（ε=1.00e-9 mm） 全部低于要求（GND × VCC_3.3V）</title></circle>
   <circle cx="423.7" cy="143.6" r="3.5" fill="#eab308" fill-opacity="0.95" stroke="#fff" stroke-width="0.8"><title>unexplained Safe Spacing @89.027,-18.5979
 有 3 对图元都能解释这条判词，但给出不同分类（same-net-contact / real-short）——无法唯一对应，保持未裁定，不按可豁免处理</title></circle>
   <circle cx="424.7" cy="143.1" r="3.5" fill="#eab308" fill-opacity="0.95" stroke="#fff" stroke-width="0.8"><title>unexplained Safe Spacing @89.1389,-18.542
 有 3 对图元都能解释这条判词，但给出不同分类（same-net-contact / real-short）——无法唯一对应，保持未裁定，不按可豁免处理</title></circle>
   <circle cx="407.3" cy="143.1" r="6" fill="#dc2626" fill-opacity="0.95" stroke="#fff" stroke-width="0.8"><title>real-short Safe Spacing @87.122,-18.542
-异网接触：L_A × VM，实测净间距 -0.0010 mm</title></circle>
+异网接触：L_A × VM，实测净间距 -0.0010 mm，真实距离区间 [-0.0010, -0.0010]（ε=1.00e-9 mm）</title></circle>
   <rect x="221.2" y="29.2" width="8" height="8" fill="none" stroke="#2563eb" stroke-width="1.6"><title>未连接 GND（该网络被拆成 121 段）</title></rect>
   <rect x="221.2" y="-91.3" width="8" height="8" fill="none" stroke="#2563eb" stroke-width="1.6"><title>未连接 GND（该网络被拆成 121 段）</title></rect>
   <rect x="221.2" y="0.1" width="8" height="8" fill="none" stroke="#2563eb" stroke-width="1.6"><title>未连接 GND（该网络被拆成 121 段）</title></rect>
@@ -379,25 +381,25 @@ code { background:#f3f4f6; padding:1px 5px; border-radius:4px; font-family:ui-mo
       <td><span class="dot" style="background:#dc2626"></span> real-short</td>
       <td class="mono">61.944, -5.763</td>
       <td class="mono">track#67<span class="muted">(GND)</span> × track#68<span class="muted">(VCC_3.3V)</span></td>
-      <td>异网接触：GND × VCC_3.3V，实测净间距 -0.0000 mm</td>
+      <td>异网接触：GND × VCC_3.3V，实测净间距 -0.0000 mm，真实距离区间 [-0.0000, 0.0000]（ε=1.00e-9 mm）</td>
     </tr>
 <tr>
       <td><span class="dot" style="background:#dc2626"></span> real-short</td>
       <td class="mono">87.122, -18.542</td>
       <td class="mono">track#79<span class="muted">(L_A)</span> × pad#150<span class="muted">(VM)</span></td>
-      <td>异网接触：L_A × VM，实测净间距 -0.0010 mm</td>
+      <td>异网接触：L_A × VM，实测净间距 -0.0010 mm，真实距离区间 [-0.0010, -0.0010]（ε=1.00e-9 mm）</td>
     </tr>
 <tr>
       <td><span class="dot" style="background:#ea580c"></span> real-clearance</td>
       <td class="mono">61.944, -2.238</td>
       <td class="mono">track#69<span class="muted">(GND)</span> × track#70<span class="muted">(VCC_3.3V)</span></td>
-      <td>异网间距不足：实测 0.0500 mm &lt; 要求 0.1020 mm（GND × VCC_3.3V）</td>
+      <td>异网间距不足：实测 0.0500 mm &lt; 要求 0.1020 mm，真实距离区间 [0.0500, 0.0500]（ε=1.00e-9 mm） 全部低于要求（GND × VCC_3.3V）</td>
     </tr>
 <tr>
       <td><span class="dot" style="background:#ea580c"></span> real-clearance</td>
       <td class="mono">61.944, 1.282</td>
       <td class="mono">track#71<span class="muted">(GND)</span> × track#72<span class="muted">(VCC_3.3V)</span></td>
-      <td>异网间距不足：实测 0.0900 mm &lt; 要求 0.1020 mm（GND × VCC_3.3V）</td>
+      <td>异网间距不足：实测 0.0900 mm &lt; 要求 0.1020 mm，真实距离区间 [0.0900, 0.0900]（ε=1.00e-9 mm） 全部低于要求（GND × VCC_3.3V）</td>
     </tr>
 <tr>
       <td><span class="dot" style="background:#eab308"></span> unexplained</td>

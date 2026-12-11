@@ -1,0 +1,25 @@
+{
+  "name": "case5-mech",
+  "title": "机制夹具：每个网络故意造成一种断口（合成几何，只验机制，不算检出率）",
+  "source": "tools/make-fixture-mech.mjs（设计值合成 IR，几何是算出来的，不是从真实板抄的）",
+  "note": "这块板不能用来计算检出率/准确率——那类数字必须来自真实板（docs/acceptance.md M3）。它守的是另一件事：F69/F71/F73 的断口机制分类不许漂移；改坏一个分支这里立刻红。",
+  "inputs": { "ir": "ir.json", "drc": null },
+  "conn": {
+    "expect": {
+      "prims": 27,
+      "realized": 27,
+      "unrealized": 0,
+      "components": 23,
+      "shorts": 1,
+      "openNets": 10,
+      "floating": 15,
+      "microgaps": 1,
+      "contactPairs": 4,
+      "unnamedGroups": 0
+    }
+  },
+  "expected": {
+    "prims": 27,
+    "byKind": { "track": 13, "pad": 7, "via": 4, "pour": 3 }
+  }
+}
