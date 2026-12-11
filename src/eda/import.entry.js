@@ -34,10 +34,14 @@ try {
 } catch { /* 魔数只是辅助信息 */ }
 
 try {
+  // `importOption` 是枚举的**值**：'ImportDocument' / 'ImportDocumentExtractLibraries' / 'ExtractLibraries'。
+  // 默认 'ImportDocument'；F103 要验证的是"这个选项会不会把原理图一起带进来"——
+  // 如果只带 PCB，那"导入工程里没有原理图文档"就不是客户端限制，而是我们自己选错了选项。
+  out.importOption = String(A.importOption ?? 'ImportDocument');
   out.imported = await eda.sys_FileManager.importProjectByProjectFile(
     file,
     'EasyEDA Pro',
-    { importOption: 'ImportDocument' },
+    { importOption: out.importOption },
     { operation: 'Offline Client Local Path', folderPath: A.folderPath, fileFormat: A.fileFormat ?? 'eprj3' },
   ) ?? null;
 } catch (e) {

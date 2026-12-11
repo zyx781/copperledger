@@ -3988,6 +3988,43 @@ if (!file) return { ok: false, error: '...', ...out };   // ← out 里也有 ok
 `tools/engine-netlist.mjs` 在失败时把 `warnings` / `schematics` / `schematicRawKeys` 全打出来，
 不允许"一句话失败"。
 
+## F103 · 原理图文档层 API 在**导入出来的工程**上一律返回 undefined（F99 的定论版）
+
+**状态：已验证（四条对照实验；`tools/engine-netlist.mjs` + `src/eda/sch-netlist.entry.js`）**
+
+F99 留了一个未验证假设："`dmt_Schematic` 这类文档层 API 可能要可见窗口才初始化"。这一轮把它和另外三条
+可能原因逐条排掉，结论是：**在 `importProjectByProjectFile` 导入出来的工程上，原理图文档层 API 全部返回 `undefined`**，
+与我们怎么调无关。
+
+| 对照 | 做法 | 结果 |
+|---|---|---|
+| ① 可见窗口 | `--visible`（非 headless，短暂弹出编辑器窗口，结束自动关） | `getAllSchematicPagesInfo` 仍 **undefined** |
+| ② 换导入选项 | `importOption: 'ImportDocumentExtractLibraries'`（枚举值，不是成员名） | 仍 **undefined** |
+| ③ 换查询入口 | `getAllSchematicsInfo` / `getAllSchematicPagesInfo` / `getCurrentSchematicInfo` 三个都调 | 三个全 **undefined** |
+| ④ 等就绪 | `dmt_Project.waitForReady(uuid)` + 打开图页 + `sch_Document.waitForAllDocsConsistent` | 仍 **undefined** |
+
+**关键的一条反证（说明不是"工程里没有原理图"）**：同一个导入工程在磁盘上有
+`.esch2`（原理图）+ `.epcb2`（PCB）+ `.eprj3`（工程）——我保留暂存目录直接数过文件类型。
+所以"数据在、API 读不到"。`eda.dmt_Schematic` 这个类**确实存在**，方法名也在原型上
+（探测结果：`hasDmtSchematic: true`，原型上有 `getAllSchematicsInfo` / `getAllSchematicPagesInfo` /
+`getCurrentSchematicInfo` 等 18 个方法）。**类在、方法在、数据在，就是调用返回 undefined。**
+
+### 为什么这件事必须写清楚，而不是"下次再说"
+
+`eda.dmt_Schematic?.getAllSchematicPagesInfo?.()` 这种可选链**不会抛错**：
+类名写错、方法不存在、调用失败，全都表现为同一个 `undefined`。
+第一版据此在 `warnings` 里写了"工程里确实没有原理图图页"——**这就是"没读到写成没有"**（F25/F32/F49/F59/F60 的第六次复发雏形）。
+现在的措辞是"读不到，**不能**据此断言没有"，并且把三个查询的结果一起打进 `apiProbe.tries`，
+让下一个人一眼能看出"是 API 返回空，不是工程为空"。
+
+### 对 P1-4g 的影响（下一步该怎么走）
+
+原理图侧的第二把尺子（引擎网表）**在导入工程这条路线上拿不到**。剩下的可行路线只有一条：
+对**在线工程**（编辑器里真正打开的云端项目）调同样三个 API。这条需要用户自己的会话/账号，
+本轮没有动（会话 `e40b125a` 是用户正在用的工程，规范里写明不碰）。
+也就是说：`schematic` 四层对账目前仍然是**单一尺子**（我们自己从记录流重建），这一条边界必须写在
+acceptance 里，不能因为"工具链都做完了"就默认它有外部校验。
+
 ## F100 · 10 万图元压力测试：判定链 17.4 s → **0.5 s**，两个 O(n²) 都在"逐条扫全局"上
 
 **状态：已验证（`tools/bench-scale.mjs` → `docs/perf-scale.md`；`node --test` 425 全绿、语料 24 块板逐类不变）**

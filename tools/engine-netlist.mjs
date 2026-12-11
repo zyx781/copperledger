@@ -48,6 +48,8 @@ const inputAbs = resolve(input);
 if (!existsSync(inputAbs)) { console.error(`文件不存在：${inputAbs}`); process.exit(2); }
 const outDir = resolve(String(a.out ?? '.cl-netlist'));
 const timeoutMs = Number(a.timeout ?? 600_000);
+/** `--visible`：用**可见窗口**开一个会话（F99 的未验证假设：文档层 API 可能要渲染才初始化） */
+const headless = a.visible !== true;
 
 function findEprj3(dir) {
   for (const name of readdirSync(dir)) {
@@ -69,7 +71,7 @@ const fail = (code, msg) => {
   process.exit(code);
 };
 
-try { session = openBareEditor({ headless: true }).sessionId; } catch (e) { fail(2, `打不开 EDA 会话：${e?.message ?? e}`); }
+try { session = openBareEditor({ headless }).sessionId; } catch (e) { fail(2, `打不开 EDA 会话：${e?.message ?? e}`); }
 let roots = null;
 try { roots = await invoke(session, PATHS_ENTRY, {}, 60_000); } catch { roots = null; }
 const projectsRoot = a.stage ? resolve(String(a.stage)) : roots?.projectsPaths?.[0];
@@ -84,19 +86,22 @@ const projDir = join(work, 'proj');
 mkdirSync(projDir, { recursive: true });
 
 let imported = null;
-try { imported = await invoke(session, IMPORT_ENTRY, { uri: staged, folderPath: projDir, fileFormat: 'eprj3' }, timeoutMs); } catch (e) { imported = { ok: false, error: String(e?.message ?? e) }; }
+try { imported = await invoke(session, IMPORT_ENTRY, { uri: staged, folderPath: projDir, fileFormat: 'eprj3', importOption: a.importOption }, timeoutMs); } catch (e) { imported = { ok: false, error: String(e?.message ?? e) }; }
 if (!imported?.ok) fail(3, `导入失败：${imported?.error ?? JSON.stringify(imported)}`);
+console.log(`导入选项：${imported.importOption ?? '(默认)'}；工程：${imported.imported?.friendlyName ?? '?'}`);
 const eprj3 = findEprj3(projDir);
 if (!eprj3) fail(3, '导入成功但找不到 .eprj3');
 close(session); session = null;
 
-try { projSession = openProject(eprj3, { headless: true }).sessionId; } catch (e) { fail(3, `打开工程失败：${e?.message ?? e}`); }
+try { projSession = openProject(eprj3, { headless }).sessionId; } catch (e) { fail(3, `打开工程失败：${e?.message ?? e}`); }
+if (!headless) console.log('用了可见窗口（--visible）：会短暂弹出编辑器窗口，结束时自动关闭。');
 
 let nl = null;
 try { nl = await invoke(projSession, NETLIST_ENTRY, { netlistType: String(a.type ?? 'JLCEDA') }, timeoutMs); } catch (e) { nl = { ok: false, error: String(e?.message ?? e) }; }
 if (!nl?.ok) {
   if (nl?.warnings?.length) for (const w of nl.warnings) console.error('  warn ' + w);
   if (nl?.schematicRawKeys) console.error('  图纸列表对象的键：' + nl.schematicRawKeys.join(','));
+  if (nl?.apiProbe) console.error('  API 探测：' + JSON.stringify(nl.apiProbe));
   if (nl?.schematics) console.error('  图页数：' + nl.schematics.length + ' → ' + JSON.stringify(nl.schematics.slice(0, 3)));
   fail(3, `取网表失败：${nl?.error ?? JSON.stringify(nl)}`);
 }

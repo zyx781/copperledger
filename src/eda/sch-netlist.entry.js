@@ -32,20 +32,39 @@ let file = null;
 // 注意类名是 `dmt_Schematic`（不是 `dmt_Sch`）。API 不存在 ≠ 工程里没有原理图，
 // 这两种情况必须分开报，否则又会写出"没读到 = 没有"（F25/F32/F49/F59/F60 的老毛病）。
 let schListOk = false;
+// 先确认这一类到底存不存在：`eda.dmt_Schematic?.getAllSchematicPagesInfo?.()` 用可选链，
+// 类名写错时**不会抛错**，只会安静地返回 undefined——那会被误读成"工程里没有原理图"。
+// （F103：导入出来的工程里明明有 `.esch2` 文件。）
+out.apiProbe = {
+  hasDmtSchematic: typeof eda.dmt_Schematic === 'object' && eda.dmt_Schematic !== null,
+  dmtKeys: Object.keys(eda).filter((k) => /sch/i.test(k)).slice(0, 20),
+  methodNames: out_apiMethodNames(),
+};
+function out_apiMethodNames() {
+  try {
+    const proto = Object.getPrototypeOf(eda.dmt_Schematic ?? {});
+    return Object.getOwnPropertyNames(proto).filter((k) => /schematic|page/i.test(k)).slice(0, 20);
+  } catch { return []; }
+}
 try {
-  const schs = await eda.dmt_Schematic?.getAllSchematicPagesInfo?.();
-  // 实测导入工程上这个 API 返回 `undefined`（不是空数组）。"返回 undefined" 与 "工程里没有图页"
-  // 是两件事，绝不能混（F25/F32/F49/F59/F60 的老毛病）：只有拿到**数组**才算读到了清单。
+  // 三个查询都试（F103：`getAllSchematicPagesInfo` 在导入工程上返回 undefined，
+  // 但同一个类里还有 `getAllSchematicsInfo` / `getCurrentSchematicInfo`，语义不同不能互相替代）
+  const tries = {};
+  const safe = async (name) => {
+    try { return await eda.dmt_Schematic?.[name]?.(); } catch (e) { return { __err: String(e?.message ?? e) }; }
+  };
+  tries.getAllSchematicsInfo = await safe('getAllSchematicsInfo');
+  tries.getAllSchematicPagesInfo = await safe('getAllSchematicPagesInfo');
+  tries.getCurrentSchematicInfo = await safe('getCurrentSchematicInfo');
+  out.apiProbe.tries = Object.fromEntries(Object.entries(tries).map(([k, v]) => [k,
+    v === undefined ? 'undefined' : (v && v.__err ? 'ERR ' + v.__err : `${Array.isArray(v) ? 'array(' + v.length + ')' : typeof v}`)]));
+  const schs = tries.getAllSchematicsInfo;
   let list = null;
   if (Array.isArray(schs)) list = schs;
-  else if (schs && typeof schs === 'object') {
-    out.schematicRawKeys = Object.keys(schs).slice(0, 12);
-    const arr = Object.values(schs).find((v) => Array.isArray(v));
-    list = Array.isArray(arr) ? arr : null;
-  }
+  else if (tries.getAllSchematicPagesInfo && Array.isArray(tries.getAllSchematicPagesInfo)) list = tries.getAllSchematicPagesInfo;
   schListOk = Array.isArray(list);
   out.schematics = list ? list.map((s) => ({ uuid: s?.uuid ?? s?.id ?? null, name: s?.name ?? s?.title ?? null, parent: s?.schematicUuid ?? null })) : null;
-  if (!schListOk) out.warnings.push(`getAllSchematicPagesInfo 没给出可用清单（${typeof schs}：${JSON.stringify(schs)?.slice(0, 120) ?? 'undefined'}）——**没读到不是没有**`);
+  if (!schListOk) out.warnings.push(`原理图清单没读到（三个查询都试过：${JSON.stringify(out.apiProbe?.tries ?? {})}）——**没读到不是没有**`);
 } catch (e) {
   out.warnings.push('getAllSchematicPagesInfo 失败：' + String(e?.message ?? e));
 }
