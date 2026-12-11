@@ -145,9 +145,13 @@ ir.json + drc.json
 ```bash
 node --test test/web.test.js      # 视图模型 + 服务端接口（含上传与导出）
 node --test test/uploads.test.js  # .cl-ui 清理边界（不删散落文件 / 外来目录）
-node tools/ui-probe.mjs           # 浏览器真跑 20 项（需要 Chrome/Edge；没有则退出 2）
+node tools/ui-probe.mjs           # 浏览器真跑 23 项（需要 Chrome/Edge；没有则退出 2）
+node tools/ui-bench.mjs           # 性能基线（写 docs/perf.md；没有浏览器退出 2）
 node --test                       # 全量
 ```
+
+性能基线（4302 图元板 fit+重绘 P95 **2.3 ms**、合成 10 万图元 P95 **45.8 ms**）见
+[`docs/perf.md`](perf.md)，由 `tools/ui-bench.mjs` 实测生成，不手写。
 
 覆盖到的反例：IR 校验失败必须抛出（不许返回"0 条真实违规"）、没有 DRC 时 `verdict` 必须是 `null`、
 断口被截断时总数仍在、上传里没有可读板时必须报错而不是给个空板。

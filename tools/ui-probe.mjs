@@ -20,139 +20,31 @@
  * 环境变量：CL_CHROME 指定浏览器路径（优先于自动探测）。
  */
 
-import { spawn, spawnSync } from 'node:child_process';
-import { existsSync, mkdtempSync, rmSync, readFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { rmSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { startServer } from '../src/web/server.js';
+import { findBrowser, launch, sleep } from './lib/browser.mjs';
+
+// 测试与外部脚本从探针导入 findBrowser；真正的实现在 tools/lib/browser.mjs
+export { findBrowser } from './lib/browser.mjs';
 
 const ROOT = resolve(fileURLToPath(import.meta.url), '..', '..');
-
-/** 常见安装位置（Windows / macOS / Linux） */
-const ABSOLUTE_CANDIDATES = [
-  'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',
-  'C:\\Program Files (x86)\\Google\\Chrome\\Application\\chrome.exe',
-  'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe',
-  'C:\\Program Files\\Microsoft\\Edge\\Application\\msedge.exe',
-  '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
-  '/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge',
-  '/usr/bin/google-chrome',
-  '/usr/bin/chromium',
-  '/usr/bin/chromium-browser',
-];
-
-const PATH_NAMES = ['chrome', 'google-chrome', 'chromium', 'msedge', 'microsoft-edge'];
-
-/**
- * 找浏览器。`env.CL_CHROME` 指向不存在的路径时**不静默回落**——
- * 用户明确指定了却找不到，属于配置错误，应当报出来。
- * @param {Record<string,string|undefined>} [env]
- * @returns {{path:string}|{error:string}}
- */
-export function findBrowser(env = process.env) {
-  const explicit = env.CL_CHROME;
-  if (explicit) {
-    return existsSync(explicit) ? { path: explicit } : { error: `CL_CHROME 指向的文件不存在：${explicit}` };
-  }
-  for (const p of ABSOLUTE_CANDIDATES) {
-    if (existsSync(p)) return { path: p };
-  }
-  const which = process.platform === 'win32' ? 'where' : 'which';
-  for (const name of PATH_NAMES) {
-    const r = spawnSync(which, [name], { encoding: 'utf8' });
-    if (r.status === 0) {
-      const line = String(r.stdout).split(/\r?\n/).map((s) => s.trim()).find(Boolean);
-      if (line && existsSync(line)) return { path: line };
-    }
-  }
-  return { error: '没有找到 Chrome/Edge（可用 --browser 或 CL_CHROME 指定）' };
-}
-
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-
-/** 极简 CDP 客户端（只用到 Runtime.evaluate / Page.navigate） */
-class Cdp {
-  constructor(ws) {
-    this.ws = ws;
-    this.seq = 0;
-    this.pending = new Map();
-    this.consoleErrors = [];
-    ws.addEventListener('message', (ev) => {
-      const msg = JSON.parse(ev.data);
-      if (msg.id && this.pending.has(msg.id)) {
-        this.pending.get(msg.id)(msg);
-        this.pending.delete(msg.id);
-      } else if (msg.method === 'Runtime.exceptionThrown') {
-        this.consoleErrors.push(msg.params?.exceptionDetails?.exception?.description ?? 'exception');
-      } else if (msg.method === 'Runtime.consoleAPICalled' && msg.params?.type === 'error') {
-        this.consoleErrors.push((msg.params.args ?? []).map((a) => a.value ?? a.description ?? '').join(' '));
-      }
-    });
-  }
-
-  send(method, params = {}) {
-    const id = ++this.seq;
-    return new Promise((res) => {
-      this.pending.set(id, res);
-      this.ws.send(JSON.stringify({ id, method, params }));
-    });
-  }
-
-  async eval(expression) {
-    const r = await this.send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true });
-    if (r.result?.exceptionDetails) {
-      throw new Error(`页面脚本抛错：${r.result.exceptionDetails.exception?.description ?? 'unknown'}`);
-    }
-    return r.result?.result?.value;
-  }
-}
-
-async function connect(port, timeoutMs) {
-  const deadline = Date.now() + timeoutMs;
-  while (Date.now() < deadline) {
-    try {
-      const list = await (await fetch(`http://127.0.0.1:${port}/json/list`)).json();
-      const page = list.find((t) => t.type === 'page');
-      if (page?.webSocketDebuggerUrl) return page.webSocketDebuggerUrl;
-    } catch { /* 浏览器还没起来 */ }
-    await sleep(200);
-  }
-  throw new Error(`${timeoutMs} ms 内没连上浏览器 DevTools（端口 ${port}）`);
-}
 
 /**
  * 跑一轮冒烟。
  * @param {{url:string, browser:string, timeoutMs?:number}} opts
  */
 export async function probe({ url, browser, timeoutMs = 60000 }) {
-  const port = 9400 + Math.floor(Math.random() * 200);
-  const profile = mkdtempSync(join(tmpdir(), 'cl-ui-probe-'));
-  const chrome = spawn(browser, [
-    '--headless=new',
-    '--disable-gpu',
-    '--no-first-run',
-    '--no-default-browser-check',
-    '--disable-extensions',
-    `--remote-debugging-port=${port}`,
-    `--user-data-dir=${profile}`,
-    '--window-size=1500,950',
-    url,
-  ], { stdio: 'ignore' });
-
   const checks = [];
   const check = (name, ok, detail = '') => checks.push({ name, ok: !!ok, detail });
   let cdp;
+  let session;
 
   try {
-    const ws = new WebSocket(await connect(port, 20000));
-    await new Promise((r, j) => {
-      ws.addEventListener('open', r, { once: true });
-      ws.addEventListener('error', () => j(new Error('WebSocket 连接失败')), { once: true });
-    });
-    cdp = new Cdp(ws);
-    await cdp.send('Runtime.enable');
-    await cdp.send('Page.enable');
+    session = await launch({ browser, url, profilePrefix: 'cl-ui-probe-' });
+    cdp = session.cdp;
+    void timeoutMs;
 
     /** 等条件成立（轮询页面里的表达式） */
     const waitFor = async (expr, ms = 15000) => {
@@ -299,10 +191,7 @@ export async function probe({ url, browser, timeoutMs = 60000 }) {
 
     return { checks, consoleErrors: cdp.consoleErrors };
   } finally {
-    try { cdp?.ws?.close(); } catch { /* ignore */ }
-    chrome.kill();
-    await sleep(200);
-    try { rmSync(profile, { recursive: true, force: true }); } catch { /* Windows 上偶尔占用，忽略 */ }
+    await session?.close();
     for (const id of ['probe00000001', 'probe00000002']) {
       try { rmSync(join(ROOT, '.cl-ui', id), { recursive: true, force: true }); } catch { /* ignore */ }
     }
