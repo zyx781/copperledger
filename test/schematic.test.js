@@ -15,8 +15,8 @@ import { join, resolve } from 'node:path';
 import { readProjectFile, indexDocs } from '../src/ir/project.js';
 import { docToBoard, pickBoardDoc } from '../src/ir/pcbdoc.js';
 import { extractSchParts, extractSymbolPins } from '../src/ir/schdoc.js';
-import { buildSheetNets, pinPoint } from '../src/ir/schnet.js';
-import { compareDesignators, comparePinNumbers, comparePinNets } from '../src/verdict/schematic.js';
+import { buildSheetNets, buildProjectNets, pinPoint } from '../src/ir/schnet.js';
+import { compareDesignators, comparePinNumbers, comparePinNets, comparePinConnectivity } from '../src/verdict/schematic.js';
 import { cmdSchematic } from '../src/cli/schematic.js';
 
 const ROOT = resolve(import.meta.dirname, '..');
@@ -181,7 +181,7 @@ test('页内网络 v0：导线端点接引脚 + 网标 → 引脚拿到网名', 
   assert.equal(r.stats.namedPins, 2);
 });
 
-test('页内网络 v0：没网名的导线算 unlabeled，不硬塞一个名字', () => {
+test('页内网络：没网名的导线算 unnamed，不硬塞一个名字', () => {
   const page = pageDoc([
     { x1: 0, y1: 100, x2: -50, y2: 100, net: 'A' },
     { x1: 200, y1: 100, x2: 250, y2: 100 },
@@ -189,7 +189,7 @@ test('页内网络 v0：没网名的导线算 unlabeled，不硬塞一个名字'
   const r = buildSheetNets(page, SYM);
   const p2 = r.pins.find((p) => p.pinNumber === '2');
   assert.equal(p2.name, null);
-  assert.equal(p2.reason, 'unlabeled');
+  assert.equal(p2.reason, 'unnamed');
 });
 
 test('页内网络 v0：同一连通体上两个网名 → label-conflict，不挑一个', () => {
@@ -227,10 +227,110 @@ test('comparePinNets：一致/不一致/未标注分别计数', () => {
 
   const unl = comparePinNets(pads, [
     { designator: 'R1', pinNumber: '1', name: 'A' },
-    { designator: 'R1', pinNumber: '2', name: null, reason: 'unlabeled' },
+    { designator: 'R1', pinNumber: '2', name: null, reason: 'unnamed' },
   ]);
   assert.equal(unl.compared, 1);
   assert.equal(unl.unlabeled, 1);
+});
+
+test('页内网络：引脚压在别的线段中段也算连通（T 型接法）', () => {
+  // 一段横线 y=100 从 x=-50 拉到 250；引脚 1 在 (0,100) 正好落在它内部；
+  // 竖线从 (0,100) 起点到 (0,50) 带网标 T —— 端点重合的情形 v0 也能过，这里验证的是中段判定路径。
+  const page = pageDoc([
+    { x1: -50, y1: 100, x2: 250, y2: 100, net: 'BUS' },
+  ]);
+  const r = buildSheetNets(page, SYM);
+  assert.equal(r.pins.find((p) => p.pinNumber === '1').name, 'BUS');
+  assert.equal(r.pins.find((p) => p.pinNumber === '2').name, 'BUS');
+});
+
+test('页内网络：线端压在另一段中段（没有共享端点）也要连通', () => {
+  const page = pageDoc([
+    { x1: -50, y1: 100, x2: 250, y2: 100, net: 'X' },
+    { x1: 0, y1: 100, x2: 0, y2: 50 }, // 端点 (0,100) 落在上一段内部
+    { x1: 0, y1: 50, x2: 0, y2: 0, net: 'Y' },
+  ]);
+  const r = buildSheetNets(page, SYM);
+  // (0,100) 处被判为接触 → 三段同一连通体 → 网名冲突，而不是"引脚 1 拿到 X、Y 各一半"
+  const p1 = r.pins.find((p) => p.pinNumber === '1');
+  assert.equal(p1.reason, 'label-conflict');
+  assert.deepEqual(p1.labels.sort(), ['X', 'Y']);
+  assert.ok(r.stats.midContacts >= 1, '应当记录了中段接触');
+});
+
+test('悬空端：匿名网区分"引脚直连"与"线端悬空"', () => {
+  // 引脚 2 的线另一端 (250,100) 谁也不接 → openEnds=1
+  const dangling = buildSheetNets(pageDoc([{ x1: 200, y1: 100, x2: 250, y2: 100 }]), SYM);
+  assert.equal(dangling.pins.find((p) => p.pinNumber === '2').openEnds, 1);
+  assert.equal(dangling.stats.unnamedOpenPins, 1);
+
+  // 两脚直连的匿名网：没有悬空端
+  const direct = buildSheetNets(pageDoc([{ x1: 0, y1: 100, x2: 200, y2: 100 }]), SYM);
+  assert.equal(direct.pins.find((p) => p.pinNumber === '1').openEnds, 0);
+  assert.equal(direct.stats.unnamedOpenPins, 0);
+  assert.equal(direct.pins.find((p) => p.pinNumber === '2').reason, 'unnamed');
+});
+
+test('项目级网络（F79）：同名网标跨页合并；关掉 globalLabels 退回页内语义', () => {
+  const mk = (uuid) => ({
+    docType: 'SCH_PAGE',
+    uuid,
+    records: [
+      { hdr: { type: 'COMPONENT', id: 'c' }, body: { x: 100, y: 100, rotation: 0, mirror: false } },
+      { hdr: { type: 'ATTR' }, body: { parentId: 'c', key: 'Designator', value: 'R1' } },
+      { hdr: { type: 'ATTR' }, body: { parentId: 'c', key: 'Symbol', value: 'sym' } },
+      { hdr: { type: 'WIRE', id: 'w' }, body: {} },
+      { hdr: { type: 'LINE' }, body: { lineGroup: 'w', startX: 0, startY: 100, endX: -50, endY: 100 } },
+      { hdr: { type: 'ATTR' }, body: { parentId: 'w', key: 'NET', value: 'GND' } },
+    ],
+  });
+  const g = buildProjectNets([mk('p1'), mk('p2')], SYM);
+  assert.equal(g.stats.nets, 1);
+  assert.equal(g.stats.multiPageNets, 1);
+  assert.deepEqual(g.nets[0].pages, ['p1', 'p2']);
+  assert.equal(g.nets[0].pinCount, 2);
+
+  const local = buildProjectNets([mk('p1'), mk('p2')], SYM, { globalLabels: false });
+  assert.equal(local.stats.nets, 2, '页内语义下同名网标是两个网络');
+  assert.equal(local.stats.multiPageNets, 0);
+});
+
+test('comparePinConnectivity：划分一致 → pass；两个方向的分裂都要点出来', () => {
+  const pads = [
+    { kind: 'pad', padNumber: '1', net: 'A', raw: { designator: 'U1' } },
+    { kind: 'pad', padNumber: '2', net: 'A', raw: { designator: 'U1' } },
+    { kind: 'pad', padNumber: '3', net: 'B', raw: { designator: 'U1' } },
+  ];
+  const ok = comparePinConnectivity(pads, [
+    { designator: 'U1', pinNumber: '1', netId: 'N:A' },
+    { designator: 'U1', pinNumber: '2', netId: 'N:A' },
+    { designator: 'U1', pinNumber: '3', netId: 'N:B' },
+  ]);
+  assert.equal(ok.verdict, 'pass');
+  assert.equal(ok.schNets, 2);
+  assert.equal(ok.pcbNets, 2);
+
+  // 原理图把 1、2、3 连成一个匿名连通体，PCB 上是 A/B 两个网络
+  const schSplit = comparePinConnectivity(pads, [
+    { designator: 'U1', pinNumber: '1', netId: 'G1' },
+    { designator: 'U1', pinNumber: '2', netId: 'G1' },
+    { designator: 'U1', pinNumber: '3', netId: 'G1' },
+  ]);
+  assert.equal(schSplit.verdict, 'mismatch');
+  assert.equal(schSplit.schSplit.length, 1);
+  assert.deepEqual(schSplit.schSplit[0].pcbNets, ['A', 'B']);
+
+  // PCB 把 1、2 连在一起，原理图上却是两个连通体
+  const pcbSplit = comparePinConnectivity(pads, [
+    { designator: 'U1', pinNumber: '1', netId: 'G1' },
+    { designator: 'U1', pinNumber: '2', netId: 'G2' },
+    { designator: 'U1', pinNumber: '3', netId: 'G3' },
+  ]);
+  assert.equal(pcbSplit.verdict, 'mismatch');
+  assert.equal(pcbSplit.pcbSplit.length, 1);
+  assert.equal(pcbSplit.pcbSplit[0].pcbNet, 'A');
+
+  assert.equal(comparePinConnectivity([], []).verdict, 'unknown');
 });
 
 test('CLI：夹具返回 0；不存在的文件返回 2', () => {

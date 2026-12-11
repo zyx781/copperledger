@@ -8,7 +8,7 @@
 |---|---|---|
 | 工具版本 | **v0.1.0** | `node bin/copperledger.js --version` |
 | 命令数（已实现 / 计划中） | **23 / 0** | `node bin/copperledger.js --help` |
-| 单元测试（注册数 / 文件数） | **411 / 43** | `node --test`（通过与否由 CI 该步骤保证） |
+| 单元测试（注册数 / 文件数） | **416 / 43** | `node --test`（通过与否由 CI 该步骤保证） |
 | 自检（通过 / 总数） | **22 / 22** | `node bin/copperledger.js selftest` |
 | 案例（通过 / 总数） | **6 / 6** | `node bin/copperledger.js cases` |
 | 案例断言（通过 / 总数） | **103 / 103** | `node bin/copperledger.js cases -v` |

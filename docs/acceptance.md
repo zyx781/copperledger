@@ -19,7 +19,8 @@
 | F9 | 三源对账 | `copperledger reconcile ir.json --gerber gerber.zip` | 板框双向 / flash 数 / 覆盖率 / 跨网连接，三态结论 | 已达成（有边界：Gerber 子集，F37） |
 | F10 | 单文件 HTML 报告 | `copperledger report ir.json --verdict v.json` | 一块板 + 判词标记，无外部资源 | 已达成 |
 | F11 | 规则自洽（要求值 < 铺铜回退量） | `copperledger rules cases/case3-seeded/drc.json` | 报出"假豁免窗口" | 已达成（命令 `rules`；F3 三组对照 0 / 0.2 / 0.3 在 `test/rules.test.js`） |
-| F12 | 原理图 ↔ PCB 器件级一致性 | `copperledger schematic 工程.epro2` | 位号 + 引脚编号 + 页内引脚网络；`unknown` 语义 | 已达成（有边界：页内 v0，不合并跨页网标；F76–F78） |
+| F12 | 原理图 ↔ PCB 器件级一致性 | `copperledger schematic 工程.epro2` | 位号 + 引脚编号 + 引脚网络；`unknown` 语义 | 已达成（有边界：跨页端口/`NO_CONNECT` 未做、多板降级 unknown；F76–F78） |
+| F13 | 原理图网络 ↔ PCB 网络**划分**一致 | `copperledger schematic 工程.epro2` | 按名字比 + 按划分比（匿名网也核）；多板 `unknown` | 已达成：H610 按名字 885 脚零不一致、划分 1098 脚 432↔432 双向零分裂（F79/F80/F81） |
 
 ## B. 量化指标
 
@@ -72,6 +73,9 @@
    步进重复(SR)、增量坐标**不支持**；出现即进入门禁（`incomplete` 或 mismatch），不静默放过。
 7. 内层 `.G<n> → 14+n` 的映射依据编辑器约定（第 1 个内层 = 15），**没有内层板样本实测**。
 8. 覆盖率是下界估计（0.2 mm 采样 + 0.02 mm 容差），不是解析证明。
-9. `schematic` 的网表比对是**页内 v0**：只连导线段端点、只认页内网标与电源符号；
-   不合并跨页同名网标、不处理导线中段压线。器件级（位号/引脚编号）不受此限。
-   多板工程（一工程多块 PCB）给 `unknown`，不按板硬对。
+9. `schematic` 的网表比对分两层：**按名字**（885 脚，H610 零不一致）与**按划分**（1098 脚，
+   原理图 432 ↔ PCB 432，双向零分裂）。网标按**项目级**合并（F79 验证：495 个网名 495/495 只指
+   一个 PCB 网络），导线中段压线（T 型）也算连通。**仍未做**：跨页端口 / 层次块
+   （`ELE_PLACEHOLDER`）内部连通、`NO_CONNECT` 标记映射（其 parentId 是实例引脚 id，无可靠映射）。
+   多板工程（一工程多块 PCB）四条链路一并给 `unknown`（F81：拿错板会刷出 108 条假"不一致"），
+   不按板硬对。

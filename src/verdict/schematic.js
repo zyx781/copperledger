@@ -185,11 +185,12 @@ function byDesignator(a, b) {
 }
 
 /**
- * 引脚网络一致性（页内 v0）：原理图引脚上的网名 vs PCB 焊盘上的网名。
+ * 引脚网络一致性（按名字）：原理图引脚上的网名 vs PCB 焊盘上的网名。
  *
  * 只比**两侧都有网名**的引脚：
- *   · 原理图侧 `unattached`（引脚没接任何导线）/ `unlabeled`（接了但没网标）/
+ *   · 原理图侧 `unattached`（引脚没接任何导线）/ `unnamed`（接了但没网标，即匿名网）/
  *     `label-conflict`（一个连通体上多个网名）都不算"一致"，单独计数；
+ *    匿名网不看名字，交给 `comparePinConnectivity` 按划分核对（F80）；
  *   · PCB 侧没有网络的焊盘（机械孔/未分配）不参与。
  *
  * 结论：有真不一致 → `mismatch`；一个都没比到 → `unknown`；否则 `pass`。
@@ -244,7 +245,7 @@ export function comparePinNets(pads, schPins) {
   rows.sort((a, b) => byDesignator(a.designator, b.designator) || a.pinNumber.localeCompare(b.pinNumber));
 
   if (!compared) notes.push('没有可比较的引脚网络：原理图侧没有带网名的引脚，或 PCB 侧对应焊盘没有网络');
-  if (unlabeled) notes.push(`${unlabeled} 个引脚接了导线但没有网名（页内 v0 无法命名，不判一致）`);
+  if (unlabeled) notes.push(`${unlabeled} 个引脚接了导线但没有网名（匿名网，按连通划分核对，不按名字比）`);
   if (unattached) notes.push(`${unattached} 个引脚没有接到任何导线（未连接/跨页端口）`);
   if (conflicts) notes.push(`${conflicts} 个引脚所在连通体上有多个不同网名（不挑一个）`);
 
@@ -256,6 +257,96 @@ export function comparePinNets(pads, schPins) {
     unattached,
     conflicts,
     rows,
+    notes,
+  };
+}
+
+/**
+ * 网络**划分**一致性：不看名字，只看"哪些引脚连在一起"。
+ *
+ * 为什么需要这一层：H610 上 526 个引脚落在**没有网名**的导线上（F80：466 个是引脚直连的匿名网，
+ * 60 个连着悬空线端）。按名字比对这些引脚永远比不到，等于四分之一的设计没被检查。
+ * 划分比对绕开名字：原理图里同一个连通体上的引脚，PCB 上必须在同一个网络；反之亦然。
+ *
+ * 双向都要查，两侧都真：
+ *   · `schSplit`：原理图把几个引脚连在一起，但 PCB 把它们分在 ≥2 个网络（漏画/多画线、网络标签错）；
+ *   · `pcbSplit`：PCB 把它们连在一起，原理图里却是 ≥2 个连通体（少了一根线/少了一个网标）。
+ *
+ * 只比两侧都有网络的引脚；PCB 没网络的焊盘（机械孔）不参与，也不当作"分裂"。
+ *
+ * @param {any[]} pads IR 图元
+ * @param {{designator:string,pinNumber:string,netId?:string|null,name?:string|null}[]} schPins
+ * @returns {{verdict:'pass'|'mismatch'|'unknown', compared:number, schNets:number, pcbNets:number,
+ *            schSplit:any[], pcbSplit:any[], notes:string[]}}
+ */
+export function comparePinConnectivity(pads, schPins) {
+  const notes = [];
+  /** @type {Map<string,string>} 引脚 → PCB 网络 */
+  const pcb = new Map();
+  for (const pad of pads ?? []) {
+    if (pad?.kind !== 'pad') continue;
+    const des = pad?.raw?.designator;
+    const num = pad?.padNumber;
+    const net = String(pad?.net ?? '').trim();
+    if (!des || num === undefined || num === null || !net) continue;
+    pcb.set(`${norm(des)}|${String(num).trim().toUpperCase()}`, net);
+  }
+
+  /** @type {{key:string, designator:string, pinNumber:string, schNet:string, pcbNet:string}[]} */
+  const both = [];
+  for (const p of schPins ?? []) {
+    if (!p?.designator || p.pinNumber === undefined) continue;
+    const id = p.netId ?? (p.name ? `N:${p.name}` : null);
+    if (!id) continue;
+    const k = `${norm(p.designator)}|${String(p.pinNumber).trim().toUpperCase()}`;
+    const net = pcb.get(k);
+    if (!net) continue;
+    both.push({ key: k, designator: String(p.designator).trim(), pinNumber: String(p.pinNumber).trim(), schNet: id, pcbNet: net });
+  }
+
+  /** @type {Map<string, Set<string>>} */
+  const schToPcb = new Map();
+  /** @type {Map<string, Set<string>>} */
+  const pcbToSch = new Map();
+  for (const r of both) {
+    const a = schToPcb.get(r.schNet) ?? new Set();
+    a.add(r.pcbNet); schToPcb.set(r.schNet, a);
+    const b = pcbToSch.get(r.pcbNet) ?? new Set();
+    b.add(r.schNet); pcbToSch.set(r.pcbNet, b);
+  }
+
+  const schSplit = [];
+  for (const [id, nets] of schToPcb) {
+    if (nets.size <= 1) continue;
+    schSplit.push({
+      schNet: id,
+      pcbNets: [...nets].sort(),
+      pins: both.filter((r) => r.schNet === id).map((r) => ({ designator: r.designator, pinNumber: r.pinNumber, pcbNet: r.pcbNet })),
+    });
+  }
+  const pcbSplit = [];
+  for (const [net, ids] of pcbToSch) {
+    if (ids.size <= 1) continue;
+    pcbSplit.push({
+      pcbNet: net,
+      schNets: [...ids].sort(),
+      pins: both.filter((r) => r.pcbNet === net).map((r) => ({ designator: r.designator, pinNumber: r.pinNumber, schNet: r.schNet })),
+    });
+  }
+  schSplit.sort((a, b) => a.schNet < b.schNet ? -1 : 1);
+  pcbSplit.sort((a, b) => a.pcbNet < b.pcbNet ? -1 : 1);
+
+  if (!both.length) notes.push('没有两侧都能定位到网络的引脚——划分比对无从谈起（不算通过）');
+  if (schSplit.length) notes.push(`${schSplit.length} 个原理图连通体在 PCB 上被拆成多个网络`);
+  if (pcbSplit.length) notes.push(`${pcbSplit.length} 个 PCB 网络在原理图上被拆成多个连通体`);
+
+  return {
+    verdict: both.length === 0 ? 'unknown' : (schSplit.length || pcbSplit.length) ? 'mismatch' : 'pass',
+    compared: both.length,
+    schNets: schToPcb.size,
+    pcbNets: pcbToSch.size,
+    schSplit,
+    pcbSplit,
     notes,
   };
 }

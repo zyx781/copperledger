@@ -1,4 +1,4 @@
-/**
+﻿/**
  * 命令行入口。
  *
  * 设计约束（写进 README，也是本项目对"可复现"的承诺）：
@@ -62,7 +62,7 @@ const COMMANDS = [
   { name: 'site', status: 'ready', args: '[--dir cases] [--out site]', desc: '把全部案例渲染成静态网页（总览 + 每案例一页）' },
   { name: 'ui', status: 'ready', args: '[--port 4318] [--open] [--clean] [--dir cases]', desc: '启动本地判词工作台（选案例 / 上传板 / 点开证据 / 导出）' },
   { name: 'rules', status: 'ready', args: '<drc.json> [--fail-on unsafe]', desc: '规则自洽：要求间距与铺铜回退量对不上时的"假豁免窗口"' },
-  { name: 'schematic', status: 'ready', args: '<工程.epro2> [--doc UUID] [--fail-on mismatch]', desc: '原理图 ↔ PCB 器件级一致性（位号集合；网表待交付）' },
+  { name: 'schematic', status: 'ready', args: '<工程.epro2> [--doc UUID] [--fail-on mismatch]', desc: '原理图 ↔ PCB 一致性（位号 / 引脚编号 / 引脚网络 / 划分）' },
   { name: 'repair', status: 'ready', args: '<ir.json> --drc drc.json [--apply patched.json]', desc: '对每条真实违规规划最小修复，并验证改完不更差' },
   { name: 'kicad', status: 'ready', args: '<board.kicad_pcb> [--out ir.json]', desc: 'KiCad 板文件转 IR（外部语料通道，拿设计网表当独立真值）' },
   { name: 'pack', status: 'ready', args: '<ir.json> --drc drc.json [--out evidence.json] [--with-repair]', desc: '打包可复算证据（输入 + 参数 + 算法版本 + 结论 + 逐条证据）' },
