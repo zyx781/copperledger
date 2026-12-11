@@ -14,8 +14,8 @@ import { join, resolve } from 'node:path';
 
 import { readProjectFile, indexDocs } from '../src/ir/project.js';
 import { docToBoard, pickBoardDoc } from '../src/ir/pcbdoc.js';
-import { extractSchParts } from '../src/ir/schdoc.js';
-import { compareDesignators } from '../src/verdict/schematic.js';
+import { extractSchParts, extractSymbolPins } from '../src/ir/schdoc.js';
+import { compareDesignators, comparePinNumbers } from '../src/verdict/schematic.js';
 import { cmdSchematic } from '../src/cli/schematic.js';
 
 const ROOT = resolve(import.meta.dirname, '..');
@@ -103,6 +103,46 @@ test('端到端：1 KB 合成 .epro2 里原理图 R1 与 PCB R1 一致', () => {
   const r = compareDesignators(board.components, sch.parts, { schPages: sch.pages.length });
   assert.equal(r.verdict, 'pass', r.notes.join('; '));
   assert.equal(sch.symbols.length, 1, 'GND 电源符号不应进位号集合');
+
+  // 引脚编号：符号两脚（1/2）↔ 封装两焊盘（1/2）
+  const pins = comparePinNumbers(board.prims, sch.parts, extractSymbolPins(proj.docs));
+  assert.equal(pins.verdict, 'pass');
+  assert.equal(pins.compared, 1);
+  assert.equal(pins.mismatch, 0);
+});
+
+test('comparePinNumbers：符号脚数 ≠ 焊盘数要报，方向要说清（缺脚 / 多脚）', () => {
+  const pads = [
+    { kind: 'pad', padNumber: '1', net: 'A', raw: { designator: 'U1' } },
+    { kind: 'pad', padNumber: '2', net: 'B', raw: { designator: 'U1' } },
+  ];
+  const sym = new Map([['sym1', [{ number: '1' }, { number: '2' }, { number: '3' }]]]);
+  const r = comparePinNumbers(pads, [{ designator: 'U1', symbolUuid: 'sym1' }], sym);
+  assert.equal(r.verdict, 'mismatch');
+  assert.deepEqual(r.rows[0].missingPads, ['3'], '符号有、焊盘无');
+
+  const sym2 = new Map([['sym1', [{ number: '1' }]]]);
+  const r2 = comparePinNumbers(pads, [{ designator: 'U1', symbolUuid: 'sym1' }], sym2);
+  assert.deepEqual(r2.rows[0].extraPads, ['2'], '焊盘有、符号无');
+});
+
+test('comparePinNumbers：无网络焊盘（机械/安装孔）不多报', () => {
+  const pads = [
+    { kind: 'pad', padNumber: '1', net: 'A', raw: { designator: 'J1' } },
+    { kind: 'pad', padNumber: '2', net: 'B', raw: { designator: 'J1' } },
+    // 机械焊盘：编号 3、没有网络、符号上没有对应脚
+    { kind: 'pad', padNumber: '3', net: '', raw: { designator: 'J1' } },
+  ];
+  const sym = new Map([['s', [{ number: '1' }, { number: '2' }]]]);
+  const r = comparePinNumbers(pads, [{ designator: 'J1', symbolUuid: 's' }], sym);
+  assert.equal(r.verdict, 'pass', r.notes.join('; '));
+  assert.equal(r.rows[0].toleratedNoNet, 1);
+  assert.equal(r.noNetPads, 1);
+});
+
+test('comparePinNumbers：一侧空 → unknown（不据此说一致）', () => {
+  assert.equal(comparePinNumbers([], [{ designator: 'U1', symbolUuid: 's' }], new Map([['s', [{ number: '1' }]]])).verdict, 'unknown');
+  assert.equal(comparePinNumbers([{ kind: 'pad', padNumber: '1', net: 'A', raw: { designator: 'U1' } }], [{ designator: 'U1' }], new Map()).verdict, 'unknown');
 });
 
 test('CLI：夹具返回 0；不存在的文件返回 2', () => {

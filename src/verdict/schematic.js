@@ -80,3 +80,106 @@ export function compareDesignators(pcbComponents, schParts, opts = {}) {
     notes,
   };
 }
+
+/**
+ * 引脚编号一致性：**符号画了几个脚，PCB 上就有几个焊盘编号**。
+ *
+ * 位号集合只回答"器件在不在"。器件在、但封装选错（符号 6 脚 / 封装 5 焊盘）时，
+ * 位号集合是 pass——这正是这一层要补的。
+ *
+ * 口径（写死，避免以后各说各话）：
+ *   · 只比**编号集合**，不比引脚坐标/网络；
+ *   · 多单元符号按位号取并集（PCB 上它们本就是同一个器件的焊盘）；
+ *   · PCB 侧没有带编号焊盘的器件 → 记 `skipped`，不计入 mismatch（机械件/无脚件很常见）；
+ *   · 一侧全空 → `unknown`，不是 pass。
+ *
+ * @param {any[]} pads              IR 图元（只取 kind==='pad' 且 raw.designator/padNumber 有值）
+ * @param {any[]} schParts          extractSchParts().parts
+ * @param {Map<string, any[]>|Record<string, any[]>} symbolPins  extractSymbolPins()
+ * @returns {{verdict:'pass'|'mismatch'|'unknown', compared:number, mismatch:number,
+ *            skipped:{designator:string, reason:string}[], rows:any[], notes:string[]}}
+ */
+export function comparePinNumbers(pads, schParts, symbolPins, opts = {}) {
+  const notes = [];
+  const lookup = (uuid) => {
+    if (!uuid) return null;
+    if (symbolPins instanceof Map) return symbolPins.get(String(uuid)) ?? null;
+    return symbolPins?.[String(uuid)] ?? null;
+  };
+
+  /** @type {Map<string, Set<string>>} */
+  const pcbPads = new Map();
+  /** 无网络焊盘的 `${位号}|${编号}`（机械/安装焊盘容忍用） */
+  const noNet = new Set();
+  let noNetPads = 0;
+  for (const pad of pads ?? []) {
+    if (pad?.kind !== 'pad') continue;
+    const des = pad?.raw?.designator;
+    const num = pad?.padNumber;
+    if (!des || num === undefined || num === null || String(num).trim() === '') continue;
+    const k = norm(des);
+    const n = String(num).trim().toUpperCase();
+    if (!pcbPads.has(k)) pcbPads.set(k, new Set());
+    pcbPads.get(k).add(n);
+    if (String(pad.net ?? '').trim() === '') { noNet.add(`${k}|${n}`); noNetPads += 1; }
+  }
+
+  /** @type {Map<string, {set:Set<string>, display:string}>} */
+  const schPins = new Map();
+  for (const p of schParts ?? []) {
+    const k = norm(p?.designator);
+    if (!k) continue;
+    const pins = lookup(p.symbolUuid);
+    if (!pins?.length) continue;
+    if (!schPins.has(k)) schPins.set(k, { set: new Set(), display: String(p.designator).trim() });
+    const s = schPins.get(k).set;
+    for (const pin of pins) s.add(String(pin.number).trim().toUpperCase());
+  }
+
+  const rows = [];
+  const skipped = [];
+  let compared = 0;
+  let mismatch = 0;
+  for (const [k, { set, display }] of schPins) {
+    const pcb = pcbPads.get(k);
+    if (!pcb || !pcb.size) {
+      skipped.push({ designator: display, reason: 'PCB 侧没有带编号的焊盘（或无该位号）' });
+      continue;
+    }
+    compared += 1;
+    const missingPads = [...set].filter((x) => !pcb.has(x)).sort();
+    // PCB 有、符号没有的编号：无网络焊盘按机械/安装焊盘容忍（H610 的 PEX16 有一个空的 95 mil 孔），
+    // 有网络的才算"封装选错/多脚"。
+    const extraAll = [...pcb].filter((x) => !set.has(x)).sort();
+    const extraPads = extraAll.filter((x) => !noNet.has(`${k}|${x}`));
+    const tolerated = extraAll.length - extraPads.length;
+    const ok = !missingPads.length && !extraPads.length;
+    if (!ok) mismatch += 1;
+    rows.push({
+      designator: display, schPins: set.size, pcbPads: pcb.size,
+      missingPads, extraPads, toleratedNoNet: tolerated, status: ok ? 'ok' : 'mismatch',
+    });
+  }
+
+  if (!compared) notes.push('没有可比较的器件：符号引脚编号或 PCB 焊盘编号至少一侧为空——不据此说"一致"');
+  if (noNetPads) notes.push(`${noNetPads} 个无网络焊盘参与编号匹配；其中编号在符号里找不到的按机械/安装焊盘容忍，不判不一致`);
+  rows.sort((a, b) => (a.status === b.status ? byDesignator(a.designator, b.designator) : a.status === 'mismatch' ? -1 : 1));
+
+  return {
+    verdict: compared === 0 ? 'unknown' : mismatch ? 'mismatch' : 'pass',
+    compared,
+    mismatch,
+    skipped,
+    noNetPads,
+    rows,
+    notes,
+  };
+}
+
+/** R2 < R10（自然序，别让 R10 排到 R2 前面） */
+function byDesignator(a, b) {
+  const na = String(a).match(/^([A-Za-z_]+)(\d+)/);
+  const nb = String(b).match(/^([A-Za-z_]+)(\d+)/);
+  if (na && nb && na[1] === nb[1]) return Number(na[2]) - Number(nb[2]);
+  return String(a) < String(b) ? -1 : String(a) > String(b) ? 1 : 0;
+}

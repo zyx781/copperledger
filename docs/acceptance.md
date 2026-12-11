@@ -19,7 +19,7 @@
 | F9 | 三源对账 | `copperledger reconcile ir.json --gerber gerber.zip` | 板框双向 / flash 数 / 覆盖率 / 跨网连接，三态结论 | 已达成（有边界：Gerber 子集，F37） |
 | F10 | 单文件 HTML 报告 | `copperledger report ir.json --verdict v.json` | 一块板 + 判词标记，无外部资源 | 已达成 |
 | F11 | 规则自洽（要求值 < 铺铜回退量） | `copperledger rules cases/case3-seeded/drc.json` | 报出"假豁免窗口" | 已达成（命令 `rules`；F3 三组对照 0 / 0.2 / 0.3 在 `test/rules.test.js`） |
-| F12 | 原理图 ↔ PCB 器件级一致性 | `copperledger schematic 工程.epro2` | 位号集合差异 + `unknown` 语义 | 已达成（有边界：仅位号集合，网表待交付；F76） |
+| F12 | 原理图 ↔ PCB 器件级一致性 | `copperledger schematic 工程.epro2` | 位号集合 + 引脚编号差异 + `unknown` 语义 | 已达成（有边界：位号/引脚编号，网表级待交付；F76/F77） |
 
 ## B. 量化指标
 

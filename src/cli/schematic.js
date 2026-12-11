@@ -13,8 +13,8 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { resolve, dirname } from 'node:path';
 import { readProjectFile, indexDocs } from '../ir/project.js';
 import { docToBoard, pickBoardDoc } from '../ir/pcbdoc.js';
-import { extractSchParts } from '../ir/schdoc.js';
-import { compareDesignators } from '../verdict/schematic.js';
+import { extractSchParts, extractSymbolPins } from '../ir/schdoc.js';
+import { compareDesignators, comparePinNumbers } from '../verdict/schematic.js';
 
 /**
  * @param {string[]} argv
@@ -53,6 +53,8 @@ export function cmdSchematic(argv) {
   const { board, meta } = docToBoard(doc, map, { project: proj.title });
   const sch = extractSchParts(proj.docs);
   const diff = compareDesignators(board.components, sch.parts, { schPages: sch.pages.length });
+  const symbolPins = extractSymbolPins(proj.docs);
+  const pins = comparePinNumbers(board.prims, sch.parts, symbolPins);
 
   // 多板工程：一套原理图对应多块 PCB 时，位号集合不能直接和"某一块板"比——
   // 那会把别的板上的器件算成"PCB 缺少"。这种情况结论只能是 unknown。
@@ -72,7 +74,15 @@ export function cmdSchematic(argv) {
     schSymbols: sch.symbols.length,
     netLabelsPerPage: sch.pages.map((p) => p.netLabels),
     ...diff,
-    notes: [...sch.notes, ...diff.notes],
+    pins: {
+      verdict: pins.verdict,
+      compared: pins.compared,
+      mismatch: pins.mismatch,
+      skipped: pins.skipped.length,
+      noNetPads: pins.noNetPads ?? 0,
+      mismatchedRows: pins.rows.filter((r) => r.status === 'mismatch').slice(0, 50),
+    },
+    notes: [...sch.notes, ...diff.notes, ...pins.notes],
     padCoverage: meta?.instance?.padCoverage ?? null,
   };
 
@@ -98,6 +108,17 @@ export function cmdSchematic(argv) {
     if (diff.missingInSch.length) {
       console.log(`  PCB 有、原理图没有（${diff.missingInSch.length}）：${diff.missingInSch.slice(0, 20).join(', ')}${diff.missingInSch.length > 20 ? ' …' : ''}`);
     }
+    // 引脚编号：位号对上了，封装也可能选错（符号 6 脚 / 焊盘只有 5 个）
+    if (pins.verdict === 'unknown') {
+      console.log(`  引脚编号    未检查（${pins.notes[0] ?? '无可比器件'}）——位号结论不受影响`);
+    } else {
+      console.log(`  引脚编号    ${pins.verdict === 'pass' ? '一致' : `不一致 ${pins.mismatch} 个`}（比较 ${pins.compared} 个器件，跳过 ${pins.skipped.length} 个无编号焊盘的）`);
+      for (const r of pins.rows.filter((x) => x.status === 'mismatch').slice(0, 10)) {
+        const miss = r.missingPads.length ? `符号有、焊盘无 [${r.missingPads.slice(0, 8).join(',')}]` : '';
+        const extra = r.extraPads.length ? `焊盘有、符号无 [${r.extraPads.slice(0, 8).join(',')}]` : '';
+        console.log(`    ${r.designator}：符号 ${r.schPins} 脚 / 焊盘 ${r.pcbPads} 个 ${miss}${miss && extra ? '；' : ''}${extra}`);
+      }
+    }
     for (const m of out.notes) console.log(`  warn: ${m}`);
     if (meta?.instance?.padCoverage !== null && meta?.instance?.padCoverage !== undefined && meta.instance.padCoverage < 1) {
       console.log(`  注意：焊盘覆盖率 ${(meta.instance.padCoverage * 100).toFixed(1)}%——没进 IR 的焊盘不参与任何结论`);
@@ -105,6 +126,6 @@ export function cmdSchematic(argv) {
   }
 
   if (diff.verdict === 'unknown') return 2;
-  if (a['fail-on'] === 'mismatch' && diff.verdict === 'mismatch') return 1;
+  if (a['fail-on'] === 'mismatch' && (diff.verdict === 'mismatch' || pins.verdict === 'mismatch')) return 1;
   return 0;
 }

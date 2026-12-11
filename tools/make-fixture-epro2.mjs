@@ -190,15 +190,29 @@ const SCH_DOC = [
   rec('ATTR', 's1a', { parentId: 's1', key: 'Designator', value: 'R1' }),
   rec('ATTR', 's1b', { parentId: 's1', key: 'Name', value: '10k' }),
   rec('ATTR', 's1c', { parentId: 's1', key: 'PCB Footprint', value: '0402' }),
+  rec('ATTR', 's1e', { parentId: 's1', key: 'Symbol', value: 'sym0000000000001' }),
   rec('ATTR', 's1d', { parentId: 's1', key: 'NET', value: 'A' }),
   rec('COMPONENT', 's2', { x: 200, y: 100, rotation: 0, locked: false, attrs: {} }),
   rec('ATTR', 's2a', { parentId: 's2', key: 'Name', value: 'GND' }),
   rec('ATTR', 's2b', { parentId: 's2', key: 'NET', value: 'GND' }),
 ].join('\n');
 
+/** 符号：两脚电阻（引脚编号 1 / 2），供"位号 + 引脚编号"两层对账使用 */
+const SYMBOL_DOC = [
+  rec('DOCHEAD', undefined, { docType: 'SYMBOL', uuid: 'sym0000000000001' }),
+  rec('CANVAS', 'CANVAS', { unit: 'mm' }),
+  rec('PART', '0.1', { BBOX: [-0.5, -50.5, 140.5, 0.5], title: '0.1' }),
+  rec('PIN', 'sp1', { partId: '0.1', x: -100, y: 0, length: 10, rotation: 0, display: true, pinShape: 'NONE' }),
+  rec('ATTR', 'sp1a', { parentId: 'sp1', key: 'Pin Number', value: '1' }),
+  rec('ATTR', 'sp1b', { parentId: 'sp1', key: 'Pin Name', value: 'A' }),
+  rec('PIN', 'sp2', { partId: '0.1', x: 100, y: 0, length: 10, rotation: 180, display: true, pinShape: 'NONE' }),
+  rec('ATTR', 'sp2a', { parentId: 'sp2', key: 'Pin Number', value: '2' }),
+  rec('ATTR', 'sp2b', { parentId: 'sp2', key: 'Pin Name', value: 'B' }),
+].join('\n');
+
 /** 完整 .epru 记录流（每条记录以 | 结尾，行间 LF） */
 export function buildEpru() {
-  return [FOOTPRINT_DOC, PCB_DOC, SCH_DOC].join('\n') + '\n';
+  return [FOOTPRINT_DOC, PCB_DOC, SCH_DOC, SYMBOL_DOC].join('\n') + '\n';
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
