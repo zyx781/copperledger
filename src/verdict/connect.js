@@ -563,13 +563,16 @@ export function buildConnectivity(ir, opts = {}) {
   const floating = components
     .filter((c) => c.size === 1 && c.nets.length === 1)
     .map((c) => {
-      const e = entries[findIdx(entries, c.uids[0])];
+      // 用 uid→下标的 Map（上面已有 `entryByUid`）。原来这里调 `findIdx(entries, uid)` 线性扫，
+      // 于是"悬空图元数 × 图元数"是乘法：10 万图元实测 5.2 s，其中 38.9% 的采样点落在这一行（F100）。
+      const e = entries[entryByUid.get(c.uids[0])];
+      if (!e) return null;
       return {
         uid: c.uids[0], kind: e.kind, net: e.net,
         position: { x: +c.center.x.toFixed(4), y: +c.center.y.toFixed(4) },
       };
     })
-    .filter((f) => f.kind !== 'pad'); // 单焊盘是正常端子，不算死端
+    .filter((f) => f && f.kind !== 'pad'); // 单焊盘是正常端子，不算死端
 
   const unnamed = components.filter((c) => c.nets.length === 0 && c.size > 1);
 
@@ -632,10 +635,4 @@ export function buildConnectivity(ir, opts = {}) {
   if (opts.full) report.components = components;
 
   return report;
-}
-
-/** 在 entries 里按 uid 找下标（连通体只有单图元时才用，代价可忽略） */
-function findIdx(entries, uid) {
-  for (let i = 0; i < entries.length; i++) if (entries[i].uid === uid) return i;
-  return -1;
 }

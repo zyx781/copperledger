@@ -87,6 +87,10 @@ IR 不建模孔位 → 不进池，见 F98）。
 空 IR（图元 <10，离线通道没读出板）与"一对图元都没配上"的 `unexplained`
 （如 H610 的 998 条 `Hole × Hole` 间距判词——孔不是我们的独立几何，见 F88）。
 
+**规模基准另开一份**：`node tools/bench-scale.mjs --md docs/perf-scale.md`
+（1 千 / 1 万 / 10 万图元跑 conn + verdict + drcstats，含一次真 CLI 全程；F100）。
+它测的是**判定链**，和 `tools/ui-bench.mjs` 的渲染层基准互补。
+
 候选行长这样（`label` / `why` / `reviewers` / `split` 留给人填）：
 
 ```json

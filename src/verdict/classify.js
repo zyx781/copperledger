@@ -122,10 +122,56 @@ export function classifyViolations(ir, drc, opts = {}) {
     realized.push({ prim: p, shapes: r.shapes, layers: r.layers, bbox: bb });
   }
 
-  /** 取位置附近、层匹配的候选 */
+  /**
+   * 空间索引（均匀网格）。
+   *
+   * 为什么要有：原来 `candidates()` 对每条判词都扫一遍全部图元，于是
+   * `判词数 × 图元数` 是乘法关系——10 万图元 / 2500 条判词实测 5.6 s（tools/bench-scale.mjs）。
+   * 现在按 bbox 分桶，只查"判词坐标 ± 半径"覆盖到的那几格。
+   *
+   * 语义必须与暴力版**逐条等价**（否则判定会悄悄变），所以：
+   *   · 桶只用来缩小候选，真正判定仍是 bbox + 层号（见下面 candidates 的三道过滤）；
+   *   · 跨很多格的大图元（覆铜）单独放进 `big`，每次查询都带上——它本来就可能在任何位置命中。
+   */
+  const CELL_MM = 5;
+  const big = [];
+  /** @type {Map<string, number[]>} 桶里存**下标**（不是对象）：这样查询结果能按下标升序还原成"图元原顺序" */
+  const grid = new Map();
+  const keyOf = (cx, cy) => `${cx},${cy}`;
+  for (let i = 0; i < realized.length; i++) {
+    const e = realized[i];
+    const b = e.bbox;
+    const cx0 = Math.floor(b.minX / CELL_MM); const cx1 = Math.floor(b.maxX / CELL_MM);
+    const cy0 = Math.floor(b.minY / CELL_MM); const cy1 = Math.floor(b.maxY / CELL_MM);
+    const cells = (cx1 - cx0 + 1) * (cy1 - cy0 + 1);
+    if (cells > 64) { big.push(i); continue; } // 大图元：跨 64 格以上就不逐格登记
+    for (let cx = cx0; cx <= cx1; cx++) {
+      for (let cy = cy0; cy <= cy1; cy++) {
+        const k = keyOf(cx, cy);
+        const arr = grid.get(k);
+        if (arr) arr.push(i); else grid.set(k, [i]);
+      }
+    }
+  }
+
+  /** 取位置附近、层匹配的候选（结果与"扫全部图元"版**逐条等价**，含顺序） */
   const candidates = (pos, layers, radius) => {
+    const cx0 = Math.floor((pos.x - radius) / CELL_MM);
+    const cx1 = Math.floor((pos.x + radius) / CELL_MM);
+    const cy0 = Math.floor((pos.y - radius) / CELL_MM);
+    const cy1 = Math.floor((pos.y + radius) / CELL_MM);
+    const idx = new Set(big);
+    for (let cx = cx0; cx <= cx1; cx++) {
+      for (let cy = cy0; cy <= cy1; cy++) {
+        const arr = grid.get(keyOf(cx, cy));
+        if (arr) for (const i of arr) idx.add(i);
+      }
+    }
+    // 按下标升序 = 图元在原 IR 里的顺序：下游"取第一个满足条件的对"这类逻辑因此不会因为
+    // 换了索引顺序而换答案（tests 里 case3 的 worst[0].netA 就是被这个顺序决定的，F100）。
     const out = [];
-    for (const e of realized) {
+    for (const i of [...idx].sort((x, y) => x - y)) {
+      const e = realized[i];
       if (layers.length && !e.layers.some((l) => layers.includes(l))) continue;
       const b = e.bbox;
       if (pos.x < b.minX - radius || pos.x > b.maxX + radius) continue;

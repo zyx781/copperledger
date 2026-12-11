@@ -3904,12 +3904,15 @@ pour-split / pour-unreached / missing-via / pour-antipad`。
 |---|---|
 | `real-short` | 36 |
 | `real-clearance` | 45 |
-| `board-edge`（F95 新增） | 28 |
+| `board-edge`（F95 新增） | 32 |
 | `same-net-contact` | 20 |
 | `engine-noise` | 0 |
-| `unexplained` | 1184 |
+| `unexplained` | 1180 |
 | 几何合计 | 1313 |
 | 非几何（connectivity / netlist） | 32 / 10 |
+
+（36+45+32+20+1180 = 1313；1313+42 = 1355，与判词总数对得上。`board-edge` 32 条来自 3 块板：
+`oshwhub-moji2` 17、`oshwhub-usb-card` 11、`oshwhub-b4` 4。）
 
 新增 4 块板各自的画像：
 
@@ -3930,10 +3933,10 @@ Track×SMD Pad = 17   SMD Pad×Slot Region = 15   Track×? = 12
 ```
 
 **1138/1355 = 84%** 是"孔到孔的钻孔间距"。我们的 IR 不建模钻孔（F88 里 H610 的 998 条就是这个），
-所以这一类既判不了、也不该拿去标注。这也解释了为什么 `unexplained` 有 1184 条：
+所以这一类既判不了、也不该拿去标注。这也解释了为什么 `unexplained` 有 1180 条：
 其中 1138 条是这一类，只有 42 条能配上图元对、进得了标注池。
 
-`Board Outline×SMD Pad = 19` 也印证 F95：`board-edge` 这一类在语料里不是孤例（28 条，来自 4 块板）。
+`Board Outline×SMD Pad = 19` 也印证 F95：`board-edge` 这一类在语料里不是孤例（32 条，来自 3 块板）。
 
 ### 标注池和候选跟着变（M3 的前置条件）
 
@@ -3984,3 +3987,61 @@ if (!file) return { ok: false, error: '...', ...out };   // ← out 里也有 ok
 夹具：入口的失败分支一律 `return { ...out, ok: false, error }`（展开在前），
 `tools/engine-netlist.mjs` 在失败时把 `warnings` / `schematics` / `schematicRawKeys` 全打出来，
 不允许"一句话失败"。
+
+## F100 · 10 万图元压力测试：判定链 17.4 s → **0.5 s**，两个 O(n²) 都在"逐条扫全局"上
+
+**状态：已验证（`tools/bench-scale.mjs` → `docs/perf-scale.md`；`node --test` 425 全绿、语料 24 块板逐类不变）**
+
+`docs/acceptance.md` M6 的已知边界一直是"未做 10 万图元压力测试"。这轮补上了，而且第一次跑就抓到
+**两个**乘法级的实现缺陷：
+
+| 阶段 | 100k 图元（改前） | 改后 | 倍数 |
+|---|---:|---:|---:|
+| `conn` 连通重建 | 11.8 s | 0.37 s | 32× |
+| `verdict` 判词归因 | 5.6 s | 0.13 s | 43× |
+| 合计（模块内） | **17.4 s** | **0.50 s** | 35× |
+| CLI 全程（启动 + 读 10 万图元 JSON + 写结果） | 8.7 s | **0.83 s** | 10× |
+
+（RSS ≈ 424 MB；1 万图元 78 ms、1 千图元 21 ms，规模曲线已经回到线性。）
+
+### 缺陷一：判词归因对每条判词扫一遍全部图元
+
+`classify.js` 的 `candidates(pos, layers, radius)` 原来 `for (const e of realized)` 全表扫，
+于是代价是 **判词数 × 图元数**：2500 × 100000 = 2.5 亿次 bbox 比较。
+改成 5 mm 均匀网格按 bbox 分桶（跨 64 格以上的大图元单独进 `big`，每次查询都带上）。
+
+**关键不是快，而是"必须逐条等价"**：桶里存的是**图元下标**，查询结果按下标升序还原，
+所以返回顺序与原顺序完全一致。这一条是必要的——第一版用对象去重、顺序变成"桶序"，
+`test/drcstats.test.js` 立刻红（它断言 `worst[0].netA === 'L_A'`，而顺序变了之后同一条违规的
+netA/netB 被换成了 `VM`/`L_A`）。也就是说：**性能优化必须用"输出逐字节不变"当验收条件**，
+不能只跑一遍看着差不多。
+
+### 缺陷二：连通层的 `findIdx` 是线性搜 uid
+
+```js
+// 改前（悬空图元多的板上是乘法）
+.map((c) => { const e = entries[findIdx(entries, c.uids[0])]; ... })
+// findIdx：for (let i = 0; i < entries.length; i++) if (entries[i].uid === uid) return i;
+```
+
+剖面显示这一行吃掉 **38.9%** 的采样点：2.16 万个悬空连通体 × 10 万图元。
+上面明明已经有 `entryByUid` 这个 `Map`（第 536 行建的），改成查 Map 就完事，`findIdx` 直接删掉。
+
+### 合成数据的教训：第一版把"断口分析"的量级自己放大了
+
+第一版按 `i % 977` 给走线分网络，于是 10 万图元里每个图元各自成一个连通体
+（`components = 100000`、`openNets = 4001`），conn 11.8 s 里大半是**合成数据自己造的假碎片**。
+改成"网络按行分配 + 同一行的铜互相搭上"（`components = 21600`、`openNets = 400`）才接近真实板。
+
+这不是"为了让数字好看而改数据"：真实板的同网铜确实成片相连（语料 24 块板的 `openNets`
+最多几百条），而"每块铜都孤立"的板子是极端构造。所以 `docs/perf-scale.md` 里写清了两件事：
+它是**合成板的下界**，以及**断口碎片化程度直接决定判定链的量级**。
+
+### 怎么复算
+
+```bash
+node tools/bench-scale.mjs --sizes 1000,10000,100000 --md docs/perf-scale.md
+```
+
+工具确定性（种子 20261211）、只依赖仓库代码、不需要编辑器；`--cli` 会额外用真 CLI 跑最大那档，
+把"算法耗时"与"用户敲命令等的时间"分开报。
