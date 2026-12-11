@@ -3,8 +3,12 @@
 // 只做两件事：把 DRC 原始判词原样取回来，把当前规则表原样取回来。
 // 不做任何解释——归因与归一化全部交给上层（可离线复算、可被评审复现）。
 
-const A = typeof args !== 'undefined' && args ? args : {};
-const out = { ok: true, warnings: [] };
+// 入参：`lceda-pro invoke` 把 `--args` 暴露成 `__CLI__.args`（不是全局 `args`）。
+// 两个都读：早先只读 `args`，于是 `--project-wait` / `--pcb` 全程没生效，超时值一直是默认 30000（F86）。
+const A = (typeof __CLI__ !== 'undefined' && __CLI__ && __CLI__.args)
+  ? __CLI__.args
+  : (typeof args !== 'undefined' && args ? args : {});
+const out = { ok: true, warnings: [], argsReceived: Object.keys(A) };
 
 // 前置一：等工程树就绪（F40：CLI open 之后 DMT 树还没装载完，
 // 立刻枚举 PCB 会拿到空数组，被误判成"工程内没有 PCB"）
@@ -27,11 +31,26 @@ out.treeReady = await waitProjectTree(projectWaitMs);
 // 前置二：打开并激活目标 PCB（F9）
 const pcbs = (await eda.dmt_Pcb.getAllPcbsInfo()) ?? [];
 if (!pcbs.length) {
+  // 区分两种"读不到 PCB"（F86）：工程树没就绪 vs **这个会话根本没有工程上下文**。
+  // 后者是 `.epro2` 导出单文件的常态：编辑器能"打开"它，但 DMT 系列 API 一律返回空，
+  // 等多久都不会就绪——写成"加大 --project-wait"会让人白等。
+  let hasCtx = false;
+  try { hasCtx = !!(await eda.dmt_Project.getCurrentProjectInfo()); } catch { /* ignore */ }
+  out.hasProjectContext = hasCtx;
+  if (!hasCtx) {
+    return {
+      ok: false,
+      error: '这个会话没有工程上下文（dmt_* 全部返回空）：`.epro2` 导出单文件在编辑器里打不开成工程；'
+        + 'DRC 通道需要 .eprj / .eprj2 / .eprj3 真工程（F86）。`.epro2` 请走离线通道 `copperledger import`。',
+      diagnostics: { hasProjectContext: false, projectWaitMs, argsReceived: out.argsReceived },
+    };
+  }
   return {
     ok: false,
     error: out.treeReady
       ? '工程内没有 PCB（工程树已就绪，但一块板都没有）'
       : `工程树在 ${projectWaitMs} ms 内没就绪，读不到 PCB（可用 --project-wait 加大）`,
+    diagnostics: { hasProjectContext: true, projectWaitMs, argsReceived: out.argsReceived },
   };
 }
 const target = A.pcbUuid ? pcbs.find((p) => p.uuid === A.pcbUuid) : pcbs[0];

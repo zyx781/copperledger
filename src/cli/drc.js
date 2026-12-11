@@ -9,7 +9,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, resolve, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { listSessions, pickSession, openProject, invoke } from '../eda/session.js';
+import { listSessions, pickSession, openProject, invoke, closeSession } from '../eda/session.js';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ENTRY = resolve(HERE, '..', 'eda', 'drc.entry.js');
@@ -43,9 +43,24 @@ export function cmdDrc(argv) {
     pcbUuid: a.pcb ? String(a.pcb) : undefined,
     projectWaitMs: a['project-wait'] ? Number(a['project-wait']) : undefined,
   }, Number(a.timeout ?? 600_000));
+
+  // `--close`：把自己开的会话关掉（不关用户自己的窗口），避免留下一堆隐藏会话。
+  const finish = (code) => {
+    if (a.close && openedHere) {
+      try {
+        closeSession(sessionId, { destroy: true });
+        if (!a.json) console.log(`\n已关闭本命令打开的会话 ${sessionId}`);
+      } catch (e) {
+        console.error(`关闭会话失败（可手动关）：${e?.message ?? e}`);
+      }
+    }
+    return code;
+  };
+
   if (!value || value.ok !== true) {
     console.error(`DRC 采集失败：${JSON.stringify(value?.error ?? value, null, 2)}`);
-    return 3;
+    console.error(`  会话 ${sessionId}${openedHere ? '（本命令打开）' : '（复用已有）'}`);
+    return finish(3);
   }
 
   const outPath = resolve(String(a.out ?? join(process.cwd(), 'drc.json')));
@@ -76,10 +91,10 @@ export function cmdDrc(argv) {
       console.log('  ' + JSON.stringify(s));
     }
     for (const w of value.warnings ?? []) console.log('  warn: ' + w);
-    if (openedHere) {
+    if (openedHere && !a.close) {
       console.log(`\n提示：本命令打开的工程会话 ${sessionId} 还在，用完可关：`);
       console.log(`  lceda-pro session close --session ${sessionId} --destroy`);
     }
   }
-  return 0;
+  return finish(0);
 }

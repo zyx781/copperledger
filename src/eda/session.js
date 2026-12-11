@@ -7,6 +7,7 @@
 
 import { spawnSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
+import { resolve } from 'node:path';
 
 const CLI = 'lceda-pro';
 
@@ -76,8 +77,11 @@ export function pickSession(sessions, explicitId) {
  * @returns {SessionInfo}
  */
 export function openProject(path, opts = {}) {
-  if (!existsSync(path)) throw new Error(`工程文件不存在：${path}`);
-  const argv = ['open', '--path', path];
+  // 必须给绝对路径：编辑器进程的工作目录不是我们的 cwd，相对路径会被它解析成别的地方
+  // （F86：`--path .cl-proj/probe.eprj2` 会话建起来了，但工程树始终不出现；绝对路径 8 秒就绪）。
+  const abs = resolve(path);
+  if (!existsSync(abs)) throw new Error(`工程文件不存在：${abs}`);
+  const argv = ['open', '--path', abs];
   if (opts.headless) argv.push('--headless', 'true');
   const env = extractJson(cli(argv, 120_000));
   if (!env.ok) throw new Error(`open 失败：${JSON.stringify(env.error ?? env)}`);
@@ -86,9 +90,22 @@ export function openProject(path, opts = {}) {
     status: 'alive',
     headless: !!env.value.headless,
     origin: 'cli',
-    path: env.value.path ?? path,
+    path: env.value.path ?? abs,
     title: '',
   };
+}
+
+/**
+ * 关掉一个会话（只关我们自己开的；用户自己开的窗口不要动）。
+ * @param {string} sessionId
+ * @param {{destroy?:boolean}} [opts]
+ */
+export function closeSession(sessionId, opts = {}) {
+  const argv = ['session', 'close', '--session', sessionId];
+  if (opts.destroy) argv.push('--destroy');
+  const env = extractJson(cli(argv, 60_000));
+  if (!env.ok) throw new Error(`session close 失败：${JSON.stringify(env.error ?? env)}`);
+  return env.value;
 }
 
 /**

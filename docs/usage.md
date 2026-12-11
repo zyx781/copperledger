@@ -117,12 +117,19 @@ node bin/copperledger.js drc --session <id> --out 报错.json
 用 `--session` 比反复 `--open` 快得多，也不会一个工程堆出一排窗口。
 
 **参数**：`--pcb UUID` 指定板子（多板工程）、`--name 显示名`、`--timeout 毫秒`、
-`--headless`（不显示窗口）、`--project-wait 毫秒`（等工程树就绪的时长，默认 30000）。
-`--open` 留下的会话不会自动关闭，用完按提示 `lceda-pro session close --session <id> --destroy`。
+`--headless`（不显示窗口）、`--project-wait 毫秒`（等工程树就绪的时长，默认 30000）、
+`--close`（把自己开的会话关掉）。
+默认 `--open` 留下的会话不会自动关闭，用完按提示 `lceda-pro session close --session <id> --destroy`。
 
-**这一步最容易踩的坑**：`ir --open` 报 `工程内没有 PCB`。
-先看错误原文——本版区分两种：
+**工程文件必须是 `.eprj` / `.eprj2` / `.eprj3`**（F86 实测）：`.epro2` 导出包编辑器"能打开"，
+但 `dmt_*` 系列 API 一律返回空、工程树等 60 s 也不就绪——它不是慢，是**没有工程上下文**。
+`.epro2` 请走离线通道 `copperledger import`（下一节）。同一块设计要跑 DRC 又要离线 IR 时，
+两边必须来自**同一个工程**（`.eprj*` 跑 DRC、`.epro2` 导出跑 import），否则 ir 与 drc 对不上号。
 
+**这一步最容易踩的坑**：`ir --open` / `drc --open` 报 `工程内没有 PCB`。
+先看错误原文——本版区分三种（F86 起）：
+
+- `这个会话没有工程上下文（dmt_* 全部返回空）` → 你打开的是 `.epro2` 导出包；换成 `.eprj*`，或走离线通道；
 - `工程树在 30000 ms 内没就绪，读不到 PCB` → 慢机器/大工程，加 `--project-wait 120000`；
 - `工程内没有 PCB（工程树已就绪，但一块板都没有）` → 这个工程真的只有原理图，没有 PCB。
 

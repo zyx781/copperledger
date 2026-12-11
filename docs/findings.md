@@ -3393,3 +3393,63 @@ esp32s31 的 52 处全部是"同一铜网两个网名"（`PCB AGND` 上挂 `AGND
 
 门禁：`test/schematic.test.js` 的 `分裂归因` 与 `ELE_PLACEHOLDER / Reuse Block 不是层次块` 两条用例；
 H610（0 分裂）/ esp32s31（52 处 multi-label）作为手工回归。
+
+## F86 · DRC 通道其实一直"在等一个不会来的东西"：相对路径 + 读错入参入口；`.epro2` 没有工程上下文
+
+**状态：已验证（嘉立创 EDA 专业版 4.1.123.e61f456f，本机 2026-12-11）**
+
+P1-1b（标注集扩样）与 P1-2b（12 类真实板植入）都卡在"要更多真实板的引擎 DRC"。本轮把 DRC 通道
+从头跑了一遍，抓到**两个一直存在、但从没被看见的 bug**，以及一条格式边界：
+
+### 一、`openProject` 传相对路径 → 工程树永远不就绪
+
+`src/eda/session.js` 原来把用户给的路径原样交给 `lceda-pro open --path`。编辑器进程的工作目录
+不是我们的 cwd，于是相对路径被它解析到别地方：会话**建起来了**（`ok:true`），工程却是空的。
+
+修前修后（同一个 `.eprj2`，headless）：
+
+| 传参 | 结果 |
+|---|---|
+| `.cl-proj/probe.eprj2`（相对） | `工程树在 60000 ms 内没就绪`，62.9 s 白等 |
+| `D:\…\copperledger\.cl-proj\probe.eprj2`（绝对） | **8.0 s**，`状态 passed / 总数 0 / 判词 0 条` |
+
+修法：`openProject` 里 `resolve(path)` 之后再传给 CLI。
+
+### 二、`drc.entry.js` 读的是全局 `args`，而 CLI 把入参放在 `__CLI__.args`
+
+`lceda-pro invoke --args '{...}'` 的入参只暴露成 `__CLI__.args`；入口脚本写的是
+`const A = typeof args !== 'undefined' ? args : {}`，于是 `A` 恒为空——
+**`--project-wait` / `--pcb` 从来没生效过**。最直接的证据：传 `--project-wait 60000`，
+报错原文里写的还是 `工程树在 30000 ms 内没就绪`（默认值）。这条不是"参数没生效"这么轻：
+它让人以为"加大等待就能解决"，而实际上等多久都一样。
+
+修法：两个都读（`__CLI__.args` 优先），并把 `argsReceived` 写进返回体，下次一眼能看出入参到没到。
+
+### 三、`.epro2` 在编辑器里没有工程上下文（这条决定 P1-1b 的输入形态）
+
+| 打开的文件 | 会话 | 工程树 | `dmt_Pcb.getAllPcbsInfo()` |
+|---|---|---|---|
+| `oshwhub-sample5.epro2`（headless，绝对路径，等 60 s） | ✅ | ❌ | `undefined` |
+| 同一文件（**可见窗口**，等 8 s） | ✅ | ❌ | `undefined` |
+| `New Project_….eprj2`（headless，绝对路径，等 8 s） | ✅ | ✅ | 1 块 PCB（uuid `1897fdb3bb1f7fd6`） |
+
+所以 F84 里那句"`.epro2` 可被 CLI 无头打开"只是"窗口/会话开出来了"，**不代表它是工程**：
+打开后 `dmt_Project.getCurrentProjectInfo()` 也是空。等多久都不会变——这不是超时，是没有上下文。
+
+结论（写进 `docs/usage.md`）：
+
+- `.epro2` 只走离线通道 `copperledger import`；
+- DRC 通道必须 `.eprj` / `.eprj2` / `.eprj3`；
+- 同一块设计要同时有 ir 和 drc，就必须**同一个工程导出两份**（`.eprj*` 跑 DRC、`.epro2` 跑 import）。
+  我们现在的语料只有 `.epro2`，所以 P1-1b / P1-2b 缺的不是"工具"，是**输入**。
+
+错误信息也跟着改了：读不到 PCB 时先探一次 `getCurrentProjectInfo()`，为空就明确报
+"这个会话没有工程上下文（dmt_* 全部返回空）……`.epro2` 请走离线通道"，不再建议"加大 `--project-wait`"。
+
+顺手加的：`drc --close`。`--open` 开的会话以前要人手去关，本轮实测一轮探针就能攒出 6 个隐藏会话
+（`session list` 里一排 `origin:cli`）。`--close` 只关**自己开的**那个，用户自己的窗口不动。
+
+门禁：`node bin/copperledger.js drc --open <真工程> --headless --close` 退出 0 并写出 drc.json；
+`--open <某 .epro2>` 退出 3 且给出"没有工程上下文"原文（两条都在本轮实跑过，日志见提交说明）。
+这两个 bug 没法用单测守（要真客户端），所以把**修法写进代码注释 + 本节**，并保留
+`argsReceived` / `hasProjectContext` 两个诊断字段——下次谁再怀疑"参数没到"，看返回体就知道。
