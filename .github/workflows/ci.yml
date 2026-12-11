@@ -33,6 +33,9 @@ jobs:
         run: node bin/copperledger.js cases -v
       - name: 受控标注集评测（bench）
         run: node tools/bench.mjs
+      # 标注集格式必须可校验：空标签、非法标签、重复 id 都要在 CI 里红
+      - name: 标注集格式校验
+        run: node tools/label-check.mjs bench/labels-controlled.jsonl --require-labels
       # 提交表单第 5 栏上限 2000 字；超了就红，避免截止前才发现
       - name: 提交简述字数
         run: node tools/count-chars.mjs docs/summary-2000.md --limit 2000
