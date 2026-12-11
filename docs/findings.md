@@ -3636,6 +3636,11 @@ real-clearance=46  real-short=38  unexplained=45  same-net-contact=13
 门禁：`node bin/copperledger.js cases` 里 `case7-seeded12` 的 19 条断言（10 条逐条植入 + 计数 + 连通），
 加上原有 123 条 = **142 条**；改坏判定层任何一类，这里立刻红。
 
+**补记（F90 之后发现的元数据瑕疵）**：这块前板是 L 形，按板框多边形判，板内**不存在** 16×26 mm 的
+空地（`tools/lib/free-spot.mjs` 在 7 块语料板上都没找到 10×10 mm 的无铜区，b10 顶层有 66 块覆铜）。
+所以本案例的植入区落在**板框外**。引擎 DRC 照几何判定，机制验证仍然成立，
+但"在板上"这一点不成立；重做需要换一块有余量的板——这条已写进 `case.json` 的 `note`。
+
 ## F90 · 分析器级植入（`case8-analyzer`）：跨域直连 / 载流不足各有正例；顺带证明"顶层覆铜铺满"这件事
 
 **状态：已验证（oshwhub-b10，2361 图元；`tools/make-case8-inject.mjs`）**
