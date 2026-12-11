@@ -91,6 +91,23 @@ IR 不建模孔位 → 不进池，见 F98）。
 （1 千 / 1 万 / 10 万图元跑 conn + verdict + drcstats，含一次真 CLI 全程；F100）。
 它测的是**判定链**，和 `tools/ui-bench.mjs` 的渲染层基准互补。
 
+## 怎么标（M3 的人工步骤，40 分钟可做完）
+
+```bash
+node tools/pick-labels.mjs --target 40     # 抽样：bench/candidates.jsonl（五类均分 8/8/8/8/8）
+node tools/label-sheet.mjs                 # 渲染成 bench/label-sheet.html（自包含，双击就能看）
+# 两个人各自用浏览器打开它 → 逐条看图 → 选标签 + 写一句理由 + 填代号 → 点「导出 labels.jsonl」
+node tools/label-check.mjs labels-A.jsonl --require-labels   # 校验格式与枚举
+node tools/label-check.mjs labels-A.jsonl --other labels-B.jsonl   # 算两人一致率
+```
+
+标注表长什么样（`bench/label-sheet.html`，40 条候选）：左边一张 20×20 mm 的局部图，
+走线/焊盘/过孔/覆铜**按网络着色**，判词位置打红十字，关联图元加粗；右边是实测值、要求值、
+误差界与引擎原话。口径只有一句：**你只判「这条判词在几何上成立吗」，不猜工具想让你选什么；
+看不清就选「看不清」，那是有效答案。**
+
+两人标完才算 M3 有数字——池子够、候选够、表够看，都不能替代"人来判"（`docs/acceptance.md` M3，F102）。
+
 候选行长这样（`label` / `why` / `reviewers` / `split` 留给人填）：
 
 ```json
