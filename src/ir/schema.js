@@ -56,6 +56,18 @@
  * @property {OutlinePrim|null} outline
  * @property {Prim[]} prims
  * @property {RuleCell[]} rules
+ * @property {Component[]} [components] 器件实例（位号 + 位置 + 层 + 封装引用）；旧 IR 没有这个字段
+ */
+
+/**
+ * @typedef {Object} Component
+ * @property {string} designator   位号（R1 / C12 / PQ44）；空串表示没有位号的符号
+ * @property {number} x            mm
+ * @property {number} y            mm
+ * @property {number} rotation     度
+ * @property {number} layerId      所在铜层（1 顶层 / 2 底层）
+ * @property {string} [footprint]  封装文档 uuid
+ * @property {boolean} [footprintResolved] 封装文档是否真的读到了
  */
 
 import { signedArea } from '../geom/poly.js';
@@ -97,6 +109,22 @@ export function validateIR(ir, opts = {}) {
   if (!Array.isArray(ir.prims)) push('prims must be an array');
   if (!Array.isArray(ir.layers)) push('layers must be an array');
   if (!Array.isArray(ir.nets)) push('nets must be an array');
+
+  // 器件实例（可选；旧 IR 没有）。有就必须逐项可校验——位号是用来和原理图对账的，
+  // 允许它半残等于让对账悄悄跳过。
+  if (ir.components !== undefined && ir.components !== null) {
+    if (!Array.isArray(ir.components)) push('components: 必须是数组');
+    else {
+      ir.components.forEach((c, i) => {
+        const at = `components[${i}]`;
+        if (!c || typeof c !== 'object') { push(`${at}: 不是对象`); return; }
+        if (typeof c.designator !== 'string') push(`${at}.designator: 必须是字符串`);
+        if (!Number.isFinite(c.x) || !Number.isFinite(c.y)) push(`${at}: x/y 必须是有限数值`);
+        if (!Number.isFinite(c.rotation)) push(`${at}.rotation: 必须是数值`);
+        if (!Number.isFinite(c.layerId)) push(`${at}.layerId: 必须是数值`);
+      });
+    }
+  }
 
   if (Array.isArray(ir.layers)) {
     for (let i = 0; i < ir.layers.length; i++) {
@@ -208,6 +236,7 @@ export function createBoard(init = {}) {
     outline: init.outline ?? null,
     prims: init.prims ?? [],
     rules: init.rules ?? [],
+    components: init.components ?? [],
   };
   let nextUid = 1;
   for (const p of b.prims) if (p.uid >= nextUid) nextUid = p.uid + 1;

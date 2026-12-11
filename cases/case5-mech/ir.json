@@ -852,6 +852,7 @@
   }
  ],
  "rules": [],
+ "components": [],
  "exportMeta": {
   "synthetic": true,
   "note": "机制夹具：每个网络故意造成一种断口；**不能**用来计算检出率或准确率（那需要真实板）",

@@ -206,6 +206,19 @@ node tools/ui-bench.mjs --md docs/perf.md   # 需要本机有 Chrome/Edge；没�
 合成 10 万图元单帧 P95 **45.8 ms**；首屏 1.6–1.8 s（其中案例库断言约 1.3 s）。
 完整表格与口径见 [`perf.md`](perf.md)。
 
+## 12. 「原理图 1060 个位号 = PCB 1060 个器件实例」（F76）
+
+```bash
+node bin/copperledger.js schematic test/fixtures/mini.epro2     # 夹具：R1 ↔ R1，退出 0
+node bin/copperledger.js schematic datasets/cache/jlc-h610.epro2  # 真实工程（语料按 manifest 下载）
+```
+
+夹具预期：`1 页 / 1 条位号记录（去重 1；另有 1 个电源符号无位号）`、`结论 一致`。
+H610 预期：`34 页 / 1094 条位号记录（去重 1060）`、`结论 一致`，并给一条
+`warn: … 4 个位号出现在多个单元（多单元符号，属正常…）`。
+
+多板工程（如 `jlc-ra6e2`，4 个 PCB 文档）预期 `unknown`、退出 2——不按板硬对。
+
 ## 11. 「规则要求 0.254 = 铺铜回退 0.254」（F3 / F11）
 
 ```bash

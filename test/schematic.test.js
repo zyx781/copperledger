@@ -1,0 +1,121 @@
+/**
+ * 原理图 ↔ PCB 器件级一致性（位号集合）的测试。
+ *
+ * 这条链的关键不在"能跑"，而在三件事：
+ *   1. 原理图侧的多单元符号（CPU1 拆成几个单元）不能算重复位号 —— H610 上实测有 4 个；
+ *   2. 读不到位号必须是 unknown，不能当成 pass；
+ *   3. 合成夹具（1 KB .epro2）能端到端跑通：读 zip → 切文档 → 抽 SCH 位号 → 与 PCB 比。
+ */
+
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { join, resolve } from 'node:path';
+
+import { readProjectFile, indexDocs } from '../src/ir/project.js';
+import { docToBoard, pickBoardDoc } from '../src/ir/pcbdoc.js';
+import { extractSchParts } from '../src/ir/schdoc.js';
+import { compareDesignators } from '../src/verdict/schematic.js';
+import { cmdSchematic } from '../src/cli/schematic.js';
+
+const ROOT = resolve(import.meta.dirname, '..');
+const FIXTURE = join(ROOT, 'test', 'fixtures', 'mini.epro2');
+
+const schDocs = (comps) => [{
+  docType: 'SCH_PAGE',
+  uuid: 'p1',
+  records: [
+    { hdr: { type: 'META' }, body: { title: 'P1' } },
+    ...comps.flatMap(([id, attrs]) => [
+      { hdr: { type: 'COMPONENT', id }, body: {} },
+      ...attrs.map(([k, v], i) => ({ hdr: { type: 'ATTR' }, body: { parentId: id, key: k, value: v } })),
+    ]),
+  ],
+}];
+
+test('extractSchParts：位号、电源符号、页信息、网标各自分开', () => {
+  const docs = schDocs([
+    ['c1', [['Designator', 'R1'], ['Name', '10k'], ['PCB Footprint', '0402'], ['NET', 'A']]],
+    ['c2', [['Name', 'GND'], ['NET', 'GND']]],
+  ]);
+  const r = extractSchParts(docs);
+  assert.equal(r.parts.length, 1);
+  assert.equal(r.parts[0].designator, 'R1');
+  assert.equal(r.parts[0].name, '10k');
+  assert.equal(r.parts[0].footprint, '0402');
+  assert.equal(r.parts[0].page, 'P1');
+  assert.equal(r.symbols.length, 1);
+  assert.equal(r.symbols[0].name, 'GND');
+  assert.equal(r.pages.length, 1);
+  assert.equal(r.pages[0].netLabels, 2);
+});
+
+test('extractSchParts：没有 SCH_PAGE 时给 note，不说"一致"', () => {
+  const r = extractSchParts([{ docType: 'PCB', uuid: 'x', records: [] }]);
+  assert.equal(r.parts.length, 0);
+  assert.ok(r.notes.some((m) => m.includes('没有 SCH_PAGE')));
+});
+
+test('compareDesignators：集合相同 → pass', () => {
+  const r = compareDesignators([{ designator: 'R1' }, { designator: 'C2' }], [{ designator: 'r1' }, { designator: 'C2' }]);
+  assert.equal(r.verdict, 'pass');
+  assert.deepEqual(r.missingInPcb, []);
+  assert.deepEqual(r.missingInSch, []);
+});
+
+test('compareDesignators：两侧缺件都要点名，且方向不能反', () => {
+  const r = compareDesignators(
+    [{ designator: 'R1' }, { designator: 'R2' }],
+    [{ designator: 'R1' }, { designator: 'C9' }],
+  );
+  assert.equal(r.verdict, 'mismatch');
+  assert.deepEqual(r.missingInPcb, ['C9'], '原理图有、PCB 没有');
+  assert.deepEqual(r.missingInSch, ['R2'], 'PCB 有、原理图没有');
+});
+
+test('compareDesignators：PCB 侧位号重复是真问题；原理图侧多单元符号不是', () => {
+  const dupPcb = compareDesignators([{ designator: 'R1' }, { designator: 'R1' }], [{ designator: 'R1' }]);
+  assert.equal(dupPcb.verdict, 'mismatch');
+  assert.deepEqual(dupPcb.duplicates.pcb, ['R1']);
+
+  const units = compareDesignators(
+    [{ designator: 'CPU1' }],
+    [{ designator: 'CPU1' }, { designator: 'CPU1' }, { designator: 'CPU1' }],
+  );
+  assert.equal(units.verdict, 'pass');
+  assert.deepEqual(units.multiUnit, ['CPU1']);
+  assert.match(units.notes.join(' '), /多单元符号/);
+});
+
+test('compareDesignators：一侧为空 → unknown（不是 pass）', () => {
+  assert.equal(compareDesignators([], [{ designator: 'R1' }]).verdict, 'unknown');
+  assert.equal(compareDesignators([{ designator: 'R1' }], []).verdict, 'unknown');
+});
+
+test('端到端：1 KB 合成 .epro2 里原理图 R1 与 PCB R1 一致', () => {
+  const proj = readProjectFile(FIXTURE);
+  const { map } = indexDocs(proj.docs);
+  const { board } = docToBoard(pickBoardDoc(proj.docs), map, { project: proj.title });
+  const sch = extractSchParts(proj.docs);
+
+  assert.ok(Array.isArray(board.components) && board.components.length === 1, 'PCB 侧应有 1 个器件实例');
+  assert.equal(board.components[0].designator, 'R1');
+  const r = compareDesignators(board.components, sch.parts, { schPages: sch.pages.length });
+  assert.equal(r.verdict, 'pass', r.notes.join('; '));
+  assert.equal(sch.symbols.length, 1, 'GND 电源符号不应进位号集合');
+});
+
+test('CLI：夹具返回 0；不存在的文件返回 2', () => {
+  const log = console.log;
+  const err = console.error;
+  console.log = () => {};
+  console.error = () => {};
+  try {
+    assert.equal(cmdSchematic([FIXTURE]), 0);
+    assert.equal(cmdSchematic([join(ROOT, 'test', 'fixtures', '__nope__.epro2')]), 2);
+    assert.equal(cmdSchematic([]), 2);
+  } finally {
+    console.log = log;
+    console.error = err;
+  }
+});

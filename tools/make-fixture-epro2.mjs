@@ -181,9 +181,24 @@ const PCB_DOC = [
   }),
 ].join('\n');
 
+/** 原理图页：一个位号 R1（与 PCB 上的器件对得上）+ 一个无位号的电源符号 GND */
+const SCH_DOC = [
+  rec('DOCHEAD', undefined, { docType: 'SCH_PAGE', uuid: 'schpage000000001' }),
+  rec('CANVAS', 'CANVAS', { unit: 'mm' }),
+  rec('META', 'META', { title: 'P1' }),
+  rec('COMPONENT', 's1', { x: 100, y: 100, rotation: 0, locked: false, attrs: {} }),
+  rec('ATTR', 's1a', { parentId: 's1', key: 'Designator', value: 'R1' }),
+  rec('ATTR', 's1b', { parentId: 's1', key: 'Name', value: '10k' }),
+  rec('ATTR', 's1c', { parentId: 's1', key: 'PCB Footprint', value: '0402' }),
+  rec('ATTR', 's1d', { parentId: 's1', key: 'NET', value: 'A' }),
+  rec('COMPONENT', 's2', { x: 200, y: 100, rotation: 0, locked: false, attrs: {} }),
+  rec('ATTR', 's2a', { parentId: 's2', key: 'Name', value: 'GND' }),
+  rec('ATTR', 's2b', { parentId: 's2', key: 'NET', value: 'GND' }),
+].join('\n');
+
 /** 完整 .epru 记录流（每条记录以 | 结尾，行间 LF） */
 export function buildEpru() {
-  return [FOOTPRINT_DOC, PCB_DOC].join('\n') + '\n';
+  return [FOOTPRINT_DOC, PCB_DOC, SCH_DOC].join('\n') + '\n';
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {

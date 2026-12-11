@@ -41,8 +41,8 @@ test('端到端：读 .epro2 → 切文档 → 实例化封装 → IR', () => {
   const proj = readProjectFile(FIXTURE);
   assert.equal(proj.container, 'zip');
   assert.equal(proj.badLines.length, 0, '夹具里不该有坏行');
-  assert.equal(proj.docs.length, 2);
-  assert.deepEqual(proj.docs.map((d) => d.docType).sort(), ['FOOTPRINT', 'PCB']);
+  assert.equal(proj.docs.length, 3);
+  assert.deepEqual(proj.docs.map((d) => d.docType).sort(), ['FOOTPRINT', 'PCB', 'SCH_PAGE']);
 
   const { map } = indexDocs(proj.docs);
   const pcb = pickBoardDoc(proj.docs);

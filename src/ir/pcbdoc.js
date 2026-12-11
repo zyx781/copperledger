@@ -655,6 +655,28 @@ export function docToBoard(doc, docsByUuid, opts = {}) {
     if (!attrsByParent.has(p)) attrsByParent.set(p, []);
     attrsByParent.get(p).push(r.body);
   }
+  /**
+   * 器件实例（位号 + 位置 + 层 + 封装引用）。
+   *
+   * 与焊盘实例化分开：焊盘会因为"缺 Footprint 属性/封装文档"而被跳过（F61），
+   * 但**器件本身仍然在板上**。和原理图对账时若只数"有焊盘的器件"，
+   * 缺封装的那几个会变成假的"原理图多出来的位号"。
+   */
+  const components = comps.map((c) => {
+    const at = attrsByParent.get(String(c.hdr.id)) ?? [];
+    const designator = String(at.find((a) => a.key === 'Designator')?.value ?? '');
+    const fp = at.find((a) => a.key === 'Footprint')?.value;
+    return {
+      designator,
+      x: +(((c.body.x ?? 0) * MIL)).toFixed(4),
+      y: +(((c.body.y ?? 0) * MIL)).toFixed(4),
+      rotation: Number(c.body.angle ?? c.body.rotation ?? 0),
+      layerId: Number(c.body.layerId ?? 1),
+      footprint: fp ? String(fp) : '',
+      footprintResolved: !!(fp && docsByUuid.has(String(fp))),
+    };
+  });
+
   /** 焊盘→网络：只取第 3 段（焊盘编号）非空的行；第 3 段为空的是封装内非焊盘的网络映射行 */
   const padNetsByComp = new Map();
   for (const r of picks(doc, 'PAD_NET')) {
@@ -893,6 +915,7 @@ export function docToBoard(doc, docsByUuid, opts = {}) {
     outline,
     prims: prims.filter((p) => ['track', 'via', 'pad', 'pour'].includes(p.kind)),
     rules: [],
+    components,
   });
 
   board.keepouts = keepouts;
