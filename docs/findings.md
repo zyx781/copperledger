@@ -3696,13 +3696,13 @@ node tools/make-case8-inject.mjs --board oshwhub-b10 --out cases/case8-analyzer
 | 6 | 热焊盘辐条不足 | `pour-unreached` ✅ | case5 `pour-unreached:pad` ✅（合成） |
 | 7 | 过孔未连 | `track-via-gap` ✅ | case5 + **case7 `via-gap-010`（真实板，F91）** ✅ |
 | 8 | 覆铜孤岛 | `pour-split` ✅ | case5 `N_POURGAP` ✅（合成） |
-| 9 | 板框外焊盘 | ✗（落 `unexplained`，F94） | — |
+| 9 | 板框外焊盘 | `board-edge` ✅（F95：用 IR 板框独立量距，分"框内太近/已在框外"） | 引擎侧证据已录（F94 那 6 条），植入待做 |
 | 10 | 同网微缝 | `microgap` ✅ | case7 `micro-gap-002` ✅ |
 | 11 | 网表不一致 | `netlist-mismatch` ✅ | **case7 `netlist-mismatch`（真实板，F91）** ✅ |
 | 12 | 间距临界（ε 跨阈） | `real-clearance` ✅ | case7 `eps-below/eps-above` ✅ |
 
-即：**判定层 11/12**（缺"板框外焊盘"），**真实板植入 6/12、含合成夹具 10/12**。
-仍缺的植入只有两类：反焊盘缺失（要改覆铜/热焊盘参数）、板框外焊盘（判定层本身要先认它）。
+即：**判定层 12/12**（`board-edge` 于 F95 补上），**真实板植入 6/12、含合成夹具 11/12**。
+仍缺的植入只剩一类：反焊盘缺失（要改覆铜热焊盘参数，覆铜写入是另一条通道）。
 
 门禁：`cases` 里 `case8-analyzer` 的 3 条断言（elec / current / 连通），加上 case7 的 19 条与其余 123 条 = **145**。
 
