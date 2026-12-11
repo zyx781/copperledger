@@ -98,6 +98,9 @@ ir.json + drc.json
 顶栏「复现命令」给的是等价 CLI：`node bin/copperledger.js verdict cases/<slug>/ir.json --drc cases/<slug>/drc.json`。
 关掉网页，用这条命令能得到同一份判定。
 
+"同一份"不是口号：`test/export-parity.test.js` 对同一案例分别走工作台路径与 CLI 路径，
+要求 **HTML 逐字节相同**、**证据包的 parts 与摘要相同**。任何一边偷偷改了参数，这条测试立刻红。
+
 ---
 
 ## 界面之外：这些能力也在里面
