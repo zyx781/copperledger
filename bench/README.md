@@ -56,6 +56,44 @@ node tools/bench.mjs --json   # 机器读（CI 用）
 在标注集建立之前，**不宣称**任何跨工程的准确率数字。README 与 2000 字简述里也只写
 受控案例的结论（"4 条植入缺陷全部命中、3 条负向断言成立"）。
 
+## 抽样与校验工具（2026-12 新增）
+
+「要 200 条」这句话如果没有工具，永远只会停在计划里。现在有两件工具把它变成流程：
+
+```bash
+# 1) 抽样：从带 DRC 判词的案例里分层抽几何判词（确定性：同 seed 同结果）
+node tools/pick-labels.mjs --target 40            # → bench/candidates.jsonl
+node tools/pick-labels.mjs --target 40 --json     # 机器读：可用量 / 抽中量 / 缺口
+
+# 2) 校验：候选文件不能当标注集；标注集必须过 schema
+node tools/label-check.mjs bench/candidates.jsonl                  # 通过（6 条未标）
+node tools/label-check.mjs bench/candidates.jsonl --require-labels  # 失败：label 为空
+node tools/label-check.mjs bench/labels-controlled.jsonl --require-labels  # 通过（7 条已标）
+```
+
+候选行长这样（`label` / `why` / `reviewers` / `split` 留给人填）：
+
+```json
+{"id":"case3-seeded#real-short#001","case":"case3-seeded","cls":"real-short","errorType":"Safe Spacing",
+ "positionMm":{"x":61.944,"y":-5.763},"measuredMm":0,"requiredMm":0.102,"epsMm":1e-9,
+ "primA":{"uid":67,"kind":"track","net":"GND"},"primB":{"uid":68,"kind":"track","net":"VCC_3.3V"},
+ "evidence":"异网接触：GND × VCC_3.3V，实测净间距 -0.0000 mm……",
+ "label":null,"why":null,"reviewers":[],"split":"unlabeled"}
+```
+
+规则写在工具里，不靠自觉：
+
+- **只抽几何判词**（real-short / real-clearance / same-net-contact / engine-noise / unexplained）。
+  连通性 / 网表不一致不是"这条判词是不是噪声"的问题，混进来会把 M3 的分母搞脏；
+- **确定性抽样**：同一输入同一 seed 必须给出同一批 id，否则评测集会自己漂移；
+- `--strict` 要求每条至少 **2 位评审**；两人不一致必须 `adjudicated`（谁裁决、裁成什么），
+  工具会报双人一致率；
+- 数量不够就**如实报缺口**。
+
+**当前的实际缺口（不是计划）**：仓库里带 DRC 的案例只产出 **6 条**几何判词（case3 的受控实验），
+`--target 40` 会报 `缺口 34 条`。要补足，必须先给更多真实板跑 DRC（客户端或 KiCad 通道），
+再把候选喂给两个人标——**不能**把连通性判词或合成夹具混进来充数。
+
 ## 格式
 
 `labels-*.jsonl`，一行一条：

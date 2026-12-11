@@ -1,0 +1,124 @@
+/**
+ * 标注工具链（抽样 + 校验）的测试。
+ *
+ * 守三件事：
+ *   1. 抽样是**确定性**的（同一 seed 两次结果一致），否则评测集会自己漂移；
+ *   2. 只抽几何判词（连通性/网表不一致不进 M3 的分母）；
+ *   3. 校验器对"候选当标注集""重复 id""双人不一致没裁决"必须报错。
+ */
+
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { join, resolve } from 'node:path';
+import { mkdtempSync, writeFileSync, rmSync, readFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+
+import { pickCandidates, loadVerdicts, GEOMETRIC } from '../tools/pick-labels.mjs';
+import { checkLabels, LABELS } from '../tools/label-check.mjs';
+
+const ROOT = resolve(import.meta.dirname, '..');
+
+test('loadVerdicts：只收带 drc.json 的案例（case5 合成夹具没有 DRC）', () => {
+  const sources = loadVerdicts(ROOT);
+  const slugs = sources.map((s) => s.slug);
+  assert.ok(slugs.includes('case3-seeded'));
+  assert.ok(slugs.includes('case4-pfc'));
+  assert.ok(!slugs.includes('case5-mech'));
+});
+
+test('pickCandidates：确定性、只抽几何类、id 唯一', () => {
+  const sources = loadVerdicts(ROOT);
+  const a = pickCandidates(sources, { target: 40, seed: 7 });
+  const b = pickCandidates(sources, { target: 40, seed: 7 });
+  assert.deepEqual(a.candidates.map((x) => x.id), b.candidates.map((x) => x.id));
+  assert.equal(new Set(a.candidates.map((x) => x.id)).size, a.candidates.length);
+  for (const c of a.candidates) {
+    assert.ok(GEOMETRIC.includes(c.cls), `${c.id} 不是几何判词`);
+    assert.equal(c.label, null, '候选必须留空标签');
+    assert.equal(c.split, 'unlabeled');
+  }
+  // 现有仓库只有 6 条几何判词（case3 的受控实验），缺口必须如实报
+  assert.equal(a.available, 6);
+  assert.equal(a.candidates.length, 6);
+  assert.equal(a.shortfall, 34);
+});
+
+test('pickCandidates：目标小于可用量时按目标截断', () => {
+  const sources = loadVerdicts(ROOT);
+  const r = pickCandidates(sources, { target: 3 });
+  assert.equal(r.candidates.length, 3);
+  assert.equal(r.shortfall, 0);
+});
+
+const row = (over = {}) => ({
+  id: 'case3-seeded#real-short#001',
+  case: 'case3-seeded',
+  cls: 'real-short',
+  positionMm: { x: 61.944, y: -5.763 },
+  measuredMm: 0,
+  requiredMm: 0.102,
+  label: 'real-short',
+  why: '异网接触，实测间距 0',
+  reviewers: [
+    { name: 'A', label: 'real-short' },
+    { name: 'B', label: 'real-short' },
+  ],
+  split: 'dev',
+  ...over,
+});
+
+test('label-check：合法标注集通过，并要求 split/坐标/标签可识别', () => {
+  const r = checkLabels(JSON.stringify(row()), { requireLabels: true, strict: true });
+  assert.equal(r.ok, true, r.issues.join('; '));
+  assert.equal(r.labeled, 1);
+  assert.deepEqual(r.agreement, { pairs: 1, same: 1, rate: 1 });
+});
+
+test('label-check：候选文件（label=null）不能当标注集用', () => {
+  const r = checkLabels(JSON.stringify(row({ label: null, reviewers: [], split: 'unlabeled' })), { requireLabels: true });
+  assert.equal(r.ok, false);
+  assert.ok(r.issues.some((m) => m.includes('label 为空')));
+});
+
+test('label-check：重复 id、非法标签、越界坐标都要报', () => {
+  const bad = [
+    JSON.stringify(row()),
+    JSON.stringify(row({ label: 'looks-fine' })),
+    JSON.stringify(row({ positionMm: { x: null, y: 0 } })),
+  ].join('\n');
+  const r = checkLabels(bad, { requireLabels: true });
+  assert.equal(r.ok, false);
+  assert.ok(r.issues.some((m) => m.includes('id 重复')));
+  assert.ok(r.issues.some((m) => m.includes('不在允许集合')));
+  assert.ok(r.issues.some((m) => m.includes('positionMm')));
+});
+
+test('label-check：双人不一致但没裁决 → strict 失败并报一致性', () => {
+  const r = checkLabels(JSON.stringify(row({
+    reviewers: [{ name: 'A', label: 'real-short' }, { name: 'B', label: 'unclear' }],
+  })), { strict: true });
+  assert.equal(r.ok, false);
+  assert.ok(r.issues.some((m) => m.includes('adjudicated')));
+  assert.deepEqual(r.agreement, { pairs: 1, same: 0, rate: 0 });
+
+  const ok = checkLabels(JSON.stringify(row({
+    reviewers: [{ name: 'A', label: 'real-short' }, { name: 'B', label: 'unclear' }],
+    adjudicated: { by: 'C', label: 'real-short' },
+  })), { strict: true });
+  assert.equal(ok.ok, true, ok.issues.join('; '));
+  assert.ok(LABELS.includes('unclear'));
+});
+
+test('label-check：现有受控标注集（bench 期望值格式）整份通过', () => {
+  const text = readFileSync(join(ROOT, 'bench', 'labels-controlled.jsonl'), 'utf8');
+  const r = checkLabels(text, { requireLabels: true });
+  assert.equal(r.ok, true, r.issues.join('; '));
+  assert.equal(r.labeled, 7);
+  assert.equal(r.unlabeled, 0);
+});
+
+test('label-check CLI 的文件读不到时退出 2（不静默通过）', async () => {
+  const { spawnSync } = await import('node:child_process');
+  const p = spawnSync(process.execPath, [join(ROOT, 'tools', 'label-check.mjs'), join(ROOT, 'bench', '__no_such__.jsonl')], { encoding: 'utf8' });
+  assert.equal(p.status, 2);
+});
