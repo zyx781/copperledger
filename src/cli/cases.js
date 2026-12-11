@@ -119,7 +119,13 @@ function pointSegDist(px, py, x1, y1, x2, y2) {
   return Math.hypot(px - (x1 + t * dx), py - (y1 + t * dy));
 }
 
-/** 植入条目对应的线段（`pair` 两条平行线，`collinear` 两段共线） */
+/**
+ * 植入条目对应的线段（`pair` 两条平行线，`collinear` 两段共线，
+ * `via` 过孔中心 + 没够到它的那段走线，`netlist` 只是焊盘中心一个点）。
+ *
+ * `via` 的中心用退化线段（起终点同点）表示：判定"邻域"时按点到线段距离算，
+ * 退化段恰好退化成点到点距离——引擎的 No Connection 判词就落在过孔上。
+ */
 function seedSegments(m) {
   const [xa, xb] = m.xRangeMm ?? [0, 0];
   if (m.kind === 'pair') {
@@ -127,6 +133,17 @@ function seedSegments(m) {
       { x1: xa, y1: m.yAMm, x2: xb, y2: m.yAMm },
       { x1: xa, y1: m.yBMm, x2: xb, y2: m.yBMm },
     ];
+  }
+  if (m.kind === 'via') {
+    const c = m.centerMm ?? { x: xa, y: m.yAMm };
+    return [
+      { x1: c.x, y1: c.y, x2: c.x, y2: c.y },
+      { x1: c.x + (m.centerGapMm ?? 0), y1: c.y, x2: xb, y2: c.y },
+    ];
+  }
+  if (m.kind === 'netlist') {
+    const c = m.centerMm ?? { x: xa, y: m.yAMm };
+    return [{ x1: c.x, y1: c.y, x2: c.x, y2: c.y }];
   }
   const gap = m.gapMm ?? 0;
   const len = (xb - xa - gap) / 2;
@@ -230,7 +247,16 @@ export function evaluateCases(opts = {}) {
           const segs = seedSegments(m);
           const near = (report?.items ?? []).filter((i) => nearSeed(i, segs, tolMm));
           const geometric = near.filter((i) => i.cls !== 'connectivity' && i.cls !== 'netlist-mismatch');
-          if (want.cls === 'ok') {
+          if (want.cls === 'any') {
+            // 只要求"邻域里有判词"，不锁定类别（用于"改动本身不产生几何缺陷、但引擎会报一条全局
+            // Netlist Error"这类非几何植入：类别由 expected.counts 全局断言，位置断言无意义）。
+            const min = want.min ?? 1;
+            checks.push({
+              name: `植入 ${m.name} 有判词（≥${min}）`,
+              ok: near.length >= min,
+              detail: near.length ? `命中 ${near.length} 条：${[...new Set(near.map((i) => i.cls))].join(',')}` : '邻域内没有判词',
+            });
+          } else if (want.cls === 'ok') {
             checks.push({
               name: `植入 ${m.name} 不误报`,
               ok: geometric.length === 0,
@@ -421,13 +447,22 @@ export function evaluateCases(opts = {}) {
     }
 
     // 5d) 连通重建摘要（可选）
-    if (meta.conn?.expect) {
+    if (meta.conn?.expect || meta.conn?.expectMechanisms) {
       const c = buildConnectivity(ir, {});
-      for (const [k, want] of Object.entries(meta.conn.expect)) {
+      for (const [k, want] of Object.entries(meta.conn.expect ?? {})) {
         const got = c.summary[k];
         checks.push({
           name: `连通 ${k}`, ok: got === want,
           detail: `期望 ${want}，实际 ${got}`,
+        });
+      }
+      // 断口机制（gapmech）：植入的"过孔没连上"这类几何，只有机制名能说明"断在哪一环"。
+      // 断言用 ≥ 而不是 ==：同一块板上本来就可能存在别的同机制断口，== 会把案例变成脆皮。
+      for (const [k, want] of Object.entries(meta.conn.expectMechanisms ?? {})) {
+        const got = c.summary.openMechanisms?.[k] ?? 0;
+        checks.push({
+          name: `连通机制 ${k}`, ok: got >= want,
+          detail: `期望 ≥${want}，实际 ${got}（全部机制：${Object.entries(c.summary.openMechanisms ?? {}).map(([a, b]) => `${a}=${b}`).join(' ') || '无'}）`,
         });
       }
       reports[`${meta.name}::conn`] = c;

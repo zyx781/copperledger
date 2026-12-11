@@ -102,3 +102,113 @@ export function insideAnyContour(ir, x, y) {
   const polys = ir?.outline?.polys ?? (ir?.outline?.poly ? [ir.outline.poly] : []);
   return polys.some((p) => inPoly(x, y, p));
 }
+
+/** 点到线段的距离 */
+function ptSeg(px, py, x1, y1, x2, y2) {
+  const dx = x2 - x1; const dy = y2 - y1;
+  const L = dx * dx + dy * dy;
+  let t = L ? ((px - x1) * dx + (py - y1) * dy) / L : 0;
+  t = Math.max(0, Math.min(1, t));
+  return Math.hypot(px - (x1 + t * dx), py - (y1 + t * dy));
+}
+
+/**
+ * **最大净空区**（best-effort）：真实板常常没有整块无铜区（F89/F90）——
+ * 板上要么密集布线，要么顶层整块覆铜，`findFreeSpot` 一块都找不到。
+ * 这时退一步：不强求"完全无铜"，而是找"离铜最远"的一块矩形，并把实测净空**如实报出来**。
+ *
+ * 判据：候选框内所有采样点到最近铜（走线、焊盘、过孔、覆铜边、覆铜内部、板框边）的最小距离。
+ * 不要求落在板框内——但要靠 `inside` 字段说明它是不是在板上，别把"放到板外"冒充"放到板上"（F89）。
+ *
+ * @param {any} ir 离线 IR
+ * @param {number} w mm
+ * @param {number} h mm
+ * @param {{cell?:number, step?:number, marginMm?:number}} [opts]
+ * @returns {{x:number,y:number,clearanceMm:number,inside:boolean}|null}
+ */
+export function findQuietSpot(ir, w, h, opts = {}) {
+  const cell = opts.cell ?? 2;
+  const step = opts.step ?? 1;
+  const margin = opts.marginMm ?? 6;
+  const polys = ir?.outline?.polys ?? (ir?.outline?.poly ? [ir.outline.poly] : []);
+  if (!polys.length) return null;
+
+  /** @type {{x1:number,y1:number,x2:number,y2:number}[]} 铜边/锡边 */
+  const segs = [];
+  /** @type {{poly:any[]}[]} 覆铜实体（内部也是铜） */
+  const solid = [];
+  for (const p of ir.prims ?? []) {
+    if (p.kind === 'pad' || p.kind === 'via') {
+      // 焊盘/过孔按外接方框近似（保守：净空只会算小，不会算大）
+      const half = Math.max(0.2, Number(p.diameter ?? 0) / 2, Math.max(Number(p.width ?? 0), Number(p.height ?? 0)) / 2 || 0.2);
+      segs.push(
+        { x1: p.x - half, y1: p.y - half, x2: p.x + half, y2: p.y - half },
+        { x1: p.x + half, y1: p.y - half, x2: p.x + half, y2: p.y + half },
+        { x1: p.x + half, y1: p.y + half, x2: p.x - half, y2: p.y + half },
+        { x1: p.x - half, y1: p.y + half, x2: p.x - half, y2: p.y - half },
+      );
+      continue;
+    }
+    if (Array.isArray(p.points) && p.points.length > 1) {
+      for (let i = 1; i < p.points.length; i++) {
+        segs.push({ x1: p.points[i - 1].x, y1: p.points[i - 1].y, x2: p.points[i].x, y2: p.points[i].y });
+      }
+      continue;
+    }
+    const rings = Array.isArray(p.polys) ? p.polys : (Array.isArray(p.poly) ? [p.poly] : []);
+    for (const ring of rings) {
+      for (let i = 0; i < ring.length; i++) {
+        const q = ring[i]; const r = ring[(i + 1) % ring.length];
+        segs.push({ x1: q.x, y1: q.y, x2: r.x, y2: r.y });
+      }
+      if (p.kind === 'pour') solid.push({ poly: ring });
+    }
+  }
+  for (const ring of polys) {
+    for (let i = 0; i < ring.length; i++) {
+      const q = ring[i]; const r = ring[(i + 1) % ring.length];
+      segs.push({ x1: q.x, y1: q.y, x2: r.x, y2: r.y });
+    }
+  }
+
+  const xs = polys.flat().map((q) => q.x);
+  const ys = polys.flat().map((q) => q.y);
+  const minX = Math.min(...xs) - margin; const maxX = Math.max(...xs) + margin;
+  const minY = Math.min(...ys) - margin; const maxY = Math.max(...ys) + margin;
+
+  const distToCopper = (px, py) => {
+    if (solid.some((s) => inPoly(px, py, s.poly))) return 0;
+    let best = Infinity;
+    for (const s of segs) {
+      const d = ptSeg(px, py, s.x1, s.y1, s.x2, s.y2);
+      if (d < best) { best = d; if (best === 0) return 0; }
+    }
+    return best;
+  };
+
+  let best = null;
+  for (let y = minY; y + h <= maxY; y += cell) {
+    for (let x = minX; x + w <= maxX; x += cell) {
+      // 采样：外圈 + 若干内部点（只算角点会漏掉"中间穿过一条线"的情况）
+      const probes = [];
+      const nx = Math.max(2, Math.round(w / step));
+      const ny = Math.max(2, Math.round(h / step));
+      for (let i = 0; i <= nx; i++) {
+        for (let j = 0; j <= ny; j++) {
+          probes.push([x + (i * w) / nx, y + (j * h) / ny]);
+        }
+      }
+      let clr = Infinity;
+      for (const [px, py] of probes) {
+        const d = distToCopper(px, py);
+        if (d < clr) { clr = d; if (clr <= (best?.clearanceMm ?? 0)) break; }
+      }
+      if (!(clr > (best?.clearanceMm ?? -1))) continue;
+      best = {
+        x: +x.toFixed(3), y: +y.toFixed(3), clearanceMm: +clr.toFixed(4),
+        inside: polys.some((p) => inPoly(x + w / 2, y + h / 2, p)),
+      };
+    }
+  }
+  return best;
+}

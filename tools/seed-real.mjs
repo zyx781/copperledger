@@ -21,7 +21,7 @@ import { fileURLToPath } from 'node:url';
 import { createHash } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import { openBareEditor, openProject, invoke, closeSession } from '../src/eda/session.js';
-import { findFreeSpot } from './lib/free-spot.mjs';
+import { findFreeSpot, findQuietSpot } from './lib/free-spot.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = resolve(HERE, '..');
@@ -106,9 +106,30 @@ if (a.doc) impArgs.push('--doc', String(a.doc));
 const impRun = spawnSync(process.execPath, impArgs, { cwd: ROOT, encoding: 'utf8', timeout: timeoutMs, maxBuffer: 256 * 1024 * 1024 });
 if (impRun.status !== 0 || !existsSync(irPath)) fail(3, `离线 import 失败：${(impRun.stderr || impRun.stdout).trim().split('\n').slice(-3).join(' ')}`);
 const baseIr = JSON.parse(readFileSync(irPath, 'utf8'));
-const spotMm = findFreeSpot(baseIr, 16, 26);
-if (!spotMm) fail(3, '在板框内找不到 16×26 mm 的空白区（可改小 NEED_W/NEED_H 或换板）');
-console.log(`离线定空位：${spotMm.x},${spotMm.y} mm（板内 + 无铜，按板框多边形判）`);
+// `--spot x,y`：显式指定植入区（mm）。留空时按板框多边形找 16×26 mm 无铜区。
+// 为什么要这个开关：真实板（F89/F90）基本没有 16×26 mm 的整块无铜区——板上要么是密集布线，
+// 要么顶层整块覆铜。这时候"机制验证"与"在板上成立"必须分开：显式给一块**可控**的空区先验机制，
+// 板内可放置性另行记录为已知缺陷，绝不用"放到板框外"冒充"放到板上"。
+let spotMm = null;
+let quiet = null;
+if (a.spot && String(a.spot) !== 'quiet') {
+  const [sx, sy] = String(a.spot).split(',').map(Number);
+  if (!Number.isFinite(sx) || !Number.isFinite(sy)) fail(2, '--spot 需要形如 -44,-42 的 mm 坐标，或 quiet');
+  spotMm = { x: sx, y: sy };
+  console.log(`显式植入区：${sx},${sy} mm（跳过空位搜索，机制验证与可放置性分开记）`);
+} else {
+  spotMm = findFreeSpot(baseIr, 16, 26);
+  if (spotMm) {
+    console.log(`离线定空位：${spotMm.x},${spotMm.y} mm（板内 + 无铜，按板框多边形判）`);
+  } else {
+    // 真实板基本没有整块无铜区（F89/F90）：退到"最大净空区"，并把实测净空和"在不在板上"一起写进案例。
+    const q = findQuietSpot(baseIr, 16, 26, {});
+    if (!q) fail(3, '既找不到 16×26 mm 空区，也定不出最大净空区');
+    spotMm = { x: q.x, y: q.y };
+    quiet = q;
+    console.log(`无整块空区 → 取最大净空区：${q.x},${q.y} mm，净空 ${q.clearanceMm} mm，${q.inside ? '在板框内' : '在板框外（已知缺陷 F89）'}`);
+  }
+}
 
 // 3) 打开工程 → 跑一次 DRC（拿该板的要求值，供 ε 跨阈用）→ 植入 → 再跑 DRC
 try { projSession = openProject(eprj3, { headless: true }).sessionId; } catch (e) { fail(3, `打开工程失败：${e?.message ?? e}`); }
@@ -151,6 +172,28 @@ for (const m of seed.manifest) {
   if (m.kind === 'pair') {
     segs.push({ net: m.netA, x1: m.xRangeMm[0], y1: m.yAMm, x2: m.xRangeMm[1], y2: m.yAMm });
     segs.push({ net: m.netB, x1: m.xRangeMm[0], y1: m.yBMm, x2: m.xRangeMm[1], y2: m.yBMm });
+  } else if (m.kind === 'via') {
+    // 过孔 + 一段"没够到它"的同网走线：走线起点离过孔中心 centerGapMm
+    uid += 1;
+    ir.prims.push({
+      uid,
+      id: `seed12-${m.name}-via-${uid}`,
+      kind: 'via',
+      net: m.netA,
+      layerIds: [1, 2],
+      locked: false,
+      x: +m.centerMm.x.toFixed(4),
+      y: +m.centerMm.y.toFixed(4),
+      diameter: +(m.viaRadiusMm * 2).toFixed(4),
+      hole: +(m.viaHoleMm ?? m.viaRadiusMm * 2).toFixed(4),
+      raw: { from: 'seed12', name: m.name, unit: 'mm' },
+    });
+    segs.push({
+      net: m.netA, x1: m.centerMm.x + m.centerGapMm, y1: m.centerMm.y,
+      x2: m.xRangeMm[1], y2: m.centerMm.y,
+    });
+  } else if (m.kind === 'netlist') {
+    // 只改声明，不动铜：IR 里没有任何新几何可并（这一条由引擎 DRC 侧证实）
   } else {
     const len = (m.xRangeMm[1] - m.xRangeMm[0] - m.gapMm) / 2;
     segs.push({ net: m.netA, x1: m.xRangeMm[0], y1: m.yAMm, x2: m.xRangeMm[0] + len, y2: m.yAMm });
@@ -187,6 +230,8 @@ writeFileSync(join(outDir, 'seed.json'), JSON.stringify({
   pcb: seed.pcb,
   nets: seed.nets,
   spotMm: seed.spotMm,
+  spotQuiet: quiet,
+  spotSource: seed.spotSource ?? null,
   widthMm: seed.widthMm,
   requiredMm: seed.requiredMm ?? null,
   preDrc: { state: pre?.drcState ?? null, violations: pre?.violations?.length ?? null },

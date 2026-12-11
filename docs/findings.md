@@ -3673,12 +3673,105 @@ node tools/make-case8-inject.mjs --board oshwhub-b10 --out cases/case8-analyzer
 顺带一个口径提醒：植入的 `CL_HV` 横穿 GND 覆铜后**并进已有的短路体**，所以 `conn` 的短路
 **条数不变**（基线 2 条）。跨域直连的判据看 `elec` 的 `shorted`，别看条数。
 
-### 12 类清单现状（8 → 10）
+### 12 类清单现状（逐类口径，见 F91 的补正）
 
-已植入：端点差一步、走线中途断、同网微缝（case7）；间距临界（case7 的 ε 对）；
-异网间距/异网重叠/同网重叠（verdict 三分类）；**跨域直连、载流不足**（case8）。
-仍缺 2 类：**反焊盘缺失 / 热焊盘辐条不足**（要覆铜与热焊盘的创建/改写）、
-**网表不一致**（要改 `PAD_NET`）、**过孔未连**（要 `pcb_PrimitiveVia.create`）。
-它们都不是判定层缺口，缺的是植入方式。
+早前那版"8 → 10"把 verdict 的三分类（异网间距/异网重叠/同网重叠）也算进了 12 类，口径偏了。
+按清单逐类重列（"判定"= 判定层有专门类别并被夹具钉住；"植入"= 有真实板或合成几何的正例）：
+
+| # | 12 类清单 | 判定层 | 植入正例 |
+|---|---|---|---|
+| 1 | 端点差一步 | `track-endpoint` ✅ | case5 `N_END` ✅ |
+| 2 | 走线中途断 | `route-break` ✅ | case5 `N_BREAK` + case7 `route-break-005` ✅ |
+| 3 | 跨域直连 | `elec` shorted ✅ | case8 ✅ |
+| 4 | 载流不足 | `current` over ✅ | case8 ✅ |
+| 5 | 反焊盘缺失 | `pour-antipad` ✅ | — |
+| 6 | 热焊盘辐条不足 | `pour-unreached` ✅ | case5 `pour-unreached:pad` ✅（合成） |
+| 7 | 过孔未连 | `track-via-gap` ✅ | case5 + **case7 `via-gap-010`（真实板，F91）** ✅ |
+| 8 | 覆铜孤岛 | `pour-split` ✅ | case5 `N_POURGAP` ✅（合成） |
+| 9 | 板框外焊盘 | ✗（落 `unexplained`，F94） | — |
+| 10 | 同网微缝 | `microgap` ✅ | case7 `micro-gap-002` ✅ |
+| 11 | 网表不一致 | `netlist-mismatch` ✅ | **case7 `netlist-mismatch`（真实板，F91）** ✅ |
+| 12 | 间距临界（ε 跨阈） | `real-clearance` ✅ | case7 `eps-below/eps-above` ✅ |
+
+即：**判定层 11/12**（缺"板框外焊盘"），**真实板植入 6/12、含合成夹具 10/12**。
+仍缺的植入只有两类：反焊盘缺失（要改覆铜/热焊盘参数）、板框外焊盘（判定层本身要先认它）。
 
 门禁：`cases` 里 `case8-analyzer` 的 3 条断言（elec / current / 连通），加上 case7 的 19 条与其余 123 条 = **145**。
+
+## F91 · 过孔未连 / 网表不一致两类补上：12 类里已有 8 类有"引擎 + 判定"双向证据
+
+**状态：已验证（oshwhub-b1 前板，`src/eda/seed12.entry.js` + `tools/seed-real.mjs`）**
+
+这两类此前只写在待办里，因为都不是"两条线"能表达的。做法与实测：
+
+| 植入 | 做法 | 引擎 | 判定层 |
+|---|---|---|---|
+| `via-gap-010` 过孔未连 | `pcb_PrimitiveVia.create(netA, x, y, 0.3 mm 孔, 0.6 mm 外径)`，再拉一段**同网**走线，起点离孔心 0.527 mm（环半径 0.3 + 线半宽 0.127 + 净缝 0.1） | 2 条 `No Connection`（Via / Track） | 连通层机制 **`track-via-gap`** ✅ |
+| `netlist-mismatch` 网表不一致 | 不动铜，改一个焊盘的**声明**网络（`get(id) → toAsync() → setState_Net() → done()`） | 1 条 **`Netlist Error`**（`obj1Type=Schematic Netlist` / `obj2Type=PCB Netlist`，`ruleName=Import Changes`） | 归 `netlist-mismatch` ✅ |
+
+数字变化（同一块板、同一植入区，10 条 → 12 条）：判词 24 → **31**，`unexplained` 保持 **0**，
+案例断言 145 → **149**，`case7` 的 19 条断言 → 23 条。连通层 `shorts` 仍为 2（植入没有污染短路条数），
+新增断言 `openMechanisms['track-via-gap'] ≥ 1`。
+
+### 这三条是"判词形状"级别的结论，不是操作细节
+
+1. **`Netlist Error` 是全局判词，不能定位**：`position` 恒为 `(0,0)`、`layerIds` 为空、没有 `clearance`。
+   所以"网表不一致"永远拿不到坐标——判定层只能归到 `netlist-mismatch` 并交人工比对，
+   任何"在板图上标出网表不一致的位置"都是编的。要定位得自己比原理图网表 vs PCB 网表（`schematic` 四层对账）。
+2. **改声明会连带几何判词**：把焊盘声明网改成别的网之后，引擎对同一处还多报 2 条
+   `Safe Spacing`（`Track × SMD Pad`，`clearance 0.5`、`minDistance 0`）。
+   而离线 IR 用的是**原始板文件**，焊盘声明网没变，于是这 2 条被归成 `same-net-contact`
+   ——这就是为什么该条目的期望只锁"邻域里有判词"，类别改由 `expected.counts.netlist-mismatch=1` 全局断言。
+   `same-net-contact` 计数因此 2 → 4，这是**证据变化**，不是回归。
+3. **`pcb_PrimitivePad` 没有 `modify()`**：API 文档里只有 `setState_Net()` + `toAsync()` + `done()`，
+   而 `getAll()` 给的是状态快照，改它不落盘。正确姿势是 `get(primitiveId)` 拿活对象再走三步提交。
+   （按 `modify()` 写出来的代码会静默不生效——比报错更难查。）
+
+## F92 · 过孔与焊盘的创建/改网各有硬约束（第二次踩"单位之外"的坑）
+
+**状态：已验证**
+
+- `pcb_PrimitiveVia.create(net, x, y, holeDiameter, outerDiameter)`：**外径必须 > 孔径**，
+  否则直接拒绝——原文是"外径必须大于孔径，否则环形焊环为 0 或负值（孔径 23.62，外径 23.62）"。
+  第一版把孔径与外径都写成 `mm2mil(0.6)`（都是 23.62 mil）就撞在这条上，整条植入缺失，
+  而 `seed.json` 仍然 `ok: true`——**必须在 `warnings` 里读它**，不能只看 `ok`。
+- 坐标与尺寸都是 **mil**（`getAll()` 读回来是 mil、`create()` 收 mil），几何要按 mm 算，
+  换算边界只在"进/出编辑器"这一处（F89 的同一个坑，这次是尺寸不是坐标）。
+
+## F93 · 真实板上找不到"整块无铜区"：植入改成"最大净空区"，并把净空如实报出来
+
+**状态：已验证（`tools/lib/free-spot.mjs` 新增 `findQuietSpot`）**
+
+`findFreeSpot`（板内 + 无铜，2 mm 网格）在语料 **20 块板**上全部返回 `null`
+——连"忽略覆铜""只看底层"这两种放宽都救不回来（22 次调用 0 命中）：
+真实消费类板子要么密集布线、要么顶层整块 GND 覆铜，**不存在 16×26 mm 的空地**。
+
+于是加 `findQuietSpot(ir, w, h)`：不强求无铜，而是找"离最近铜最远"的矩形，
+采样点覆盖走线/焊盘/过孔/覆铜边/覆铜内部/板框边，返回 `{x, y, clearanceMm, inside}`。
+b1 前板的结果是 `(-50.5, -47.5)`、净空 **4.95 mm**、`inside: false`（板框外）。
+
+**这个 `inside` 字段是关键**：它把 F89 的缺陷从"隐藏事实"变成"案例里的可见数字"。
+植入区在板框外时，案例 `note` 必须写明，绝不用"板外有空地"冒充"板上能放"。
+
+## F94 · "板框外焊盘"这一类的引擎证据长什么样（判定层还没认，下一步就做它）
+
+**状态：引擎侧证据已录到，判定层归类缺失**
+
+第一轮把过孔放在板框边 0.13 mm 处（`--spot -44,-42` 那次），引擎给了 6 条 `Safe Spacing`：
+
+| 对象对 | 要求值 | 实测 | 含义 |
+|---|---|---|---|
+| `Board Outline × Track` | 1.18 mm | 0.1299 mm | 走线离板边太近 |
+| `Board Outline × Via` | 1.18 mm | 0 | 过孔压在板边上 |
+| `Board Outline × Hole` | 1.18 mm | 0.0394 mm | 钻孔离板边太近 |
+| `Copper Region(Filled) × Via`（layer 1/2/16 各一条） | 1.0 mm | 0.4588 mm | 板外铜区与过孔太近 |
+
+这 6 条当时全被归成 `unexplained`——因为判定层的 `TYPE_TO_KIND` 里没有
+`Board Outline` / `Hole` / `Copper Region(Filled)` 这三类对象，找不到 IR 图元对，
+于是"引擎说有间距问题、我们说不知道"。这正是"板框外焊盘"一类在引擎侧的真身
+（本板板边安全间距 = 1.18 mm），也是判定层下一个明确缺口：
+需要把板框（IR 里有 `outline`）与孔（via 的 `hole` 字段）纳入几何核验，
+而不是继续让它们落在 `unexplained`。
+
+**这一条没在本次做**：加它要动 `classify.js` 的对象类型映射与板边距离计算，
+会改到语料口径（20 块板的 `unexplained` 计数），必须单独一轮带数字对比地做。

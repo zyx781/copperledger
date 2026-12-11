@@ -13,9 +13,16 @@
   "B": "$2N15174"
  },
  "spotMm": {
-  "x": -44,
-  "y": -42
+  "x": -50.5,
+  "y": -47.5
  },
+ "spotQuiet": {
+  "x": -50.5,
+  "y": -47.5,
+  "clearanceMm": 4.9497,
+  "inside": false
+ },
+ "spotSource": "explicit",
  "widthMm": 0.254,
  "requiredMm": 0.127,
  "preDrc": {
@@ -24,7 +31,7 @@
  },
  "postDrc": {
   "state": "failed",
-  "violations": 24
+  "violations": 31
  },
  "manifest": [
   {
@@ -34,14 +41,14 @@
    "netB": "$2N15174",
    "edgeGapMm": 0.05,
    "centerSepMm": 0.304,
-   "aId": "bf1beb09463fc092",
-   "bId": "0096e811c9b9ba6b",
+   "aId": "82dfbd5c835df2f5",
+   "bId": "2961574040a8813a",
    "xRangeMm": [
-    -44,
-    -36
+    -50.5,
+    -42.5
    ],
-   "yAMm": -42,
-   "yBMm": -41.696,
+   "yAMm": -47.5,
+   "yBMm": -47.196,
    "kind": "pair"
   },
   {
@@ -51,14 +58,14 @@
    "netB": "$2N15174",
    "edgeGapMm": -0.02,
    "centerSepMm": 0.234,
-   "aId": "856d898431ab8974",
-   "bId": "39a45a38c09f25bb",
+   "aId": "603a234359931375",
+   "bId": "68d53bc20b795a7d",
    "xRangeMm": [
-    -44,
-    -36
+    -50.5,
+    -42.5
    ],
-   "yAMm": -39.4,
-   "yBMm": -39.166,
+   "yAMm": -44.9,
+   "yBMm": -44.666,
    "kind": "pair"
   },
   {
@@ -68,14 +75,14 @@
    "netB": "$2N15165",
    "edgeGapMm": -0.02,
    "centerSepMm": 0.234,
-   "aId": "3ae737b17ca6465b",
-   "bId": "ccdc3158148f7e2a",
+   "aId": "1f46e3dcc5aecfd8",
+   "bId": "680284877f618307",
    "xRangeMm": [
-    -44,
-    -36
+    -50.5,
+    -42.5
    ],
-   "yAMm": -36.8,
-   "yBMm": -36.566,
+   "yAMm": -42.3,
+   "yBMm": -42.066,
    "kind": "pair"
   },
   {
@@ -84,12 +91,12 @@
    "netA": "$2N15165",
    "netB": "$2N15165",
    "gapMm": 0.05,
-   "aId": "689d9a14abdf6b29",
-   "bId": "16344302821e6708",
-   "yAMm": -34.2,
+   "aId": "2b01d0523b36cefb",
+   "bId": "d3ab91e22827dd3c",
+   "yAMm": -39.7,
    "xRangeMm": [
-    -44,
-    -33.95
+    -50.5,
+    -40.45
    ],
    "kind": "collinear"
   },
@@ -99,12 +106,12 @@
    "netA": "$2N15165",
    "netB": "$2N15165",
    "gapMm": 0.002,
-   "aId": "4a5fb9b6007a6ec4",
-   "bId": "65794edfe2ff78ed",
-   "yAMm": -31.6,
+   "aId": "861ada53cacac655",
+   "bId": "1439faef5a8ed11a",
+   "yAMm": -37.1,
    "xRangeMm": [
-    -44,
-    -33.998
+    -50.5,
+    -40.498
    ],
    "kind": "collinear"
   },
@@ -114,12 +121,12 @@
    "netA": "$2N15165",
    "netB": "$2N15165",
    "gapMm": 0,
-   "aId": "d240df16e10d89be",
-   "bId": "86f5d395845f120d",
-   "yAMm": -29,
+   "aId": "bd27965cd5afd18b",
+   "bId": "9bd2a9477eba147e",
+   "yAMm": -34.5,
    "xRangeMm": [
-    -44,
-    -34
+    -50.5,
+    -40.5
    ],
    "kind": "collinear"
   },
@@ -130,14 +137,14 @@
    "netB": "$2N15174",
    "edgeGapMm": 0.5,
    "centerSepMm": 0.754,
-   "aId": "f7bcffcd5a175728",
-   "bId": "a83442c3b6fd650a",
+   "aId": "33b8bfdb2e3001a7",
+   "bId": "7cfc46a706b0f3a1",
    "xRangeMm": [
-    -44,
-    -36
+    -50.5,
+    -42.5
    ],
-   "yAMm": -26.4,
-   "yBMm": -25.646,
+   "yAMm": -31.9,
+   "yBMm": -31.146,
    "kind": "pair"
   },
   {
@@ -147,14 +154,14 @@
    "netB": "$2N15174",
    "edgeGapMm": 0.254,
    "centerSepMm": 0.508,
-   "aId": "e18025a28f71e014",
-   "bId": "77d836af654644de",
+   "aId": "196a0b226d8938a1",
+   "bId": "9660bb6ec4936b22",
    "xRangeMm": [
-    -44,
-    -36
+    -50.5,
+    -42.5
    ],
-   "yAMm": -23.8,
-   "yBMm": -23.292,
+   "yAMm": -29.3,
+   "yBMm": -28.792,
    "kind": "pair"
   },
   {
@@ -164,14 +171,14 @@
    "netB": "$2N15174",
    "edgeGapMm": 0.122,
    "centerSepMm": 0.376,
-   "aId": "604e5681085eee47",
-   "bId": "e335cc4b9e725ddf",
+   "aId": "a06c09c290740116",
+   "bId": "fba8bca568af0c29",
    "xRangeMm": [
-    -44,
-    -36
+    -50.5,
+    -42.5
    ],
-   "yAMm": -21.2,
-   "yBMm": -20.824,
+   "yAMm": -26.7,
+   "yBMm": -26.324,
    "kind": "pair"
   },
   {
@@ -181,15 +188,58 @@
    "netB": "$2N15174",
    "edgeGapMm": 0.132,
    "centerSepMm": 0.386,
-   "aId": "8f187b7106200e22",
-   "bId": "f45abb36223adf10",
+   "aId": "0a55d887530add0e",
+   "bId": "5bca31edbe3bcad0",
    "xRangeMm": [
-    -44,
-    -36
+    -50.5,
+    -42.5
    ],
-   "yAMm": -18.6,
-   "yBMm": -18.214,
+   "yAMm": -24.1,
+   "yBMm": -23.714,
    "kind": "pair"
+  },
+  {
+   "name": "via-gap-010",
+   "cls": "track-via-gap",
+   "netA": "$2N15165",
+   "netB": "$2N15165",
+   "viaId": "45683c0b08b0ef11",
+   "aId": "d944623b2464bf6d",
+   "centerMm": {
+    "x": -49.5,
+    "y": -20.5
+   },
+   "viaRadiusMm": 0.3,
+   "viaHoleMm": 0.3,
+   "halfWidthMm": 0.127,
+   "centerGapMm": 0.527,
+   "gapMm": 0.1,
+   "kind": "via",
+   "yAMm": -20.5,
+   "xRangeMm": [
+    -49.5,
+    -45.5
+   ]
+  },
+  {
+   "name": "netlist-mismatch",
+   "cls": "netlist-mismatch",
+   "netA": "$2N15165",
+   "netB": "PGND",
+   "padId": "e725e9",
+   "wasNet": "$2N15165",
+   "nowNet": "PGND",
+   "how": "get/toAsync/setState_Net/done",
+   "centerMm": {
+    "x": -38.227,
+    "y": 26.401
+   },
+   "kind": "netlist",
+   "yAMm": 26.401,
+   "xRangeMm": [
+    -38.227,
+    -38.227
+   ]
   }
  ],
  "warnings": []

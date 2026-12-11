@@ -125,10 +125,15 @@ if (!spot) {
     }
   }
 }
-if (!spot) return { ok: false, error: `找不到 ${NEED_W}×${NEED_H} mm 的空白区域（板 ${minX.toFixed(1)}..${maxX.toFixed(1)} × ${minY.toFixed(1)}..${maxY.toFixed(1)} mm）` };
-const baseXmm = spot.gx * CELL + 2;
-const baseYmm = spot.gy * CELL + 2;
+// 显式植入区（A.spotX/spotY，单位 mm）：给了就不搜板内空位。
+// 真实板常常没有 16×26 mm 的整块无铜区（F89/F90），这时"机制验证"与"可放置性"要分开记：
+// 显式给一块可控空区先证机制，板内可放置性另行记录为已知缺陷。
+const explicitSpot = Number.isFinite(Number(A.spotX)) && Number.isFinite(Number(A.spotY));
+if (!explicitSpot && !spot) return { ok: false, error: `找不到 ${NEED_W}×${NEED_H} mm 的空白区域（板 ${minX.toFixed(1)}..${maxX.toFixed(1)} × ${minY.toFixed(1)}..${maxY.toFixed(1)} mm）` };
+const baseXmm = explicitSpot ? Number(A.spotX) : spot.gx * CELL + 2;
+const baseYmm = explicitSpot ? Number(A.spotY) : spot.gy * CELL + 2;
 out.spotMm = { x: +baseXmm.toFixed(3), y: +baseYmm.toFixed(3) };
+out.spotSource = explicitSpot ? 'explicit' : 'search';
 
 // 网络：从板上已有网络里取两个不同的
 const nets = [...new Set(linesAll.map((l) => String(l.net ?? '').trim()).filter(Boolean))].sort();
@@ -198,6 +203,92 @@ if (Number.isFinite(Number(A.requiredMm)) && Number(A.requiredMm) > 0.02) {
   out.requiredMm = req;
 } else {
   out.warnings.push('没给 requiredMm：跳过"间距临界(ε 跨阈)"一对（该值必须来自该板自己的规则，不能猜）');
+}
+
+// ── 过孔未连（P1-2b 第 9 类）─────────────────────────────────────
+// 造一个 netA 的过孔，再让一段 netA 走线**差 0.1 mm** 没够到它。
+// 判定层期望：连通层报 `track-via-gap`（case5 机制族），引擎报 No Connection。
+if (A.withVia !== false) {
+  const k = made.length;
+  const vy = baseYmm + k * PITCH_MM + 1;
+  const vx = baseXmm + 1;
+  const VIA_R = 0.3;      // 外径 0.6 mm → 环半径 0.3 mm
+  const VIA_HOLE_R = 0.15; // 孔径 0.3 mm（必须 < 外径，否则环宽为 0，引擎直接拒绝创建）
+  const HALF_W = WIDTH_MM / 2; // 10 mil 线半宽 0.127 mm
+  const VIA_GAP = 0.1;    // 想要的铜-铜净缝
+  const offMm = VIA_R + HALF_W + VIA_GAP; // 0.527 mm：中心距，使外缘净缝正好 0.1 mm
+  let via = null;
+  try {
+    via = await eda.pcb_PrimitiveVia.create(netA, mm2mil(vx), mm2mil(vy), mm2mil(VIA_HOLE_R * 2), mm2mil(VIA_R * 2));
+  } catch (e) {
+    out.warnings.push('过孔创建失败：' + String(e?.message ?? e));
+  }
+  if (via) {
+    const line = await mkLine(netA, vx + offMm, vy, vx + 4, vy);
+    made.push({
+      name: 'via-gap-010', cls: 'track-via-gap', netA, netB: netA,
+      viaId: via?.getState_PrimitiveId?.() ?? null,
+      aId: line?.getState_PrimitiveId?.() ?? null,
+      centerMm: { x: +vx.toFixed(3), y: +vy.toFixed(3) },
+      viaRadiusMm: VIA_R, viaHoleMm: +(VIA_HOLE_R * 2).toFixed(4), halfWidthMm: +HALF_W.toFixed(4), centerGapMm: +offMm.toFixed(4),
+      gapMm: VIA_GAP, kind: 'via',
+      yAMm: +vy.toFixed(3), xRangeMm: [+vx.toFixed(3), +(vx + 4).toFixed(3)],
+    });
+  }
+}
+
+// ── 网表不一致（P1-2b 第 11 类）──────────────────────────────────
+// 不改铜，只改**声明**：挑一个焊盘，把它的网络改成另一个已存在的网络。
+// 引擎对"声明网 ≠ 铜连到的网"会报 Netlist Error；我们按 `netlist-mismatch` 归类。
+//
+// 注意：`pcb_PrimitivePad` **没有** `modify()`（查过 API 文档），只有
+//   `toAsync() → setState_Net() → done()`
+// 三步提交；而 `getAll()` 给的是状态快照，改它不落盘。所以必须先 `get(id)` 拿活对象。
+if (A.withNetlist !== false) {
+  const pads = (await eda.pcb_PrimitivePad.getAll?.()) ?? [];
+  const otherNets = [...new Set(pads.map((p) => String(p.net ?? '').trim()))].filter((n) => n && n !== netA && n !== netB);
+  const targetPad = pads.find((p) => String(p.net ?? '').trim() === netA) ?? null;
+  if (targetPad && otherNets.length) {
+    const pid = targetPad.getState_PrimitiveId?.() ?? targetPad.primitiveId ?? null;
+    const nowNet = otherNets[0];
+    let how = null;
+    try {
+      if (pid && typeof eda.pcb_PrimitivePad.get === 'function') {
+        const live = await eda.pcb_PrimitivePad.get(pid);
+        if (live && typeof live.toAsync === 'function') {
+          const a = live.toAsync();
+          a.setState_Net(nowNet);
+          await a.done();
+          how = 'get/toAsync/setState_Net/done';
+        }
+      }
+      if (!how && typeof targetPad.toAsync === 'function') {
+        const a = targetPad.toAsync();
+        a.setState_Net(nowNet);
+        await a.done();
+        how = 'getAll/toAsync/setState_Net/done';
+      }
+    } catch (e) {
+      out.warnings.push('改焊盘网络失败：' + String(e?.message ?? e));
+    }
+    if (how) {
+      made.push({
+        name: 'netlist-mismatch', cls: 'netlist-mismatch', netA, netB: nowNet,
+        padId: pid, wasNet: netA, nowNet, how,
+        centerMm: {
+          x: +mil2mm(Number(targetPad.x) || 0).toFixed(3),
+          y: +mil2mm(Number(targetPad.y) || 0).toFixed(3),
+        },
+        kind: 'netlist',
+        yAMm: +mil2mm(Number(targetPad.y) || 0).toFixed(3),
+        xRangeMm: [+mil2mm(Number(targetPad.x) || 0).toFixed(3), +mil2mm(Number(targetPad.x) || 0).toFixed(3)],
+      });
+    } else if (!out.warnings.some((w) => w.startsWith('改焊盘网络'))) {
+      out.warnings.push('焊盘对象上没有可用的网络写入口（get/toAsync 都不可用），跳过"网表不一致"');
+    }
+  } else {
+    out.warnings.push('没有可用于"网表不一致"的焊盘/备用网络，跳过该类');
+  }
 }
 
 out.manifest = made;

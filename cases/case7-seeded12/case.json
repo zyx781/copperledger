@@ -1,8 +1,8 @@
 {
  "name": "case7-seeded12",
- "title": "受控植入（真实板）：前板 + 10 条已知几何——异网间距/重叠、同网重叠、断口、微缝、间距临界 + 3 条负例",
+ "title": "受控植入（真实板）：前板 + 12 条已知几何——异网间隙、重叠、同网重叠、断口、微缝、间距临界、过孔未连、网表不一致 + 3 条负例",
  "source": "嘉立创EDA专业版 / tools/seed-real.mjs（oshwhub-b1.epro2 → 前板 8ef18954…，导入成工程后植入）",
- "note": "在**真实板**上植入已知间距的走线对（不是合成夹具）：正例要落到指定类别，负例一条都不许报。它守的是判定层「认不认得出这类几何」，不给出检出率——检出率仍须对照真实缺陷（docs/acceptance.md M3）。【已知瑕疵，F89 补记】植入区在**板框外**：这块前板是 L 形，按板框多边形判板内没有 16×26 mm 空地（见 tools/lib/free-spot.mjs）。引擎 DRC 照几何判定，机制验证成立，但「在板上」不成立；重做需换一块有余量的板。",
+ "note": "在**真实板**上植入已知间距/断口/声明冲突的几何（不是合成夹具）：正例要落到指定类别，负例一条都不许报。它守的是判定层「认不认得出这类几何」，不给检出率——检出率仍须对照真实缺陷（docs/acceptance.md M3）。【已知缺陷，F89】植入区在**板框外**：这块前板是 L 形，按板框多边形判板内没有任何 16×26 mm 空地（tools/lib/free-spot.mjs），退到「最大净空区」（净空 4.95 mm，板框外）。引擎 DRC 照几何判，机制验证成立，但「在板上」不成立。两条非线类：过孔未连（引擎 2 条 No Connection，判定层机制 track-via-gap）、网表不一致（改一个焊盘的声明网络，引擎给一条全局 Netlist Error，position 恒 0,0——无几何可定位，只能归类）。",
  "inputs": {
   "ir": "ir.json",
   "drc": "drc.json"
@@ -11,9 +11,10 @@
   "counts": {
    "real-short": 1,
    "real-clearance": 2,
-   "same-net-contact": 2,
+   "same-net-contact": 4,
    "engine-noise": 0,
-   "unexplained": 0
+   "unexplained": 0,
+   "netlist-mismatch": 1
   },
   "realCount": 3
  },
@@ -50,14 +51,24 @@
    },
    "eps-above": {
     "cls": "ok"
+   },
+   "via-gap-010": {
+    "cls": "connectivity",
+    "tolMm": 1.5
+   },
+   "netlist-mismatch": {
+    "cls": "any"
    }
   },
-  "note": "同网重叠（same-overlap）实测引擎**没有**报：同网铜贴着不算缺陷。它保留为负例——若哪天引擎开始报，same-net-contact 计数会变，届时按新证据更新期望（case3 里那 2 条 same-net-contact 是引擎对同网对象报间距时被归因的结果）。"
+  "note": "同网重叠（same-overlap）实测引擎**没有**报：同网铜贴着不算缺陷。它保留为负例——若哪天引擎开始报，same-net-contact 计数会变，届时按新证据更新期望（case3 里那 2 条 same-net-contact 是引擎对同网对象报间距时被归因的结果）。netlist-mismatch 这条的邻域里是 2 条 Safe Spacing（Track × SMD Pad）+ 2 条 No Connection：离线 IR 用的是**原始板文件**，焊盘声明网没变，所以那 2 条按 IR 被归成「同网接触」——真实原因是网表不一致，这就是为什么它的期望只锁「邻域里有判词」，类别由 expected.counts.netlist-mismatch=1 在全局断言。"
  },
  "conn": {
   "expect": {
    "shorts": 2
   },
-  "why": "1 条是前板原有的 AGND × GND（未植入时单跑 conn 就有），另 1 条来自植入的 short-020（异网重叠 0.02 mm）——少一条说明植入没生效或连通层漏了"
+  "expectMechanisms": {
+   "track-via-gap": 1
+  },
+  "why": "shorts=2：1 条是前板原有的 AGND × GND（未植入时单跑 conn 就有），另 1 条来自植入的 short-020（异网重叠 0.02 mm）——少一条说明植入没生效或连通层漏了。track-via-gap：过孔在、同网走线差 0.527 mm 没够到（环半径 0.3 + 线半宽 0.127 + 净缝 0.1），机制名必须命中「走线没够到过孔」，只给 openNets 计数说明不了断在哪一环。"
  }
 }
