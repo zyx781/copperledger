@@ -395,20 +395,41 @@ export function createServer(opts = {}) {
 
       if (path === '/api/regress' && req.method === 'POST') {
         const body = JSON.parse((await readBody(req, 2 * 1024 * 1024)).toString('utf8') || '{}');
-        const beforeSlug = String(body.before ?? '');
-        const afterSlug = String(body.after ?? '');
-        if (!beforeSlug || !afterSlug) return json(res, 400, { error: '需要 before 与 after（两个案例名）' });
-        // 对照必须两边都是"判词报告"；没有 DRC 的案例在这里没有可比的东西，明确拒绝
-        const b = analyzeSlug(beforeSlug);
-        const a = analyzeSlug(afterSlug);
-        if (!b.verdict || !a.verdict) {
-          return json(res, 422, { error: '对照需要两边都有 DRC 判词通道（case2-sic 这类离线案例没有判词）' });
+
+        /** 一侧的输入：案例名或上传会话 id；返回已分析的对象 */
+        const side = async (slug, upload) => {
+          if (upload) {
+            const id = String(upload);
+            if (!analyses.has(id)) await analyzeUpload(id);
+            return { out: analyses.get(id), ref: { kind: 'upload', id } };
+          }
+          const id = String(slug ?? '');
+          if (!id) return null;
+          const model = analyzeSlug(id);
+          return { out: analyses.get(id), ref: { kind: 'case', id, model } };
+        };
+
+        const b = await side(body.before, body.beforeUpload);
+        const a = await side(body.after, body.afterUpload);
+        if (!b || !a) return json(res, 400, { error: '需要 before/after（案例名）或 beforeUpload/afterUpload（上传会话 id）' });
+        if (!b.out?.verdict || !a.out?.verdict) {
+          return json(res, 422, { error: '对照需要两边都有 DRC 判词通道（只上传板文件时没有判词，无法对照）' });
         }
-        const r = regress(b.verdict, a.verdict, b.conn, a.conn, { requireConn: true });
+
+        const labelOf = (s) => {
+          const m = s.out.model;
+          const base = m.meta?.name || m.project || s.ref.id;
+          // 上传的两版经常是同一工程名（"PCB1"），加个短 id 才分得清谁是谁
+          return { ...s.ref, name: s.ref.kind === 'upload' ? `${base} · 上传 ${String(s.ref.id).slice(0, 4)}` : base };
+        };
+        const beforeRef = labelOf(b);
+        const afterRef = labelOf(a);
+
+        const r = regress(b.out.verdict, a.out.verdict, b.out.conn, a.out.conn, { requireConn: true });
         const trim = (list) => (list ?? []).slice(0, 60).map((it, i) => compactItem(it, i));
         return json(res, 200, {
-          before: beforeSlug,
-          after: afterSlug,
+          before: beforeRef,
+          after: afterRef,
           verdict: r.verdict,
           failures: r.failures ?? [],
           diff: r.diff,

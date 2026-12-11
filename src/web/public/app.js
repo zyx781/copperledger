@@ -65,6 +65,8 @@ const state = {
   sort: 'sev',
   timingText: '',
   regress: null,
+  regressMode: 'case',
+  uploadSides: { before: null, after: null },
   busy: false,
 };
 
@@ -1203,34 +1205,107 @@ function regressPairs() {
 
 function renderRegress() {
   const { cases, before, after } = regressPairs();
-  if (!cases.length) {
-    el.panelRegress.innerHTML = `<div class="empty"><b>没有可对照的案例</b><span>对照需要两个都有 DRC 判词通道的案例。</span></div>`;
-    return;
-  }
+  const mode = state.regressMode;
   const opts = (sel) => cases.map((c) => `<option value="${esc(c.slug)}" ${c.slug === sel ? 'selected' : ''}>${esc(c.name)}</option>`).join('');
+  const sideUI = (side, label) => {
+    const st = state.uploadSides[side];
+    return `<div class="drop-mini" data-side="${side}" tabindex="0" role="button" aria-label="${label}">
+      <b>${label}</b>
+      <span>${st?.files?.length ? esc(st.files.join(' + ')) : '拖入 ir.json + drc.json，或点选'}</span>
+      <input type="file" multiple hidden data-side="${side}">
+    </div>`;
+  };
+  const prevBefore = state.regress?.before?.id && state.regress.before.kind === 'case' ? state.regress.before.id : before;
+  const prevAfter = state.regress?.after?.id && state.regress.after.kind === 'case' ? state.regress.after.id : after;
   el.panelRegress.innerHTML = `
     <div class="subhead" style="margin-top:0">两版判词对照</div>
-    <div class="rg-form">
-      <label>修前 <select id="rg-before">${opts(state.regress?.before ?? before)}</select></label>
-      <label>修后 <select id="rg-after">${opts(state.regress?.after ?? after)}</select></label>
-      <button class="btn" id="rg-run">运行对照</button>
+    <div class="seg rg-mode" role="group" aria-label="对照输入">
+      <button class="seg-btn ${mode === 'case' ? 'active' : ''}" data-mode="case">案例库</button>
+      <button class="seg-btn ${mode === 'upload' ? 'active' : ''}" data-mode="upload">上传两版</button>
     </div>
+    ${mode === 'case' ? `<div class="rg-form">
+      <label>修前 <select id="rg-before">${opts(prevBefore)}</select></label>
+      <label>修后 <select id="rg-after">${opts(prevAfter)}</select></label>
+      <button class="btn" id="rg-run">运行对照</button>
+    </div>` : `<div class="rg-form">
+      ${sideUI('before', '修前')}
+      ${sideUI('after', '修后')}
+      <button class="btn" id="rg-run-upload">运行对照</button>
+    </div>`}
     <p class="rail-note">比的是判词同一性（错误类型 + 规则 + 层号 + 0.01 mm 坐标 + 图元类型对），
     不依赖引擎对象 id；连通通道同时比短路 / 断网 / 悬空。</p>
     <div id="rg-result">${state.regress ? regressResultHtml(state.regress) : ''}</div>`;
-  $('#rg-run').addEventListener('click', runRegress);
+
+  $$('#panel-regress .rg-mode .seg-btn').forEach((b) => b.addEventListener('click', () => {
+    state.regressMode = b.dataset.mode;
+    renderRegress();
+  }));
+  if (mode === 'case') {
+    $('#rg-run').addEventListener('click', runRegress);
+  } else {
+    $('#rg-run-upload').addEventListener('click', runRegressUploads);
+    $$('#panel-regress .drop-mini').forEach((box) => {
+      const input = box.querySelector('input[type=file]');
+      box.addEventListener('click', () => input.click());
+      box.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); input.click(); } });
+      input.addEventListener('change', () => uploadSide(box.dataset.side, [...input.files]));
+      box.addEventListener('dragover', (e) => { e.preventDefault(); box.classList.add('over'); });
+      box.addEventListener('dragleave', () => box.classList.remove('over'));
+      box.addEventListener('drop', (e) => {
+        e.preventDefault();
+        box.classList.remove('over');
+        uploadSide(box.dataset.side, [...e.dataTransfer.files]);
+      });
+    });
+  }
   bindRegressRows();
+}
+
+/** 上传一侧的板（修前或修后），落在独立会话里 */
+async function uploadSide(side, files) {
+  if (!files?.length) return;
+  const session = (crypto.randomUUID?.() ?? String(Date.now())).replace(/-/g, '').slice(0, 12);
+  try {
+    for (const f of files) {
+      const r = await fetch(`/api/upload?name=${encodeURIComponent(f.name)}&session=${session}`, { method: 'POST', body: f });
+      if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || `上传失败：${f.name}`);
+    }
+    state.uploadSides[side] = { session, files: [...files].map((f) => f.name) };
+    renderRegress();
+    setTab('regress');
+    toast(`${side === 'before' ? '修前' : '修后'}已就绪：${files.map((f) => f.name).join(' + ')}`);
+  } catch (e) {
+    toast(e.message, true);
+  }
+}
+
+async function runRegressUploads() {
+  const b = state.uploadSides.before;
+  const a = state.uploadSides.after;
+  if (!b || !a) { toast('修前与修后都要先拖入 ir.json + drc.json', true); return; }
+  const btn = $('#rg-run-upload');
+  btn.disabled = true;
+  btn.textContent = '对照中…';
+  try {
+    state.regress = await api('/api/regress', { beforeUpload: b.session, afterUpload: a.session });
+    renderRegress();
+    setTab('regress');
+  } catch (e) {
+    toast(`对照失败：${e.message}`, true);
+    btn.disabled = false;
+    btn.textContent = '运行对照';
+  }
 }
 
 function regressResultHtml(r) {
   const d = r.diff ?? {};
   const conn = r.connDiff ?? {};
   const cell = (v, label, bad) => `<div class="diff-cell ${bad && v ? 'bad' : ''}"><b>${v ?? 0}</b><span>${label}</span></div>`;
-  const rows = (title, list, slug, tone) => {
+  const rows = (title, list, ref, tone) => {
     if (!list?.length) return '';
     return `<div class="subhead">${title}（${list.length}）</div>
       ${list.slice(0, 12).map((it) => `
-        <button class="row-btn" data-slug="${esc(slug)}" data-x="${it.x}" data-y="${it.y}">
+        <button class="row-btn" data-ref-kind="${esc(ref.kind)}" data-ref-id="${esc(ref.id)}" data-x="${it.x}" data-y="${it.y}">
           <div class="r1"><span class="cls-chip" style="--c:${COLORS[it.cls] ?? '#94a3b8'}"><span class="dot"></span>${esc(LABELS[it.cls] ?? it.cls)}</span>
             <span class="pill">${num(it.measuredMm, 3)} mm</span></div>
           <div class="r2 ${tone}">${num(it.x, 2)}, ${num(it.y, 2)} · ${esc((it.evidence ?? '').slice(0, 64))}</div>
@@ -1238,7 +1313,7 @@ function regressResultHtml(r) {
       ${list.length > 12 ? `<p class="rail-note">仅列出前 12 条（共 ${list.length} 条）。</p>` : ''}`;
   };
   return `
-    <p class="rail-note" style="margin-top:10px">修前 <b>${esc(r.before)}</b> → 修后 <b>${esc(r.after)}</b></p>
+    <p class="rail-note" style="margin-top:10px">修前 <b>${esc(r.before?.name ?? '—')}</b> → 修后 <b>${esc(r.after?.name ?? '—')}</b></p>
     <div class="alert ${r.verdict === 'pass' ? 'info' : 'bad'}">
       <b>${r.verdict === 'pass' ? 'PASS：没改坏' : r.verdict === 'incomplete' ? 'INCOMPLETE：通道不全' : 'FAIL：修复引入了新问题'}</b><br>
       ${(r.failures ?? []).length ? esc(r.failures.join('；')) : '没有新增真实违规，也没有连通退化。'}
@@ -1260,8 +1335,8 @@ function regressResultHtml(r) {
 }
 
 function bindRegressRows() {
-  $$('#panel-regress [data-slug]').forEach((b) => b.addEventListener('click', () => {
-    jumpToVerdict(b.dataset.slug, Number(b.dataset.x), Number(b.dataset.y));
+  $$('#panel-regress [data-ref-id]').forEach((b) => b.addEventListener('click', () => {
+    jumpToVerdict({ kind: b.dataset.refKind, id: b.dataset.refId }, Number(b.dataset.x), Number(b.dataset.y));
   }));
 }
 
@@ -1283,9 +1358,24 @@ async function runRegress() {
   }
 }
 
-/** 在目标板里找同位置的判词并选中（对照列表的点击落点） */
-async function jumpToVerdict(slug, x, y) {
-  if (!state.model || state.model.meta.slug !== slug) await selectCase(slug);
+/** 打开一侧的板（案例或上传会话），再在目标板里找同位置的判词并选中 */
+async function jumpToVerdict(ref, x, y) {
+  if (!ref?.id) return;
+  if (ref.kind === 'case') {
+    if (!state.model || state.model.meta.slug !== ref.id) await selectCase(ref.id);
+  } else {
+    try {
+      const res = await api('/api/analyze', { upload: ref.id });
+      state.id = ref.id;
+      state.timingText = res.model.timing ? `判定 ${res.model.timing.verdictMs} ms · 连通 ${res.model.timing.connMs} ms` : '';
+      setModel(res.model);
+      $$('.case').forEach((b) => b.classList.remove('active'));
+      el.uploadNote.hidden = true;
+    } catch (e) {
+      toast(`打不开这一版：${e.message}`, true);
+      return;
+    }
+  }
   const items = state.model?.verdict?.items ?? [];
   let best = null;
   for (const it of items) {
@@ -1295,7 +1385,7 @@ async function jumpToVerdict(slug, x, y) {
   if (best && best.d <= 0.5) {
     selectItem(best.it.i);
     setTab('sel');
-    toast(`已定位到 ${slug} 同位置的判词`);
+    toast('已定位到同位置的判词');
   } else {
     toast('目标板里没找到同一位置的判词', true);
   }
@@ -1461,7 +1551,7 @@ document.addEventListener('keydown', (e) => {
 /* ── 启动 ─────────────────────────────────────────────── */
 
 // 给自动化冒烟用的最小接口（本机工具，不做鉴权；只读同一个 state，不额外开计算路径）
-window.__cl = { board, state, selectItem };
+window.__cl = { board, state, selectItem, renderRegress, setTab };
 
 syncZoom();
 loadLibrary();

@@ -402,6 +402,16 @@ button, input { font: inherit; color: inherit; }
 }
 .rg-form select:focus { border-color: var(--accent); outline: none; box-shadow: 0 0 0 3px rgba(29, 78, 216, .12); }
 .rg-form .btn { justify-content: center; margin-top: 2px; }
+.rg-mode { margin: 4px 0 8px; }
+.rg-mode .seg-btn { flex: 1; text-align: center; }
+.drop-mini {
+  border: 1px dashed #c2cddb; border-radius: 7px; background: #fff;
+  padding: 9px 10px; cursor: pointer;
+  transition: border-color .15s ease, background .15s ease;
+}
+.drop-mini b { display: block; font-size: 11.5px; color: var(--ink-2); }
+.drop-mini span { display: block; margin-top: 2px; font-size: 10.5px; color: var(--muted); word-break: break-all; }
+.drop-mini:hover, .drop-mini:focus-visible, .drop-mini.over { border-color: var(--accent); background: var(--accent-soft); }
 .diff-grid {
   display: grid; grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 1px; background: var(--line);

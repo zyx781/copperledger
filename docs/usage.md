@@ -630,7 +630,7 @@ node bin/copperledger.js ui --clean    # 清空本机上传目录 .cl-ui/（默�
 | 拖入 `ir.json` + `drc.json` | 同一套判定，输入换成你上传的文件 | `verdict ir.json --drc drc.json` |
 | 拖入 `*.epro2` / `*.kicad_pcb` | 离线生成 IR；没有 DRC 判词时只做连通重建 | `import` / `kicad` + `conn` |
 | 点「导出报告 / 判词 JSON / 断口 CSV / 证据包」 | 服务端用同一份分析对象现生成 | `report` / `verdict --out` / `pack` |
-| 「对照」页选两版跑一次 | 判词 diff + 连通 diff，给 PASS / FAIL | `regress --before A --after B` |
+| 「对照」页选两版跑一次 | 判词 diff + 连通 diff，给 PASS / FAIL；也可切「上传两版」用自己的板 | `regress --before A --after B` |
 
 **界面上有什么**
 

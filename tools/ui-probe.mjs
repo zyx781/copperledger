@@ -21,7 +21,7 @@
  */
 
 import { spawn, spawnSync } from 'node:child_process';
-import { existsSync, mkdtempSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, rmSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -209,7 +209,7 @@ export async function probe({ url, browser, timeoutMs = 60000 }) {
     check('对照结论为 PASS', (await cdp.eval(`document.querySelector('#rg-result').textContent`)).includes('PASS'));
 
     const jump = await cdp.eval(`(async()=>{
-      const b=document.querySelector('#rg-result [data-slug]');
+      const b=document.querySelector('#rg-result [data-ref-id]');
       if(!b) return 'no-row';
       b.click(); await new Promise(r=>setTimeout(r,1500));
       return document.querySelector('.subject-name').textContent + '|' + !!document.querySelector('#rows tr.sel');
@@ -267,12 +267,45 @@ export async function probe({ url, browser, timeoutMs = 60000 }) {
     await cdp.eval(`document.querySelector('#layer-chips [data-layer="1"]').click()`);
     await sleep(150);
 
+    // 上传两版对照：把案例文件当"用户上传"，走界面路径跑一次
+    const upSession = async (id, caseName) => {
+      for (const n of ['ir.json', 'drc.json']) {
+        const buf = readFileSync(join(ROOT, 'cases', caseName, n));
+        const r = await fetch(`${url}/api/upload?name=${encodeURIComponent(n)}&session=${id}`, { method: 'POST', body: buf });
+        if (!r.ok) throw new Error(`上传失败：${caseName}/${n}`);
+      }
+    };
+    await upSession('probe00000001', 'case3-seeded');
+    await upSession('probe00000002', 'case1-driver');
+    await cdp.eval(`(()=>{const c=window.__cl;
+      c.state.regress=null;
+      c.state.uploadSides={before:{session:'probe00000001',files:['ir.json','drc.json']},
+                           after:{session:'probe00000002',files:['ir.json','drc.json']}};
+      c.state.regressMode='upload'; c.renderRegress(); c.setTab('regress');})()`);
+    await sleep(300);
+    await cdp.eval(`document.querySelector('#rg-run-upload').click()`);
+    const uploadDone = await waitFor(`/PASS|FAIL|INCOMPLETE/.test(document.querySelector('#rg-result').textContent)`, 20000);
+    check('上传两版对照跑出结论', uploadDone);
+    const uploadText = await cdp.eval(`document.querySelector('#rg-result').textContent`);
+    check('上传两版对照为 PASS 且标出来源', uploadText.includes('PASS') && uploadText.includes('上传'), uploadText.trim().slice(0, 60));
+
+    const uploadJump = await cdp.eval(`(async()=>{
+      const b=document.querySelector('#rg-result [data-ref-id]');
+      if(!b) return 'no-row';
+      b.click(); await new Promise(r=>setTimeout(r,1500));
+      return !!document.querySelector('#rows tr.sel');
+    })()`);
+    check('上传对照结果可跳转并选中', uploadJump === true, String(uploadJump));
+
     return { checks, consoleErrors: cdp.consoleErrors };
   } finally {
     try { cdp?.ws?.close(); } catch { /* ignore */ }
     chrome.kill();
     await sleep(200);
     try { rmSync(profile, { recursive: true, force: true }); } catch { /* Windows 上偶尔占用，忽略 */ }
+    for (const id of ['probe00000001', 'probe00000002']) {
+      try { rmSync(join(ROOT, '.cl-ui', id), { recursive: true, force: true }); } catch { /* ignore */ }
+    }
   }
 }
 

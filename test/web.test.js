@@ -191,6 +191,57 @@ test('HTTP：上传 ir.json + drc.json（同一个 session）后能分析并导�
   assert.match(report, /PCB2_V1\.1/);
 });
 
+test('HTTP：上传两版对照（case3 修前 → case1 修后 PASS，反向 FAIL）', async (t) => {
+  const uploadsDir = await mkdtemp(join(tmpdir(), 'cl-ui-regress-'));
+  const { server, url } = await startServer({ port: 0, casesDir: join(ROOT, 'cases'), uploadsDir });
+  t.after(async () => {
+    await new Promise((r) => server.close(r));
+    await rm(uploadsDir, { recursive: true, force: true });
+  });
+
+  const upload = async (session, caseName) => {
+    for (const name of ['ir.json', 'drc.json']) {
+      const bytes = readFileSync(join(ROOT, 'cases', caseName, name));
+      const r = await fetch(`${url}/api/upload?name=${name}&session=${session}`, { method: 'POST', body: bytes });
+      assert.equal(r.status, 200);
+    }
+  };
+  await upload('before000001', 'case3-seeded');
+  await upload('after0000002', 'case1-driver');
+
+  const run = async (body) => {
+    const res = await fetch(`${url}/api/regress`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+    return { status: res.status, json: await res.json() };
+  };
+
+  const forward = await run({ beforeUpload: 'before000001', afterUpload: 'after0000002' });
+  assert.equal(forward.status, 200);
+  assert.equal(forward.json.verdict, 'pass');
+  assert.equal(forward.json.counts.fixed, 4);
+  assert.equal(forward.json.counts.introduced, 0);
+  assert.equal(forward.json.before.kind, 'upload');
+  assert.match(forward.json.before.name, /上传/);
+
+  const backward = await run({ beforeUpload: 'after0000002', afterUpload: 'before000001' });
+  assert.equal(backward.status, 200);
+  assert.equal(backward.json.verdict, 'fail');
+  assert.ok(backward.json.failures.length > 0);
+
+  // 只传板、没有 DRC 的一侧：明确拒绝，不假装能对照
+  const onlyIr = await fetch(`${url}/api/upload?name=ir.json&session=onlyir000001`, {
+    method: 'POST',
+    body: readFileSync(join(ROOT, 'cases', 'case2-sic', 'ir.json')),
+  });
+  assert.equal(onlyIr.status, 200);
+  const noDrc = await run({ beforeUpload: 'before000001', afterUpload: 'onlyir000001' });
+  assert.equal(noDrc.status, 422);
+  assert.match(noDrc.json.error, /DRC/);
+});
+
 test('HTTP：上传里没有可读板时给出明确错误', async (t) => {
   const uploadsDir = await mkdtemp(join(tmpdir(), 'cl-ui-bad-'));
   const { server, url } = await startServer({ port: 0, casesDir: join(ROOT, 'cases'), uploadsDir });
