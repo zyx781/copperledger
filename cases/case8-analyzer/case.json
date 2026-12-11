@@ -1,0 +1,49 @@
+{
+ "name": "case8-analyzer",
+ "title": "分析器受控植入（真实板 oshwhub-b10）：跨域直连 / 载流不足",
+ "source": "tools/make-case8-inject.mjs（基础 IR：datasets/engine-drc/oshwhub-b10.ir.json）",
+ "note": "引擎 DRC 看不到这两类（它们分别是 elec / current 的判断），所以植入直接在 IR 上做，案例完全离线可复算。只验机制，不计算检出率。「网表不一致」这一类没进本案例：真实板顶层被覆铜铺满，在空白处放的焊盘会经覆铜真的连上，演示不出\"声明连通、铜没连\"；它要改 PAD_NET（编辑器侧），留到下一批（F90）。",
+ "inputs": {
+  "ir": "ir.json"
+ },
+ "elec": {
+  "config": "elec.json",
+  "expect": {
+   "pairs": [
+    {
+     "domains": [
+      "HV",
+      "SGND"
+     ],
+     "verdict": "shorted"
+    }
+   ]
+  }
+ },
+ "current": {
+  "config": "current.json",
+  "expect": [
+   {
+    "net": "CL_PWR",
+    "verdict": "over"
+   }
+  ]
+ },
+ "conn": {
+  "expect": {
+   "shorts": 2
+  },
+  "why": "基线就是 2 条（这块板原有的 +12V×GND 那一大坨短路体）：植入的 CL_HV 横穿 GND 覆铜后被并进**同一个**短路体，所以条数不变——跨域直连的判据看 elec 的 shorted，不看条数。"
+ },
+ "seed": {
+  "spots": {
+   "x": 0,
+   "y": -83
+  },
+  "injected": [
+   "CL_HV",
+   "CL_SGND",
+   "CL_PWR"
+  ]
+ }
+}

@@ -21,6 +21,7 @@ import { fileURLToPath } from 'node:url';
 import { createHash } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import { openBareEditor, openProject, invoke, closeSession } from '../src/eda/session.js';
+import { findFreeSpot } from './lib/free-spot.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = resolve(HERE, '..');
@@ -96,7 +97,20 @@ const eprj3 = findEprj3(projDir);
 if (!eprj3) fail(3, '导入成功但找不到 .eprj3');
 close(session); session = null;
 
-// 2) 打开工程 → 跑一次 DRC（拿该板的要求值，供 ε 跨阈用）→ 植入 → 再跑 DRC → 导出 IR
+// 2) 离线 import（先拿 IR：空位要按**板框多边形**选，不能靠会话里的 bbox 猜）
+mkdirSync(outDir, { recursive: true });
+const irPath = join(outDir, 'ir.json');
+const drcPath = join(outDir, 'drc.json');
+const impArgs = [BIN, 'import', inputAbs, '--out', irPath];
+if (a.doc) impArgs.push('--doc', String(a.doc));
+const impRun = spawnSync(process.execPath, impArgs, { cwd: ROOT, encoding: 'utf8', timeout: timeoutMs, maxBuffer: 256 * 1024 * 1024 });
+if (impRun.status !== 0 || !existsSync(irPath)) fail(3, `离线 import 失败：${(impRun.stderr || impRun.stdout).trim().split('\n').slice(-3).join(' ')}`);
+const baseIr = JSON.parse(readFileSync(irPath, 'utf8'));
+const spotMm = findFreeSpot(baseIr, 16, 26);
+if (!spotMm) fail(3, '在板框内找不到 16×26 mm 的空白区（可改小 NEED_W/NEED_H 或换板）');
+console.log(`离线定空位：${spotMm.x},${spotMm.y} mm（板内 + 无铜，按板框多边形判）`);
+
+// 3) 打开工程 → 跑一次 DRC（拿该板的要求值，供 ε 跨阈用）→ 植入 → 再跑 DRC
 try { projSession = openProject(eprj3, { headless: true }).sessionId; } catch (e) { fail(3, `打开工程失败：${e?.message ?? e}`); }
 const pcbUuid = a.doc ? String(a.doc) : undefined;
 
@@ -111,24 +125,20 @@ const requiredMm = (() => {
 console.log(`跑前 DRC：${pre?.drcState ?? '?'} / ${pre?.violations?.length ?? '?'} 条；要求值 ${requiredMm ?? '未取到'}`);
 
 let seed = null;
-try { seed = invoke(projSession, SEED_ENTRY, { pcbUuid, requiredMm: requiredMm ?? undefined }, timeoutMs); } catch (e) { seed = { ok: false, error: String(e?.message ?? e) }; }
+try {
+  seed = invoke(projSession, SEED_ENTRY, {
+    pcbUuid, requiredMm: requiredMm ?? undefined, spotX: spotMm.x, spotY: spotMm.y,
+  }, timeoutMs);
+} catch (e) { seed = { ok: false, error: String(e?.message ?? e) }; }
 if (!seed?.ok) fail(3, `植入失败：${seed?.error ?? JSON.stringify(seed)}`);
 console.log(`植入 ${seed.manifest.length} 条（板 ${seed.pcb.name}，网络 ${seed.nets.A} / ${seed.nets.B}，空白区 ${seed.spotMm.x},${seed.spotMm.y} mm）`);
 
-// 3) 同一会话里跑 DRC；IR 走**离线通道**再合并植入图元
+// 4) 跑 DRC；IR 用离线 import 的结果再并进植入图元
 //
 // 为什么不从会话导出 IR：`ir --session` 在导入出来的工程上拿不到板框
 // （`outline.poly: 至少 3 点，实际 0`，F89）——引擎侧导出器对导入项目的板框有缺口。
 // 而植入的几何是我们自己算出来的（manifest 里有精确 mm 坐标），直接并进离线 IR 更准，
 // 也让"案例"保持离线可复算（CI 不需要客户端）。
-mkdirSync(outDir, { recursive: true });
-const irPath = join(outDir, 'ir.json');
-const drcPath = join(outDir, 'drc.json');
-
-const impArgs = [BIN, 'import', inputAbs, '--out', irPath];
-if (a.doc) impArgs.push('--doc', String(a.doc));
-const impRun = spawnSync(process.execPath, impArgs, { cwd: ROOT, encoding: 'utf8', timeout: timeoutMs, maxBuffer: 256 * 1024 * 1024 });
-if (impRun.status !== 0 || !existsSync(irPath)) fail(3, `离线 import 失败：${(impRun.stderr || impRun.stdout).trim().split('\n').slice(-3).join(' ')}`);
 
 // 把植入的走线并进 IR（uid 接着往后排，raw 标 from:'seed12' 便于复核）
 const ir = JSON.parse(readFileSync(irPath, 'utf8'));

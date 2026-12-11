@@ -1,0 +1,11 @@
+{
+ "thicknessOz": 1,
+ "note": "植入的 CL_PWR 只有 0.1 mm 宽，按 1.5 A / 10℃ 的预算应判 over。",
+ "currents": [
+  {
+   "net": "CL_PWR",
+   "amp": 1.5,
+   "maxRiseC": 10
+  }
+ ]
+}

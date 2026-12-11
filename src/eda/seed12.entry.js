@@ -61,9 +61,31 @@ for (const l of linesAll) {
 }
 
 const NEED_W = 16; const NEED_H = 26; // mm（要放 8–10 对走线）
+// 空位选择：**离全板质心最近的空位**。
+//
+// 第一版"第一个放得下就放"把走线植到了板框外 70 mm（bbox 里混着板外图元），
+// 第二版"周围铜最密"仍旧落在 L 形板框的凹口外面。质心法简单且稳：
+// 板子无论什么形状，元件/走线密集区的中心一定在板内。
+let cx0 = 0; let cy0 = 0; let nPts = 0;
+for (const p of padsAll) { cx0 += mil2mm(p.x); cy0 += mil2mm(p.y); nPts += 1; }
+for (const l of linesAll) {
+  cx0 += (mil2mm(l.startX) + mil2mm(l.endX)) / 2;
+  cy0 += (mil2mm(l.startY) + mil2mm(l.endY)) / 2;
+  nPts += 1;
+}
+const centroid = { x: nPts ? cx0 / nPts : (minX + maxX) / 2, y: nPts ? cy0 / nPts : (minY + maxY) / 2 };
+out.centroidMm = { x: +centroid.x.toFixed(2), y: +centroid.y.toFixed(2) };
+
 let spot = null;
+let bestScore = -Infinity;
 const gxMax = Math.ceil(maxX / CELL) + 1;
 const gyMin = Math.floor(minY / CELL) - 1;
+const padPts = padsAll.map((p) => ({ x: mil2mm(p.x), y: mil2mm(p.y) }));
+// 首选：调用方（离线侧，拿得到板框多边形）直接给坐标——比在会话里瞎猜可靠
+if (Number.isFinite(Number(A.spotX)) && Number.isFinite(Number(A.spotY))) {
+  spot = { gx: Math.round(Number(A.spotX) / CELL), gy: Math.round(Number(A.spotY) / CELL) };
+  out.spotSource = 'caller';
+}
 for (let gy = Math.ceil(maxY / CELL) + 1 - NEED_H / CELL; gy >= gyMin && !spot; gy--) {
   for (let gx = Math.floor(minX / CELL) - 1; gx <= gxMax - NEED_W / CELL && !spot; gx++) {
     let free = true;
@@ -72,7 +94,35 @@ for (let gy = Math.ceil(maxY / CELL) + 1 - NEED_H / CELL; gy >= gyMin && !spot; 
         if (occupied.has(`${gx + i},${gy + j}`)) free = false;
       }
     }
-    if (free) spot = { gx, gy };
+    if (!free) continue;
+    const mx = (gx + NEED_W / CELL / 2) * CELL;
+    const my = (gy + NEED_H / CELL / 2) * CELL;
+    // 判"在板上"最可靠的低成本代理：离最近的**焊盘**够近（焊盘一定在板内）。
+    // 这块板是 L 形，光看 bbox 会把走线放到凹口外面 70 mm（实测踩过两次）。
+    let nearestPad = Infinity;
+    for (const p of padPts) nearestPad = Math.min(nearestPad, Math.hypot(p.x - mx, p.y - my));
+    if (nearestPad > 14) continue;
+    const score = -nearestPad;
+    if (score > bestScore) { bestScore = score; spot = { gx, gy }; }
+  }
+}
+if (!spot) out.warnings.push('没有找到"离焊盘 ≤14 mm"的空白区：退回质心最近（植入可能落在板框边缘，需人工确认）');
+if (!spot) {
+  bestScore = -Infinity;
+  for (let gy = Math.ceil(maxY / CELL) + 1 - NEED_H / CELL; gy >= gyMin; gy--) {
+    for (let gx = Math.floor(minX / CELL) - 1; gx <= gxMax - NEED_W / CELL; gx++) {
+      let free = true;
+      for (let i = 0; i < NEED_W / CELL && free; i++) {
+        for (let j = 0; j < NEED_H / CELL && free; j++) {
+          if (occupied.has(`${gx + i},${gy + j}`)) free = false;
+        }
+      }
+      if (!free) continue;
+      const mx = (gx + NEED_W / CELL / 2) * CELL;
+      const my = (gy + NEED_H / CELL / 2) * CELL;
+      const score = -Math.hypot(mx - centroid.x, my - centroid.y);
+      if (score > bestScore) { bestScore = score; spot = { gx, gy }; }
+    }
   }
 }
 if (!spot) return { ok: false, error: `找不到 ${NEED_W}×${NEED_H} mm 的空白区域（板 ${minX.toFixed(1)}..${maxX.toFixed(1)} × ${minY.toFixed(1)}..${maxY.toFixed(1)} mm）` };
