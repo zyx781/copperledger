@@ -79,11 +79,11 @@ code { background:#f3f4f6; padding:1px 5px; border-radius:4px; font-family:ui-mo
   <div class="l">连通短路</div>
 </div>
 <div class="card">
-  <div class="n">10</div>
+  <div class="n">11</div>
   <div class="l">未连接网络</div>
 </div>
 <div class="card">
-  <div class="n">15/15</div>
+  <div class="n">25/25</div>
   <div class="l">本案例断言</div>
 </div></div></section>
   <section>
@@ -118,6 +118,7 @@ code { background:#f3f4f6; padding:1px 5px; border-radius:4px; font-family:ui-mo
   <path d="M103.3,270.7 L182.7,270.7 L182.7,191.3 L103.3,191.3 Z" fill="#86efac" fill-opacity="0.12" fill-rule="evenodd" stroke="#16a34a" stroke-width="0.8" stroke-opacity="0.5" />
   <path d="M184.3,270.7 L262.0,270.7 L262.0,191.3 L184.3,191.3 Z" fill="#86efac" fill-opacity="0.12" fill-rule="evenodd" stroke="#16a34a" stroke-width="0.8" stroke-opacity="0.5" />
   <path d="M420.7,270.7 L500.0,270.7 L500.0,191.3 L420.7,191.3 Z" fill="#86efac" fill-opacity="0.12" fill-rule="evenodd" stroke="#16a34a" stroke-width="0.8" stroke-opacity="0.5" />
+  <path d="M103.3,112.0 L182.7,112.0 L182.7,32.7 L103.3,32.7 Z M132.7,82.6 L153.3,82.6 L153.3,62.0 L132.7,62.0 Z" fill="#86efac" fill-opacity="0.12" fill-rule="evenodd" stroke="#16a34a" stroke-width="0.8" stroke-opacity="0.5" />
   <path d="M24.0,667.3 L976.0,667.3 L976.0,32.7 L24.0,32.7 Z" fill="none" stroke="#111827" stroke-width="1.6" />
   <rect x="416.7" y="403.1" width="8" height="8" fill="none" stroke="#2563eb" stroke-width="1.6"><title>未连接 N_PAD2PAD（该网络被拆成 2 段）</title></rect>
   <rect x="440.5" y="425.3" width="8" height="8" fill="none" stroke="#2563eb" stroke-width="1.6"><title>未连接 N_PAD2PAD（该网络被拆成 2 段）</title></rect>
@@ -139,6 +140,8 @@ code { background:#f3f4f6; padding:1px 5px; border-radius:4px; font-family:ui-mo
   <rect x="873.6" y="425.3" width="8" height="8" fill="none" stroke="#2563eb" stroke-width="1.6"><title>未连接 N_MICRO（该网络被拆成 2 段）</title></rect>
   <rect x="833.2" y="584.0" width="8" height="8" fill="none" stroke="#2563eb" stroke-width="1.6"><title>未连接 N_MISSVIA（该网络被拆成 2 段）</title></rect>
   <rect x="872.8" y="584.0" width="8" height="8" fill="none" stroke="#2563eb" stroke-width="1.6"><title>未连接 N_MISSVIA（该网络被拆成 2 段）</title></rect>
+  <rect x="139.0" y="68.3" width="8" height="8" fill="none" stroke="#2563eb" stroke-width="1.6"><title>未连接 N_ANTIPAD（该网络被拆成 2 段）</title></rect>
+  <rect x="139.0" y="68.3" width="8" height="8" fill="none" stroke="#2563eb" stroke-width="1.6"><title>未连接 N_ANTIPAD（该网络被拆成 2 段）</title></rect>
 </svg></div>
     <p class="note">图上只标几何判词（0 条）。
     0 条连通性 / 网表判词不画点——
@@ -153,7 +156,7 @@ code { background:#f3f4f6; padding:1px 5px; border-radius:4px; font-family:ui-mo
   
   <section>
     <details >
-      <summary>期望值断言（15/15）</summary>
+      <summary>期望值断言（25/25）</summary>
       <table><thead><tr><th>结果</th><th>断言</th><th>详情</th></tr></thead><tbody><tr>
     <td><span class="pill ok">ok</span></td>
     <td>图元 track</td>
@@ -162,7 +165,7 @@ code { background:#f3f4f6; padding:1px 5px; border-radius:4px; font-family:ui-mo
 <tr>
     <td><span class="pill ok">ok</span></td>
     <td>图元 pad</td>
-    <td class="mono">期望 7，实际 7</td>
+    <td class="mono">期望 8，实际 8</td>
   </tr>
 <tr>
     <td><span class="pill ok">ok</span></td>
@@ -172,22 +175,22 @@ code { background:#f3f4f6; padding:1px 5px; border-radius:4px; font-family:ui-mo
 <tr>
     <td><span class="pill ok">ok</span></td>
     <td>图元 pour</td>
-    <td class="mono">期望 3，实际 3</td>
+    <td class="mono">期望 4，实际 4</td>
   </tr>
 <tr>
     <td><span class="pill ok">ok</span></td>
     <td>图元总数</td>
-    <td class="mono">期望 27，实际 27</td>
+    <td class="mono">期望 29，实际 29</td>
   </tr>
 <tr>
     <td><span class="pill ok">ok</span></td>
     <td>连通 prims</td>
-    <td class="mono">期望 27，实际 27</td>
+    <td class="mono">期望 29，实际 29</td>
   </tr>
 <tr>
     <td><span class="pill ok">ok</span></td>
     <td>连通 realized</td>
-    <td class="mono">期望 27，实际 27</td>
+    <td class="mono">期望 29，实际 29</td>
   </tr>
 <tr>
     <td><span class="pill ok">ok</span></td>
@@ -197,7 +200,7 @@ code { background:#f3f4f6; padding:1px 5px; border-radius:4px; font-family:ui-mo
 <tr>
     <td><span class="pill ok">ok</span></td>
     <td>连通 components</td>
-    <td class="mono">期望 23，实际 23</td>
+    <td class="mono">期望 25，实际 25</td>
   </tr>
 <tr>
     <td><span class="pill ok">ok</span></td>
@@ -207,12 +210,12 @@ code { background:#f3f4f6; padding:1px 5px; border-radius:4px; font-family:ui-mo
 <tr>
     <td><span class="pill ok">ok</span></td>
     <td>连通 openNets</td>
-    <td class="mono">期望 10，实际 10</td>
+    <td class="mono">期望 11，实际 11</td>
   </tr>
 <tr>
     <td><span class="pill ok">ok</span></td>
     <td>连通 floating</td>
-    <td class="mono">期望 15，实际 15</td>
+    <td class="mono">期望 16，实际 16</td>
   </tr>
 <tr>
     <td><span class="pill ok">ok</span></td>
@@ -228,10 +231,60 @@ code { background:#f3f4f6; padding:1px 5px; border-radius:4px; font-family:ui-mo
     <td><span class="pill ok">ok</span></td>
     <td>连通 unnamedGroups</td>
     <td class="mono">期望 0，实际 0</td>
+  </tr>
+<tr>
+    <td><span class="pill ok">ok</span></td>
+    <td>连通机制 track-endpoint</td>
+    <td class="mono">期望 ≥1，实际 1（全部机制：track-endpoint=1 route-break=2 track-via-gap=1 via-via-gap=1 no-wire-on-net=1 pad-to-pad=1 pour-split=1 pour-unreached:pad=1 missing-via=1 pour-antipad=1）</td>
+  </tr>
+<tr>
+    <td><span class="pill ok">ok</span></td>
+    <td>连通机制 route-break</td>
+    <td class="mono">期望 ≥2，实际 2（全部机制：track-endpoint=1 route-break=2 track-via-gap=1 via-via-gap=1 no-wire-on-net=1 pad-to-pad=1 pour-split=1 pour-unreached:pad=1 missing-via=1 pour-antipad=1）</td>
+  </tr>
+<tr>
+    <td><span class="pill ok">ok</span></td>
+    <td>连通机制 track-via-gap</td>
+    <td class="mono">期望 ≥1，实际 1（全部机制：track-endpoint=1 route-break=2 track-via-gap=1 via-via-gap=1 no-wire-on-net=1 pad-to-pad=1 pour-split=1 pour-unreached:pad=1 missing-via=1 pour-antipad=1）</td>
+  </tr>
+<tr>
+    <td><span class="pill ok">ok</span></td>
+    <td>连通机制 via-via-gap</td>
+    <td class="mono">期望 ≥1，实际 1（全部机制：track-endpoint=1 route-break=2 track-via-gap=1 via-via-gap=1 no-wire-on-net=1 pad-to-pad=1 pour-split=1 pour-unreached:pad=1 missing-via=1 pour-antipad=1）</td>
+  </tr>
+<tr>
+    <td><span class="pill ok">ok</span></td>
+    <td>连通机制 no-wire-on-net</td>
+    <td class="mono">期望 ≥1，实际 1（全部机制：track-endpoint=1 route-break=2 track-via-gap=1 via-via-gap=1 no-wire-on-net=1 pad-to-pad=1 pour-split=1 pour-unreached:pad=1 missing-via=1 pour-antipad=1）</td>
+  </tr>
+<tr>
+    <td><span class="pill ok">ok</span></td>
+    <td>连通机制 pad-to-pad</td>
+    <td class="mono">期望 ≥1，实际 1（全部机制：track-endpoint=1 route-break=2 track-via-gap=1 via-via-gap=1 no-wire-on-net=1 pad-to-pad=1 pour-split=1 pour-unreached:pad=1 missing-via=1 pour-antipad=1）</td>
+  </tr>
+<tr>
+    <td><span class="pill ok">ok</span></td>
+    <td>连通机制 pour-split</td>
+    <td class="mono">期望 ≥1，实际 1（全部机制：track-endpoint=1 route-break=2 track-via-gap=1 via-via-gap=1 no-wire-on-net=1 pad-to-pad=1 pour-split=1 pour-unreached:pad=1 missing-via=1 pour-antipad=1）</td>
+  </tr>
+<tr>
+    <td><span class="pill ok">ok</span></td>
+    <td>连通机制 pour-unreached</td>
+    <td class="mono">期望 ≥1，实际 1（全部机制：track-endpoint=1 route-break=2 track-via-gap=1 via-via-gap=1 no-wire-on-net=1 pad-to-pad=1 pour-split=1 pour-unreached:pad=1 missing-via=1 pour-antipad=1）</td>
+  </tr>
+<tr>
+    <td><span class="pill ok">ok</span></td>
+    <td>连通机制 missing-via</td>
+    <td class="mono">期望 ≥1，实际 1（全部机制：track-endpoint=1 route-break=2 track-via-gap=1 via-via-gap=1 no-wire-on-net=1 pad-to-pad=1 pour-split=1 pour-unreached:pad=1 missing-via=1 pour-antipad=1）</td>
+  </tr>
+<tr>
+    <td><span class="pill ok">ok</span></td>
+    <td>连通机制 pour-antipad</td>
+    <td class="mono">期望 ≥1，实际 1（全部机制：track-endpoint=1 route-break=2 track-via-gap=1 via-via-gap=1 no-wire-on-net=1 pad-to-pad=1 pour-split=1 pour-unreached:pad=1 missing-via=1 pour-antipad=1）</td>
   </tr></tbody></table>
     </details>
   </section>
 </main>
-<footer><span class="tag">图元 27</span><span class="tag">网络 14</span> · 由 <code>copperledger site</code> 生成</footer>
+<footer><span class="tag">图元 29</span><span class="tag">网络 15</span> · 由 <code>copperledger site</code> 生成</footer>
 </body>
 </html>

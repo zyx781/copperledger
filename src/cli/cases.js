@@ -18,6 +18,7 @@ import { regress } from '../verdict/regress.js';
 import { checkIsolation } from '../verdict/elec.js';
 import { checkCurrent } from '../verdict/current.js';
 import { buildConnectivity } from '../verdict/connect.js';
+import { mechanismFamily } from '../verdict/gapmech.js';
 import { parseGerber } from '../gerber/parse.js';
 import { summarizeGerber } from '../gerber/measure.js';
 import { reconcile } from '../gerber/reconcile.js';
@@ -458,11 +459,16 @@ export function evaluateCases(opts = {}) {
       }
       // 断口机制（gapmech）：植入的"过孔没连上"这类几何，只有机制名能说明"断在哪一环"。
       // 断言用 ≥ 而不是 ==：同一块板上本来就可能存在别的同机制断口，== 会把案例变成脆皮。
+      // 期望里写**家族名**即可（`pour-unreached` 会把 `pour-unreached:pad` 一起算上）：
+      // 子类是把分母切碎，门禁要看的是"这一类还认不认得出来"。
       for (const [k, want] of Object.entries(meta.conn.expectMechanisms ?? {})) {
-        const got = c.summary.openMechanisms?.[k] ?? 0;
+        const mech = c.summary.openMechanisms ?? {};
+        const got = Object.entries(mech)
+          .filter(([name]) => name === k || mechanismFamily(name) === k)
+          .reduce((n, [, v]) => n + v, 0);
         checks.push({
           name: `连通机制 ${k}`, ok: got >= want,
-          detail: `期望 ≥${want}，实际 ${got}（全部机制：${Object.entries(c.summary.openMechanisms ?? {}).map(([a, b]) => `${a}=${b}`).join(' ') || '无'}）`,
+          detail: `期望 ≥${want}，实际 ${got}（全部机制：${Object.entries(mech).map(([a, b]) => `${a}=${b}`).join(' ') || '无'}）`,
         });
       }
       reports[`${meta.name}::conn`] = c;

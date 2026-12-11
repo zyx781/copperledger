@@ -149,6 +149,7 @@ let seed = null;
 try {
   seed = invoke(projSession, SEED_ENTRY, {
     pcbUuid, requiredMm: requiredMm ?? undefined, spotX: spotMm.x, spotY: spotMm.y,
+    withThermal: a.thermal === true,
   }, timeoutMs);
 } catch (e) { seed = { ok: false, error: String(e?.message ?? e) }; }
 if (!seed?.ok) fail(3, `植入失败：${seed?.error ?? JSON.stringify(seed)}`);
@@ -192,8 +193,11 @@ for (const m of seed.manifest) {
       net: m.netA, x1: m.centerMm.x + m.centerGapMm, y1: m.centerMm.y,
       x2: m.xRangeMm[1], y2: m.centerMm.y,
     });
-  } else if (m.kind === 'netlist') {
-    // 只改声明，不动铜：IR 里没有任何新几何可并（这一条由引擎 DRC 侧证实）
+  } else if (m.kind === 'netlist' || m.kind === 'thermal') {
+    // 只改声明/参数，不动铜：IR 里没有新几何可并。
+    // netlist-mismatch：离线 IR 用的是原始板文件，焊盘声明网没变；
+    // thermal：离线 IR 拿不到"编辑器里改过热焊盘参数之后的灌铜结果"。
+    // 两条都由引擎 DRC 侧证实，判定层侧的几何证据分别由 cases/case7 与 cases/case5 的夹具固定。
   } else {
     const len = (m.xRangeMm[1] - m.xRangeMm[0] - m.gapMm) / 2;
     segs.push({ net: m.netA, x1: m.xRangeMm[0], y1: m.yAMm, x2: m.xRangeMm[0] + len, y2: m.yAMm });

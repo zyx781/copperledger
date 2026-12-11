@@ -3692,7 +3692,7 @@ node tools/make-case8-inject.mjs --board oshwhub-b10 --out cases/case8-analyzer
 | 2 | 走线中途断 | `route-break` ✅ | case5 `N_BREAK` + case7 `route-break-005` ✅ |
 | 3 | 跨域直连 | `elec` shorted ✅ | case8 ✅ |
 | 4 | 载流不足 | `current` over ✅ | case8 ✅ |
-| 5 | 反焊盘缺失 | `pour-antipad` ✅ | — |
+| 5 | 反焊盘缺失 | `pour-antipad` ✅ | case5 `N_ANTIPAD`（合成，F96）✅ + 引擎侧录样（b10，F97） |
 | 6 | 热焊盘辐条不足 | `pour-unreached` ✅ | case5 `pour-unreached:pad` ✅（合成） |
 | 7 | 过孔未连 | `track-via-gap` ✅ | case5 + **case7 `via-gap-010`（真实板，F91）** ✅ |
 | 8 | 覆铜孤岛 | `pour-split` ✅ | case5 `N_POURGAP` ✅（合成） |
@@ -3701,8 +3701,8 @@ node tools/make-case8-inject.mjs --board oshwhub-b10 --out cases/case8-analyzer
 | 11 | 网表不一致 | `netlist-mismatch` ✅ | **case7 `netlist-mismatch`（真实板，F91）** ✅ |
 | 12 | 间距临界（ε 跨阈） | `real-clearance` ✅ | case7 `eps-below/eps-above` ✅ |
 
-即：**判定层 12/12**（`board-edge` 于 F95 补上），**真实板植入 6/12、含合成夹具 11/12**。
-仍缺的植入只剩一类：反焊盘缺失（要改覆铜热焊盘参数，覆铜写入是另一条通道）。
+即：**判定层 12/12**（`board-edge` 于 F95 补上），**真实板植入 7/12、含合成夹具 12/12**
+（反焊盘缺失由 case5 的 `N_ANTIPAD` 固定在 F96，引擎侧行为见 F97）。
 
 门禁：`cases` 里 `case8-analyzer` 的 3 条断言（elec / current / 连通），加上 case7 的 19 条与其余 123 条 = **145**。
 
@@ -3824,3 +3824,72 @@ b1 前板的结果是 `(-50.5, -47.5)`、净空 **4.95 mm**、`inside: false`（
 
 修完重跑：`real-short` 回到 36。这也说明一件事——**新增类别的正确性不能只看新类的条数，
 必须做"别的类有没有被挤动"的对照**，否则一次"改进"会静默吃掉一条真实违规。
+
+## F96 · 机制夹具补第 13 格：反焊盘缺失（同网铜皮在焊盘周围挖了一圈洞，辐条一根没连上）
+
+**状态：已验证（`tools/make-fixture-mech.mjs` → `cases/case5-mech`，断言 149 → 159）**
+
+这一类此前只有"判定层有这个分支"（`gapmech` 的 `pour-antipad`），**没有任何正例**——
+没有正例的分支等于没有证据。补法是给合成夹具加一格：
+
+```
+13) 外层铜皮 10..20 × 70..80；洞是围着焊盘的一圈 2.6×2.6 方环；
+    焊盘 1×1 在正中，四周与洞壁各留 0.8 mm（真正的反焊盘净空）
+```
+
+关键是 `pour-antipad` 的判据不是"焊盘离铜皮多远"，而是**焊盘中心落在铜皮的洞里**：
+
+```js
+for (const s of pourSide.shapes ?? []) {
+  if (s.type !== 'region') continue;
+  for (const h of s.holes ?? []) if (pointInPolygon(h, p)) return true;   // 洞 = 反焊盘
+}
+```
+
+所以夹具里的覆铜必须写成 `poly`（外壳）+ `holes`（一圈洞），`make-fixture-mech.mjs` 的
+`pour()` 因此加了 `holes` 参数。
+
+顺带把**整套机制分类法**钉成断言（`case5` 的 `conn.expectMechanisms`，10 个机制各 ≥1）：
+`track-endpoint / route-break / track-via-gap / via-via-gap / no-wire-on-net / pad-to-pad /
+pour-split / pour-unreached / missing-via / pour-antipad`。
+断口机制的分类法本身就是证据，少一格说明某个分支被改坏，多一格说明有新的兜底分支在吞并。
+
+夹具数字变化：图元 27 → **29**（+1 覆铜 +1 焊盘）、连通体 23 → 25、未连接网络 10 → **11**、悬空 15 → 16，
+`shorts 1 / microgaps 1 / contactPairs 4` 不变。
+
+## F97 · 热焊盘"辐条不足"在引擎侧长什么样：它只报 `No Connection`，不报辐条类规则
+
+**状态：已验证（oshwhub-b10，基线 DRC **passed / 0 条**；`tools/seed-real.mjs --thermal`）**
+
+做法：挑一个"通孔焊盘、网络与某块覆铜同网"的焊盘（b10 的 `GND` 通孔盘），
+`get → toAsync → setState_HeatWelding({connectionMethod:'Non-connected'}) → done()`，
+再对覆铜 `rebuildCopperRegion()` 重算铜区。
+
+结果（同一块板、同一次会话）：
+
+| | 跑前 | 跑后 |
+|---|---|---|
+| DRC 状态 | passed | failed |
+| 判词 | 0 | 25 |
+| 热焊盘相关 | — | `No Connection` × **6**（1 个 `TH Pad` + 5 个 `SMD Pad`） |
+
+三条结论：
+
+1. **引擎不检查"辐条够不够"，只检查"连没连"**：把热焊盘改成无连接后，报的是
+   `No Connection`（`obj1Type: TH Pad`），没有任何"热焊盘/辐条"类规则可查。
+   「反焊盘缺失 / 热焊盘辐条不足」这个缺陷名在引擎侧**不存在**，它只会表现为"这个网络断了"。
+   判定层之所以能把它们分开，靠的是几何（焊盘中心是否落在铜皮的洞里），不是引擎的措辞。
+2. **一个焊盘的辐条断开会把同网别的焊盘一起判成未连接**：这次改 1 个通孔盘，连带 5 个
+   `SMD Pad` 报未连接——它们的连通本来就是经这块覆铜的热焊盘辐条走的。
+   所以"改一处、只多一条判词"是错误预期。
+3. **重灌铜会整体重算，实验必须在"基线全过"的板上做**：b10 基线正好 0 违例，
+   所以跑后 25 条每一条都能算到这次改动头上；如果基线本来是 30 条，就分不清哪条是自己造的。
+   这一条和第 2 条合起来是"植入实验的可归因性前提"。
+
+### 附一个纯 API 坑（第一版就栽在这）
+
+`pad.hole` **不是数字**，是元组：`['ROUND', 直径]` 或 `['SLOT', 直径, 长度]`，无孔为 `null`。
+按 `Number(p.hole) > 0` 判"是不是通孔焊盘"，`NaN` 一律 false，于是整类被判成
+"没有可用的通孔焊盘，跳过"——而且**它只在 `warnings` 里留一句**，`ok` 仍是 `true`。
+这是本项目第三次踩"只看 `ok` 不看 `warnings`"（F92 是前两次之一），
+所以 `seed-real.mjs` 的收尾必须把 warnings 打出来，不允许静默跳过。

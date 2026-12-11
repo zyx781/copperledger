@@ -291,6 +291,76 @@ if (A.withNetlist !== false) {
   }
 }
 
+// ── 热焊盘辐条不足 / 反焊盘缺失（P1-2b 第 5 类，默认关闭：要 `withThermal: true`）──
+//
+// 做法：挑一个"通孔焊盘、网络与某块覆铜同网"的焊盘，把它的热焊盘连接方式改成
+// **无连接**（`Non-connected`）→ 该焊盘与覆铜之间只剩反焊盘，一根辐条都没有；再重灌铜让铜区重算。
+//
+// 期望（这一条是**验证引擎能力边界**，不是为了凑数）：
+// 引擎只看"连没连"，不看"辐条够不够"，所以它应该报 No Connection，而不是报热焊盘相关的规则。
+// 判定层侧这一类的几何证据（同网铜皮在焊盘周围挖了一圈洞）由 `cases/case5-mech` 的
+// `N_ANTIPAD` 固定（F96）——离线 IR 拿不到"编辑器里改过参数之后"的灌铜结果，
+// 所以真实板这一侧只能出**引擎证据**，不能假装判定层也看到了。
+if (A.withThermal === true) {
+  const pours = (await eda.pcb_PrimitivePour.getAll?.()) ?? [];
+  const pourNets = [...new Set(pours.map((p) => String(p.net ?? '').trim()).filter(Boolean))];
+  const allPads = (await eda.pcb_PrimitivePad.getAll?.()) ?? [];
+  // 钻孔是**元组**不是数字：`['ROUND', 直径]` 或 `['SLOT', 直径, 长度]`，无孔为 null。
+  // 第一版按 `Number(p.hole) > 0` 判，NaN 一律 false，于是整类被判成"没有可用焊盘"（F97）。
+  const holeDia = (p) => {
+    const h = p?.hole;
+    if (Array.isArray(h)) return Number(h[1]) || 0;
+    return Number(h) || 0;
+  };
+  const thPads = allPads.filter((p) => holeDia(p) > 0 && pourNets.includes(String(p.net ?? '').trim()));
+  const t = thPads[0] ?? null;
+  if (!t) {
+    out.warnings.push('没有"通孔焊盘 + 同网覆铜"的焊盘，跳过热焊盘/反焊盘这一类');
+  } else {
+    const tPid = t.getState_PrimitiveId?.() ?? t.primitiveId ?? null;
+    const tNet = String(t.net ?? '').trim();
+    const cx = mil2mm(Number(t.x) || 0);
+    const cy = mil2mm(Number(t.y) || 0);
+    let how = null;
+    try {
+      const live = tPid && typeof eda.pcb_PrimitivePad.get === 'function'
+        ? await eda.pcb_PrimitivePad.get(tPid) : t;
+      if (live && typeof live.toAsync === 'function') {
+        const a = live.toAsync();
+        a.setState_HeatWelding({ connectionMethod: 'Non-connected' });
+        await a.done();
+        how = 'get/toAsync/setState_HeatWelding(Non-connected)/done';
+      }
+    } catch (e) {
+      out.warnings.push('改热焊盘连接方式失败：' + String(e?.message ?? e));
+    }
+    // 重灌铜：改了热焊盘参数必须让铜区重算，否则看到的还是旧灌铜
+    const rebuilt = [];
+    for (const pour of pours) {
+      try {
+        const pid = pour.getState_PrimitiveId?.() ?? pour.primitiveId ?? null;
+        const live = pid && typeof eda.pcb_PrimitivePour.get === 'function'
+          ? await eda.pcb_PrimitivePour.get(pid) : pour;
+        if (live && typeof live.rebuildCopperRegion === 'function') {
+          await live.rebuildCopperRegion();
+          rebuilt.push(String(pour.name ?? pour.pourName ?? pid ?? '?'));
+        }
+      } catch (e) {
+        out.warnings.push('重灌铜失败：' + String(e?.message ?? e));
+      }
+    }
+    if (how) {
+      made.push({
+        name: 'thermal-nospoke', cls: 'pour-antipad', netA: tNet, netB: tNet,
+        padId: tPid, how, poursRebuilt: rebuilt.length,
+        centerMm: { x: +cx.toFixed(3), y: +cy.toFixed(3) },
+        kind: 'thermal',
+        yAMm: +cy.toFixed(3), xRangeMm: [+cx.toFixed(3), +cx.toFixed(3)],
+      });
+    }
+  }
+}
+
 out.manifest = made;
 out.widthMm = +WIDTH_MM.toFixed(4);
 out.ok = true;

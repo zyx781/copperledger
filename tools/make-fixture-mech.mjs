@@ -61,13 +61,13 @@ export function buildMechBoard() {
       polyAbsoluteMm: null, approxErrMm: 0, raw: {},
     });
   };
-  const pour = (net, x0, y0, x1, y1) => {
+  const pour = (net, x0, y0, x1, y1, holes = []) => {
     const id = next();
     prims.push({
       uid: id, id: `pour${id}`, kind: 'pour', net, layerIds: [1], locked: false,
       name: `POUR${id}`, priority: 0, fillMethod: 'solid', lineWidthMm: 0.2,
       poly: [{ x: x0, y: y0 }, { x: x1, y: y0 }, { x: x1, y: y1 }, { x: x0, y: y1 }],
-      holes: [], approxErrMm: 0, raw: {},
+      holes, approxErrMm: 0, raw: {},
     });
   };
 
@@ -123,6 +123,17 @@ export function buildMechBoard() {
 
   // 12) 悬空：孤立过孔（有网络、但没有任何同网铜）
   via('N_FLOAT', 100, 60);
+
+  // 13) 反焊盘缺失 / 热焊盘辐条不足：同网铜皮在焊盘周围挖了一圈洞，**辐条一根都没连上**。
+  //     这不是"铜皮没盖到"（修法是挪图元），是灌铜/热焊盘设置的问题（修法是改参数），
+  //     所以机制必须落到 `pour-antipad`（F73/F96）。
+  //     几何：外层铜皮 10..20 × 70..80；洞是围着焊盘的一圈 2.6×2.6 方环；
+  //     焊盘 1×1 在正中，四周与洞壁各留 0.8 mm（真正的反焊盘净空）。
+  const antipadHole = [
+    { x: 13.7, y: 73.7 }, { x: 16.3, y: 73.7 }, { x: 16.3, y: 76.3 }, { x: 13.7, y: 76.3 },
+  ];
+  pour('N_ANTIPAD', 10, 70, 20, 80, [antipadHole]);
+  pad('N_ANTIPAD', 15, 75);
 
   const nets = [...new Set(prims.map((p) => p.net))].sort().map((name) => ({
     name, role: 'unknown', padCount: 0, pins: [],

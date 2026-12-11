@@ -2,24 +2,37 @@
   "name": "case5-mech",
   "title": "机制夹具：每个网络故意造成一种断口（合成几何，只验机制，不算检出率）",
   "source": "tools/make-fixture-mech.mjs（设计值合成 IR，几何是算出来的，不是从真实板抄的）",
-  "note": "这块板不能用来计算检出率/准确率——那类数字必须来自真实板（docs/acceptance.md M3）。它守的是另一件事：F69/F71/F73 的断口机制分类不许漂移；改坏一个分支这里立刻红。",
+  "note": "这块板不能用来计算检出率/准确率——那类数字必须来自真实板（docs/acceptance.md M3）。它守的是另一件事：F69/F71/F73/F96 的断口机制分类不许漂移；改坏一个分支这里立刻红。第 13 格是「同网铜皮在焊盘周围挖了一圈洞、辐条一根没连上」——修法是改灌铜/热焊盘参数，不是挪图元，所以必须落 `pour-antipad`（F96）。",
   "inputs": { "ir": "ir.json", "drc": null },
   "conn": {
     "expect": {
-      "prims": 27,
-      "realized": 27,
+      "prims": 29,
+      "realized": 29,
       "unrealized": 0,
-      "components": 23,
+      "components": 25,
       "shorts": 1,
-      "openNets": 10,
-      "floating": 15,
+      "openNets": 11,
+      "floating": 16,
       "microgaps": 1,
       "contactPairs": 4,
       "unnamedGroups": 0
-    }
+    },
+    "expectMechanisms": {
+      "track-endpoint": 1,
+      "route-break": 2,
+      "track-via-gap": 1,
+      "via-via-gap": 1,
+      "no-wire-on-net": 1,
+      "pad-to-pad": 1,
+      "pour-split": 1,
+      "pour-unreached": 1,
+      "missing-via": 1,
+      "pour-antipad": 1
+    },
+    "why": "expectMechanisms 用 ≥ 且按**家族**看（`pour-unreached:pad` 计到 `pour-unreached`）：断口机制的分类法本身是证据，少一格说明某个分支被改坏了，多一格说明有新的兜底分支在偷偷吞并。"
   },
   "expected": {
-    "prims": 27,
-    "byKind": { "track": 13, "pad": 7, "via": 4, "pour": 3 }
+    "prims": 29,
+    "byKind": { "track": 13, "pad": 8, "via": 4, "pour": 4 }
   }
 }

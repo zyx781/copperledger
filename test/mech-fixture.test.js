@@ -35,6 +35,9 @@ const DESIGN = [
   { net: 'N_POURGAP', verdict: 'not-routed', mechanism: 'pour-unreached:pad', gap: 4.5 },
   { net: 'N_MICRO', verdict: 'microgap', mechanism: 'route-break', gap: 0.005 },
   { net: 'N_MISSVIA', verdict: 'missing-via', mechanism: 'missing-via', gap: null },
+  // F96：同网铜皮在焊盘周围挖了一圈洞（洞里就是它自己），辐条一根没连上。
+  // 净距按"焊盘边 ↔ 洞壁"算：焊盘 1×1 在正中，洞 2.6×2.6，四周各留 0.8 mm。
+  { net: 'N_ANTIPAD', verdict: 'not-routed', mechanism: 'pour-antipad', gap: 0.8 },
 ];
 
 test('机制夹具：IR 校验通过，且与仓库里的文件逐字节一致（防手改漂移）', () => {

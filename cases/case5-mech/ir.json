@@ -28,6 +28,12 @@
  ],
  "nets": [
   {
+   "name": "N_ANTIPAD",
+   "role": "unknown",
+   "padCount": 0,
+   "pins": []
+  },
+  {
    "name": "N_BREAK",
    "role": "unknown",
    "padCount": 0,
@@ -847,6 +853,90 @@
    "y": 60,
    "diameter": 0.6,
    "hole": 0.3,
+   "approxErrMm": 0,
+   "raw": {}
+  },
+  {
+   "uid": 28,
+   "id": "pour28",
+   "kind": "pour",
+   "net": "N_ANTIPAD",
+   "layerIds": [
+    1
+   ],
+   "locked": false,
+   "name": "POUR28",
+   "priority": 0,
+   "fillMethod": "solid",
+   "lineWidthMm": 0.2,
+   "poly": [
+    {
+     "x": 10,
+     "y": 70
+    },
+    {
+     "x": 20,
+     "y": 70
+    },
+    {
+     "x": 20,
+     "y": 80
+    },
+    {
+     "x": 10,
+     "y": 80
+    }
+   ],
+   "holes": [
+    [
+     {
+      "x": 13.7,
+      "y": 73.7
+     },
+     {
+      "x": 16.3,
+      "y": 73.7
+     },
+     {
+      "x": 16.3,
+      "y": 76.3
+     },
+     {
+      "x": 13.7,
+      "y": 76.3
+     }
+    ]
+   ],
+   "approxErrMm": 0,
+   "raw": {}
+  },
+  {
+   "uid": 29,
+   "id": "pad29",
+   "kind": "pad",
+   "net": "N_ANTIPAD",
+   "layerIds": [
+    1
+   ],
+   "locked": false,
+   "x": 15,
+   "y": 75,
+   "rotation": 0,
+   "padNumber": "1",
+   "metallization": true,
+   "shape": [
+    "RECT",
+    39.37007874015748,
+    39.37007874015748,
+    0
+   ],
+   "shapeMm": [
+    "RECT",
+    1,
+    1,
+    0
+   ],
+   "polyAbsoluteMm": null,
    "approxErrMm": 0,
    "raw": {}
   }
