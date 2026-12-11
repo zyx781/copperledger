@@ -134,6 +134,7 @@ ir.json + drc.json
 
 ```bash
 node --test test/web.test.js      # 视图模型 + 服务端接口（含上传与导出）
+node tools/ui-probe.mjs           # 浏览器真跑 20 项（需要 Chrome/Edge；没有则退出 2）
 node --test                       # 全量
 ```
 
