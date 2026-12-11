@@ -3314,3 +3314,33 @@ v1 一开始把"引脚/线端落在另一段线内部"也算连通（T 型接法
 
 门禁：`test/schematic.test.js` 的 `选板` / `复用块未展开` / `中段接触` 三条用例；
 H610（pass、728 复用块）与 esp32s31（mismatch→改名对、划分 unknown）作为手工回归。
+
+## F84 · 本机 EDA 客户端能无头打开 `.epro2`，但 **DRC 要画布**：headless 会话里没有订阅
+
+**状态：已验证（嘉立创 EDA 专业版 4.1.123.e61f456f，本机 2026-12-11）**
+
+P1-1b（标注集扩样到 40 条）与 P1-2b（12 类错误在真实板植入）都卡在同一件事上：
+需要**更多真实板的引擎 DRC 结果**。本轮把这条路探到了底：
+
+| 能力 | 命令 | 结果 |
+|---|---|---|
+| 打开工程文件 | `lceda-pro open --path mini.epro2 --headless true` | `ok:true`，0.65 s 拿到 session（help 里只列 `.eprj/.eprj2/.eprj3/.elib`，**实际也吃 `.epro2`**） |
+| 列 API | `lceda-pro doc api --search Drc` | `PCB_Drc.check / checkDetailed / getDrcResult`、`SCH_Drc.check` 均在 |
+| 跑 PCB DRC | `lceda-pro invoke --session <id> --code-file …` → `eda.pcb_Drc.checkDetailed()` | **失败**：`扩展 API 不可用（extensionApi.PCB_Drc.checkDetailed）：指定的主题消息在对应的画布内没有相关订阅` |
+| 收尾 | `lceda-pro session close --session <id> --destroy` | `status: closed`，用户自己开着的窗口不受影响 |
+
+结论：**`--headless` 只给"会话"不给"画布"**。DRC 是画布层的主题服务（订阅式），
+所以无头会话里调不到；要么开可见窗口并真的把 PCB 图页打开，要么走别的通道。
+这条必须先写进文档，否则"我们有 CLI，所以能批量跑 DRC"会变成第七次"把没做到写成做到"。
+
+顺带两条对后续有用的观察：
+
+- `pcb_Document.getAllDocuments()` 在无头会话里返回空——**没有文档上下文的会话不是"半成品板"**，
+  它只是打开了工程文件，别把它当成"板已加载"；
+- API 索引里出现了 `SCH_SourceNetlist` / `SCH_SourceNetConnections`：引擎自己就能给"引脚↔网络"。
+  将来可以用它当**第二把尺子**校我的原理图重建（像 F66 拿 KiCad DRC 校间距那样），
+  但同样要先解决"画布/文档上下文"这个前提。
+
+下一步（写进 `docs/next-steps-2026-12.md` 的 P1-1c）：`tools/engine-drc.mjs`
+—— 可见窗口开会话、打开 PCB 图页、`waitForAllDocsConsistent` 之后再 `checkDetailed`，
+把结果落成 IR 可直接吃的 `drc.json`；跑通后 P1-1b / P1-2b 才有数据源。
