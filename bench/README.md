@@ -74,7 +74,7 @@ node tools/label-check.mjs bench/labels-controlled.jsonl --require-labels  # 通
 
 **来源有两层**（F88）：`cases/*/{ir,drc}.json`（随仓库提交）与
 `datasets/engine-drc/*.{ir,drc}.json`（`node tools/corpus-drc.mjs` 从语料真板跑出来的，
-已 gitignore）。只靠前一层，池子永远只有 6 条；接上后一层，可标池子 131 条、候选 40 条满额。
+已 gitignore）。只靠前一层，池子永远只有 6 条；接上后一层，可标池子 142 条、候选 40 条满额（2026-12-11：20 块真实板 / 1278 条判词）。
 
 **配额口径**：默认 `balanced` —— 每类先保底 `floor(target/类数)`，余量按池子大小补。
 不这么做的后果在 2026-12-11 实测过：池子是 35% unexplained / 29% clearance / 27% short / 9% contact，
