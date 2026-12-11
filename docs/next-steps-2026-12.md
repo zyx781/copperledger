@@ -64,7 +64,7 @@
 | P1-1a | 标注工具链：确定性分层抽样 `tools/pick-labels.mjs` + 校验 `tools/label-check.mjs`（双格式、双人/裁决、一致率） | **已完成**，候选 6/40（缺口 34 如实报） | 本次提交 |
 | P1-1b | 标注集 7 → 40（需更多真实板 DRC + 双人复核） | 未开始（前置：P1-1c） | — |
 | P1-1c | `tools/engine-drc.mjs`：可见窗口会话 + 打开 PCB 图页 → `checkDetailed` → 落盘 `drc.json` | **已完成（通道打通）**：既有 `drc --open` 修了两个真 bug（相对路径 / 读错入参入口），`.eprj2` 工程 8 s 出 `drc.json`；`.epro2` **没有工程上下文**（F86） | 本次提交 |
-| P1-1d | 语料形态：把 `.epro2` 导入成工程（`SYS_FileManager` 导入接口），或由操作者提供若干 `.eprj3` 源工程 + 对应 `.epro2` 导出 | 未开始 | — |
+| P1-1d | 语料形态：把 `.epro2` 导入成工程 → 才有 DRC。接口已查明：`sys_FileManager.importProjectByProjectFile(File, 'EasyEDA Pro', props?, saveTo, …)`（beta，返回 brief project；`saveTo` 支持"离线客户端本地路径"形态），读文件用 `sys_FileSystem.readFileFromFileSystem`，工程根用 `getProjectsPaths`。先拿 `oshwhub-sample5`（549 KB）试，成功后再批量；若失败，退回"操作者提供 `.eprj3` 源工程" | 未开始 | — |
 | P1-2b | 12 类错误在**真实板**上植入（需 EDA 客户端，依赖 P1-1c） | 未开始 | — |
 | P1-4a | `schematic` 器件级一致性（位号集合；多单元符号/多板工程语义；H610 实测 1060=1060） | **已完成** | 本次提交 |
 | P1-4b | 原理图网表级一致性（引脚→网络） | **已完成**：按名字 885 脚 + 按划分 1098 脚（F78–F80） | `eca40a3` |
