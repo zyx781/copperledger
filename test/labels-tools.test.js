@@ -39,17 +39,18 @@ test('pickCandidates：确定性、只抽几何类、id 唯一', () => {
     assert.equal(c.label, null, '候选必须留空标签');
     assert.equal(c.split, 'unlabeled');
   }
-  // 只算仓库内案例时，几何判词仍然是 6 条（case3 的受控实验），缺口必须如实报
-  assert.equal(a.available, 6);
-  assert.equal(a.candidates.length, 6);
-  assert.equal(a.shortfall, 34);
+  // 只算仓库内案例：池子随案例增减（2026-12 起含 case3 / case7 两块植入板），
+  // 所以这里不钉死绝对数，只钉「缺口必须如实报」这条规则。
+  assert.ok(a.available >= 6, '至少应有 case3 的 6 条');
+  assert.equal(a.candidates.length, Math.min(40, a.available));
+  assert.equal(a.shortfall, Math.max(0, 40 - a.available));
 });
 
 test('pickCandidates：目标小于可用量时按目标截断', () => {
   const sources = loadVerdicts(ROOT, { corpus: false });
   const r = pickCandidates(sources, { target: 3 });
-  assert.equal(r.candidates.length, 3);
-  assert.equal(r.shortfall, 0);
+  assert.equal(r.candidates.length, Math.min(3, r.available));
+  assert.equal(r.shortfall, Math.max(0, 3 - r.available));
 });
 
 test('pickCandidates：每类保底配额（balanced）不让某一类被大池子挤掉', () => {

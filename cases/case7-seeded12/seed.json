@@ -1,0 +1,196 @@
+{
+ "source": "oshwhub-b1.epro2",
+ "project": {
+  "name": "lw焊台",
+  "uuid": "1cea6fec00456017911e11df32e2be6b8ab9987b3c9fbbc66853f7c11d443386"
+ },
+ "pcb": {
+  "uuid": "8ef18954225641e99be4d821aaa7fad2",
+  "name": "前板"
+ },
+ "nets": {
+  "A": "$2N15165",
+  "B": "$2N15174"
+ },
+ "spotMm": {
+  "x": -44,
+  "y": -42
+ },
+ "widthMm": 0.254,
+ "requiredMm": 0.127,
+ "preDrc": {
+  "state": "failed",
+  "violations": 2
+ },
+ "postDrc": {
+  "state": "failed",
+  "violations": 24
+ },
+ "manifest": [
+  {
+   "name": "clearance-005",
+   "cls": "real-clearance",
+   "netA": "$2N15165",
+   "netB": "$2N15174",
+   "edgeGapMm": 0.05,
+   "centerSepMm": 0.304,
+   "aId": "bf1beb09463fc092",
+   "bId": "0096e811c9b9ba6b",
+   "xRangeMm": [
+    -44,
+    -36
+   ],
+   "yAMm": -42,
+   "yBMm": -41.696,
+   "kind": "pair"
+  },
+  {
+   "name": "short-020",
+   "cls": "real-short",
+   "netA": "$2N15165",
+   "netB": "$2N15174",
+   "edgeGapMm": -0.02,
+   "centerSepMm": 0.234,
+   "aId": "856d898431ab8974",
+   "bId": "39a45a38c09f25bb",
+   "xRangeMm": [
+    -44,
+    -36
+   ],
+   "yAMm": -39.4,
+   "yBMm": -39.166,
+   "kind": "pair"
+  },
+  {
+   "name": "same-overlap",
+   "cls": "same-net-contact",
+   "netA": "$2N15165",
+   "netB": "$2N15165",
+   "edgeGapMm": -0.02,
+   "centerSepMm": 0.234,
+   "aId": "3ae737b17ca6465b",
+   "bId": "ccdc3158148f7e2a",
+   "xRangeMm": [
+    -44,
+    -36
+   ],
+   "yAMm": -36.8,
+   "yBMm": -36.566,
+   "kind": "pair"
+  },
+  {
+   "name": "route-break-005",
+   "cls": "route-break",
+   "netA": "$2N15165",
+   "netB": "$2N15165",
+   "gapMm": 0.05,
+   "aId": "689d9a14abdf6b29",
+   "bId": "16344302821e6708",
+   "yAMm": -34.2,
+   "xRangeMm": [
+    -44,
+    -33.95
+   ],
+   "kind": "collinear"
+  },
+  {
+   "name": "micro-gap-002",
+   "cls": "microgap",
+   "netA": "$2N15165",
+   "netB": "$2N15165",
+   "gapMm": 0.002,
+   "aId": "4a5fb9b6007a6ec4",
+   "bId": "65794edfe2ff78ed",
+   "yAMm": -31.6,
+   "xRangeMm": [
+    -44,
+    -33.998
+   ],
+   "kind": "collinear"
+  },
+  {
+   "name": "route-touch",
+   "cls": "ok",
+   "netA": "$2N15165",
+   "netB": "$2N15165",
+   "gapMm": 0,
+   "aId": "d240df16e10d89be",
+   "bId": "86f5d395845f120d",
+   "yAMm": -29,
+   "xRangeMm": [
+    -44,
+    -34
+   ],
+   "kind": "collinear"
+  },
+  {
+   "name": "ok-gap-500",
+   "cls": "ok",
+   "netA": "$2N15165",
+   "netB": "$2N15174",
+   "edgeGapMm": 0.5,
+   "centerSepMm": 0.754,
+   "aId": "f7bcffcd5a175728",
+   "bId": "a83442c3b6fd650a",
+   "xRangeMm": [
+    -44,
+    -36
+   ],
+   "yAMm": -26.4,
+   "yBMm": -25.646,
+   "kind": "pair"
+  },
+  {
+   "name": "ok-same-gap-254",
+   "cls": "ok",
+   "netA": "$2N15174",
+   "netB": "$2N15174",
+   "edgeGapMm": 0.254,
+   "centerSepMm": 0.508,
+   "aId": "e18025a28f71e014",
+   "bId": "77d836af654644de",
+   "xRangeMm": [
+    -44,
+    -36
+   ],
+   "yAMm": -23.8,
+   "yBMm": -23.292,
+   "kind": "pair"
+  },
+  {
+   "name": "eps-below",
+   "cls": "real-clearance",
+   "netA": "$2N15165",
+   "netB": "$2N15174",
+   "edgeGapMm": 0.122,
+   "centerSepMm": 0.376,
+   "aId": "604e5681085eee47",
+   "bId": "e335cc4b9e725ddf",
+   "xRangeMm": [
+    -44,
+    -36
+   ],
+   "yAMm": -21.2,
+   "yBMm": -20.824,
+   "kind": "pair"
+  },
+  {
+   "name": "eps-above",
+   "cls": "ok",
+   "netA": "$2N15165",
+   "netB": "$2N15174",
+   "edgeGapMm": 0.132,
+   "centerSepMm": 0.386,
+   "aId": "8f187b7106200e22",
+   "bId": "f45abb36223adf10",
+   "xRangeMm": [
+    -44,
+    -36
+   ],
+   "yAMm": -18.6,
+   "yBMm": -18.214,
+   "kind": "pair"
+  }
+ ],
+ "warnings": []
+}

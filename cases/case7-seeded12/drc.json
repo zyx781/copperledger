@@ -1,0 +1,1576 @@
+{
+ "ok": true,
+ "warnings": [],
+ "argsReceived": [
+  "pcbUuid",
+  "projectWaitMs"
+ ],
+ "treeReady": true,
+ "pcb": {
+  "uuid": "8ef18954225641e99be4d821aaa7fad2",
+  "name": "前板",
+  "tabId": "8ef18954225641e99be4d821aaa7fad2@1cea6fec00456017911e11df32e2be6b8ab9987b3c9fbbc66853f7c11d443386"
+ },
+ "drcState": "failed",
+ "totalCount": 24,
+ "checkedAt": 1796989675208,
+ "violations": [
+  {
+   "ruleName": "safeClearance",
+   "errorType": "Safe Spacing",
+   "layerIds": [
+    1
+   ],
+   "position": {
+    "x": -1732.2835,
+    "y": -1647.55905
+   },
+   "obj1": "bf1beb09463fc092",
+   "obj1Type": "Track",
+   "obj2": "0096e811c9b9ba6b",
+   "obj2Type": "Track",
+   "explanation": "safeClearance",
+   "minDistance": 0.19684999999998354,
+   "clearance": 0.5,
+   "globalIndex": "err7"
+  },
+  {
+   "ruleName": "safeClearance",
+   "errorType": "Safe Spacing",
+   "layerIds": [
+    1
+   ],
+   "position": {
+    "x": -1732.2835,
+    "y": -1546.5747999999999
+   },
+   "obj1": "856d898431ab8974",
+   "obj1Type": "Track",
+   "obj2": "39a45a38c09f25bb",
+   "obj2Type": "Track",
+   "explanation": "safeClearance",
+   "minDistance": 0,
+   "clearance": 0.5,
+   "globalIndex": "err8"
+  },
+  {
+   "ruleName": "safeClearance",
+   "errorType": "Safe Spacing",
+   "layerIds": [
+    1
+   ],
+   "position": {
+    "x": -1732.2835,
+    "y": -827.2441000000001
+   },
+   "obj1": "e335cc4b9e725ddf",
+   "obj1Type": "Track",
+   "obj2": "604e5681085eee47",
+   "obj2Type": "Track",
+   "explanation": "safeClearance",
+   "minDistance": 0.4803200000000061,
+   "clearance": 0.5,
+   "globalIndex": "err9"
+  },
+  {
+   "ruleName": "differentialPair",
+   "errorType": "Differential Pair Error",
+   "layerIds": [],
+   "position": {
+    "x": -912.90785,
+    "y": 655.5
+   },
+   "obj1": "",
+   "obj1Type": "",
+   "explanation": "differentialPair",
+   "globalIndex": "err5"
+  },
+  {
+   "ruleName": "differentialPair",
+   "errorType": "Differential Pair Error",
+   "layerIds": [],
+   "position": {
+    "x": -1480,
+    "y": 1340.44875
+   },
+   "obj1": "",
+   "obj1Type": "",
+   "explanation": "differentialPair",
+   "globalIndex": "err6"
+  },
+  {
+   "ruleName": "Common",
+   "errorType": "No Connection",
+   "layerIds": [
+    1
+   ],
+   "position": {
+    "x": -1633.8582677165357,
+    "y": -1346.4566929133862
+   },
+   "obj1": "689d9a14abdf6b29",
+   "obj1Type": "Track",
+   "explanation": "Common",
+   "globalIndex": "err10"
+  },
+  {
+   "ruleName": "Common",
+   "errorType": "No Connection",
+   "layerIds": [
+    1
+   ],
+   "position": {
+    "x": -1574.8031496062993,
+    "y": -1439.6062992125983
+   },
+   "obj1": "ccdc3158148f7e2a",
+   "obj1Type": "Track",
+   "explanation": "Common",
+   "globalIndex": "err11"
+  },
+  {
+   "ruleName": "Common",
+   "errorType": "No Connection",
+   "layerIds": [
+    1
+   ],
+   "position": {
+    "x": -1574.8031496062993,
+    "y": -1551.1811023622047
+   },
+   "obj1": "856d898431ab8974",
+   "obj1Type": "Track",
+   "explanation": "Common",
+   "globalIndex": "err12"
+  },
+  {
+   "ruleName": "Common",
+   "errorType": "No Connection",
+   "layerIds": [
+    1
+   ],
+   "position": {
+    "x": -1574.8031496062993,
+    "y": -1448.8188976377953
+   },
+   "obj1": "3ae737b17ca6465b",
+   "obj1Type": "Track",
+   "explanation": "Common",
+   "globalIndex": "err13"
+  },
+  {
+   "ruleName": "Common",
+   "errorType": "No Connection",
+   "layerIds": [
+    1
+   ],
+   "position": {
+    "x": -1574.8031496062993,
+    "y": -1653.5433070866143
+   },
+   "obj1": "bf1beb09463fc092",
+   "obj1Type": "Track",
+   "explanation": "Common",
+   "globalIndex": "err14"
+  },
+  {
+   "ruleName": "Common",
+   "errorType": "No Connection",
+   "layerIds": [
+    1
+   ],
+   "position": {
+    "x": -1633.8582677165357,
+    "y": -1244.0944881889766
+   },
+   "obj1": "4a5fb9b6007a6ec4",
+   "obj1Type": "Track",
+   "explanation": "Common",
+   "globalIndex": "err15"
+  },
+  {
+   "ruleName": "Common",
+   "errorType": "No Connection",
+   "layerIds": [
+    1
+   ],
+   "position": {
+    "x": -1574.8031496062993,
+    "y": -834.6456692913385
+   },
+   "obj1": "604e5681085eee47",
+   "obj1Type": "Track",
+   "explanation": "Common",
+   "globalIndex": "err16"
+  },
+  {
+   "ruleName": "Common",
+   "errorType": "No Connection",
+   "layerIds": [
+    1
+   ],
+   "position": {
+    "x": -1574.8031496062993,
+    "y": -732.2834645669291
+   },
+   "obj1": "8f187b7106200e22",
+   "obj1Type": "Track",
+   "explanation": "Common",
+   "globalIndex": "err17"
+  },
+  {
+   "ruleName": "Common",
+   "errorType": "No Connection",
+   "layerIds": [
+    1
+   ],
+   "position": {
+    "x": -1535.4330708661416,
+    "y": -1141.732283464567
+   },
+   "obj1": "caa787d7fd12da2a",
+   "obj1Type": "Track",
+   "explanation": "Common",
+   "globalIndex": "err18"
+  },
+  {
+   "ruleName": "Common",
+   "errorType": "No Connection",
+   "layerIds": [
+    1
+   ],
+   "position": {
+    "x": -1574.8031496062993,
+    "y": -1039.3700787401574
+   },
+   "obj1": "f7bcffcd5a175728",
+   "obj1Type": "Track",
+   "explanation": "Common",
+   "globalIndex": "err19"
+  },
+  {
+   "ruleName": "Common",
+   "errorType": "No Connection",
+   "layerIds": [
+    2
+   ],
+   "position": {
+    "x": -1505,
+    "y": 1039.3899999999999
+   },
+   "obj1": "e725e9",
+   "obj1Type": "SMD Pad",
+   "explanation": "Common",
+   "globalIndex": "err20"
+  },
+  {
+   "ruleName": "Common",
+   "errorType": "No Connection",
+   "layerIds": [
+    1
+   ],
+   "position": {
+    "x": -1574.8031496062993,
+    "y": -937.0078740157481
+   },
+   "obj1": "e18025a28f71e014",
+   "obj1Type": "Track",
+   "explanation": "Common",
+   "globalIndex": "err21"
+  },
+  {
+   "ruleName": "Common",
+   "errorType": "No Connection",
+   "layerIds": [
+    1
+   ],
+   "position": {
+    "x": -1574.8031496062993,
+    "y": -917.0078740157481
+   },
+   "obj1": "77d836af654644de",
+   "obj1Type": "Track",
+   "explanation": "Common",
+   "globalIndex": "err22"
+  },
+  {
+   "ruleName": "Common",
+   "errorType": "No Connection",
+   "layerIds": [
+    1
+   ],
+   "position": {
+    "x": -1574.8031496062993,
+    "y": -1009.6850393700787
+   },
+   "obj1": "a83442c3b6fd650a",
+   "obj1Type": "Track",
+   "explanation": "Common",
+   "globalIndex": "err23"
+  },
+  {
+   "ruleName": "Common",
+   "errorType": "No Connection",
+   "layerIds": [
+    1
+   ],
+   "position": {
+    "x": -1574.8031496062993,
+    "y": -819.8425196850393
+   },
+   "obj1": "e335cc4b9e725ddf",
+   "obj1Type": "Track",
+   "explanation": "Common",
+   "globalIndex": "err24"
+  },
+  {
+   "ruleName": "Common",
+   "errorType": "No Connection",
+   "layerIds": [
+    1
+   ],
+   "position": {
+    "x": -1574.8031496062993,
+    "y": -1641.5748031496064
+   },
+   "obj1": "0096e811c9b9ba6b",
+   "obj1Type": "Track",
+   "explanation": "Common",
+   "globalIndex": "err25"
+  },
+  {
+   "ruleName": "Common",
+   "errorType": "No Connection",
+   "layerIds": [
+    1
+   ],
+   "position": {
+    "x": -1574.8031496062993,
+    "y": -1541.9685039370079
+   },
+   "obj1": "39a45a38c09f25bb",
+   "obj1Type": "Track",
+   "explanation": "Common",
+   "globalIndex": "err26"
+  },
+  {
+   "ruleName": "Common",
+   "errorType": "No Connection",
+   "layerIds": [
+    1
+   ],
+   "position": {
+    "x": -1574.8031496062993,
+    "y": -717.0866141732283
+   },
+   "obj1": "f45abb36223adf10",
+   "obj1Type": "Track",
+   "explanation": "Common",
+   "globalIndex": "err27"
+  },
+  {
+   "ruleName": "Common",
+   "errorType": "No Connection",
+   "layerIds": [
+    2
+   ],
+   "position": {
+    "x": -1480,
+    "y": 946.165
+   },
+   "obj1": "e731e6",
+   "obj1Type": "SMD Pad",
+   "explanation": "Common",
+   "globalIndex": "err28"
+  }
+ ],
+ "rules": {
+  "config": {
+   "Spacing": {
+    "Safe Spacing": {
+     "safeClearance": {
+      "editName": "safeClearance",
+      "unit": "mil",
+      "isSetDefault": true,
+      "column": [
+       "Track",
+       "SMD Pad",
+       "TH Pad",
+       "SMD Test Point",
+       "TH Test Point",
+       "Via",
+       "Fill Region/Teardrop",
+       "Copper/Plane Zone",
+       "Slot Region",
+       "Line",
+       "Text/Image",
+       "Board Outline"
+      ],
+      "row": [
+       "Track",
+       "SMD Pad",
+       "TH Pad",
+       "SMD Test Point",
+       "TH Test Point",
+       "Via",
+       "Fill Region/Teardrop",
+       "Copper/Plane Zone",
+       "Slot Region",
+       "Line",
+       "Text/Image",
+       "Board Outline",
+       "Hole"
+      ],
+      "status": 0,
+      "tables": {
+       "1": {
+        "status": 1,
+        "content": [
+         [
+          5
+         ],
+         [
+          5,
+          6
+         ],
+         [
+          5,
+          6,
+          6
+         ],
+         [
+          5,
+          6,
+          6,
+          6
+         ],
+         [
+          5,
+          6,
+          6,
+          6,
+          6
+         ],
+         [
+          5,
+          6,
+          6,
+          6,
+          6,
+          6
+         ],
+         [
+          6,
+          6,
+          6,
+          6,
+          6,
+          6,
+          6
+         ],
+         [
+          10,
+          10,
+          10,
+          10,
+          10,
+          10,
+          10,
+          10
+         ],
+         [
+          6,
+          6,
+          6,
+          6,
+          6,
+          6,
+          6,
+          10,
+          6
+         ],
+         [
+          6,
+          6,
+          6,
+          6,
+          6,
+          6,
+          6,
+          10,
+          6,
+          6
+         ],
+         [
+          6,
+          6,
+          6,
+          6,
+          6,
+          6,
+          6,
+          10,
+          6,
+          6,
+          6
+         ],
+         [
+          11.8,
+          11.8,
+          11.8,
+          11.8,
+          11.8,
+          11.8,
+          11.8,
+          10,
+          11.8,
+          11.8,
+          11.8
+         ],
+         [
+          5,
+          6,
+          6,
+          6,
+          6,
+          6,
+          6,
+          10,
+          6,
+          6,
+          6,
+          11.8
+         ]
+        ]
+       }
+      }
+     },
+     "Plane_innerPlane": {
+      "editName": "Plane_innerPlane",
+      "unit": "mil",
+      "isSetDefault": false,
+      "column": [
+       "Track",
+       "SMD Pad",
+       "TH Pad",
+       "SMD Test Point",
+       "TH Test Point",
+       "Via",
+       "Fill Region/Teardrop",
+       "Copper/Plane Zone",
+       "Slot Region",
+       "Line",
+       "Text/Image",
+       "Board Outline"
+      ],
+      "row": [
+       "Track",
+       "SMD Pad",
+       "TH Pad",
+       "SMD Test Point",
+       "TH Test Point",
+       "Via",
+       "Fill Region/Teardrop",
+       "Copper/Plane Zone",
+       "Slot Region",
+       "Line",
+       "Text/Image",
+       "Board Outline",
+       "Hole"
+      ],
+      "status": 0,
+      "tables": {
+       "1": {
+        "status": 1,
+        "content": [
+         [
+          5
+         ],
+         [
+          5,
+          6
+         ],
+         [
+          5,
+          6,
+          6
+         ],
+         [
+          5,
+          6,
+          6,
+          6
+         ],
+         [
+          5,
+          6,
+          6,
+          6,
+          6
+         ],
+         [
+          5,
+          6,
+          6,
+          6,
+          6,
+          6
+         ],
+         [
+          6,
+          6,
+          6,
+          6,
+          6,
+          6,
+          6
+         ],
+         [
+          10,
+          10,
+          10,
+          10,
+          10,
+          10,
+          10,
+          10
+         ],
+         [
+          6,
+          6,
+          6,
+          6,
+          6,
+          6,
+          6,
+          10,
+          6
+         ],
+         [
+          6,
+          6,
+          6,
+          6,
+          6,
+          6,
+          6,
+          10,
+          6,
+          6
+         ],
+         [
+          6,
+          6,
+          6,
+          6,
+          6,
+          6,
+          6,
+          10,
+          6,
+          6,
+          6
+         ],
+         [
+          11.8,
+          11.8,
+          11.8,
+          11.8,
+          11.8,
+          11.8,
+          11.8,
+          10,
+          11.8,
+          11.8,
+          11.8
+         ],
+         [
+          5,
+          6,
+          6,
+          6,
+          6,
+          6,
+          6,
+          10,
+          6,
+          6,
+          6,
+          11.8
+         ]
+        ]
+       }
+      }
+     },
+     "Copper_copperRegion": {
+      "editName": "Copper_copperRegion",
+      "unit": "mil",
+      "isSetDefault": false,
+      "column": [
+       "Track",
+       "SMD Pad",
+       "TH Pad",
+       "SMD Test Point",
+       "TH Test Point",
+       "Via",
+       "Fill Region/Teardrop",
+       "Copper/Plane Zone",
+       "Slot Region",
+       "Line",
+       "Text/Image",
+       "Board Outline"
+      ],
+      "row": [
+       "Track",
+       "SMD Pad",
+       "TH Pad",
+       "SMD Test Point",
+       "TH Test Point",
+       "Via",
+       "Fill Region/Teardrop",
+       "Copper/Plane Zone",
+       "Slot Region",
+       "Line",
+       "Text/Image",
+       "Board Outline",
+       "Hole"
+      ],
+      "status": 0,
+      "tables": {
+       "1": {
+        "status": 1,
+        "content": [
+         [
+          5
+         ],
+         [
+          5,
+          6
+         ],
+         [
+          5,
+          6,
+          6
+         ],
+         [
+          5,
+          6,
+          6,
+          6
+         ],
+         [
+          5,
+          6,
+          6,
+          6,
+          6
+         ],
+         [
+          5,
+          6,
+          6,
+          6,
+          6,
+          6
+         ],
+         [
+          6,
+          6,
+          6,
+          6,
+          6,
+          6,
+          6
+         ],
+         [
+          10,
+          10,
+          10,
+          10,
+          10,
+          10,
+          10,
+          10
+         ],
+         [
+          6,
+          6,
+          6,
+          6,
+          6,
+          6,
+          6,
+          10,
+          6
+         ],
+         [
+          6,
+          6,
+          6,
+          6,
+          6,
+          6,
+          6,
+          10,
+          6,
+          6
+         ],
+         [
+          6,
+          6,
+          6,
+          6,
+          6,
+          6,
+          6,
+          10,
+          6,
+          6,
+          6
+         ],
+         [
+          11.8,
+          11.8,
+          11.8,
+          11.8,
+          11.8,
+          11.8,
+          11.8,
+          10,
+          11.8,
+          11.8,
+          11.8
+         ],
+         [
+          5,
+          6,
+          6,
+          6,
+          6,
+          6,
+          6,
+          10,
+          6,
+          6,
+          6,
+          11.8
+         ]
+        ]
+       }
+      }
+     },
+     "Copper_copperRegion20mil": {
+      "editName": "Copper_copperRegion20mil",
+      "unit": "mil",
+      "isSetDefault": false,
+      "column": [
+       "Track",
+       "SMD Pad",
+       "TH Pad",
+       "SMD Test Point",
+       "TH Test Point",
+       "Via",
+       "Fill Region/Teardrop",
+       "Copper/Plane Zone",
+       "Slot Region",
+       "Line",
+       "Text/Image",
+       "Board Outline"
+      ],
+      "row": [
+       "Track",
+       "SMD Pad",
+       "TH Pad",
+       "SMD Test Point",
+       "TH Test Point",
+       "Via",
+       "Fill Region/Teardrop",
+       "Copper/Plane Zone",
+       "Slot Region",
+       "Line",
+       "Text/Image",
+       "Board Outline",
+       "Hole"
+      ],
+      "status": 0,
+      "tables": {
+       "1": {
+        "status": 1,
+        "content": [
+         [
+          5
+         ],
+         [
+          5,
+          6
+         ],
+         [
+          5,
+          6,
+          6
+         ],
+         [
+          5,
+          6,
+          6,
+          6
+         ],
+         [
+          5,
+          6,
+          6,
+          6,
+          6
+         ],
+         [
+          5,
+          6,
+          6,
+          6,
+          6,
+          6
+         ],
+         [
+          6,
+          6,
+          6,
+          6,
+          6,
+          6,
+          6
+         ],
+         [
+          10,
+          10,
+          10,
+          10,
+          10,
+          10,
+          10,
+          10
+         ],
+         [
+          6,
+          6,
+          6,
+          6,
+          6,
+          6,
+          6,
+          10,
+          6
+         ],
+         [
+          6,
+          6,
+          6,
+          6,
+          6,
+          6,
+          6,
+          10,
+          6,
+          6
+         ],
+         [
+          6,
+          6,
+          6,
+          6,
+          6,
+          6,
+          6,
+          10,
+          6,
+          6,
+          6
+         ],
+         [
+          11.8,
+          11.8,
+          11.8,
+          11.8,
+          11.8,
+          11.8,
+          11.8,
+          10,
+          11.8,
+          11.8,
+          11.8
+         ],
+         [
+          5,
+          6,
+          6,
+          6,
+          6,
+          6,
+          6,
+          10,
+          6,
+          6,
+          6,
+          11.8
+         ]
+        ]
+       }
+      }
+     }
+    },
+    "Other Spacing": {
+     "otherClearance": {
+      "editName": "otherClearance",
+      "unit": "mil",
+      "isSetDefault": true,
+      "form": {
+       "device2device": 0,
+       "thru2Smd": 0,
+       "hole2Hole": 11.8
+      }
+     }
+    },
+    "Creepage Distance": {
+     "creepage": {
+      "editName": "creepage",
+      "unit": "mil",
+      "isSetDefault": true,
+      "form": {
+       "creepageDistance": 0,
+       "ignoreLayer": true
+      }
+     }
+    }
+   },
+   "Physics": {
+    "Track": {
+     "trackWidth": {
+      "editName": "trackWidth",
+      "unit": "mil",
+      "isSetDefault": true,
+      "form": {
+       "status": 1,
+       "data": {
+        "1": {
+         "minValue": 5,
+         "defaultValue": 10,
+         "maxValue": 100
+        }
+       }
+      }
+     }
+    },
+    "Net Length Range": {
+     "netLength": {
+      "editName": "netLength",
+      "unit": "mm",
+      "isSetDefault": true,
+      "form": {
+       "netLengthMin": 0,
+       "netLengthMax": 0
+      }
+     },
+     "netLengthFSMC_DATA": {
+      "editName": "netLengthFSMC_DATA",
+      "unit": "mil",
+      "isSetDefault": false,
+      "form": {
+       "netLengthMin": 1390,
+       "netLengthMax": 1410
+      }
+     },
+     "netLengthFSMC_CTL": {
+      "editName": "netLengthFSMC_CTL",
+      "unit": "mil",
+      "isSetDefault": false,
+      "form": {
+       "netLengthMin": 1270,
+       "netLengthMax": 1280
+      }
+     }
+    },
+    "Net Length Tolerance": {
+     "netLengthTolerance": {
+      "editName": "netLengthTolerance",
+      "unit": "mil",
+      "isSetDefault": true,
+      "form": {
+       "netLengthTolerance": 1000
+      }
+     }
+    },
+    "Differential Pair": {
+     "differentialPair": {
+      "editName": "differentialPair",
+      "unit": "mil",
+      "isSetDefault": true,
+      "form": {
+       "strokeWidthTables": {
+        "status": 1,
+        "data": {
+         "1": {
+          "minValue": 5,
+          "defaultValue": 10,
+          "maxValue": 100
+         }
+        }
+       },
+       "diffPairSpacingTables": {
+        "status": 1,
+        "data": {
+         "1": {
+          "minValue": 6,
+          "defaultValue": 6,
+          "maxValue": null
+         }
+        }
+       },
+       "toleranceUnit": "mil",
+       "differentailPairLenTolerMax": 10
+      }
+     }
+    },
+    "Blind/Buried Via": {
+     "blindVia": {
+      "editName": "blindVia",
+      "isSetDefault": true,
+      "table": []
+     }
+    },
+    "Via Size": {
+     "viaSize": {
+      "editName": "viaSize",
+      "unit": "mil",
+      "isSetDefault": true,
+      "form": {
+       "viaOuterdiameterMin": 19.685,
+       "viaOuterdiameterMax": 393.7008,
+       "viaOuterdiameterDefault": 23.622,
+       "viaInnerdiameterMin": 11.811,
+       "viaInnerdiameterMax": 236.2204,
+       "viaInnerdiameterDefault": 11.811
+      }
+     }
+    },
+    "Height": {
+     "height": {
+      "editName": "height",
+      "unit": "mil",
+      "isSetDefault": true,
+      "form": {
+       "maxHeight": 0
+      }
+     }
+    }
+   },
+   "Plane": {
+    "Plane Zone": {
+     "innerPlane": {
+      "editName": "innerPlane",
+      "unit": "mil",
+      "isSetDefault": true,
+      "form": {
+       "status": 1,
+       "data": {
+        "1": {
+         "connectMode": 0,
+         "lineClearance": 10,
+         "lineWidth": 10,
+         "lineAngle": 90
+        }
+       }
+      }
+     }
+    },
+    "Copper Zone": {
+     "copperRegion": {
+      "editName": "copperRegion",
+      "unit": "mil",
+      "isSetDefault": true,
+      "form": {
+       "singleLayerPadModel": {
+        "status": 1,
+        "data": {
+         "1": {
+          "connectMode": 0,
+          "lineClearance": 10,
+          "lineWidth": 10,
+          "lineAngle": 90
+         }
+        }
+       },
+       "multiLayerPadModel": {
+        "status": 1,
+        "data": {
+         "1": {
+          "connectMode": 0,
+          "lineClearance": 10,
+          "lineWidth": 10,
+          "lineAngle": 90
+         }
+        }
+       },
+       "trackConnectModel": {
+        "status": 1,
+        "data": {
+         "1": {
+          "trackConnectMode": 0
+         }
+        }
+       }
+      }
+     },
+     "copperRegion20mil": {
+      "editName": "copperRegion20mil",
+      "unit": "mil",
+      "isSetDefault": false,
+      "form": {
+       "singleLayerPadModel": {
+        "status": 1,
+        "data": {
+         "1": {
+          "connectMode": 0,
+          "lineClearance": 10,
+          "lineWidth": 20,
+          "lineAngle": 90
+         }
+        }
+       },
+       "multiLayerPadModel": {
+        "status": 1,
+        "data": {
+         "1": {
+          "connectMode": 0,
+          "lineClearance": 10,
+          "lineWidth": 20,
+          "lineAngle": 90
+         }
+        }
+       },
+       "trackConnectModel": {
+        "status": 1,
+        "data": {
+         "1": {
+          "trackConnectMode": 0
+         }
+        }
+       }
+      }
+     }
+    }
+   },
+   "Expansion": {
+    "Solder Mask Expansion": {
+     "solderMaskExpansion": {
+      "editName": "solderMaskExpansion",
+      "unit": "mil",
+      "isSetDefault": true,
+      "form": {
+       "padToplayerExpansion": 2,
+       "padBottomlayerExpansion": 2,
+       "viaToplayerExpansion": -1000,
+       "viaBottomlayerExpansion": -1000,
+       "testPointToplayerExpansion": 2,
+       "testPointBottomlayerExpansion": 2
+      }
+     }
+    },
+    "Paste Mask Expansion": {
+     "pasteMaskExpansion": {
+      "editName": "pasteMaskExpansion",
+      "unit": "mil",
+      "isSetDefault": true,
+      "form": {
+       "padToplayerExpansion": 0,
+       "padBottomlayerExpansion": 0,
+       "testPointToplayerExpansion": -1000,
+       "testPointBottomlayerExpansion": -1000
+      }
+     }
+    }
+   },
+   "Copper Analysis": {
+    "Acute Angle": [],
+    "Hole Falls on Pad": [],
+    "Bare Track Ends": [],
+    "Pad Hole Ring": [],
+    "Track Neckdown": [],
+    "Short Circuit Prompt": [],
+    "Minimum Copper Width": []
+   },
+   "Drill Hole Analysis": {
+    "No Connected Vias": [],
+    "Hole Size": [],
+    "NPTH to Copper": []
+   },
+   "Silkscreen Analysis": {
+    "Silkscreen to Pad": [],
+    "Silkscreen to Hole": [],
+    "Silkscreen Line Width": []
+   },
+   "Solder Mask Analysis": {
+    "Solder Mask Bridge": [],
+    "SMask Opening Copper": [],
+    "Pad Negative Opening": []
+   }
+  },
+  "name": ""
+ },
+ "byRule": {
+  "safeClearance | Safe Spacing": 3,
+  "differentialPair | Differential Pair Error": 2,
+  "Common | No Connection": 19
+ },
+ "byErrorType": {
+  "Safe Spacing": 3,
+  "Differential Pair Error": 2,
+  "No Connection": 19
+ },
+ "byObjTypes": {
+  "Track×Track": 3,
+  "×?": 2,
+  "Track×?": 17,
+  "SMD Pad×?": 2
+ },
+ "samples": [
+  {
+   "ruleName": "safeClearance",
+   "errorType": "Safe Spacing",
+   "layerIds": [
+    1
+   ],
+   "position": {
+    "x": -1732.2835,
+    "y": -1647.55905
+   },
+   "obj1Type": "Track",
+   "obj2Type": "Track",
+   "obj1": "bf1beb09463fc092",
+   "obj2": "0096e811c9b9ba6b",
+   "clearance": 0.5,
+   "minDistance": 0.19684999999998354,
+   "explanation": "safeClearance",
+   "globalIndex": "err7",
+   "keys": [
+    "ruleName",
+    "errorType",
+    "layerIds",
+    "position",
+    "obj1",
+    "obj1Type",
+    "obj2",
+    "obj2Type",
+    "explanation",
+    "minDistance",
+    "clearance",
+    "globalIndex"
+   ]
+  },
+  {
+   "ruleName": "safeClearance",
+   "errorType": "Safe Spacing",
+   "layerIds": [
+    1
+   ],
+   "position": {
+    "x": -1732.2835,
+    "y": -1546.5747999999999
+   },
+   "obj1Type": "Track",
+   "obj2Type": "Track",
+   "obj1": "856d898431ab8974",
+   "obj2": "39a45a38c09f25bb",
+   "clearance": 0.5,
+   "minDistance": 0,
+   "explanation": "safeClearance",
+   "globalIndex": "err8",
+   "keys": [
+    "ruleName",
+    "errorType",
+    "layerIds",
+    "position",
+    "obj1",
+    "obj1Type",
+    "obj2",
+    "obj2Type",
+    "explanation",
+    "minDistance",
+    "clearance",
+    "globalIndex"
+   ]
+  },
+  {
+   "ruleName": "safeClearance",
+   "errorType": "Safe Spacing",
+   "layerIds": [
+    1
+   ],
+   "position": {
+    "x": -1732.2835,
+    "y": -827.2441000000001
+   },
+   "obj1Type": "Track",
+   "obj2Type": "Track",
+   "obj1": "e335cc4b9e725ddf",
+   "obj2": "604e5681085eee47",
+   "clearance": 0.5,
+   "minDistance": 0.4803200000000061,
+   "explanation": "safeClearance",
+   "globalIndex": "err9",
+   "keys": [
+    "ruleName",
+    "errorType",
+    "layerIds",
+    "position",
+    "obj1",
+    "obj1Type",
+    "obj2",
+    "obj2Type",
+    "explanation",
+    "minDistance",
+    "clearance",
+    "globalIndex"
+   ]
+  },
+  {
+   "ruleName": "differentialPair",
+   "errorType": "Differential Pair Error",
+   "layerIds": [],
+   "position": {
+    "x": -912.90785,
+    "y": 655.5
+   },
+   "obj1Type": "",
+   "obj1": "",
+   "explanation": "differentialPair",
+   "globalIndex": "err5",
+   "keys": [
+    "ruleName",
+    "errorType",
+    "layerIds",
+    "position",
+    "obj1",
+    "obj1Type",
+    "obj2",
+    "obj2Type",
+    "explanation",
+    "minDistance",
+    "clearance",
+    "globalIndex"
+   ]
+  },
+  {
+   "ruleName": "differentialPair",
+   "errorType": "Differential Pair Error",
+   "layerIds": [],
+   "position": {
+    "x": -1480,
+    "y": 1340.44875
+   },
+   "obj1Type": "",
+   "obj1": "",
+   "explanation": "differentialPair",
+   "globalIndex": "err6",
+   "keys": [
+    "ruleName",
+    "errorType",
+    "layerIds",
+    "position",
+    "obj1",
+    "obj1Type",
+    "obj2",
+    "obj2Type",
+    "explanation",
+    "minDistance",
+    "clearance",
+    "globalIndex"
+   ]
+  },
+  {
+   "ruleName": "Common",
+   "errorType": "No Connection",
+   "layerIds": [
+    1
+   ],
+   "position": {
+    "x": -1633.8582677165357,
+    "y": -1346.4566929133862
+   },
+   "obj1Type": "Track",
+   "obj1": "689d9a14abdf6b29",
+   "explanation": "Common",
+   "globalIndex": "err10",
+   "keys": [
+    "ruleName",
+    "errorType",
+    "layerIds",
+    "position",
+    "obj1",
+    "obj1Type",
+    "obj2",
+    "obj2Type",
+    "explanation",
+    "minDistance",
+    "clearance",
+    "globalIndex"
+   ]
+  },
+  {
+   "ruleName": "Common",
+   "errorType": "No Connection",
+   "layerIds": [
+    1
+   ],
+   "position": {
+    "x": -1574.8031496062993,
+    "y": -1439.6062992125983
+   },
+   "obj1Type": "Track",
+   "obj1": "ccdc3158148f7e2a",
+   "explanation": "Common",
+   "globalIndex": "err11",
+   "keys": [
+    "ruleName",
+    "errorType",
+    "layerIds",
+    "position",
+    "obj1",
+    "obj1Type",
+    "obj2",
+    "obj2Type",
+    "explanation",
+    "minDistance",
+    "clearance",
+    "globalIndex"
+   ]
+  },
+  {
+   "ruleName": "Common",
+   "errorType": "No Connection",
+   "layerIds": [
+    1
+   ],
+   "position": {
+    "x": -1574.8031496062993,
+    "y": -1551.1811023622047
+   },
+   "obj1Type": "Track",
+   "obj1": "856d898431ab8974",
+   "explanation": "Common",
+   "globalIndex": "err12",
+   "keys": [
+    "ruleName",
+    "errorType",
+    "layerIds",
+    "position",
+    "obj1",
+    "obj1Type",
+    "obj2",
+    "obj2Type",
+    "explanation",
+    "minDistance",
+    "clearance",
+    "globalIndex"
+   ]
+  }
+ ]
+}

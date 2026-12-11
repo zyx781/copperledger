@@ -3585,3 +3585,53 @@ real-clearance=46  real-short=38  unexplained=45  same-net-contact=13
 门禁：`node tools/corpus-drc.mjs --only <板>` 逐板产出 ir/drc/verdict 并写 `summary.json`；
 `node tools/pick-labels.mjs --target 40` 输出 40 条、类别 10/10/10/10；
 空 IR（图元 <10）与"没配上对"的条目都有显式排除，不静默掺进池子。
+
+## F89 · 真实板上的受控植入：10 条已知几何 8 类，逐条落到预期类别；顺带修掉 `--doc` 取到空壳
+
+**状态：已验证（oshwhub-b1 前板 2992 图元 → 植入 → 引擎 DRC 24 条 → 判定层）**
+
+`tools/seed-real.mjs` + `src/eda/seed12.entry.js` 把"在真实板上植入已知几何"变成一条命令：
+导出包 →（导入成工程）→（打开 PCB）→（植入）→（引擎 DRC）→（离线 IR + 并入植入图元）→ 案例目录。
+样本落成 `cases/case7-seeded12`，`cases` 从 7 个变 8 个、断言 124 → **142**。
+
+| 植入条目 | 设计值 | 实测落到的类别 | 结果 |
+|---|---|---|---|
+| `clearance-005` | 异网边缘间隙 0.05 mm | `real-clearance`（实测 0.05 < 要求 0.127） | ✅ |
+| `short-020` | 异网重叠 0.02 mm | `real-short`（实测 −0.02） | ✅ |
+| `eps-below` | 间隙 = 要求 −0.005（0.122） | `real-clearance`（实测 0.122） | ✅ |
+| `route-break-005` | 同网共线断 0.05 | `connectivity`（断网） + 连通层 `near-miss` | ✅ |
+| `micro-gap-002` | 同网共线断 0.002（<10 µm） | `connectivity` + 连通层 `microgap` | ✅ |
+| `same-overlap` | 同网重叠 0.02 | 引擎**没报** | ✅（负例，见下） |
+| `ok-gap-500` / `ok-same-gap-254` / `route-touch` / `eps-above` | 间隙 0.5 / 同网 0.254 / 同网相接 / 要求 +0.005 | 一条都没报 | ✅ 负例不误报 |
+
+硬要求也一并钉住：`engine-noise 0`、`unexplained 0`、`realCount 3`、连通层 `shorts 2`
+（1 条是前板原有的 AGND × GND、1 条来自 `short-020`）。
+
+**同网重叠不报是有意义的**：同网铜贴在一起不是缺陷。case3 里那 2 条 `same-net-contact`
+是"引擎对同网对象报了间距、我们把它归因为工艺允许"，与"同网重叠本身该不该报"是两件事。
+这条差异写进了 `case.json` 的 `seed.note`，免得以后有人把它当成漏检。
+
+### 三个坑（都靠实测发现，不是设计时想到的）
+
+1. **单位**：`pcb_Primitive*.getAll()` 与 `.create()` 都是 **mil**，而几何要按 mm 算
+   （间隙、线宽、步距）。第一版把 getAll 的返回值当 mm 用，植入坐标跑到 −1687 mm，
+   板外去了；改成"先 mil→mm 算，再 mm→mil 写"。
+2. **`--doc <uuid>` 会取到空壳**（真 bug，已修）：导出包里同一个 PCB uuid 可能出现多份文档
+   （b1 的每个 uuid 都出现 3 次，只有一份带图元）。`pickBoardDoc` 原来用 `find` 取第一个，
+   于是 `import --doc 8ef18954…` 导出一块 **0 图元**的"板"——比报错更糟，因为它看起来成功了
+   （判定层随后把每条判词都判成"邻域内找不到图元对"）。现在同 uuid 多份时取规模最大的一份，
+   并新增 `duplicatePcbUuids()` 供上层提示。
+3. **引擎侧 `ir --session` 在导入出来的工程上拿不到板框**：`outline.poly: 至少 3 点，实际 0`。
+   离线通道对同一个包能读出 2 个轮廓（6529.5 mm²）。所以植入案例的 IR 走"离线 import + 并入植入图元"
+   ——植入几何本来就是我们自己算的，比从会话里再导一手更准，也让案例保持离线可复算。
+
+### 12 类清单里还差哪 4 类
+
+本批落在"走线/线宽"能表达的范围。剩下的不是难，是**要别的通道**：
+跨域直连（要 `elec` 的域配置）、载流不足（要 `current` 的载流配置）、
+反焊盘缺失 / 热焊盘辐条不足（要覆铜与热焊盘）、网表不一致（要改 `PAD_NET`）。
+这 4 类不硬凑——它们各自的判定层已经有了（`elec` / `current` / 连通层 / 网表对账），
+下一批只要补"植入方式"即可。
+
+门禁：`node bin/copperledger.js cases` 里 `case7-seeded12` 的 19 条断言（10 条逐条植入 + 计数 + 连通），
+加上原有 123 条 = **142 条**；改坏判定层任何一类，这里立刻红。

@@ -109,6 +109,44 @@ function runSchematicCase(dir, meta) {
   return { checks, exitCode, out, error };
 }
 
+/** 点到线段的距离（案例里判断判词是否属于某条植入走线） */
+function pointSegDist(px, py, x1, y1, x2, y2) {
+  const dx = x2 - x1; const dy = y2 - y1;
+  const len2 = dx * dx + dy * dy;
+  if (len2 === 0) return Math.hypot(px - x1, py - y1);
+  let t = ((px - x1) * dx + (py - y1) * dy) / len2;
+  t = Math.max(0, Math.min(1, t));
+  return Math.hypot(px - (x1 + t * dx), py - (y1 + t * dy));
+}
+
+/** 植入条目对应的线段（`pair` 两条平行线，`collinear` 两段共线） */
+function seedSegments(m) {
+  const [xa, xb] = m.xRangeMm ?? [0, 0];
+  if (m.kind === 'pair') {
+    return [
+      { x1: xa, y1: m.yAMm, x2: xb, y2: m.yAMm },
+      { x1: xa, y1: m.yBMm, x2: xb, y2: m.yBMm },
+    ];
+  }
+  const gap = m.gapMm ?? 0;
+  const len = (xb - xa - gap) / 2;
+  return [
+    { x1: xa, y1: m.yAMm, x2: xa + len, y2: m.yAMm },
+    { x1: xa + len + gap, y1: m.yAMm, x2: xb, y2: m.yAMm },
+  ];
+}
+
+/**
+ * 判词是否"属于"这条植入几何：判词位置到任一线段的距离 ≤ tol。
+ * 引擎给的 position 常常落在走线**端点**（不是配对中点），所以必须按线段距离判，
+ * 按"中心点 ± tol"会把端点位置算成 4 mm 外（第一版就这么误判了 5 条）。
+ */
+function nearSeed(item, segs, tolMm) {
+  const p = item?.positionMm;
+  if (!p) return false;
+  return segs.some((s) => pointSegDist(p.x, p.y, s.x1, s.y1, s.x2, s.y2) <= tolMm);
+}
+
 /**
  * @param {string[]} argv
  * @returns {number}
@@ -172,6 +210,54 @@ export function evaluateCases(opts = {}) {
     }
 
     const exp = meta.expected ?? {};
+
+    // 受控植入案例（`seed.file` + `seed.expect`）：按植入清单逐条核对
+    //   正例：该条附近必须出现**指定类别**的判词；
+    //   负例（`cls: 'ok'`）：该条附近必须**没有**几何判词（连通性那类不看，它由 conn 层负责）。
+    // 为什么按"邻域 + 类别"而不是按 uid：案例要守的是"判定层认不认得出这类几何"，
+    // uid 会随导出顺序变，越界断言会把案例变成脆皮。
+    if (meta.seed?.file) {
+      const seedPath = join(dir, String(meta.seed.file));
+      if (!existsSync(seedPath)) {
+        checks.push({ name: '植入清单', ok: false, detail: `缺少 ${seedPath}` });
+      } else {
+        const seed = readJson(seedPath);
+        const expect = meta.seed.expect ?? {};
+        for (const m of seed.manifest ?? []) {
+          const want = expect[m.name];
+          if (!want) continue;
+          const tolMm = want.tolMm ?? 1.0;
+          const segs = seedSegments(m);
+          const near = (report?.items ?? []).filter((i) => nearSeed(i, segs, tolMm));
+          const geometric = near.filter((i) => i.cls !== 'connectivity' && i.cls !== 'netlist-mismatch');
+          if (want.cls === 'ok') {
+            checks.push({
+              name: `植入 ${m.name} 不误报`,
+              ok: geometric.length === 0,
+              detail: geometric.length ? `误报：${geometric.map((i) => i.cls).join(',')}` : '无几何判词',
+            });
+          } else {
+            const hit = near.filter((i) => i.cls === want.cls);
+            checks.push({
+              name: `植入 ${m.name} → ${want.cls}`,
+              ok: hit.length > 0,
+              detail: hit.length
+                ? `命中 ${hit.length} 条（实测 ${hit[0].measuredMm ?? '?'} mm）`
+                : `邻域内是 ${near.map((i) => i.cls).join(',') || '无判词'}`,
+            });
+          }
+        }
+        // 植入案例的硬要求：不许把没解释的东西算进来（除非 expect 显式允许）
+        if (Number.isFinite(meta.seed.maxUnexplained)) {
+          const got = report ? (report.counts.unexplained ?? 0) : 0;
+          checks.push({
+            name: '未裁定条数上限',
+            ok: got <= meta.seed.maxUnexplained,
+            detail: `期望 ≤${meta.seed.maxUnexplained}，实际 ${got}`,
+          });
+        }
+      }
+    }
 
     // 0) 结构核对：图元构成（离线通道没有 DRC，至少要能核对"读到的东西对不对"）
     for (const [kind, want] of Object.entries(exp.byKind ?? {})) {

@@ -138,6 +138,19 @@ node bin/copperledger.js verdict ir.json --drc drc.json --out v.json    # ③ �
 引擎实际跑的那块板，不一致直接退出 3。多板工程里两边**各自默认挑板**（引擎挑第一块、离线挑图元最多的），
 不指定就会拿 "6 条判词" 去归因 "另一块板"（b1 上实测踩到过）。
 
+**在真实板上做受控植入**（P1-2b，F89）：
+
+```bash
+node tools/seed-real.mjs 板.epro2 --doc <PCB_UUID> --required 0.127 \
+     --out cases/case7-seeded12 --name case7-seeded12
+```
+
+它做四件事：导入成工程 → 打开 PCB → 植入已知几何（异网间距/重叠、同网重叠、断口、微缝、间距临界 + 负例）
+→ 同一会话里跑引擎 DRC；IR 走**离线 import 再并入植入图元**（引擎侧 `ir --session` 在导入工程上
+拿不到板框，见 F89）。
+`--required` 是**该板自己的**最小异网间距（从规则里读，别猜），给了才会植"临界上下各 5 µm"那一对。
+`seed.json` 记下每条的设计值；`cases` 会逐条对照"该落的类别 / 不该被报"。
+
 **这一步最容易踩的坑**：`ir --open` / `drc --open` 报 `工程内没有 PCB`。
 先看错误原文——本版区分三种（F86 起）：
 

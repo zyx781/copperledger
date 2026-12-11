@@ -175,9 +175,30 @@ export function listBoards(docs) {
 export function pickBoardDoc(docs, uuid) {
   const boards = docs.filter((d) => d.docType === 'PCB');
   if (!boards.length) return null;
-  if (uuid) return boards.find((d) => d.uuid === uuid) ?? null;
   const score = (d) => picks(d, 'COMPONENT').length * 4 + picks(d, 'LINE').length + picks(d, 'VIA').length * 2 + picks(d, 'POUR').length * 3;
+  if (uuid) {
+    // 导出包里同一个 uuid 可能有多份文档（同一块板的多个迭代/备份被一起打包，F89 实测：
+    // b1 的每个 PCB uuid 都出现 3 次，其中只有一份带图元）。`find` 取第一个会**取到空壳**，
+    // 于是 `--doc <uuid>` 导出一块 0 图元的"板"——比报错更糟，因为它看起来成功了。
+    const hits = boards.filter((d) => d.uuid === uuid);
+    if (!hits.length) return null;
+    if (hits.length === 1) return hits[0];
+    return hits.slice().sort((a, b) => score(b) - score(a))[0];
+  }
   return boards.slice().sort((a, b) => score(b) - score(a))[0];
+}
+
+/**
+ * 同一个 uuid 出现了几份 PCB 文档（>1 表示导出包里有重复/备份，选板时必须消歧）。
+ * @param {import('./epru.js').Doc[]} docs
+ * @returns {{uuid:string, count:number}[]}
+ */
+export function duplicatePcbUuids(docs) {
+  const counts = new Map();
+  for (const d of docs.filter((x) => x.docType === 'PCB')) {
+    counts.set(d.uuid, (counts.get(d.uuid) ?? 0) + 1);
+  }
+  return [...counts].filter(([, n]) => n > 1).map(([uuid, count]) => ({ uuid, count }));
 }
 
 /**

@@ -1,0 +1,63 @@
+{
+ "name": "case7-seeded12",
+ "title": "受控植入（真实板）：前板 + 10 条已知几何——异网间距/重叠、同网重叠、断口、微缝、间距临界 + 3 条负例",
+ "source": "嘉立创EDA专业版 / tools/seed-real.mjs（oshwhub-b1.epro2 → 前板 8ef18954…，导入成工程后植入）",
+ "note": "在**真实板**上植入已知间距的走线对（不是合成夹具）：正例要落到指定类别，负例一条都不许报。它守的是判定层「认不认得出这类几何」，不给出检出率——检出率仍须对照真实缺陷（docs/acceptance.md M3）。",
+ "inputs": {
+  "ir": "ir.json",
+  "drc": "drc.json"
+ },
+ "expected": {
+  "counts": {
+   "real-short": 1,
+   "real-clearance": 2,
+   "same-net-contact": 2,
+   "engine-noise": 0,
+   "unexplained": 0
+  },
+  "realCount": 3
+ },
+ "seed": {
+  "file": "seed.json",
+  "maxUnexplained": 0,
+  "expect": {
+   "clearance-005": {
+    "cls": "real-clearance"
+   },
+   "short-020": {
+    "cls": "real-short"
+   },
+   "same-overlap": {
+    "cls": "ok"
+   },
+   "eps-below": {
+    "cls": "real-clearance"
+   },
+   "route-break-005": {
+    "cls": "connectivity"
+   },
+   "micro-gap-002": {
+    "cls": "connectivity"
+   },
+   "route-touch": {
+    "cls": "ok"
+   },
+   "ok-gap-500": {
+    "cls": "ok"
+   },
+   "ok-same-gap-254": {
+    "cls": "ok"
+   },
+   "eps-above": {
+    "cls": "ok"
+   }
+  },
+  "note": "同网重叠（same-overlap）实测引擎**没有**报：同网铜贴着不算缺陷。它保留为负例——若哪天引擎开始报，same-net-contact 计数会变，届时按新证据更新期望（case3 里那 2 条 same-net-contact 是引擎对同网对象报间距时被归因的结果）。"
+ },
+ "conn": {
+  "expect": {
+   "shorts": 2
+  },
+  "why": "1 条是前板原有的 AGND × GND（未植入时单跑 conn 就有），另 1 条来自植入的 short-020（异网重叠 0.02 mm）——少一条说明植入没生效或连通层漏了"
+ }
+}

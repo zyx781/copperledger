@@ -114,14 +114,17 @@ export function pickCandidates(sources, opts = {}) {
   const classes = Object.keys(pool).sort(byString);
   const quota = {};
   if (classes.length && strategy === 'balanced') {
-    const minPer = Math.max(1, Math.min(
+    const minPer = Math.max(0, Math.min(
       opts.minPerClass ?? Math.floor(target / classes.length),
       target,
     ));
     let assigned = 0;
+    // 保底也不能超过 target（target 比类数还小时，按类顺序发，发完即止）
     for (const c of classes) {
-      quota[c] = Math.min(minPer, pool[c].length);
-      assigned += quota[c];
+      if (assigned >= target) break;
+      const take = Math.min(minPer, pool[c].length, target - assigned);
+      quota[c] = take;
+      assigned += take;
     }
     // 余量：先按池子剩余量轮转（大池子补得多），直到够 target 或所有池子取尽
     let guard = 0;
