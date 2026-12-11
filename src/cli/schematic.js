@@ -17,7 +17,7 @@ import { readProjectFile, indexDocs } from '../ir/project.js';
 import { docToBoard, pickBoardDoc, scanDesignators } from '../ir/pcbdoc.js';
 import { extractSchParts, extractSymbolPins } from '../ir/schdoc.js';
 import { buildProjectNets } from '../ir/schnet.js';
-import { compareDesignators, comparePinNumbers, comparePinNets, comparePinConnectivity, applyReuseBlockCaveat } from '../verdict/schematic.js';
+import { compareDesignators, comparePinNumbers, comparePinNets, comparePinConnectivity } from '../verdict/schematic.js';
 
 const norm = (s) => String(s ?? '').trim().toUpperCase();
 
@@ -150,18 +150,9 @@ export function cmdSchematic(argv) {
   const renameList = [...renamePairs].sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1));
   const oneToOne = [...schToPcbNames.values()].filter((s) => s.size === 1).length;
 
-  // 复用块（层次块）实例数：`COMPONENT` 带 `Reuse Block` 属性。
-  // 块内页没有展开 → 跨块连通我没重建，所以**划分出现分裂时**不能把责任全推给设计（F83）。
-  // 反过来：分裂数为 0 时不受影响——少展开只可能造成假分裂，不可能造成假合并。
-  let reuseBlocks = 0;
-  for (const d of proj.docs) {
-    if (d.docType !== 'SCH_PAGE') continue;
-    for (const r of d.records ?? []) {
-      if (r?.hdr?.type === 'ATTR' && r.body?.key === 'Reuse Block') reuseBlocks += 1;
-    }
-  }
-  const connVerdict = applyReuseBlockCaveat(conn, reuseBlocks);
-  Object.assign(conn, { verdict: connVerdict.verdict, downgraded: connVerdict.downgraded });
+  // 复用块这条路已经证伪（F85）：`Reuse Block` / `Group ID` / `Channel ID` 是**每个器件都带的
+  // 默认空属性**（三块真实工程非空计数都是 0），`ELE_PLACEHOLDER` 是记录流占位符不是层次块。
+  // 所以不再按"复用块未展开"降级；划分分裂改为按 `classifySplit` 归因（多网名 / 网名+匿名 / 全匿名）。
 
   // 选板结果要落到结论上：
   //   · `scored`（命中率唯一最高且够高）→ 照常比对，并把"选了哪块、次优多少"写进 notes；
@@ -238,10 +229,10 @@ export function cmdSchematic(argv) {
       pcbNets: conn.pcbNets,
       schSplit: conn.schSplit.length,
       pcbSplit: conn.pcbSplit.length,
+      splitKinds: conn.splitKinds,
       splits: [...conn.schSplit, ...conn.pcbSplit].slice(0, 50),
     },
     schNetStats: project.stats,
-    reuseBlocks,
     pages: pageNets,
     padCoverage: meta?.instance?.padCoverage ?? null,
   };
@@ -310,16 +301,20 @@ export function cmdSchematic(argv) {
     } else {
       console.log(`  网络划分    ${conn.verdict === 'pass' ? '一致' : `不一致（原理图侧分裂 ${conn.schSplit.length}、PCB 侧分裂 ${conn.pcbSplit.length}）`}`
         + `（比较 ${conn.compared} 个引脚；原理图 ${conn.schNets} 个网络 ↔ PCB ${conn.pcbNets} 个网络）`);
-      const splits = [...conn.schSplit.map((x) => ({ ...x, kind: 'sch' })), ...conn.pcbSplit.map((x) => ({ ...x, kind: 'pcb' }))];
+      const splits = [...conn.schSplit.map((x) => ({ ...x, side: 'sch' })), ...conn.pcbSplit.map((x) => ({ ...x, side: 'pcb' }))];
       for (const s of splits.slice(0, 10)) {
-        console.log(s.kind === 'sch'
-          ? `    ${s.schNet} → PCB 拆成 ${s.pcbNets.length} 个：${s.pcbNets.slice(0, 6).join(', ')}`
-          : `    PCB ${s.pcbNet} → 原理图拆成 ${s.schNets.length} 个连通体：${s.schNets.slice(0, 6).join(', ')}`);
+        if (s.side === 'sch') console.log(`    ${s.schNet} → PCB 拆成 ${s.pcbNets.length} 个：${s.pcbNets.slice(0, 6).join(', ')}`);
+        else if (s.kind === 'multi-label') console.log(`    PCB ${s.pcbNet} → 原理图上有 ${s.names.length} 个网名：${s.names.slice(0, 6).join(' / ')}（同一铜网两个名字）`);
+        else if (s.kind === 'mixed-anonymous') console.log(`    PCB ${s.pcbNet} → 网名 ${s.names.slice(0, 4).join(' / ')} + ${s.anonymous} 个匿名连通体`);
+        else console.log(`    PCB ${s.pcbNet} → ${s.anonymous} 个匿名连通体（整条网没网标）`);
+      }
+      const k = conn.splitKinds ?? {};
+      if (k.multiLabel || k.mixedAnonymous || k.anonymousOnly) {
+        console.log(`    分裂归因：同一铜网两个网名 ${k.multiLabel ?? 0}、网名+匿名体 ${k.mixedAnonymous ?? 0}、全匿名 ${k.anonymousOnly ?? 0}`);
       }
     }
     console.log(`  原理图网络  ${st.nets} 个命名网络（其中跨页 ${st.multiPageNets} 个）、匿名连通体 ${st.unnamedNets} 个`
       + `；未命名引脚 ${st.unnamed}（含 ${st.pinsOnOpenNets} 个接在悬空线上）`);
-    if (reuseBlocks) console.log(`  复用块      ${reuseBlocks} 个实例（块内页未展开：跨块连通没重建，覆盖率是下界）`);
     for (const m of out.notes) console.log(`  warn: ${m}`);
     if (meta?.instance?.padCoverage !== null && meta?.instance?.padCoverage !== undefined && meta.instance.padCoverage < 1) {
       console.log(`  注意：焊盘覆盖率 ${(meta.instance.padCoverage * 100).toFixed(1)}%——没进 IR 的焊盘不参与任何结论`);

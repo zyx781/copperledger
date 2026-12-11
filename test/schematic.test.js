@@ -375,17 +375,46 @@ test('选板（F81）：按位号命中率挑板，且要求命中率 ≥90% 且
   assert.equal(weak.chosen, null);
 });
 
-test('复用块未展开（F83）：有分裂时降级 unknown，零分裂时不动结论', () => {
-  const split = {
-    verdict: 'mismatch', schSplit: [{ schNet: 'G1' }], pcbSplit: [], compared: 4, schNets: 2, pcbNets: 2, notes: [],
-  };
-  const downgraded = applyReuseBlockCaveat(split, 728);
-  assert.equal(downgraded.verdict, 'unknown');
-  assert.match(downgraded.downgraded, /复用块/);
+test('分裂归因（F85）：同一铜网两个名字 / 网名+匿名体 / 全匿名 要分开报', () => {
+  const pads = [
+    { kind: 'pad', padNumber: '1', net: 'N1', raw: { designator: 'U1' } },
+    { kind: 'pad', padNumber: '2', net: 'N1', raw: { designator: 'U1' } },
+    { kind: 'pad', padNumber: '3', net: 'N1', raw: { designator: 'U1' } },
+  ];
+  // 两个不同网名落在同一个 PCB 网络上 → multi-label
+  const multi = comparePinConnectivity(pads, [
+    { designator: 'U1', pinNumber: '1', netId: 'N:OLD_NAME' },
+    { designator: 'U1', pinNumber: '2', netId: 'N:NEW_NAME' },
+    { designator: 'U1', pinNumber: '3', netId: 'G-abc' },
+  ]);
+  assert.equal(multi.verdict, 'mismatch');
+  assert.equal(multi.splitKinds.multiLabel, 1);
+  assert.equal(multi.splitKinds.mixedAnonymous, 0);
+  assert.deepEqual(multi.pcbSplit[0].names.sort(), ['NEW_NAME', 'OLD_NAME']);
+  assert.equal(multi.pcbSplit[0].anonymous, 1);
 
-  const clean = { verdict: 'pass', schSplit: [], pcbSplit: [], compared: 4, schNets: 2, pcbNets: 2, notes: [] };
-  assert.equal(applyReuseBlockCaveat(clean, 728).verdict, 'pass', '零分裂不受缺口影响');
-  assert.equal(applyReuseBlockCaveat(split, 0).verdict, 'mismatch', '没有复用块就不降级');
+  // 只有匿名体 + 一个网名 → mixed-anonymous
+  const mixed = comparePinConnectivity(pads, [
+    { designator: 'U1', pinNumber: '1', netId: 'N:VCC' },
+    { designator: 'U1', pinNumber: '2', netId: 'G-a' },
+    { designator: 'U1', pinNumber: '3', netId: 'G-b' },
+  ]);
+  assert.equal(mixed.splitKinds.mixedAnonymous, 1);
+  assert.equal(mixed.pcbSplit[0].kind, 'mixed-anonymous');
+
+  // 全匿名 → anonymous-only
+  const anon = comparePinConnectivity(pads, [
+    { designator: 'U1', pinNumber: '1', netId: 'G-a' },
+    { designator: 'U1', pinNumber: '2', netId: 'G-b' },
+  ]);
+  assert.equal(anon.splitKinds.anonymousOnly, 1);
+  assert.equal(anon.pcbSplit[0].kind, 'anonymous-only');
+});
+
+test('ELE_PLACEHOLDER / Reuse Block 不是层次块（F85）：不再据此降级', () => {
+  // 真实工程里 Block 相关属性全是空的（三块板非空计数 0）；这里钉住"函数的入口已被封掉"，
+  // 防止有人再把"复用块未展开"当成免责理由接回来。
+  assert.throws(() => applyReuseBlockCaveat({ verdict: 'mismatch', schSplit: [], pcbSplit: [] }, 728), /已废弃/);
 });
 
 test('CLI：夹具返回 0；不存在的文件返回 2', () => {

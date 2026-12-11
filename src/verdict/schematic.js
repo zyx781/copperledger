@@ -261,6 +261,25 @@ export function comparePinNets(pads, schPins) {
   };
 }
 
+/** 划分分裂的归因（F85）：分裂不是"哪里出了错"，而是"属于哪一类"。 */
+const NAME_PREFIX = 'N:';
+const isNamed = (id) => String(id).startsWith(NAME_PREFIX);
+const nameOf = (id) => (isNamed(id) ? String(id).slice(NAME_PREFIX.length) : null);
+
+/**
+ * 一个 PCB 网络上挂着几个原理图连通体，按"网名"归因：
+ *   · `multi-label`     ≥2 个**不同**名字 → 同一块铜在原理图里有两个全局网名（改名没清干净，真问题）；
+ *   · `mixed-anonymous` 一个名字 + ≥1 个匿名体 → 有一截铜没标名字（可能漏标，也可能本来就没名）；
+ *   · `anonymous-only`  全是匿名体 → 匿名网被拆开了（多半缺网标或建模缺口）。
+ */
+function classifySplit(ids) {
+  const list = Array.isArray(ids) ? ids : [...ids];
+  const named = list.filter(isNamed).map(nameOf);
+  const anonymous = list.length - named.length;
+  const kind = named.length >= 2 ? 'multi-label' : anonymous > 0 ? (named.length ? 'mixed-anonymous' : 'anonymous-only') : 'multi-label';
+  return { names: named, anonymous, kind };
+}
+
 /**
  * 网络**划分**一致性：不看名字，只看"哪些引脚连在一起"。
  *
@@ -272,12 +291,17 @@ export function comparePinNets(pads, schPins) {
  *   · `schSplit`：原理图把几个引脚连在一起，但 PCB 把它们分在 ≥2 个网络（漏画/多画线、网络标签错）；
  *   · `pcbSplit`：PCB 把它们连在一起，原理图里却是 ≥2 个连通体（少了一根线/少了一个网标）。
  *
+ * 分裂还要**归因**（F85）：一个 PCB 网络上如果挂着两个不同的原理图网名，那是"同一块铜两个名字"
+ * （改名没清干净），与"少画一根线"是两种完全不同的毛病；混在一起报，读的人只会去翻 59 条里的一两条。
+ *
  * 只比两侧都有网络的引脚；PCB 没网络的焊盘（机械孔）不参与，也不当作"分裂"。
  *
  * @param {any[]} pads IR 图元
  * @param {{designator:string,pinNumber:string,netId?:string|null,name?:string|null}[]} schPins
  * @returns {{verdict:'pass'|'mismatch'|'unknown', compared:number, schNets:number, pcbNets:number,
- *            schSplit:any[], pcbSplit:any[], notes:string[]}}
+ *            schSplit:any[], pcbSplit:any[],
+ *            splitKinds:{multiLabel:number,mixedAnonymous:number,anonymousOnly:number,schBodySpansNets:number},
+ *            notes:string[]}}
  */
 export function comparePinConnectivity(pads, schPins) {
   const notes = [];
@@ -320,15 +344,25 @@ export function comparePinConnectivity(pads, schPins) {
     if (nets.size <= 1) continue;
     schSplit.push({
       schNet: id,
+      kind: 'sch-body-spans-nets',
+      names: isNamed(id) ? [nameOf(id)] : [],
       pcbNets: [...nets].sort(),
       pins: both.filter((r) => r.schNet === id).map((r) => ({ designator: r.designator, pinNumber: r.pinNumber, pcbNet: r.pcbNet })),
     });
   }
   const pcbSplit = [];
+  const splitKinds = { multiLabel: 0, mixedAnonymous: 0, anonymousOnly: 0, schBodySpansNets: schSplit.length };
   for (const [net, ids] of pcbToSch) {
     if (ids.size <= 1) continue;
+    const cls = classifySplit(ids);
+    if (cls.kind === 'multi-label') splitKinds.multiLabel += 1;
+    else if (cls.kind === 'mixed-anonymous') splitKinds.mixedAnonymous += 1;
+    else splitKinds.anonymousOnly += 1;
     pcbSplit.push({
       pcbNet: net,
+      kind: cls.kind,
+      names: cls.names,
+      anonymous: cls.anonymous,
       schNets: [...ids].sort(),
       pins: both.filter((r) => r.pcbNet === net).map((r) => ({ designator: r.designator, pinNumber: r.pinNumber, schNet: r.schNet })),
     });
@@ -338,7 +372,13 @@ export function comparePinConnectivity(pads, schPins) {
 
   if (!both.length) notes.push('没有两侧都能定位到网络的引脚——划分比对无从谈起（不算通过）');
   if (schSplit.length) notes.push(`${schSplit.length} 个原理图连通体在 PCB 上被拆成多个网络`);
-  if (pcbSplit.length) notes.push(`${pcbSplit.length} 个 PCB 网络在原理图上被拆成多个连通体`);
+  if (pcbSplit.length) {
+    const parts = [];
+    if (splitKinds.multiLabel) parts.push(`${splitKinds.multiLabel} 处是"同一铜网两个网名"（改名没清干净）`);
+    if (splitKinds.mixedAnonymous) parts.push(`${splitKinds.mixedAnonymous} 处是"网名+匿名体"（有一段没标名字）`);
+    if (splitKinds.anonymousOnly) parts.push(`${splitKinds.anonymousOnly} 处全匿名`);
+    notes.push(`${pcbSplit.length} 个 PCB 网络在原理图上被拆成多个连通体：${parts.join('；')}`);
+  }
 
   return {
     verdict: both.length === 0 ? 'unknown' : (schSplit.length || pcbSplit.length) ? 'mismatch' : 'pass',
@@ -347,28 +387,18 @@ export function comparePinConnectivity(pads, schPins) {
     pcbNets: pcbToSch.size,
     schSplit,
     pcbSplit,
+    splitKinds,
     notes,
   };
 }
 
+/** 一个 PCB 网络上挂着几个原理图连通体时的归因（见 F85）。 */
+
 /**
- * 复用块（层次块）未展开时的结论降级（F83）。
- *
- * 工程用了复用块，块内页没有展开 → 跨块连通我没重建。此时**出现分裂**不能全算设计的错：
- * 少展开只可能造成假分裂，不可能造成假合并，所以：
- *   · 分裂数 0 → 原结论照旧（`pass` 不会被这个缺口污染）；
- *   · 有分裂 → 降级 `unknown`，把"可能是建模缺口"写清楚，别让读的人去改一个可能不存在的错。
- *
- * @param {ReturnType<typeof comparePinConnectivity>} conn
- * @param {number} reuseBlocks 复用块实例数（`ATTR key='Reuse Block'` 的条数）
+ * @deprecated F85：`Reuse Block` / `Group ID` / `Channel ID` 是**每个器件都带的默认空属性**
+ * （三块真实工程里非空计数都是 0），`ELE_PLACEHOLDER` 也不是层次块而是记录流占位符。
+ * 所以"复用块未展开"这个降级理由不成立，保留此函数只为让旧调用点显式失败。
  */
-export function applyReuseBlockCaveat(conn, reuseBlocks) {
-  if (!reuseBlocks || conn.verdict !== 'mismatch') return conn;
-  const splits = conn.schSplit.length + conn.pcbSplit.length;
-  return {
-    ...conn,
-    verdict: 'unknown',
-    downgraded: `网络划分：工程含 ${reuseBlocks} 个复用块实例，块内页未展开、跨块连通没重建——`
-      + `${splits} 处分裂可能是建模缺口，也可能是真实分歧，不裁定`,
-  };
+export function applyReuseBlockCaveat() {
+  throw new Error('applyReuseBlockCaveat 已废弃（F85）：工程里没有复用块实例，分裂要按 classifySplit 归因');
 }
