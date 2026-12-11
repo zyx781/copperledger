@@ -3517,3 +3517,70 @@ P1-1b（标注集 6 → 40）与 P1-2b（12 类真实板植入）此前都缺"�
 门禁：`node tools/engine-drc.mjs <导出包> --out drc.json` 退出 0 并写出判词；
 `--board-of` 与引擎实际板不一致时退出 3（本轮两种情形都实跑过）。
 整条链要真客户端，没法进 `node --test`，所以把约束写进实现注释 + 本节，并在输出里打板名与 uuid。
+
+## F88 · 语料跑量：11 块真实板 1162 条判词；H610 的 998 条是「孔对孔」，我们的 IR 根本没建模
+
+**状态：已验证（`tools/corpus-drc.mjs` 批量跑 datasets/cache，本机 2026-12-11）**
+
+P1-1b 卡了很久的"标注池只有 6 条"。本轮把 F87 的三段链批量跑起来，池子的性质立刻变了：
+
+| 板 | 图元 | 判词 | 几何判词 | DRC |
+|---|---|---|---|---|
+| jlc-h610 | 44550 | 1064 | 1063 | failed |
+| jlc-x86 | 48931 | 53 | 52 | failed |
+| jlc-full-objects | 185 | 21 | 4 | failed |
+| jlc-viewer-fulltest | 184 | 21 | 4 | failed |
+| oshwhub-b1 | 2992 | 2 | 2 | failed |
+| jlc-reuseblock-a3967 | 0 | 1 | 0 | failed |
+| jlc-ra6e2 / esp32s31 / oshwhub-sample5 / b10 / b11 | 2361–5619 | 0 | 0 | passed |
+
+合计 **1162 条判词 / 1125 条几何判词**（对比之前仓库里只有 6 条）。
+
+### 一、H610 的 1064 条里，998 条一条都归因不了——原因不是分类器弱
+
+`Other Spacing` 998 条，原始字段长这样：
+
+```json
+{ "ruleName": "otherClearance", "errorType": "Other Spacing", "layerIds": [12],
+  "obj1Type": "Hole", "obj2Type": "Hole", "minDistance": 0.8138, "clearance": 1.18 }
+```
+
+`layerIds: [12]` + `Hole × Hole`：这是**钻孔到钻孔**的间距（`otherClearance`），
+而我们的 IR 里孔只是焊盘的一个属性，**不是独立几何**，所以配对时一对都找不到
+（998 条的 `primA/primB` 全空）。这不是"判断不出来"，是"这一类几何没进模型"。
+
+两个被数据否掉的猜测（都记在这儿，省得下次再猜）：
+
+- ❌ "落在缺封装的器件旁"：H610 有 604 个器件没有 `Footprint`（焊盘覆盖率 77.4%），
+  但抽样 200 条 `Other Spacing` 里只有 **3 条**附近 1 mm 内有这种器件；
+- ❌ "位置单位不对"：`minDistance / clearance` 都是 mm，且同位置的其它类别判词能正常配对。
+
+### 二、标注池的口径跟着改了：没建模的几何不许进池
+
+`pick-labels.mjs` 现在把"**一对图元都没配上**"的 `unexplained` 条目挡在池外
+（判据：`primA || primB || association.pairs > 0`）。理由写在代码注释里：
+拿它去标"是否噪声"等于让人给一个没画出来的东西打分。
+
+挡掉之后池子从 1131 条降到 **131 条可标条目**：
+
+```
+real-clearance=46  real-short=38  unexplained=35  same-net-contact=12
+```
+
+### 三、配额从"按比例"改成"每类保底"
+
+131 条的比例是 35% / 29% / 27% / 9%，按比例抽 40 条会得到
+`unexplained 14 / clearance 12 / short 11 / contact 3`——`same-net-contact` 只有 3 条，
+用它估"这一类判得准不准"没有意义（M3 是**逐类**指标）。改成每类保底
+`floor(target / 类数)` 再按池子余量补，实测 40 条正好 **10 / 10 / 10 / 10**，
+来源 5 块真实板（H610 14、x86 20、full-objects 2、viewer-fulltest 2、b1 2）。
+
+`--proportional` 保留给"想看真实分布"的场合；两种都确定性（同 seed 同结果）。
+
+**这条也写清了 M3 的状态**：候选 40/40 已就位，剩下的**不是工具问题**，是
+"两个人独立标、第三人裁决"的人工步骤（`bench/README.md` 有流程，`label-check.mjs` 有校验）。
+在那之前 M3 仍然不能声称达成——池子够了不等于准确率有了。
+
+门禁：`node tools/corpus-drc.mjs --only <板>` 逐板产出 ir/drc/verdict 并写 `summary.json`；
+`node tools/pick-labels.mjs --target 40` 输出 40 条、类别 10/10/10/10；
+空 IR（图元 <10）与"没配上对"的条目都有显式排除，不静默掺进池子。

@@ -28,3 +28,6 @@ cases/**/raw/
 
 # 外部板卡语料：只提交清单与扫描报告，板文件按需下载（见 docs/datasets.md）
 datasets/cache/
+
+# 语料派生件：ir/drc/verdict 从真实板跑出来的中间件（入库的只有清单与标注集，见 docs/datasets.md）
+datasets/engine-drc/

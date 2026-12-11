@@ -19,15 +19,17 @@ import { checkLabels, LABELS } from '../tools/label-check.mjs';
 const ROOT = resolve(import.meta.dirname, '..');
 
 test('loadVerdicts：只收带 drc.json 的案例（case5 合成夹具没有 DRC）', () => {
-  const sources = loadVerdicts(ROOT);
+  // 关掉语料层：`datasets/engine-drc/` 是本机跑量产物（gitignore），带上它测试就会随机器而变
+  const sources = loadVerdicts(ROOT, { corpus: false });
   const slugs = sources.map((s) => s.slug);
   assert.ok(slugs.includes('case3-seeded'));
   assert.ok(slugs.includes('case4-pfc'));
   assert.ok(!slugs.includes('case5-mech'));
+  assert.ok(!slugs.some((s) => s.startsWith('corpus/')), '关掉语料层后不该出现 corpus/ 来源');
 });
 
 test('pickCandidates：确定性、只抽几何类、id 唯一', () => {
-  const sources = loadVerdicts(ROOT);
+  const sources = loadVerdicts(ROOT, { corpus: false });
   const a = pickCandidates(sources, { target: 40, seed: 7 });
   const b = pickCandidates(sources, { target: 40, seed: 7 });
   assert.deepEqual(a.candidates.map((x) => x.id), b.candidates.map((x) => x.id));
@@ -37,17 +39,34 @@ test('pickCandidates：确定性、只抽几何类、id 唯一', () => {
     assert.equal(c.label, null, '候选必须留空标签');
     assert.equal(c.split, 'unlabeled');
   }
-  // 现有仓库只有 6 条几何判词（case3 的受控实验），缺口必须如实报
+  // 只算仓库内案例时，几何判词仍然是 6 条（case3 的受控实验），缺口必须如实报
   assert.equal(a.available, 6);
   assert.equal(a.candidates.length, 6);
   assert.equal(a.shortfall, 34);
 });
 
 test('pickCandidates：目标小于可用量时按目标截断', () => {
-  const sources = loadVerdicts(ROOT);
+  const sources = loadVerdicts(ROOT, { corpus: false });
   const r = pickCandidates(sources, { target: 3 });
   assert.equal(r.candidates.length, 3);
   assert.equal(r.shortfall, 0);
+});
+
+test('pickCandidates：每类保底配额（balanced）不让某一类被大池子挤掉', () => {
+  // 造一个比例悬殊的池子：unexplained 100 条、其余各 2 条
+  const mk = (cls, n, slug) => ({
+    slug,
+    verdict: { items: Array.from({ length: n }, (_, i) => ({ cls, errorType: 'x', positionMm: { x: i, y: 0 }, primA: { uid: i }, primB: { uid: i + 1 } })) },
+  });
+  const sources = [mk('unexplained', 100, 'a'), mk('real-short', 2, 'b'), mk('real-clearance', 2, 'c'), mk('same-net-contact', 2, 'd')];
+  const r = pickCandidates(sources, { target: 12 });
+  const byClass = {};
+  for (const c of r.candidates) byClass[c.cls] = (byClass[c.cls] ?? 0) + 1;
+  assert.equal(r.candidates.length, 12);
+  assert.equal(byClass['real-short'], 2, '小池子要先拿满');
+  assert.equal(byClass['real-clearance'], 2);
+  assert.equal(byClass['same-net-contact'], 2);
+  assert.equal(byClass.unexplained, 6, '余量补给大池子');
 });
 
 const row = (over = {}) => ({

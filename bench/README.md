@@ -61,15 +61,29 @@ node tools/bench.mjs --json   # 机器读（CI 用）
 「要 200 条」这句话如果没有工具，永远只会停在计划里。现在有两件工具把它变成流程：
 
 ```bash
-# 1) 抽样：从带 DRC 判词的案例里分层抽几何判词（确定性：同 seed 同结果）
+# 1) 抽样：从带 DRC 判词的来源里分层抽几何判词（确定性：同 seed 同结果）
 node tools/pick-labels.mjs --target 40            # → bench/candidates.jsonl
 node tools/pick-labels.mjs --target 40 --json     # 机器读：可用量 / 抽中量 / 缺口
+node tools/pick-labels.mjs --target 40 --proportional   # 想看"真实分布"时用；默认是每类保底
 
 # 2) 校验：候选文件不能当标注集；标注集必须过 schema
-node tools/label-check.mjs bench/candidates.jsonl                  # 通过（6 条未标）
+node tools/label-check.mjs bench/candidates.jsonl                  # 通过（40 条未标）
 node tools/label-check.mjs bench/candidates.jsonl --require-labels  # 失败：label 为空
 node tools/label-check.mjs bench/labels-controlled.jsonl --require-labels  # 通过（7 条已标）
 ```
+
+**来源有两层**（F88）：`cases/*/{ir,drc}.json`（随仓库提交）与
+`datasets/engine-drc/*.{ir,drc}.json`（`node tools/corpus-drc.mjs` 从语料真板跑出来的，
+已 gitignore）。只靠前一层，池子永远只有 6 条；接上后一层，可标池子 131 条、候选 40 条满额。
+
+**配额口径**：默认 `balanced` —— 每类先保底 `floor(target/类数)`，余量按池子大小补。
+不这么做的后果在 2026-12-11 实测过：池子是 35% unexplained / 29% clearance / 27% short / 9% contact，
+按比例抽 40 条会给 `same-net-contact` 只剩 3 条，而 M3 是**逐类**指标，n=3 估不出准确率。
+现在 40 条正好 10/10/10/10。
+
+**两条不许进池的**（写进代码，不靠自觉）：
+空 IR（图元 <10，离线通道没读出板）与"一对图元都没配上"的 `unexplained`
+（如 H610 的 998 条 `Hole × Hole` 间距判词——孔不是我们的独立几何，见 F88）。
 
 候选行长这样（`label` / `why` / `reviewers` / `split` 留给人填）：
 

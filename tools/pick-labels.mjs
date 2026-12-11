@@ -29,12 +29,18 @@ const readJson = (p) => JSON.parse(readFileSync(p, 'utf8'));
 const byString = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
 
 /**
- * 枚举仓库里**带 DRC 判词**的案例，返回 [{slug, verdict}]。
+ * 枚举仓库里**带 DRC 判词**的来源，返回 [{slug, verdict}]。
+ *
+ * 两个来源：
+ *   1. `cases/<slug>/{ir,drc}.json`（随仓库提交）；
+ *   2. `datasets/engine-drc/<id>.{ir,drc}.json`（`tools/corpus-drc.mjs` 从语料跑出来的，已 gitignore）——
+ *      这一层是 P1-1e 加的：只靠 6 个案例，几何判词池永远只有 6 条，扩不到 40。
  * @param {string} root
  */
-export function loadVerdicts(root = ROOT) {
+export function loadVerdicts(root = ROOT, opts = {}) {
   const casesDir = join(root, 'cases');
   const out = [];
+  const withCorpus = opts.corpus !== false;
   for (const name of readdirSync(casesDir).sort(byString)) {
     const dir = join(casesDir, name);
     try { if (!statSync(dir).isDirectory()) continue; } catch { continue; }
@@ -44,6 +50,24 @@ export function loadVerdicts(root = ROOT) {
     const ir = readJson(irPath);
     const drc = readJson(drcPath);
     out.push({ slug: name, ir, drc, verdict: classifyViolations(ir, drc) });
+  }
+
+  const corpusDir = join(root, 'datasets', 'engine-drc');
+  if (withCorpus && existsSync(corpusDir)) {
+    for (const name of readdirSync(corpusDir).sort(byString)) {
+      if (!name.endsWith('.ir.json')) continue;
+      const id = name.slice(0, -'.ir.json'.length);
+      const drcPath = join(corpusDir, `${id}.drc.json`);
+      const irPath = join(corpusDir, name);
+      if (!existsSync(drcPath)) continue;
+      try {
+        const ir = readJson(irPath);
+        const drc = readJson(drcPath);
+        // 空 IR（离线通道没读出板）不能当标注来源：它没有几何，任何判词都无从归因
+        if (!Array.isArray(ir?.prims) || ir.prims.length < 10) continue;
+        out.push({ slug: `corpus/${id}`, ir, drc, verdict: classifyViolations(ir, drc) });
+      } catch { /* 坏文件跳过，不让它污染池子 */ }
+    }
   }
   return out;
 }
@@ -62,7 +86,11 @@ export function pickCandidates(sources, opts = {}) {
   /** @type {Record<string, any[]>} */
   const pool = {};
   for (const { slug, verdict } of sources) {
-    const items = (verdict.items ?? []).filter((it) => GEOMETRIC.includes(it.cls));
+    const items = (verdict.items ?? []).filter((it) => GEOMETRIC.includes(it.cls))
+      // 归因时**一对图元都没找到**的条目不能进标注池：那不是"这条判词难判"，
+      // 而是"我们没建模这类几何"。F88：H610 的 998 条 `Hole × Hole` 间距判词就是这样，
+      // 拿它们去标"是否噪声"等于让人给一个没画出来的东西打分。
+      .filter((it) => it.cls !== 'unexplained' || it.primA || it.primB || (it.association?.pairs ?? 0) > 0);
     // 固定顺序：类别 → 坐标 → 错误类型 → uid/索引；与 DRC 返回顺序无关
     items.sort((a, b) => byString(a.cls, b.cls)
       || (a.positionMm?.y ?? 0) - (b.positionMm?.y ?? 0)
@@ -77,10 +105,35 @@ export function pickCandidates(sources, opts = {}) {
   const available = Object.values(pool).reduce((n, arr) => n + arr.length, 0);
   const byClass = Object.fromEntries(Object.entries(pool).map(([k, v]) => [k, v.length]));
 
-  // 配额：按池子比例分，至少 1 条（池子存在的类），不超出池子大小
+  // 配额策略（`strategy`）：
+  //   · `balanced`（默认）：每类先保底 `minPerClass`（默认 floor(target/类数)），余量按池子比例补。
+  //     为什么不是纯比例——P1-1e 实测池子是 1035 unexplained + 46 clearance + 38 short + 12 contact，
+  //     纯比例会抽出 36 条 unexplained、2 条 clearance，那一类 n=2 的"准确率"没有意义（M3 是逐类指标）。
+  //   · `proportional`：按池子比例，保留给"想反映真实分布"的场合。
+  const strategy = opts.strategy ?? 'balanced';
   const classes = Object.keys(pool).sort(byString);
   const quota = {};
-  if (classes.length) {
+  if (classes.length && strategy === 'balanced') {
+    const minPer = Math.max(1, Math.min(
+      opts.minPerClass ?? Math.floor(target / classes.length),
+      target,
+    ));
+    let assigned = 0;
+    for (const c of classes) {
+      quota[c] = Math.min(minPer, pool[c].length);
+      assigned += quota[c];
+    }
+    // 余量：先按池子剩余量轮转（大池子补得多），直到够 target 或所有池子取尽
+    let guard = 0;
+    while (assigned < target && guard++ < 10_000) {
+      let grew = false;
+      for (const c of classes) {
+        if (assigned >= target) break;
+        if (quota[c] < pool[c].length) { quota[c]++; assigned++; grew = true; }
+      }
+      if (!grew) break;
+    }
+  } else if (classes.length) {
     const exact = classes.map((c) => ({ c, want: Math.max(1, Math.floor((pool[c].length / available) * target)) }));
     let assigned = 0;
     for (const { c, want } of exact) {
@@ -153,7 +206,12 @@ function main(argv) {
     console.error('没有任何带 DRC 判词的案例（cases/*/drc.json），无法抽样。');
     return 2;
   }
-  const r = pickCandidates(sources, { target, seed: Number(a.seed ?? 7) });
+  const r = pickCandidates(sources, {
+    target,
+    seed: Number(a.seed ?? 7),
+    strategy: a.proportional ? 'proportional' : 'balanced',
+    minPerClass: a['min-per-class'] ? Number(a['min-per-class']) : undefined,
+  });
   const outPath = resolve(String(a.out ?? join(ROOT, 'bench', 'candidates.jsonl')));
 
   if (a.json) {
