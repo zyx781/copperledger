@@ -1,0 +1,403 @@
+{
+ "irVersion": 1,
+ "project": "multilayer-fixture",
+ "source": "tools/make-fixture-multilayer.mjs（四层合成夹具，几何为设计值）",
+ "units": "mm",
+ "exportedAt": "2026-12-11T00:00:00.000Z",
+ "layers": [
+  {
+   "id": 1,
+   "name": "Top Layer",
+   "kind": "copper"
+  },
+  {
+   "id": 2,
+   "name": "Bottom Layer",
+   "kind": "copper"
+  },
+  {
+   "id": 15,
+   "name": "Inner1",
+   "kind": "copper"
+  },
+  {
+   "id": 16,
+   "name": "Inner2",
+   "kind": "copper"
+  },
+  {
+   "id": 3,
+   "name": "Top Silkscreen Layer",
+   "kind": "silk"
+  },
+  {
+   "id": 11,
+   "name": "Board Outline Layer",
+   "kind": "board"
+  }
+ ],
+ "nets": [
+  {
+   "name": "N_BLIND",
+   "role": "unknown",
+   "padCount": 0,
+   "pins": []
+  },
+  {
+   "name": "N_CROSSLAYER",
+   "role": "unknown",
+   "padCount": 0,
+   "pins": []
+  },
+  {
+   "name": "N_INNER_BREAK",
+   "role": "unknown",
+   "padCount": 0,
+   "pins": []
+  },
+  {
+   "name": "N_OK_INNER",
+   "role": "unknown",
+   "padCount": 0,
+   "pins": []
+  },
+  {
+   "name": "N_THRU",
+   "role": "unknown",
+   "padCount": 0,
+   "pins": []
+  }
+ ],
+ "outline": {
+  "uid": 0,
+  "id": "BOARD_OUTLINE",
+  "kind": "outline",
+  "net": "",
+  "layerIds": [
+   11
+  ],
+  "locked": false,
+  "poly": [
+   {
+    "x": 0,
+    "y": 0
+   },
+   {
+    "x": 80,
+    "y": 0
+   },
+   {
+    "x": 80,
+    "y": 60
+   },
+   {
+    "x": 0,
+    "y": 60
+   }
+  ],
+  "raw": {}
+ },
+ "prims": [
+  {
+   "uid": 1,
+   "id": "track1",
+   "kind": "track",
+   "net": "N_THRU",
+   "layerIds": [
+    1
+   ],
+   "locked": false,
+   "width": 0.2,
+   "points": [
+    {
+     "x": 10,
+     "y": 10
+    },
+    {
+     "x": 20,
+     "y": 10
+    }
+   ],
+   "approxErrMm": 0,
+   "raw": {
+    "from": "LINE"
+   }
+  },
+  {
+   "uid": 2,
+   "id": "via2",
+   "kind": "via",
+   "net": "N_THRU",
+   "layerIds": [
+    1,
+    2,
+    15,
+    16
+   ],
+   "locked": false,
+   "x": 20,
+   "y": 10,
+   "diameter": 0.6,
+   "hole": 0.3,
+   "approxErrMm": 0,
+   "raw": {
+    "viaType": "NORMAL"
+   }
+  },
+  {
+   "uid": 3,
+   "id": "track3",
+   "kind": "track",
+   "net": "N_THRU",
+   "layerIds": [
+    2
+   ],
+   "locked": false,
+   "width": 0.2,
+   "points": [
+    {
+     "x": 20,
+     "y": 10
+    },
+    {
+     "x": 30,
+     "y": 10
+    }
+   ],
+   "approxErrMm": 0,
+   "raw": {
+    "from": "LINE"
+   }
+  },
+  {
+   "uid": 4,
+   "id": "track4",
+   "kind": "track",
+   "net": "N_BLIND",
+   "layerIds": [
+    1
+   ],
+   "locked": false,
+   "width": 0.2,
+   "points": [
+    {
+     "x": 10,
+     "y": 20
+    },
+    {
+     "x": 20,
+     "y": 20
+    }
+   ],
+   "approxErrMm": 0,
+   "raw": {
+    "from": "LINE"
+   }
+  },
+  {
+   "uid": 5,
+   "id": "via5",
+   "kind": "via",
+   "net": "N_BLIND",
+   "layerIds": [
+    1,
+    15
+   ],
+   "locked": false,
+   "x": 20,
+   "y": 20,
+   "diameter": 0.6,
+   "hole": 0.3,
+   "approxErrMm": 0,
+   "raw": {
+    "viaType": "BLIND"
+   }
+  },
+  {
+   "uid": 6,
+   "id": "track6",
+   "kind": "track",
+   "net": "N_BLIND",
+   "layerIds": [
+    15
+   ],
+   "locked": false,
+   "width": 0.2,
+   "points": [
+    {
+     "x": 20,
+     "y": 20
+    },
+    {
+     "x": 30,
+     "y": 20
+    }
+   ],
+   "approxErrMm": 0,
+   "raw": {
+    "from": "LINE"
+   }
+  },
+  {
+   "uid": 7,
+   "id": "track7",
+   "kind": "track",
+   "net": "N_BLIND",
+   "layerIds": [
+    16
+   ],
+   "locked": false,
+   "width": 0.2,
+   "points": [
+    {
+     "x": 20,
+     "y": 20
+    },
+    {
+     "x": 30,
+     "y": 20
+    }
+   ],
+   "approxErrMm": 0,
+   "raw": {
+    "from": "LINE"
+   }
+  },
+  {
+   "uid": 8,
+   "id": "track8",
+   "kind": "track",
+   "net": "N_INNER_BREAK",
+   "layerIds": [
+    15
+   ],
+   "locked": false,
+   "width": 0.2,
+   "points": [
+    {
+     "x": 10,
+     "y": 30
+    },
+    {
+     "x": 18,
+     "y": 30
+    }
+   ],
+   "approxErrMm": 0,
+   "raw": {
+    "from": "LINE"
+   }
+  },
+  {
+   "uid": 9,
+   "id": "track9",
+   "kind": "track",
+   "net": "N_INNER_BREAK",
+   "layerIds": [
+    15
+   ],
+   "locked": false,
+   "width": 0.2,
+   "points": [
+    {
+     "x": 18.25,
+     "y": 30
+    },
+    {
+     "x": 26,
+     "y": 30
+    }
+   ],
+   "approxErrMm": 0,
+   "raw": {
+    "from": "LINE"
+   }
+  },
+  {
+   "uid": 10,
+   "id": "track10",
+   "kind": "track",
+   "net": "N_CROSSLAYER",
+   "layerIds": [
+    1
+   ],
+   "locked": false,
+   "width": 0.2,
+   "points": [
+    {
+     "x": 10,
+     "y": 40
+    },
+    {
+     "x": 20,
+     "y": 40
+    }
+   ],
+   "approxErrMm": 0,
+   "raw": {
+    "from": "LINE"
+   }
+  },
+  {
+   "uid": 11,
+   "id": "track11",
+   "kind": "track",
+   "net": "N_CROSSLAYER",
+   "layerIds": [
+    2
+   ],
+   "locked": false,
+   "width": 0.2,
+   "points": [
+    {
+     "x": 20,
+     "y": 40
+    },
+    {
+     "x": 30,
+     "y": 40
+    }
+   ],
+   "approxErrMm": 0,
+   "raw": {
+    "from": "LINE"
+   }
+  },
+  {
+   "uid": 12,
+   "id": "track12",
+   "kind": "track",
+   "net": "N_OK_INNER",
+   "layerIds": [
+    15
+   ],
+   "locked": false,
+   "width": 0.2,
+   "points": [
+    {
+     "x": 40,
+     "y": 30
+    },
+    {
+     "x": 60,
+     "y": 30
+    }
+   ],
+   "approxErrMm": 0,
+   "raw": {
+    "from": "LINE"
+   }
+  }
+ ],
+ "rules": [],
+ "components": [],
+ "exportMeta": {
+  "synthetic": true,
+  "note": "四层夹具：通孔跨层 / 盲孔只连部分层 / 内层断路 / 跨层无过孔；**不能**用来算检出率",
+  "designGapsMm": {
+   "N_INNER_BREAK": 0.05,
+   "N_BLIND": 0,
+   "N_CROSSLAYER": 0
+  }
+ }
+}

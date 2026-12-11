@@ -62,11 +62,11 @@ code { background:#f3f4f6; padding:1px 5px; border-radius:4px; font-family:ui-mo
 </header>
 <main>
   <section><div class="grid kpi"><div class="card">
-  <div class="n">8</div>
+  <div class="n">9</div>
   <div class="l">案例（全部离线可跑）</div>
 </div>
 <div class="card">
-  <div class="n">159/159</div>
+  <div class="n">175/175</div>
   <div class="l">期望值断言通过</div>
 </div>
 <div class="card">
@@ -88,7 +88,7 @@ code { background:#f3f4f6; padding:1px 5px; border-radius:4px; font-family:ui-mo
   <section>
     <h2>全部案例的判词构成<span class="hint">每一段是一个类别，长度 = 该案例的判词条数</span></h2>
     <div class="card" style="padding:12px 14px">
-      <svg viewBox="0 0 780 248" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="几何判词分类堆叠条">
+      <svg viewBox="0 0 780 278" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="几何判词分类堆叠条">
   <a href="case1-driver.html"><text x="0" y="17" font-size="12.5" fill="#1d4ed8">case1-driver</text></a>
   <rect x="168" y="4" width="520" height="16" fill="#f3f4f6" rx="3" />
   <text x="176" y="16.5" font-size="11.5" fill="#9ca3af">没有几何判词（另有 428 条非几何）</text>
@@ -131,6 +131,10 @@ code { background:#f3f4f6; padding:1px 5px; border-radius:4px; font-family:ui-mo
   <rect x="168" y="214" width="520" height="16" fill="#f3f4f6" rx="3" />
   <text x="176" y="226.5" font-size="11.5" fill="#9ca3af">没有几何判词</text>
   <text x="696.0" y="227" font-size="11.5" fill="#6b7280"></text>
+  <a href="case9-multilayer.html"><text x="0" y="257" font-size="12.5" fill="#1d4ed8">case9-multilayer</text></a>
+  <rect x="168" y="244" width="520" height="16" fill="#f3f4f6" rx="3" />
+  <text x="176" y="256.5" font-size="11.5" fill="#9ca3af">没有几何判词</text>
+  <text x="696.0" y="257" font-size="11.5" fill="#6b7280"></text>
 </svg>
       <div style="margin-top:12px"><div class="legend"><span class="item"><span class="dot" style="background:#dc2626"></span>真实短路</span><span class="item"><span class="dot" style="background:#ea580c"></span>间距不足</span><span class="item"><span class="dot" style="background:#db2777"></span>板边间距不足</span><span class="item"><span class="dot" style="background:#9ca3af"></span>同网接触（可豁免）</span><span class="item"><span class="dot" style="background:#6b7280"></span>引擎噪声（可豁免）</span><span class="item"><span class="dot" style="background:#eab308"></span>未裁定</span><span class="item"><span class="dot" style="background:#2563eb"></span>连通性（非几何）</span><span class="item"><span class="dot" style="background:#7c3aed"></span>网表不一致（非几何）</span></div></div>
       <p class="note">"连通性"与"网表不一致"是引擎给出的非几何判词：本工具只统计、不裁定，见每个案例详情页的分类说明。</p>
@@ -184,6 +188,12 @@ code { background:#f3f4f6; padding:1px 5px; border-radius:4px; font-family:ui-mo
     </tr>
 <tr>
       <td><a href="case8-analyzer.html">case8-analyzer</a></td>
+      <td class="num" style=""><span class="muted">0</span></td><td class="num" style=""><span class="muted">0</span></td><td class="num" style=""><span class="muted">0</span></td><td class="num" style=""><span class="muted">0</span></td><td class="num" style=""><span class="muted">0</span></td><td class="num" style=""><span class="muted">0</span></td>
+      <td class="num muted">0</td>
+      <td class="num"><b>0</b></td>
+    </tr>
+<tr>
+      <td><a href="case9-multilayer.html">case9-multilayer</a></td>
       <td class="num" style=""><span class="muted">0</span></td><td class="num" style=""><span class="muted">0</span></td><td class="num" style=""><span class="muted">0</span></td><td class="num" style=""><span class="muted">0</span></td><td class="num" style=""><span class="muted">0</span></td><td class="num" style=""><span class="muted">0</span></td>
       <td class="num muted">0</td>
       <td class="num"><b>0</b></td>
@@ -6305,11 +6315,30 @@ code { background:#f3f4f6; padding:1px 5px; border-radius:4px; font-family:ui-mo
     <span>断言</span><b>3/3</b>
   </div>
   <span class="pill ok">期望值全部满足</span>
+</div>
+<div class="card casecard">
+  <h3><a href="case9-multilayer.html">case9-multilayer</a></h3>
+  <div class="meta">四层板夹具：通孔跨层 / 盲孔只连部分层 / 内层断路 / 跨层无过孔（合成几何，只验分层语义）</div>
+  <div class="svgbox" style="padding:4px;margin-bottom:10px"><svg viewBox="0 0 420 260" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="板图与判词分布">
+  <rect x="0" y="0" width="420" height="260" fill="#ffffff" />
+  <circle cx="139.3" cy="200.7" r="1.6" fill="#94a3b8" fill-opacity="0.55" />
+  <circle cx="139.3" cy="165.3" r="1.6" fill="#94a3b8" fill-opacity="0.55" />
+  <path d="M68.7,236.0 L351.3,236.0 L351.3,24.0 L68.7,24.0 Z" fill="none" stroke="#111827" stroke-width="1.6" />
+</svg></div>
+  <div class="rows">
+    <span>几何判词</span><b>0</b>
+    <span>真实违规</span><b style="color:#16a34a">0</b>
+    <span>未裁定</span><b>0</b>
+    <span>非几何判词</span><b class="muted">0</b>
+    <span>短路 / 未连接网络</span><b>0 / 3</b>
+    <span>断言</span><b>16/16</b>
+  </div>
+  <span class="pill ok">期望值全部满足</span>
 </div></div>
   </section>
   <section><h2>读这张网页要知道的三件事</h2><div class="card"><ul style="margin:0;padding-left:20px"><li>判词 ≠ 缺陷。<b>真实违规</b>是"本地几何实测确认"的那几条；引擎报的其余条目要么同网、要么实测满足、要么找不到对象（灰点），要么两种解释都成立（黄点，未裁定）。</li><li><b>未裁定</b>既不算通过也不算豁免：它出现在门禁里就是"没结论"，需要人工或更多几何证据。</li><li><b>连通性 / 网表不一致</b>是引擎自己给的判词类型，本工具只统计、不替你裁决。</li></ul></div></section>
 </main>
-<footer>生成于 2026-12-11 12:20:44 UTC · 由 <code>copperledger site</code> 从仓库里的案例数据生成 ·
+<footer>生成于 2026-12-11 12:34:55 UTC · 由 <code>copperledger site</code> 从仓库里的案例数据生成 ·
 数字与 <code>copperledger cases</code> 同源，不手写</footer>
 </body>
 </html>

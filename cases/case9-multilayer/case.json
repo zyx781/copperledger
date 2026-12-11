@@ -1,0 +1,29 @@
+{
+  "name": "case9-multilayer",
+  "title": "四层板夹具：通孔跨层 / 盲孔只连部分层 / 内层断路 / 跨层无过孔（合成几何，只验分层语义）",
+  "source": "tools/make-fixture-multilayer.mjs（设计值合成 IR，层号与真实四层板一致：1/2/15/16）",
+  "note": "这块板不能用来计算检出率/准确率——那类数字必须来自真实板（docs/acceptance.md M3）。它守的是另一件事：**分层语义**。语料里 4 层板占大头（H610 / x86），但此前没有任何夹具覆盖内层铜、通孔跨层、盲孔只连一部分层；改坏 shapes.js 的层处理或 connect.js 的分层连通，其它案例一条都不会红。四格：①通孔跨四层必须连上（负例）；②盲孔 [1,15] 连不到内层 2 → missing-via；③内层 1 上 0.05 mm 断路 → route-break；④同坐标不同层、中间没孔 → missing-via；另加一条内层正常段做负例。",
+  "inputs": { "ir": "ir.json", "drc": null },
+  "conn": {
+    "expect": {
+      "prims": 12,
+      "realized": 12,
+      "unrealized": 0,
+      "components": 8,
+      "shorts": 0,
+      "openNets": 3,
+      "floating": 6,
+      "microgaps": 0,
+      "unnamedGroups": 0
+    },
+    "expectMechanisms": {
+      "route-break": 1,
+      "missing-via": 2
+    },
+    "why": "openNets=3 是关键数字：通孔那条（N_THRU）与内层正常段（N_OK_INNER）都**不许**出现在断口里，否则说明'跨层连通'或'内层铜'这两件事被改坏了。missing-via=2 分别来自盲孔（只到内层 1）与同坐标不同层无孔。"
+  },
+  "expected": {
+    "prims": 12,
+    "byKind": { "track": 10, "via": 2, "pad": 0, "pour": 0 }
+  }
+}
