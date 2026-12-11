@@ -619,6 +619,7 @@ file:///D:/新建文件夹/copperledger/site/index.html
 node bin/copperledger.js ui            # 默认 http://127.0.0.1:4318
 node bin/copperledger.js ui --open     # 顺手打开浏览器
 node bin/copperledger.js ui --port 8080 --dir cases
+node bin/copperledger.js ui --clean    # 清空本机上传目录 .cl-ui/（默认 7 天后自动清过期会话）
 ```
 
 工作台能做四件事（每件都对应一条 CLI 能力，界面不重算判定）：

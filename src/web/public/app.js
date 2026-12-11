@@ -94,6 +94,7 @@ const el = {
   panelChecks: $('#panel-checks'),
   panelRegress: $('#panel-regress'),
   panelNotes: $('#panel-notes'),
+  uploadNote: $('#upload-note'),
   tabOpens: $('#tab-opens-count'),
   tabChecks: $('#tab-checks-count'),
   search: $('#search'),
@@ -104,6 +105,7 @@ const el = {
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const num = (v, d = 4) => (typeof v === 'number' && Number.isFinite(v) ? v.toFixed(d) : '—');
+const bytes = (n) => (n < 1024 ? `${n} B` : n < 1048576 ? `${(n / 1024).toFixed(1)} KB` : `${(n / 1048576).toFixed(1)} MB`);
 const show = (v) => (v === null || v === undefined || v === '' ? '—' : esc(v));
 
 function toast(msg, bad = false) {
@@ -743,6 +745,7 @@ function renderCases() {
 
 async function selectCase(slug) {
   if (!slug || state.busy) return;
+  el.uploadNote.hidden = true;
   $$('.case').forEach((b) => {
     const on = b.dataset.slug === slug;
     b.classList.toggle('active', on);
@@ -758,8 +761,10 @@ async function runAnalyze(payload, id) {
   el.empty.hidden = false;
   el.empty.innerHTML = `<b>正在判定…</b><span>读 IR → 判词归因 → 连通重建</span>`;
   el.shell.classList.add('busy');
+  let out = null;
   try {
-    const { model } = await api('/api/analyze', payload);
+    out = await api('/api/analyze', payload);
+    const { model } = out;
     state.id = id ?? model.meta.slug;
     state.timingText = model.timing ? `判定 ${model.timing.verdictMs} ms · 连通 ${model.timing.connMs} ms · 共 ${model.timing.totalMs} ms` : '';
     setModel(model);
@@ -771,6 +776,7 @@ async function runAnalyze(payload, id) {
     state.busy = false;
     el.shell.classList.remove('busy');
   }
+  return out;
 }
 
 function setModel(model) {
@@ -1355,7 +1361,12 @@ async function uploadFiles(files) {
       const res = await fetch(`/api/upload?name=${encodeURIComponent(f.name)}&session=${session}`, { method: 'POST', body: f });
       if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || `上传失败：${f.name}`);
     }
-    await runAnalyze({ upload: session }, session);
+    const res = await runAnalyze({ upload: session }, session);
+    if (res?.upload) {
+      el.uploadNote.hidden = false;
+      el.uploadNote.innerHTML = `本次上传 ${res.upload.files} 个文件 · ${bytes(res.upload.bytes)}；`
+        + '<code>copperledger ui --clean</code> 可清理。';
+    }
     toast(`已载入 ${files.map((f) => f.name).join(' + ')}`);
   } catch (e) {
     toast(e.message, true);

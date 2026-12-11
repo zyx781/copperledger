@@ -36,6 +36,7 @@ import { buildViewModel, compactItem } from './model.js';
 import { buildHtmlReport } from '../report/html.js';
 import { regress } from '../verdict/regress.js';
 import { packEvidence } from '../evidence/pack.js';
+import { pruneUploads, usage as uploadUsage, sessionUsage } from './uploads.js';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const PUBLIC_DIR = join(HERE, 'public');
@@ -188,6 +189,14 @@ export function createServer(opts = {}) {
   const root = resolve(opts.repoRoot ?? ROOT);
   const casesDir = resolve(opts.casesDir ?? join(root, 'cases'));
   const uploadsDir = resolve(opts.uploadsDir ?? join(root, '.cl-ui'));
+
+  // 启动时清一次过期会话：上传的是用户设计资料，只删自己命名形状的子目录，且只按 mtime 判断
+  if (opts.prune !== false) {
+    const pruned = pruneUploads(uploadsDir, { maxAgeMs: (opts.maxAgeDays ?? 7) * 24 * 3600 * 1000 });
+    if (pruned.removed.length) {
+      console.log(`  清理过期上传 ${pruned.removed.length} 个会话（${(pruned.bytesFreed / 1048576).toFixed(1)} MB）`);
+    }
+  }
 
   /** @type {Map<string, {ir:any,drc:any,verdict:any,conn:any,model:any,at:number,dir?:string}>} */
   const analyses = new Map();
@@ -349,6 +358,7 @@ export function createServer(opts = {}) {
           service: 'copperledger-ui',
           node: process.version,
           cases: casesDir,
+          uploads: uploadUsage(uploadsDir),
           at: new Date().toISOString(),
         });
       }
@@ -375,7 +385,11 @@ export function createServer(opts = {}) {
       if (path === '/api/analyze' && req.method === 'POST') {
         const body = JSON.parse((await readBody(req, 2 * 1024 * 1024)).toString('utf8') || '{}');
         if (body.slug) return json(res, 200, { model: analyzeSlug(String(body.slug)) });
-        if (body.upload) return json(res, 200, { model: await analyzeUpload(String(body.upload)) });
+        if (body.upload) {
+          const model = await analyzeUpload(String(body.upload));
+          // 把"这次上传到底落了几个文件、多大"如实带回去，界面上要显示，不能只留在磁盘上
+          return json(res, 200, { model, upload: { id: String(body.upload), ...sessionUsage(uploadsDir, String(body.upload)) } });
+        }
         return json(res, 400, { error: '需要 slug 或 upload' });
       }
 

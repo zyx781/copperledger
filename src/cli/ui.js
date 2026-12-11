@@ -13,8 +13,19 @@
 
 import { spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { startServer } from '../web/server.js';
+import { clearUploads, usage as uploadUsage } from '../web/uploads.js';
+
+const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
+
+/** 人类可读的体积 */
+function fmtBytes(n) {
+  if (n < 1024) return `${n} B`;
+  if (n < 1048576) return `${(n / 1024).toFixed(1)} KB`;
+  return `${(n / 1048576).toFixed(1)} MB`;
+}
 
 /** 打开系统默认浏览器（只在本机，不联网） */
 function openBrowser(url) {
@@ -51,6 +62,16 @@ export async function cmdUi(argv) {
   if (!existsSync(casesDir)) {
     console.error(`案例目录不存在：${casesDir}（用 --dir 指定，或先跑一遍 cases）`);
     return 2;
+  }
+
+  // `ui --clean`：只清 `.cl-ui/` 下自己创建的会话目录，不动任何别的东西
+  if (a.clean) {
+    const uploadsDir = join(ROOT, '.cl-ui');
+    const before = uploadUsage(uploadsDir);
+    const { removed, bytesFreed } = clearUploads(uploadsDir);
+    console.log(`已清理上传会话 ${removed.length} 个（${fmtBytes(bytesFreed)}）`);
+    console.log(`  之前 ${before.sessions} 个会话 / ${fmtBytes(before.bytes)} → 现在 0 个`);
+    return 0;
   }
 
   let started;
