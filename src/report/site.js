@@ -12,7 +12,7 @@
 import { CLASS_ORDER, CLASS_LABEL, CLASS_COLOR, boardSvg, itemsTable, htmlShell, esc } from './html.js';
 
 /** 非几何类单独放一行，避免和几何判词混着比大小 */
-export const GEOMETRIC = ['real-short', 'real-clearance', 'same-net-contact', 'engine-noise', 'unexplained'];
+export const GEOMETRIC = ['real-short', 'real-clearance', 'board-edge', 'same-net-contact', 'engine-noise', 'unexplained'];
 export const NON_GEOMETRIC = ['connectivity', 'netlist-mismatch'];
 
 /** @param {Record<string,number>} counts */

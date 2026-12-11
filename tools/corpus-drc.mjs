@@ -122,7 +122,7 @@ for (const name of files) {
   let verdict = null;
   try { verdict = JSON.parse(readFileSync(vPath, 'utf8')); } catch { /* 忽略 */ }
   const counts = verdict?.counts ?? {};
-  const geometric = ['real-short', 'real-clearance', 'same-net-contact', 'engine-noise', 'unexplained']
+  const geometric = ['real-short', 'real-clearance', 'board-edge', 'same-net-contact', 'engine-noise', 'unexplained']
     .reduce((n, k) => n + (counts[k] ?? 0), 0);
   console.log(`  ③ 判词 几何 ${geometric} 条  ${JSON.stringify(counts)}`);
 

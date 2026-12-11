@@ -74,12 +74,13 @@ node tools/label-check.mjs bench/labels-controlled.jsonl --require-labels  # 通
 
 **来源有两层**（F88）：`cases/*/{ir,drc}.json`（随仓库提交）与
 `datasets/engine-drc/*.{ir,drc}.json`（`node tools/corpus-drc.mjs` 从语料真板跑出来的，
-已 gitignore）。只靠前一层，池子永远只有 6 条；接上后一层，可标池子 142 条、候选 40 条满额（2026-12-11：20 块真实板 / 1278 条判词）。
+已 gitignore）。只靠前一层，池子永远只有 6 条；接上后一层，可标池子 **149** 条、候选 40 条满额
+（2026-12-11：20 块真实板 / 1278 条判词 / 1237 条几何判词）。
 
 **配额口径**：默认 `balanced` —— 每类先保底 `floor(target/类数)`，余量按池子大小补。
 不这么做的后果在 2026-12-11 实测过：池子是 35% unexplained / 29% clearance / 27% short / 9% contact，
 按比例抽 40 条会给 `same-net-contact` 只剩 3 条，而 M3 是**逐类**指标，n=3 估不出准确率。
-现在 40 条正好 10/10/10/10。
+现在 40 条抽出来是 **9/9/9/9/4**（第五类 `board-edge` 池子只有 4 条，就按 4 条计入，不拿别的类填，F95）。
 
 **两条不许进池的**（写进代码，不靠自觉）：
 空 IR（图元 <10，离线通道没读出板）与"一对图元都没配上"的 `unexplained`

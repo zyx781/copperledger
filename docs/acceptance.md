@@ -10,7 +10,7 @@
 |---|---|---|---|---|
 | F1 | 导出规范化 IR，图元零丢失 | `copperledger ir --session ID --out ir.json` | 各图元类计数与引擎 `getAll()` 逐类相等 | 已达成 |
 | F2 | 从铜几何独立重建连通性 | `copperledger conn ir.json` | 连通分量 + 与声明网表比对 | 已达成 |
-| F3 | DRC 违规逐条归因 | `copperledger verdict ir.json --drc drc.json` | 五分类（含 `unexplained`）+ 每条带几何证据 | 已达成（有边界：见 E2） |
+| F3 | DRC 违规逐条归因 | `copperledger verdict ir.json --drc drc.json` | 六分类（含 `board-edge` / `unexplained`）+ 每条带几何证据 | 已达成（有边界：见 E2） |
 | F4 | 输入契约（IR / DRC 校验） | `verdict` 传 `{}` 或 `null` 坐标 | 退出码 2，指出字段路径 | 已达成（F32/F33） |
 | F5 | 回归对照 | `copperledger regress --before A --after B [--conn-before/--conn-after]` | 修好 / 新增 / 分类转移矩阵 / 稳定摘要 | 已达成（F31） |
 | F6 | CI 门禁 | `verdict --fail-on real`（或 `--fail-on any`） | 真实违规 1；参数非法或输入错误 2 | 已达成 |
@@ -28,7 +28,7 @@
 |---|---|---|---|---|
 | M1 | 图元解析完整性 | 100% | 与引擎逐类计数对拍 | 已达成：track 66/66、via 2/2、pad 504/504、pour 1/1 |
 | M2 | 连通重建与声明网表一致率 | 差异全部可解释 | 4 块真实板 + 1 块合成夹具 | 已达成（有边界）：未布通板上的"未连接"是正确结论 |
-| M3 | 噪声识别准确率 | ≥95% | 需人工标注集 | **未达成（只差人工复核）**：候选 **40/40** 已就位（可标池子 142 条，来源 8 块真实板，逐类 10/10/10/10）；`tools/pick-labels.mjs` 抽样 + `label-check.mjs` 双人校验已就绪，等两人独立标、第三人裁决（F88） |
+| M3 | 噪声识别准确率 | ≥95% | 需人工标注集 | **未达成（只差人工复核）**：候选 **40/40** 已就位（可标池子 **149** 条，来源 7 块语料板 + `case7-seeded12`，逐类 9/9/9/9/4——`board-edge` 池子只有 4 条就按 4 条计入）；`tools/pick-labels.mjs` 抽样 + `label-check.mjs` 双人校验已就绪，等两人独立标、第三人裁决（F88/F95） |
 | M4 | 真实违规漏检率 | 0（受控案例内） | `case3-seeded` 的 4 条植入缺陷 | 已达成（受控范围内） |
 | M5 | 误报率 | ≤2%（受控案例内） | 3 条负向断言（`mustNotReport` 会真的查输出） | 已达成（受控范围内） |
 | M6 | 单板全量判定耗时 | <10 s（2000+ 图元） | `time copperledger verdict` | 已达成（有边界）：未做 10 万图元压力测试 |

@@ -30,6 +30,7 @@ export const CLASS_COLORS = PALETTE;
 export const CLASS_LABELS = {
   'real-short': '真实短路',
   'real-clearance': '间距不足',
+  'board-edge': '板边间距不足',
   'same-net-contact': '同网接触（可豁免）',
   'engine-noise': '引擎噪声（可豁免）',
   unexplained: '未裁定',
@@ -41,11 +42,12 @@ export const CLASS_LABELS = {
 export const CLASS_WEIGHT = {
   'real-short': 0,
   'real-clearance': 1,
-  unexplained: 2,
-  'same-net-contact': 3,
-  'engine-noise': 4,
-  connectivity: 5,
-  'netlist-mismatch': 6,
+  'board-edge': 2,
+  unexplained: 3,
+  'same-net-contact': 4,
+  'engine-noise': 5,
+  connectivity: 6,
+  'netlist-mismatch': 7,
 };
 
 const round = (v, n = 4) => (Number.isFinite(v) ? +v.toFixed(n) : null);

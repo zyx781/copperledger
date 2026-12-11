@@ -19,7 +19,7 @@ node bin/copperledger.js cases        # 全部案例与断言，全部离线
 <!-- 本块由 tools/facts.mjs 生成，请勿手改 -->
 - 版本 v0.1.0
 - 命令 23/23 已实现
-- 单元测试 **421** 项（43 个文件；通过与否由 CI 的 node --test 保证）
+- 单元测试 **425** 项（43 个文件；通过与否由 CI 的 node --test 保证）
 - 自检 **22/22** 通过
 - 案例 **9** 个、断言 **149/149** 通过
 - DRC 基准单位 0.254000365 mm（残差 0.000001437）
@@ -79,8 +79,8 @@ PCB 设计完成后，"这块板对不对"完全依赖 DRC。但 DRC 的输出**
 
 三者都可能错。本项目做两件事：
 
-1. **裁决判词**——每条违规必须落到 `real-short` / `real-clearance` /
-   `same-net-contact` / `engine-noise` / `unexplained` 五类之一，并附几何证据（实测间距、
+1. **裁决判词**——每条违规必须落到 `real-short` / `real-clearance` / `board-edge` /
+   `same-net-contact` / `engine-noise` / `unexplained` 六类之一，并附几何证据（实测间距、
    归一化后的要求值、关联图元、候选对数）。证据不足以唯一归因时保持 `unexplained`，
    不当成豁免。
 2. **证明没改坏**——对任意两版工程做判词 diff，输出"修好了什么、新增了什么"。

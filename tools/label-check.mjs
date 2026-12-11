@@ -15,7 +15,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-export const LABELS = ['real-short', 'real-clearance', 'same-net-contact', 'engine-noise', 'unclear'];
+export const LABELS = ['real-short', 'real-clearance', 'board-edge', 'same-net-contact', 'engine-noise', 'unclear'];
 const SPLITS = ['dev', 'holdout', 'unlabeled'];
 
 /**

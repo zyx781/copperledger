@@ -29,7 +29,7 @@ import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 
 /** 需要处理的真实类别 */
-const REAL = new Set(['real-short', 'real-clearance']);
+const REAL = new Set(['real-short', 'real-clearance', 'board-edge']);
 /** 可豁免类别 */
 const WAIVABLE = new Set(['same-net-contact', 'engine-noise']);
 /** 非几何类别 */

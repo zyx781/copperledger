@@ -8,6 +8,7 @@
 export const PALETTE = {
   'real-short': '#dc2626',
   'real-clearance': '#ea580c',
+  'board-edge': '#db2777',
   'same-net-contact': '#9ca3af',
   'engine-noise': '#6b7280',
   unexplained: '#eab308',

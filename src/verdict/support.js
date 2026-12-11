@@ -259,9 +259,9 @@ export const SUPPORT = [
   },
   {
     id: 'verdict.engine-judgement',
-    area: '对引擎判词的归因（五类）',
+    area: '对引擎判词的归因（六类）',
     status: 'partial',
-    note: '关联靠类型 + 共层 + 引擎 minDistance 确认对象对',
+    note: '关联靠类型 + 共层 + 引擎 minDistance 确认对象对；`board-edge` 用 IR 的 outline 轮廓独立量距（F95）',
     limits: [
       '召回上界 = 引擎判词范围（本工具不替代发现，自建内核只做第一级）',
       '多个对象对给出不同分类时保持 unexplained',

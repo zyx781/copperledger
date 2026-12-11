@@ -21,7 +21,7 @@ import { fileURLToPath } from 'node:url';
 import { classifyViolations } from '../src/verdict/classify.js';
 
 const ROOT = resolve(fileURLToPath(import.meta.url), '..', '..');
-export const GEOMETRIC = ['real-short', 'real-clearance', 'same-net-contact', 'engine-noise', 'unexplained'];
+export const GEOMETRIC = ['real-short', 'real-clearance', 'board-edge', 'same-net-contact', 'engine-noise', 'unexplained'];
 
 const readJson = (p) => JSON.parse(readFileSync(p, 'utf8'));
 

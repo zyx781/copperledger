@@ -6,6 +6,7 @@
  * 四分类（不允许"其他"）：
  *   real-short        异网图元几何接触（净间距 ≤ 0）
  *   real-clearance    异网净间距 > 0 但小于要求值
+ *   board-edge        铜/孔离板框太近或已越出板框（要求值是**板边安全间距**，与异网间距不同规则，F94）
  *   same-net-contact  同网接触或包含（工艺允许，可豁免）
  *   engine-noise      几何上找不到能解释该判词的关系，或实测间距已满足要求
  *   unexplained       证据不足以裁定（必须保持为未裁定，不许当成豁免）
@@ -29,7 +30,7 @@
  */
 
 import { drcUnitsToMm } from '../ir/units.js';
-import { realizePrim, shapeDist, primApproxErrMm } from './shapes.js';
+import { realizePrim, shapeDist, primApproxErrMm, capsule, region, regionContainsPoint } from './shapes.js';
 import { decideClearance, decisionToClass, pairEpsMm, legacyApproxErrMm } from './decision.js';
 import { supportMatrix } from './support.js';
 
@@ -48,8 +49,12 @@ const TYPE_TO_KIND = {
   'Copper Region': 'pour',
   'Copper Region(Filled)': 'pour',
 };
+// 注意：**不要**把 `Hole` 加进这张表。引擎的 `Hole` 是与 `Via`/`TH Pad` 并行的钻孔对象，
+// IR 里没有独立的孔图元；一旦把它映射成 `via`，`Hole × Track` 这类判词就会去找 via 而找不到，
+// 结果是一条真实短路被降级成 unexplained（jlc-full-objects 实测：real-short 2 → 1）。
+// 钻孔只在"板边"分支里按位置就近取图元（见该分支的 pool 回退）。
 
-export const CLASSES = ['real-short', 'real-clearance', 'same-net-contact', 'engine-noise', 'unexplained'];
+export const CLASSES = ['real-short', 'real-clearance', 'board-edge', 'same-net-contact', 'engine-noise', 'unexplained'];
 export const NON_GEOMETRIC = ['connectivity', 'netlist-mismatch'];
 
 /**
@@ -217,6 +222,88 @@ export function classifyViolations(ir, drc, opts = {}) {
         requiredMm: null, engineActualMm: null, measuredMm: null,
         primA: null, primB: null,
         evidence: '原理图网表与 PCB 网表不一致，属非几何类判词，需人工比对',
+      });
+      continue;
+    }
+
+    // 板框类判词（"板框外焊盘"/离板边太近）：对象对里有一侧是 `Board Outline`。
+    //
+    // 为什么必须单独成类：这一类的要求值是**板边安全间距**（本机实测 b1 前板 1.18 单位
+    // = 0.2997 mm），跟异网间距不是同一条规则；归到 unexplained 等于把
+    // "这一类我们还没建模"写成"证据不足"——两件性质不同的事（F94）。
+    // 判据仍然是本地几何：用 IR 的 `outline` 轮廓算"该图元离板框多远"，以及它到底在框内还是框外。
+    if (v.obj1Type === 'Board Outline' || v.obj2Type === 'Board Outline') {
+      const otherType = String((v.obj1Type === 'Board Outline' ? v.obj2Type : v.obj1Type) ?? '');
+      const kindOther = TYPE_TO_KIND[otherType] ?? null;
+      const ringPolys = ir.outline?.polys ?? (ir.outline?.poly ? [ir.outline.poly] : []);
+      /** @type {any[]} 板框边（零半径胶囊 = 线段） */
+      const edges = [];
+      for (const ring of ringPolys) {
+        for (let i = 0; i < ring.length; i++) {
+          const q = ring[i]; const r = ring[(i + 1) % ring.length];
+          edges.push(capsule(q, r, 0));
+        }
+      }
+      const base = {
+        errorType: v.errorType, rule: v.ruleName ?? '',
+        positionMm: { x: +pos.x.toFixed(4), y: +pos.y.toFixed(4) },
+        layers: layers.slice().sort((a, b) => a - b),
+        requiredMm, engineActualMm, measuredMm: null,
+        primA: null, primB: { kind: 'outline', boundary: 'Board Outline', net: '' },
+      };
+      if (!edges.length) {
+        items.push({
+          ...base, cls: 'unexplained', unresolvedReason: 'no-outline-in-ir',
+          evidence: '引擎说它离板边太近，但这份 IR 里没有板框轮廓可核验——**没进 IR，不是没有**',
+        });
+        continue;
+      }
+      const rad = Math.max((requiredMm ?? 0.3) * 4, 2);
+      let cands = candidates(pos, layers, rad);
+      if (!cands.length) cands = candidates(pos, [], rad);
+      // 类型收窄：`Hole` 在 IR 里没有对应图元（孔属于过孔/通孔焊盘），所以类型匹配不上时
+      // 退回"位置最近的图元"，而不是判成未裁定——"板边 + 钻孔"这两件事必须都能落到图上。
+      const typed = kindOther ? cands.filter((e) => e.prim.kind === kindOther) : cands;
+      const pool = typed.length ? typed : cands;
+      let pick = null;
+      for (const e of pool) {
+        let d = Infinity;
+        for (const s of e.shapes) for (const o of edges) { const dd = shapeDist(s, o); if (dd < d) d = dd; }
+        if (!pick || d < pick.d) pick = { e, d };
+      }
+      if (!pick) {
+        items.push({
+          ...base, cls: 'unexplained', unresolvedReason: 'no-prim-near-board-edge',
+          evidence: `引擎报「${otherType} 离板框太近」，但邻域半径 ${rad.toFixed(2)} mm 内找不到 ${otherType} 图元——保持未裁定`,
+        });
+        continue;
+      }
+      const prim = pick.e.prim;
+      const eps = errOf(prim) ?? 0;
+      const inside = ringPolys.some((p) => regionContainsPoint(region([p]), { x: prim.x ?? prim.points?.[0]?.x ?? pos.x, y: prim.y ?? prim.points?.[0]?.y ?? pos.y }));
+      const where = inside ? 'edge-too-close' : 'outside-outline';
+      const dHat = pick.d;
+      let cls;
+      // 板框外是**定义上**违规：跟"离框多远"无关（离得远也是在外），不能按距离判成 engine-noise。
+      if (!inside) cls = 'board-edge';
+      else if (dHat + eps < (requiredMm ?? 0)) cls = 'board-edge';
+      else if (requiredMm !== null && dHat - eps >= requiredMm) cls = 'engine-noise';
+      else cls = 'unexplained';
+      items.push({
+        ...base,
+        cls,
+        subkind: where,
+        measuredMm: +dHat.toFixed(6),
+        epsMm: eps,
+        primA: { uid: prim.uid, kind: prim.kind, net: prim.net ?? '' },
+        evidence: cls === 'board-edge'
+          ? (inside
+            ? `板边安全间距 ${requiredMm} mm：${prim.kind}#${prim.uid}(${prim.net || '-'}) 离板框 ${dHat.toFixed(4)} mm（在板框内但太近）`
+            : `板边安全间距 ${requiredMm} mm：${prim.kind}#${prim.uid}(${prim.net || '-'}) **在板框外**（离板框 ${dHat.toFixed(4)} mm，位置 ${(prim.x ?? pos.x).toFixed(2)},${(prim.y ?? pos.y).toFixed(2)} mm）`)
+          : cls === 'engine-noise'
+            ? `实测离板框 ${dHat.toFixed(4)} mm ≥ 要求 ${requiredMm} mm（含近似误差 ${eps.toExponential(1)} mm），引擎这条不成立`
+            : `实测离板框 ${dHat.toFixed(4)} mm，误差界跨过要求值 ${requiredMm} mm，保持未裁定`,
+        ...(cls === 'unexplained' ? { unresolvedReason: 'interval-crosses-required' } : {}),
       });
       continue;
     }

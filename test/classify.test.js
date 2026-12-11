@@ -156,3 +156,73 @@ test('走线碰到异网焊盘 → real-short，且能指出是哪两个图元',
   assert.equal(it.primA.net, 'L_A');
   assert.equal(it.primB.net, 'VM');
 });
+
+// ── 板边类判词（F94）────────────────────────────────────────────
+//
+// 引擎对"铜/孔离板框太近"报 `Safe Spacing`，对象对的一侧是 `Board Outline`。
+// 这一类的要求值是**板边安全间距**（本机实测 1.18 DRC 单位 = 0.2997 mm），
+// 与异网间距不是同一条规则，所以必须单独成类，不能落进 unexplained。
+
+const outlineIr = (prims, size = 20) => ({
+  ...ir(prims),
+  outline: { polys: [[{ x: 0, y: 0 }, { x: size, y: 0 }, { x: size, y: size }, { x: 0, y: size }]] },
+});
+const boardEdgeViolation = (opts) => ({
+  ruleName: 'safeClearance',
+  errorType: 'Safe Spacing',
+  layerIds: opts.layerIds ?? [1],
+  position: { x: opts.xMil, y: opts.yMil },
+  obj1Type: 'Board Outline',
+  obj2Type: opts.otherType,
+  clearance: opts.clearance,
+  minDistance: opts.minDistance,
+});
+
+test('板边类判词：走线离板框太近 → board-edge（要求值是板边安全间距）', () => {
+  uid = 0;
+  // 板框 y=0 那条边，走线在 y=0.02 mm（半宽 0.127 已越界）→ 实测离框 0
+  const prims = [track('A', 2, 0.02, 8, 0.02)];
+  const r = classifyViolations(outlineIr(prims), drc([
+    boardEdgeViolation({ xMil: 5 * MIL, yMil: 0.02 * MIL, otherType: 'Track', clearance: 1.18, minDistance: 0.1299 }),
+  ]));
+  const it = r.items[0];
+  assert.equal(it.cls, 'board-edge');
+  assert.ok(Math.abs(it.requiredMm - 0.2997) < 1e-3, `要求值应约 0.2997，实际 ${it.requiredMm}`);
+  assert.equal(it.subkind, 'edge-too-close');
+  assert.equal(it.primA.kind, 'track');
+  assert.equal(r.counts['board-edge'], 1);
+});
+
+test('板边类判词：图元已在板框外 → board-edge 且标注 outside-outline', () => {
+  uid = 0;
+  const prims = [track('A', 2, -1.5, 8, -1.5)];
+  const r = classifyViolations(outlineIr(prims), drc([
+    boardEdgeViolation({ xMil: 5 * MIL, yMil: -1.5 * MIL, otherType: 'Track', clearance: 1.18, minDistance: 0 }),
+  ]));
+  const it = r.items[0];
+  assert.equal(it.cls, 'board-edge');
+  assert.equal(it.subkind, 'outside-outline');
+  // 中心线在 y=−1.5，线半宽 0.127 → 铜边离板框 1.373 mm
+  assert.ok(it.measuredMm > 1.3 && it.measuredMm < 1.45, `实测离框应约 1.373，实际 ${it.measuredMm}`);
+});
+
+test('板边类判词：实测离板框已满足要求 → engine-noise（不是 board-edge）', () => {
+  uid = 0;
+  // 离框 2 mm，要求 0.2997 mm：引擎这条不成立
+  const prims = [track('A', 2, 2, 8, 2)];
+  const r = classifyViolations(outlineIr(prims), drc([
+    boardEdgeViolation({ xMil: 5 * MIL, yMil: 2 * MIL, otherType: 'Track', clearance: 1.18, minDistance: 2 }),
+  ]));
+  assert.equal(r.items[0].cls, 'engine-noise');
+});
+
+test('板边类判词：IR 没有板框时保持 unresolved，并写明"没进 IR 不是没有"', () => {
+  uid = 0;
+  const r = classifyViolations(ir([track('A', 2, 0.02, 8, 0.02)]), drc([
+    boardEdgeViolation({ xMil: 5 * MIL, yMil: 0.02 * MIL, otherType: 'Track', clearance: 1.18, minDistance: 0.1299 }),
+  ]));
+  const it = r.items[0];
+  assert.equal(it.cls, 'unexplained');
+  assert.equal(it.unresolvedReason, 'no-outline-in-ir');
+  assert.match(it.evidence, /没进 IR，不是没有/);
+});

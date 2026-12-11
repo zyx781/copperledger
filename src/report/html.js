@@ -6,6 +6,7 @@
  *
  * 颜色约定（跟 CLI 输出一致，避免两套语言）：
  *   红   real-short / real-clearance   —— 真实违规，必须处理
+ *   品红 board-edge —— 离板框太近/越出板框（要求值是板边安全间距，另属一条规则）
  *   灰   same-net-contact / engine-noise —— 可豁免
  *   黄   unexplained —— 未裁定
  *   蓝   连通性（未连接 / 短路连通体）
@@ -20,10 +21,11 @@ export const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({
   '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;',
 }[c]));
 
-/** 五类几何判词 + 两个非几何类，顺序固定，图例与站点共用 */
+/** 六类几何判词 + 两个非几何类，顺序固定，图例与站点共用 */
 export const CLASS_ORDER = [
   'real-short',
   'real-clearance',
+  'board-edge',
   'same-net-contact',
   'engine-noise',
   'unexplained',
@@ -34,6 +36,7 @@ export const CLASS_ORDER = [
 export const CLASS_LABEL = {
   'real-short': '真实短路',
   'real-clearance': '间距不足',
+  'board-edge': '板边间距不足',
   'same-net-contact': '同网接触（可豁免）',
   'engine-noise': '引擎噪声（可豁免）',
   unexplained: '未裁定',
@@ -45,6 +48,7 @@ export const CLASS_LABEL = {
 const GEOMETRIC_ON_BOARD = new Set([
   'real-short',
   'real-clearance',
+  'board-edge',
   'same-net-contact',
   'engine-noise',
   'unexplained',
@@ -160,10 +164,10 @@ export function boardSvg(ir, verdict, conn, opts = {}) {
     // 400 多条蓝点会把板上真实的 4 个问题盖掉。这些条目在明细表里逐条列。
     if (!GEOMETRIC_ON_BOARD.has(it.cls)) continue;
     // 缩略图只标"要处理的"：可豁免项在几百条的规模下同样会把板子糊成噪点。
-    if (thumb && it.cls !== 'real-short' && it.cls !== 'real-clearance' && it.cls !== 'unexplained') continue;
+    if (thumb && it.cls !== 'real-short' && it.cls !== 'real-clearance' && it.cls !== 'board-edge' && it.cls !== 'unexplained') continue;
     const c = P(p);
     const color = CLASS_COLOR[it.cls] ?? '#000';
-    const r = it.cls === 'real-short' ? 6 : it.cls === 'real-clearance' ? 5 : 3.5;
+    const r = it.cls === 'real-short' ? 6 : (it.cls === 'real-clearance' || it.cls === 'board-edge') ? 5 : 3.5;
     const op = it.cls === 'same-net-contact' || it.cls === 'engine-noise' ? 0.45 : 0.95;
     layers.push(`<circle cx="${c.x.toFixed(1)}" cy="${c.y.toFixed(1)}" r="${r}" fill="${color}" fill-opacity="${op}" stroke="#fff" stroke-width="0.8"><title>${esc(it.cls)} ${esc(it.errorType ?? '')} @${p.x},${p.y}\n${esc(it.evidence ?? '')}</title></circle>`);
   }
@@ -200,6 +204,7 @@ export function statsRow(verdict, conn) {
   return [
     stat('真实短路', n['real-short'], CLASS_COLOR['real-short']),
     stat('间距不足', n['real-clearance'], CLASS_COLOR['real-clearance']),
+    stat('板边间距不足', n['board-edge'], CLASS_COLOR['board-edge']),
     stat('同网接触（可豁免）', n['same-net-contact'], CLASS_COLOR['same-net-contact']),
     stat('引擎噪声（可豁免）', n['engine-noise'], CLASS_COLOR['engine-noise']),
     stat('未裁定', n.unexplained, CLASS_COLOR.unexplained),
@@ -276,7 +281,7 @@ export function mechanismSummary(conn) {
 /** 违规明细表（真实违规优先，可折叠） */
 export function itemsTable(items, { limit = 200 } = {}) {
   if (!items?.length) return '<p class="muted">没有判词条目。</p>';
-  const weight = { 'real-short': 0, 'real-clearance': 1, unexplained: 2, 'same-net-contact': 3, 'engine-noise': 4 };
+  const weight = { 'real-short': 0, 'real-clearance': 1, 'board-edge': 2, unexplained: 3, 'same-net-contact': 4, 'engine-noise': 5 };
   const sorted = [...items].sort((a, b) => (weight[a.cls] ?? 9) - (weight[b.cls] ?? 9));
   const rows = sorted.slice(0, limit).map((it) => {
     const p = it.positionMm ?? {};
