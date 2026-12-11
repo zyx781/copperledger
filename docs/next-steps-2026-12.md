@@ -75,7 +75,7 @@
 | P1-4d | 跨页网标合并 / 端口 / 中段压线（F79：网名项目级 495/495、划分 432↔432 同构；F80：526 未命名=420 匿名网+106 悬空端） | **已完成** | 本次提交 |
 | P1-4e | 多板工程按位号命中率选板（≥90% 且领先 ≥10 个百分点才认；F81）、复用块未展开时划分层降级（F83）、中段接触默认关闭（F82） | **已完成** | 本次提交 |
 | P1-4f | 划分分裂**归因**（F85：同一铜网两个网名 / 网名+匿名体 / 全匿名）；顺带证伪"复用块未展开"降级（`ELE_PLACEHOLDER` 是记录流占位符、`Reuse Block` 恒空），esp32s31 52 处全是多网名 | **已完成** | 本次提交 |
-| P1-4g | 跨页端口 / 引擎 `SCH_SourceNetConnections` 的隐式连通（需要 EDA 会话，与 P1-1c 同一条通道） | 未开始 | — |
+| P1-4g | 跨页端口 / 引擎 `SCH_SourceNetConnections` 的隐式连通（需要 EDA 会话） | **卡在客户端**：`sch_SourceNetlist` 是占位实现（全返回 NOT_IMPLEMENTED）、`sch_ManufactureData.getNetlistFile` 四种格式全 undefined、`dmt_Schematic.getAllSchematicPagesInfo` 返回 undefined（F99）。工具与入口已就位（`tools/engine-netlist.mjs`），剩一个未验证假设：文档层 API 可能要可见窗口 | 本次提交（通道已探明不可用） |
 | P1-4h | `cases/case6-sch` 端到端反向门禁：合成工程四类分歧（改名/互换/漏件/匿名网）逐条钉住；反向门禁实测会红（7/7 → 6/7） | **已完成** | 本次提交 |
 
 P0 之后的数字：测试 375 项 / 39 文件；`ui-probe` 23 项；`case2` 4302 图元 fit 重绘 P95 2.3 ms；

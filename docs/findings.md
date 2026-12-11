@@ -3946,3 +3946,41 @@ node tools/pick-labels.mjs --target 40
 
 池子从 149 → **186**，`board-edge` 从 4 → 32，五类终于能均分。M3 仍卡在人工双盲标注，
 但"候选够不够、每类样本是否够用"这一条已经不是瓶颈了。
+
+## F99 · 原理图侧的第二把尺子还没拿到：引擎网表导出的三条路都不通（含一个"失败显示成成功"的自坑）
+
+**状态：通道已验证不可用（P1-4g 的一半卡在客户端，不在我们这边）**
+
+PCB 侧有引擎 DRC 当第二把尺子（F1），原理图侧一直只有我们自己的重建。本轮试着补上这条缺腿：
+`tools/engine-netlist.mjs` + `src/eda/sch-netlist.entry.js` —— 导入包 → 打开工程 → 取引擎导出的网表。
+
+三条路都试过，全部拿到 `undefined`：
+
+| 途径 | 文档怎么说 | 实测（导入出来的 `.eprj3`） |
+|---|---|---|
+| `sch_SourceNetlist.*` | 文档第 15 行明写 **"当前为占位实现：所有方法均返回 NOT_IMPLEMENTED"** | 不可用（不是我们调用姿势的问题） |
+| `sch_ManufactureData.getNetlistFile(name, type)` | β 接口，返回 `Promise<File \| undefined>` | `JLCEDA` / `Protel2` / `PADS` / `EasyEDA` **四种格式全部 undefined** |
+| `dmt_Schematic.getAllSchematicPagesInfo()` | 无形状说明 | 返回 `undefined`（不是空数组） |
+
+顺带确认的两个前提都没救回来：先 `dmt_Project.waitForReady(工程 uuid)`，
+再打开第一张原理图图页 + `sch_Document.waitForAllDocsConsistent`，结果仍是 `undefined`。
+
+**尚未排除的假设**：`dmt_Schematic` 这类文档层 API 可能要**可见窗口**（非 headless）才初始化。
+这条没在本轮试，因为可见会话会抢用户的编辑器焦点；要试应当单开一次并在结束时 `--destroy`。
+
+### 自坑：`{ ok: false, ...out }` 会把失败覆盖成成功
+
+第一版写的是
+
+```js
+if (!file) return { ok: false, error: '...', ...out };   // ← out 里也有 ok
+```
+
+`out` 是入口函数全程用的结果对象，**它自己带 `ok: true`**。展开运算符在后面，
+于是 `ok` 被覆盖成 `true`：工具打印"网表：…（格式 undefined，undefined 字符）"，
+把失败**显示成成功**。这和 F89 的"`--doc` 取到空壳"是同一类错误——
+**比报错更糟，因为它看起来成功了**。
+
+夹具：入口的失败分支一律 `return { ...out, ok: false, error }`（展开在前），
+`tools/engine-netlist.mjs` 在失败时把 `warnings` / `schematics` / `schematicRawKeys` 全打出来，
+不允许"一句话失败"。
