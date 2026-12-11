@@ -195,6 +195,14 @@ const SCH_DOC = [
   rec('COMPONENT', 's2', { x: 200, y: 100, rotation: 0, locked: false, attrs: {} }),
   rec('ATTR', 's2a', { parentId: 's2', key: 'Name', value: 'GND' }),
   rec('ATTR', 's2b', { parentId: 's2', key: 'NET', value: 'GND' }),
+  // 两根导线把 R1 的两个脚接到网络 A / B：R1 在 (100,100)，符号引脚在 ±100
+  // → 引脚 1 落在 (0,100)，引脚 2 落在 (200,100)
+  rec('WIRE', 'w1', { groupId: '', locked: false, zIndex: 10 }),
+  rec('LINE', 'l1', { lineGroup: 'w1', startX: 0, startY: 100, endX: -50, endY: 100 }),
+  rec('ATTR', 'w1n', { parentId: 'w1', key: 'NET', value: 'A' }),
+  rec('WIRE', 'w2', { groupId: '', locked: false, zIndex: 11 }),
+  rec('LINE', 'l2', { lineGroup: 'w2', startX: 200, startY: 100, endX: 250, endY: 100 }),
+  rec('ATTR', 'w2n', { parentId: 'w2', key: 'NET', value: 'B' }),
 ].join('\n');
 
 /** 符号：两脚电阻（引脚编号 1 / 2），供"位号 + 引脚编号"两层对账使用 */

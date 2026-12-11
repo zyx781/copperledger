@@ -15,7 +15,8 @@ import { join, resolve } from 'node:path';
 import { readProjectFile, indexDocs } from '../src/ir/project.js';
 import { docToBoard, pickBoardDoc } from '../src/ir/pcbdoc.js';
 import { extractSchParts, extractSymbolPins } from '../src/ir/schdoc.js';
-import { compareDesignators, comparePinNumbers } from '../src/verdict/schematic.js';
+import { buildSheetNets, pinPoint } from '../src/ir/schnet.js';
+import { compareDesignators, comparePinNumbers, comparePinNets } from '../src/verdict/schematic.js';
 import { cmdSchematic } from '../src/cli/schematic.js';
 
 const ROOT = resolve(import.meta.dirname, '..');
@@ -143,6 +144,93 @@ test('comparePinNumbers：无网络焊盘（机械/安装孔）不多报', () =>
 test('comparePinNumbers：一侧空 → unknown（不据此说一致）', () => {
   assert.equal(comparePinNumbers([], [{ designator: 'U1', symbolUuid: 's' }], new Map([['s', [{ number: '1' }]]])).verdict, 'unknown');
   assert.equal(comparePinNumbers([{ kind: 'pad', padNumber: '1', net: 'A', raw: { designator: 'U1' } }], [{ designator: 'U1' }], new Map()).verdict, 'unknown');
+});
+
+const pageDoc = (wires, comp = { x: 100, y: 100, rotation: 0, mirror: false }) => ({
+  docType: 'SCH_PAGE',
+  uuid: 'pg',
+  records: [
+    { hdr: { type: 'COMPONENT', id: 'c1' }, body: comp },
+    { hdr: { type: 'ATTR' }, body: { parentId: 'c1', key: 'Designator', value: 'R1' } },
+    { hdr: { type: 'ATTR' }, body: { parentId: 'c1', key: 'Symbol', value: 'sym' } },
+    ...wires.flatMap((w, i) => [
+      { hdr: { type: 'WIRE', id: `w${i}` }, body: {} },
+      { hdr: { type: 'LINE' }, body: { lineGroup: `w${i}`, startX: w.x1, startY: w.y1, endX: w.x2, endY: w.y2 } },
+      ...(w.net ? [{ hdr: { type: 'ATTR' }, body: { parentId: `w${i}`, key: 'NET', value: w.net } }] : []),
+    ]),
+  ],
+});
+const SYM = new Map([['sym', [{ number: '1', x: -100, y: 0 }, { number: '2', x: 100, y: 0 }]]]);
+
+test('引脚变换（F78）：镜像取局部 x 负号，再旋转 −rotation', () => {
+  const p = pinPoint({ x: 0, y: 0, rotation: 90, mirror: true }, { x: 100, y: 0 });
+  assert.ok(Math.abs(p.x - 0) < 1e-9 && Math.abs(p.y - 100) < 1e-9, JSON.stringify(p));
+  const q = pinPoint({ x: 100, y: 100, rotation: 0, mirror: false }, { x: -100, y: 0 });
+  assert.deepEqual(q, { x: 0, y: 100 });
+});
+
+test('页内网络 v0：导线端点接引脚 + 网标 → 引脚拿到网名', () => {
+  const page = pageDoc([
+    { x1: 0, y1: 100, x2: -50, y2: 100, net: 'A' },
+    { x1: 200, y1: 100, x2: 250, y2: 100, net: 'B' },
+  ]);
+  const r = buildSheetNets(page, SYM);
+  const byNum = new Map(r.pins.map((p) => [p.pinNumber, p]));
+  assert.equal(byNum.get('1').name, 'A');
+  assert.equal(byNum.get('2').name, 'B');
+  assert.equal(r.stats.namedPins, 2);
+});
+
+test('页内网络 v0：没网名的导线算 unlabeled，不硬塞一个名字', () => {
+  const page = pageDoc([
+    { x1: 0, y1: 100, x2: -50, y2: 100, net: 'A' },
+    { x1: 200, y1: 100, x2: 250, y2: 100 },
+  ]);
+  const r = buildSheetNets(page, SYM);
+  const p2 = r.pins.find((p) => p.pinNumber === '2');
+  assert.equal(p2.name, null);
+  assert.equal(p2.reason, 'unlabeled');
+});
+
+test('页内网络 v0：同一连通体上两个网名 → label-conflict，不挑一个', () => {
+  // 两段线共端点，各自带 A / B
+  const page = pageDoc([
+    { x1: 0, y1: 100, x2: -50, y2: 100, net: 'A' },
+    { x1: 0, y1: 100, x2: 0, y2: 50, net: 'B' },
+  ]);
+  const r = buildSheetNets(page, SYM);
+  const p1 = r.pins.find((p) => p.pinNumber === '1');
+  assert.equal(p1.name, null);
+  assert.equal(p1.reason, 'label-conflict');
+  assert.deepEqual(p1.labels.sort(), ['A', 'B']);
+});
+
+test('comparePinNets：一致/不一致/未标注分别计数', () => {
+  const pads = [
+    { kind: 'pad', padNumber: '1', net: 'A', raw: { designator: 'R1' } },
+    { kind: 'pad', padNumber: '2', net: 'B', raw: { designator: 'R1' } },
+  ];
+  const ok = comparePinNets(pads, [
+    { designator: 'R1', pinNumber: '1', name: 'A' },
+    { designator: 'R1', pinNumber: '2', name: 'B' },
+  ]);
+  assert.equal(ok.verdict, 'pass');
+  assert.equal(ok.compared, 2);
+
+  const bad = comparePinNets(pads, [
+    { designator: 'R1', pinNumber: '1', name: 'A' },
+    { designator: 'R1', pinNumber: '2', name: 'A' },
+  ]);
+  assert.equal(bad.verdict, 'mismatch');
+  assert.equal(bad.rows[0].pinNumber, '2');
+  assert.equal(bad.rows[0].pcbNet, 'B');
+
+  const unl = comparePinNets(pads, [
+    { designator: 'R1', pinNumber: '1', name: 'A' },
+    { designator: 'R1', pinNumber: '2', name: null, reason: 'unlabeled' },
+  ]);
+  assert.equal(unl.compared, 1);
+  assert.equal(unl.unlabeled, 1);
 });
 
 test('CLI：夹具返回 0；不存在的文件返回 2', () => {

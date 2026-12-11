@@ -14,7 +14,8 @@ import { resolve, dirname } from 'node:path';
 import { readProjectFile, indexDocs } from '../ir/project.js';
 import { docToBoard, pickBoardDoc } from '../ir/pcbdoc.js';
 import { extractSchParts, extractSymbolPins } from '../ir/schdoc.js';
-import { compareDesignators, comparePinNumbers } from '../verdict/schematic.js';
+import { buildSheetNets } from '../ir/schnet.js';
+import { compareDesignators, comparePinNumbers, comparePinNets } from '../verdict/schematic.js';
 
 /**
  * @param {string[]} argv
@@ -56,6 +57,16 @@ export function cmdSchematic(argv) {
   const symbolPins = extractSymbolPins(proj.docs);
   const pins = comparePinNumbers(board.prims, sch.parts, symbolPins);
 
+  // 页内网络（v0）：把每页的导线/网标/引脚连起来，再与 PCB 焊盘网络对
+  const schPinsAll = [];
+  const pageNets = [];
+  for (const d of proj.docs.filter((x) => x.docType === 'SCH_PAGE')) {
+    const sheet = buildSheetNets(d, symbolPins);
+    schPinsAll.push(...sheet.pins);
+    pageNets.push(sheet.stats);
+  }
+  const nets = comparePinNets(board.prims, schPinsAll);
+
   // 多板工程：一套原理图对应多块 PCB 时，位号集合不能直接和"某一块板"比——
   // 那会把别的板上的器件算成"PCB 缺少"。这种情况结论只能是 unknown。
   const pcbDocs = proj.docs.filter((d) => d.docType === 'PCB');
@@ -83,6 +94,16 @@ export function cmdSchematic(argv) {
       mismatchedRows: pins.rows.filter((r) => r.status === 'mismatch').slice(0, 50),
     },
     notes: [...sch.notes, ...diff.notes, ...pins.notes],
+    nets: {
+      verdict: nets.verdict,
+      compared: nets.compared,
+      mismatch: nets.mismatch,
+      unlabeled: nets.unlabeled,
+      unattached: nets.unattached,
+      conflicts: nets.conflicts,
+      mismatchedRows: nets.rows.slice(0, 50),
+    },
+    pages: pageNets,
     padCoverage: meta?.instance?.padCoverage ?? null,
   };
 
@@ -119,6 +140,17 @@ export function cmdSchematic(argv) {
         console.log(`    ${r.designator}：符号 ${r.schPins} 脚 / 焊盘 ${r.pcbPads} 个 ${miss}${miss && extra ? '；' : ''}${extra}`);
       }
     }
+
+    // 页内网络（v0）：只比两侧都有网名的引脚
+    if (nets.verdict === 'unknown') {
+      console.log(`  引脚网络    未检查（${nets.notes[0] ?? '无可比引脚'}）`);
+    } else {
+      console.log(`  引脚网络    ${nets.verdict === 'pass' ? '一致' : `不一致 ${nets.mismatch} 个`}`
+        + `（比较 ${nets.compared} 个引脚；未命名 ${nets.unlabeled}、悬空 ${nets.unattached}、网名冲突 ${nets.conflicts}）`);
+      for (const r of nets.rows.slice(0, 10)) {
+        console.log(`    ${r.designator}.${r.pinNumber}：原理图 ${r.schNet} / PCB ${r.pcbNet}`);
+      }
+    }
     for (const m of out.notes) console.log(`  warn: ${m}`);
     if (meta?.instance?.padCoverage !== null && meta?.instance?.padCoverage !== undefined && meta.instance.padCoverage < 1) {
       console.log(`  注意：焊盘覆盖率 ${(meta.instance.padCoverage * 100).toFixed(1)}%——没进 IR 的焊盘不参与任何结论`);
@@ -126,6 +158,6 @@ export function cmdSchematic(argv) {
   }
 
   if (diff.verdict === 'unknown') return 2;
-  if (a['fail-on'] === 'mismatch' && (diff.verdict === 'mismatch' || pins.verdict === 'mismatch')) return 1;
+  if (a['fail-on'] === 'mismatch' && (diff.verdict === 'mismatch' || pins.verdict === 'mismatch' || nets.verdict === 'mismatch')) return 1;
   return 0;
 }

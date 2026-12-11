@@ -183,3 +183,79 @@ function byDesignator(a, b) {
   if (na && nb && na[1] === nb[1]) return Number(na[2]) - Number(nb[2]);
   return String(a) < String(b) ? -1 : String(a) > String(b) ? 1 : 0;
 }
+
+/**
+ * 引脚网络一致性（页内 v0）：原理图引脚上的网名 vs PCB 焊盘上的网名。
+ *
+ * 只比**两侧都有网名**的引脚：
+ *   · 原理图侧 `unattached`（引脚没接任何导线）/ `unlabeled`（接了但没网标）/
+ *     `label-conflict`（一个连通体上多个网名）都不算"一致"，单独计数；
+ *   · PCB 侧没有网络的焊盘（机械孔/未分配）不参与。
+ *
+ * 结论：有真不一致 → `mismatch`；一个都没比到 → `unknown`；否则 `pass`。
+ *
+ * @param {any[]} pads IR 图元
+ * @param {{designator:string,pinNumber:string,name:string|null,reason:string|null,page?:string}[]} schPins
+ * @returns {{verdict:'pass'|'mismatch'|'unknown', compared:number, mismatch:number,
+ *            unlabeled:number, unattached:number, conflicts:number,
+ *            rows:any[], notes:string[]}}
+ */
+export function comparePinNets(pads, schPins) {
+  const notes = [];
+  /** @type {Map<string, {net:string, designator:string, num:string}>} */
+  const pcb = new Map();
+  for (const pad of pads ?? []) {
+    if (pad?.kind !== 'pad') continue;
+    const des = pad?.raw?.designator;
+    const num = pad?.padNumber;
+    const net = String(pad?.net ?? '').trim();
+    if (!des || num === undefined || num === null || !net) continue;
+    pcb.set(`${norm(des)}|${String(num).trim().toUpperCase()}`, { net, designator: String(des).trim(), num: String(num).trim() });
+  }
+
+  /** @type {Map<string, any>} */
+  const sch = new Map();
+  for (const p of schPins ?? []) {
+    if (!p?.designator || p.pinNumber === undefined) continue;
+    sch.set(`${norm(p.designator)}|${String(p.pinNumber).trim().toUpperCase()}`, p);
+  }
+
+  const rows = [];
+  let compared = 0;
+  let mismatch = 0;
+  let unlabeled = 0;
+  let unattached = 0;
+  let conflicts = 0;
+  for (const [k, s] of sch) {
+    if (s.reason === 'unattached') { unattached += 1; continue; }
+    if (s.reason === 'label-conflict') { conflicts += 1; continue; }
+    if (!s.name) { unlabeled += 1; continue; }
+    const p = pcb.get(k);
+    if (!p) continue; // PCB 侧没这个焊盘/没网络：不参与
+    compared += 1;
+    if (p.net !== s.name) {
+      mismatch += 1;
+      rows.push({
+        designator: s.designator, pinNumber: s.pinNumber,
+        schNet: s.name, pcbNet: p.net, status: 'mismatch',
+      });
+    }
+  }
+  rows.sort((a, b) => byDesignator(a.designator, b.designator) || a.pinNumber.localeCompare(b.pinNumber));
+
+  if (!compared) notes.push('没有可比较的引脚网络：原理图侧没有带网名的引脚，或 PCB 侧对应焊盘没有网络');
+  if (unlabeled) notes.push(`${unlabeled} 个引脚接了导线但没有网名（页内 v0 无法命名，不判一致）`);
+  if (unattached) notes.push(`${unattached} 个引脚没有接到任何导线（未连接/跨页端口）`);
+  if (conflicts) notes.push(`${conflicts} 个引脚所在连通体上有多个不同网名（不挑一个）`);
+
+  return {
+    verdict: compared === 0 ? 'unknown' : mismatch ? 'mismatch' : 'pass',
+    compared,
+    mismatch,
+    unlabeled,
+    unattached,
+    conflicts,
+    rows,
+    notes,
+  };
+}
