@@ -13,8 +13,38 @@
 跑法：
 
 ```bash
-node tools/bench.mjs          # 人读
-node tools/bench.mjs --json   # 机器读（CI 用）
+node tools/bench.mjs                                  # 受控集基线（7 条，人读）
+node tools/bench.mjs --json                           # 机器读（可直接 JSON.parse）
+node tools/bench.mjs --labels labels.jsonl            # 评测人工复核集（label-sheet 导出的格式）
+node tools/bench.mjs --labels f.jsonl --json          # 机器读复核集
+```
+
+**退出码**：0 通过｜1 安全门禁失败（有真实缺陷被豁免 / 误报 / 漏检）｜2 入参或输入文件问题。
+`--labels` 指向不存在的文件**就退出 2**，绝不悄悄退回默认受控集（评审 B02 的原问题）。
+未知参数、`--dir` 缺值、`--k=v` 写法同样退出 2——这个工具不猜。
+
+两种标签格式都收，读的时候归一化，不替人补标签：
+
+| 格式 | 在哪 | 关键字段 |
+|---|---|---|
+| 受控集（老） | `bench/labels-controlled.jsonl` | `expect: real/clean`、`position`、`toleranceMm`、`provenance` |
+| 复核集（新） | `bench/label-sheet.html` 导出 | `label`（五类 + unclear）、`positionMm`、`reviewers` |
+| 夹具（随仓库提交） | `bench/fixtures/labels-reviewed-sample.jsonl` | 故意含一条"真实缺陷被误豁免"，用来验证门禁会红 |
+
+`label` → 期望类别的映射写在 `tools/bench.mjs` 的 `LABEL_TO_EXPECT` 里：
+`real-short / real-clearance / board-edge` → 真实；`same-net-contact / engine-noise` → 正常；
+`unclear` → **不进任何分母**（它是有效答案，不是弃权）。
+
+复核集的报告长这样（`--labels bench/fixtures/labels-reviewed-sample.jsonl`）：
+
+```
+人工复核集评测（4 条：3 正 / 1 负）
+  recall 66.7%   precision 100.0%
+  真实缺陷被豁免 1（安全关键，必须为 0）
+按 split（带 Wilson 95% 区间）: dev n=3 recall 100%[34–100%] / holdout n=1 recall 0%[0–79%]
+混淆矩阵（人标 → 工具判）: 1 real-short → same-net-contact  …
+逐条: FAIL rev-waived [holdout] real → waived same-net-contact 实测 -0.1524 mm
+→ 退出码 1
 ```
 
 当前结果（可复算）：
@@ -37,7 +67,8 @@ node tools/bench.mjs --json   # 机器读（CI 用）
 
 ### 这份标注集的局限（写在代码里）
 
-1. 样本量 7 条。它回答"能不能做对"，不回答"统计上多准"。
+1. 样本量 7 条。它回答"能不能做对"，不回答"统计上多准"（报告里每个比例都带 Wilson 95% 区间，
+   dev 那 2 条正例的区间是 34%–100%——这正是"别外推"的意思）。
 2. `holdout` 目前只是划分标记：没有一次真正"标签定完就不再调参"的采集流程。
 3. 只覆盖间距类与短路类；未覆盖多层、带洞覆铜跨洞、断路、Gerber 制造侧。
 
