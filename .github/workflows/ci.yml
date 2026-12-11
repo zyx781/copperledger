@@ -33,6 +33,36 @@ jobs:
         run: node bin/copperledger.js cases -v
       - name: 受控标注集评测（bench）
         run: node tools/bench.mjs
+      # 评审 2026-12-11 的 B01/B02 两条真 bug 的**命令行级**回归（F104）：
+      #   B01 --json 曾被当成目录名（argv[indexOf('--dir')+1] 在缺参时读到 argv[0]）
+      #   B02 --labels 指向不存在的文件时曾静默退回受控集并退出 0
+      - name: 评测入口参数与人工标注格式（B01/B02）
+        shell: bash
+        run: |
+          # B01：--json 单独使用必须退出 0，且 stdout 能直接 JSON.parse
+          node tools/bench.mjs --json > .ci-bench.json
+          node -e "const j=JSON.parse(require('fs').readFileSync('.ci-bench.json','utf8'));if(j.metrics.labelled!==7)throw new Error('受控集应为 7 条，实际 '+j.metrics.labelled)"
+          # B02：--labels 不存在的文件 → 退出 2（不许退回受控集）
+          set +e
+          node tools/bench.mjs --labels bench/__ci_missing__.jsonl >/dev/null 2>&1
+          code=$?
+          set -e
+          if [ "$code" != "2" ]; then
+            echo "::error::--labels 指向不存在的文件时退出 $code，应为 2"
+            exit 1
+          fi
+          # 误豁免样本：必须报 waivedReal=1 并退出 1
+          set +e
+          node tools/bench.mjs --labels bench/fixtures/labels-reviewed-sample.jsonl --json > .ci-rev.json
+          code=$?
+          set -e
+          if [ "$code" != "1" ]; then
+            echo "::error::误豁免样本应退出 1，实际 $code"
+            exit 1
+          fi
+          node -e "const j=JSON.parse(require('fs').readFileSync('.ci-rev.json','utf8'));if(j.metrics.waivedReal!==1)throw new Error('waivedReal 应为 1，实际 '+j.metrics.waivedReal);if(!('real-short → same-net-contact' in j.byClass))throw new Error('混淆矩阵缺少 人标 real-short → 工具判 same-net-contact')"
+          rm -f .ci-bench.json .ci-rev.json
+          echo "ok: 评测入口参数与新格式都按口径工作"
       # 标注集格式必须可校验：空标签、非法标签、重复 id 都要在 CI 里红
       - name: 标注集格式校验
         run: node tools/label-check.mjs bench/labels-controlled.jsonl --require-labels
