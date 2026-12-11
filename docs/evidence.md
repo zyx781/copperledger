@@ -206,6 +206,19 @@ node tools/ui-bench.mjs --md docs/perf.md   # 需要本机有 Chrome/Edge；没�
 合成 10 万图元单帧 P95 **45.8 ms**；首屏 1.6–1.8 s（其中案例库断言约 1.3 s）。
 完整表格与口径见 [`perf.md`](perf.md)。
 
+## 11. 「规则要求 0.254 = 铺铜回退 0.254」（F3 / F11）
+
+```bash
+node bin/copperledger.js rules cases/case3-seeded/drc.json
+node bin/copperledger.js rules cases/case4-pfc/drc.json
+```
+
+预期：两者都报 `铺铜回退量 0.254 mm`、`自洽区间 [0.253, 0.255]`、`结论 自洽`；
+case4 另有一条 `warn: 铺铜回退量不唯一：0 mm / 0.254 mm`（如实报，不取平均）。
+
+把要求值改成 0 / 0.2 / 0.3 会分别得到 `unsafe` / `unsafe` / `false-positive`，
+这三组对照由 `test/rules.test.js` 固化（`node --test test/rules.test.js`）。
+
 ## 10. 「自检 / 单元测试 / 案例断言」的计数
 
 不手写，直接看脚本生成的事实表：

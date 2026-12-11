@@ -18,7 +18,7 @@
 | F8 | 载流能力 | `copperledger current ir.json --config cur.json` | IPC-2221 温升 + 逐层铜厚 | 已达成（有边界：IPC-2221 经验式，非 IPC-2152 图表族） |
 | F9 | 三源对账 | `copperledger reconcile ir.json --gerber gerber.zip` | 板框双向 / flash 数 / 覆盖率 / 跨网连接，三态结论 | 已达成（有边界：Gerber 子集，F37） |
 | F10 | 单文件 HTML 报告 | `copperledger report ir.json --verdict v.json` | 一块板 + 判词标记，无外部资源 | 已达成 |
-| F11 | 规则自洽（要求值 < 铺铜回退量） | — | 报出"假豁免窗口" | **未达成**：参数化实验脚本存在但未固化为命令（`docs/roadmap.md`） |
+| F11 | 规则自洽（要求值 < 铺铜回退量） | `copperledger rules cases/case3-seeded/drc.json` | 报出"假豁免窗口" | 已达成（命令 `rules`；F3 三组对照 0 / 0.2 / 0.3 在 `test/rules.test.js`） |
 
 ## B. 量化指标
 
