@@ -10,8 +10,9 @@
  * 退出码：任一案例不符合期望即返回 1。
  */
 
-import { readFileSync, existsSync, readdirSync, statSync } from 'node:fs';
+import { readFileSync, existsSync, readdirSync, statSync, rmSync } from 'node:fs';
 import { resolve, join } from 'node:path';
+import { tmpdir } from 'node:os';
 import { classifyViolations } from '../verdict/classify.js';
 import { regress } from '../verdict/regress.js';
 import { checkIsolation } from '../verdict/elec.js';
@@ -21,6 +22,7 @@ import { parseGerber } from '../gerber/parse.js';
 import { summarizeGerber } from '../gerber/measure.js';
 import { reconcile } from '../gerber/reconcile.js';
 import { readGerberSource } from './reconcile.js';
+import { cmdSchematic } from './schematic.js';
 
 /** @param {string} p */
 const readJson = (p) => JSON.parse(readFileSync(p, 'utf8'));
@@ -38,6 +40,73 @@ function nearest(items, pos) {
     if (!best || d < best.d) best = { d, item: it };
   }
   return best;
+}
+
+/**
+ * 原理图 ↔ PCB 案例（`inputs.project` + `schematic.expect`）。
+ *
+ * 走**真的 CLI**（`cmdSchematic --json --out`）而不是直接调内部函数：
+ * 案例要守的是"用户敲下去得到什么"，绕过 CLI 就等于放过出口层。
+ * 控制台输出临时静音，JSON 从临时文件读回来（免得解析 stdout）。
+ *
+ * @param {string} dir 案例目录
+ * @param {any} meta case.json
+ * @returns {{checks:any[], exitCode:number, out:any|null, error:string|null}}
+ */
+function runSchematicCase(dir, meta) {
+  const checks = [];
+  const projPath = join(dir, String(meta.inputs.project));
+  const outPath = join(tmpdir(), `cl-case-${process.pid}-${meta.name}.json`);
+  const log = console.log;
+  const err = console.error;
+  let exitCode = null;
+  let out = null;
+  let error = null;
+  console.log = () => {};
+  console.error = () => {};
+  try {
+    exitCode = cmdSchematic([projPath, '--out', outPath, '--json']);
+    if (existsSync(outPath)) out = readJson(outPath);
+  } catch (e) {
+    error = String(e?.message ?? e);
+  } finally {
+    console.log = log;
+    console.error = err;
+    try { rmSync(outPath, { force: true }); } catch { /* 清理失败不影响判定 */ }
+  }
+  if (error || !out) {
+    checks.push({ name: '原理图通道', ok: false, detail: error ? `抛错：${error}` : '没有产出 JSON' });
+    return { checks, exitCode, out, error };
+  }
+
+  const exp = meta.schematic?.expect ?? {};
+  const eq = (name, want, got) => checks.push({ name, ok: want === got, detail: `期望 ${JSON.stringify(want)}，实际 ${JSON.stringify(got)}` });
+  if ('exitCode' in exp) eq('退出码', exp.exitCode, exitCode);
+  if ('designators' in exp) eq('位号结论', exp.designators, out.verdict);
+  if ('missingInPcb' in exp) eq('原理图有 PCB 无', exp.missingInPcb.join(','), (out.missingInPcb ?? []).join(','));
+  if ('missingInSch' in exp) eq('PCB 有原理图无', exp.missingInSch.join(','), (out.missingInSch ?? []).join(','));
+  const p = out.pins ?? {};
+  if ('pins' in exp) eq('引脚编号结论', exp.pins, p.verdict);
+  if ('pinsCompared' in exp) eq('引脚编号比较数', exp.pinsCompared, p.compared);
+  const n = out.nets ?? {};
+  if ('nets' in exp) eq('引脚网络结论', exp.nets, n.verdict);
+  if ('netsCompared' in exp) eq('引脚网络比较数', exp.netsCompared, n.compared);
+  if ('netsMismatch' in exp) eq('引脚网络分歧数', exp.netsMismatch, n.mismatch);
+  if ('unnamed' in exp) eq('未命名引脚', exp.unnamed, n.unnamed);
+  if ('unattached' in exp) eq('未接导线引脚', exp.unattached, n.unattached);
+  if ('renamePairs' in exp) eq('改名配对组数', exp.renamePairs, n.renamePairTotal);
+  if ('renameOneToOne' in exp) eq('一边倒配对数', exp.renameOneToOne, n.renameOneToOne);
+  const c = out.connectivity ?? {};
+  if ('conn' in exp) eq('网络划分结论', exp.conn, c.verdict);
+  if ('connCompared' in exp) eq('划分比较引脚数', exp.connCompared, c.compared);
+  if ('schNets' in exp) eq('原理图网络数', exp.schNets, c.schNets);
+  if ('pcbNets' in exp) eq('PCB 网络数', exp.pcbNets, c.pcbNets);
+  if ('splitKinds' in exp) {
+    for (const [k, want] of Object.entries(exp.splitKinds)) {
+      eq(`分裂归因 ${k}`, want, (c.splitKinds ?? {})[k] ?? 0);
+    }
+  }
+  return { checks, exitCode, out, error };
 }
 
 /**
@@ -73,9 +142,18 @@ export function evaluateCases(opts = {}) {
 
   for (const dir of dirs) {
     const meta = readJson(join(dir, 'case.json'));
+    const checks = [];
+
+    // 原理图 ↔ PCB 案例：输入是工程文件（`.epro2`），不经过 IR/DRC 那两条通道
+    if (meta.inputs?.project) {
+      const sc = runSchematicCase(dir, meta);
+      checks.push(...sc.checks);
+      results.push({ name: meta.name, title: meta.title, ok: sc.checks.every((c) => c.ok), checks, exitCode: sc.exitCode });
+      continue;
+    }
+
     const irPath = join(dir, meta.inputs?.ir ?? 'ir.json');
     const drcPath = join(dir, meta.inputs?.drc ?? 'drc.json');
-    const checks = [];
 
     if (!existsSync(irPath)) {
       results.push({ name: meta.name, ok: false, checks: [{ name: '输入文件', ok: false, detail: `缺少 ${irPath}` }] });

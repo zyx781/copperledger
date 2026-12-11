@@ -4,12 +4,14 @@
 
 ```bash
 node bin/copperledger.js cases
-# => case1-driver / case2-sic / case3-seeded / case4-pfc / case5-mech / 跨案例回归 全部对照期望值
+# => case1-driver / case2-sic / case3-seeded / case4-pfc / case5-mech / case6-sch / 跨案例回归 全部对照期望值
 # => 精确计数见 docs/facts.md（由 tools/facts.mjs 生成，不手写）
 ```
 
 每个案例目录都自带导出好的 `ir.json`（带 DRC 通道的还有 `drc.json`），所以
 `verdict` 与 `regress` 可以完全离线复算。想自己核验判定过程，直接读那两个 JSON 即可。
+`case6-sch` 是唯一走**工程文件**（`project.epro2`）的案例：它守 `schematic` 那条链，
+不经过 IR/DRC 通道。
 
 ---
 
@@ -126,6 +128,30 @@ node bin/copperledger.js cases
 改这块板的方式：改 `tools/make-fixture-mech.mjs`，跑 `node tools/make-fixture-mech.mjs --write`，
 再改 `case.json` 的期望值（**先想清楚该是多少，再看输出**）。
 `test/mech-fixture.test.js` 会检查仓库里的 `ir.json` 与生成器逐字节一致，手改会被抓。
+
+## case6-sch · 原理图↔PCB 分歧夹具（合成，只验机制）
+
+**这块工程不是真实设计**：`tools/make-case6-sch.mjs` 合成 1 块 PCB（4 个器件）+ 1 页原理图
+（5 条位号）+ 2 个封装 + 2 个符号，四类分歧各放一处，验证 `schematic` 四条链路
+（位号 / 引脚编号 / 引脚网络 / 划分）一起跑时数字不许漂移。
+
+| 分歧 | 放法 | 期望 |
+|---|---|---|
+| 改名 | `C1.2` 原理图 `GND_OLD`，PCB `GND` | 引脚网络 1 条分歧；改名配对 1 组 |
+| 互换 | `R2.1/2` 原理图 `C/B`，PCB `B/C` | 2 条分歧 + 1 处 `multi-label` 分裂 |
+| 漏件 | `D1` 只有原理图有 | 位号 `mismatch`，`missingInPcb: ["D1"]` |
+| 匿名网 | `U1.1/U1.2` 导线直连无网标，PCB 分在 `A`/`D` | 2 个未命名引脚 + `schBodySpansNets` 分裂 |
+
+稳定数字（`cases/case6-sch/case.json` 里逐条钉住）：位号 `mismatch`、引脚编号 `pass`（比较 4）、
+引脚网络 8 比较 / 3 分歧 / 3 组改名且 3/3 一边倒、划分 10 比较 / 6↔6 网络 /
+`multiLabel 1 · mixedAnonymous 1 · anonymousOnly 0 · schBodySpansNets 2`。
+
+**反向门禁已实测**：把 `classifySplit` 改成"一律 multi-label"，`cases` 立刻
+`FAIL 分裂归因 multiLabel 期望 1，实际 2` / `FAIL 分裂归因 mixedAnonymous 期望 1，实际 0`，
+从 7/7 掉到 6/7。
+
+它同样**不能用来算准确率**（合成工程），只守机制。改夹具的方式：改生成器 →
+`node tools/make-case6-sch.mjs` → 先想清楚期望值再改 `case.json`。
 
 ## 跨案例回归（case1 ⇐ regress ⇐ case3）
 

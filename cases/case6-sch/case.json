@@ -1,0 +1,29 @@
+{
+  "name": "case6-sch",
+  "title": "原理图↔PCB 分歧夹具：改名 / 互换 / 漏件 / 匿名网各一处（合成工程，只验机制）",
+  "source": "tools/make-case6-sch.mjs（合成的 .epro2：2 个封装文档 + 1 块 PCB + 1 页原理图 + 2 个符号）",
+  "note": "这块工程不能用来计算准确率——它守的是 schematic 四条链路（位号 / 引脚编号 / 引脚网络 / 划分）一起跑时数字不许漂移。四类分歧故意各放一处：C1.2 改名 GND_OLD→GND、R2 两脚互换、D1 只有原理图有、U1.1/U1.2 匿名直连而 PCB 分在 A/D。",
+  "inputs": { "project": "project.epro2" },
+  "schematic": {
+    "expect": {
+      "exitCode": 0,
+      "designators": "mismatch",
+      "missingInPcb": ["D1"],
+      "missingInSch": [],
+      "pins": "pass",
+      "pinsCompared": 4,
+      "nets": "mismatch",
+      "netsCompared": 8,
+      "netsMismatch": 3,
+      "unnamed": 2,
+      "unattached": 2,
+      "renamePairs": 3,
+      "renameOneToOne": 3,
+      "conn": "mismatch",
+      "connCompared": 10,
+      "schNets": 6,
+      "pcbNets": 6,
+      "splitKinds": { "multiLabel": 1, "mixedAnonymous": 1, "anonymousOnly": 0, "schBodySpansNets": 2 }
+    }
+  }
+}

@@ -408,6 +408,10 @@ PCB AGND → 原理图上有 2 个网名：AGND / AUDIO_PA_PVDD_SW（同一铜�
 （早先版本把 `ELE_PLACEHOLDER` 当层次块、把 `Reuse Block` 空属性当"复用块实例"，
 据此把分裂降级成 `unknown`——那条理由是错的，已删除，见 F85。）
 
+**反向门禁**：`cases/case6-sch` 是一个合成的 `.epro2`（1 块 PCB + 1 页原理图），
+把改名 / 互换 / 漏件 / 匿名网四类分歧各放一处，`copperledger cases` 逐条对照 21 个数字。
+把 `classifySplit` 改坏，`cases` 立刻从 7/7 掉到 6/7（已实测）。
+
 ---
 
 ## 4. 工作流 B：证明修复没有引入回归
