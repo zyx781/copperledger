@@ -16,8 +16,8 @@ import { readProjectFile, indexDocs } from '../src/ir/project.js';
 import { docToBoard, pickBoardDoc } from '../src/ir/pcbdoc.js';
 import { extractSchParts, extractSymbolPins } from '../src/ir/schdoc.js';
 import { buildSheetNets, buildProjectNets, pinPoint } from '../src/ir/schnet.js';
-import { compareDesignators, comparePinNumbers, comparePinNets, comparePinConnectivity } from '../src/verdict/schematic.js';
-import { cmdSchematic } from '../src/cli/schematic.js';
+import { compareDesignators, comparePinNumbers, comparePinNets, comparePinConnectivity, applyReuseBlockCaveat } from '../src/verdict/schematic.js';
+import { cmdSchematic, chooseBoardDoc } from '../src/cli/schematic.js';
 
 const ROOT = resolve(import.meta.dirname, '..');
 const FIXTURE = join(ROOT, 'test', 'fixtures', 'mini.epro2');
@@ -233,25 +233,25 @@ test('comparePinNets：一致/不一致/未标注分别计数', () => {
   assert.equal(unl.unlabeled, 1);
 });
 
-test('页内网络：引脚压在别的线段中段也算连通（T 型接法）', () => {
-  // 一段横线 y=100 从 x=-50 拉到 250；引脚 1 在 (0,100) 正好落在它内部；
-  // 竖线从 (0,100) 起点到 (0,50) 带网标 T —— 端点重合的情形 v0 也能过，这里验证的是中段判定路径。
-  const page = pageDoc([
-    { x1: -50, y1: 100, x2: 250, y2: 100, net: 'BUS' },
-  ]);
-  const r = buildSheetNets(page, SYM);
-  assert.equal(r.pins.find((p) => p.pinNumber === '1').name, 'BUS');
-  assert.equal(r.pins.find((p) => p.pinNumber === '2').name, 'BUS');
+test('引脚落在某段线内部：默认不认（F82），显式 contacts:"pin" 才认', () => {
+  // 一段横线 y=100 从 x=-50 拉到 250；两个引脚分别在 (0,100) 与 (200,100)，都在这段线的**内部**。
+  // EasyEDA 在真接线时会在线与引脚/线端相交处拆分线段（顶点共享），所以默认口径不认中段接触。
+  const page = pageDoc([{ x1: -50, y1: 100, x2: 250, y2: 100, net: 'BUS' }]);
+  const def = buildSheetNets(page, SYM);
+  assert.equal(def.pins.find((p) => p.pinNumber === '1').reason, 'unattached');
+
+  const pin = buildSheetNets(page, SYM, { contacts: 'pin' });
+  assert.equal(pin.pins.find((p) => p.pinNumber === '1').name, 'BUS');
+  assert.equal(pin.pins.find((p) => p.pinNumber === '2').name, 'BUS');
 });
 
-test('页内网络：线端压在另一段中段（没有共享端点）也要连通', () => {
+test('线端压在另一段中段（没有共享端点）：contacts:"all" 下才并成一个网', () => {
   const page = pageDoc([
     { x1: -50, y1: 100, x2: 250, y2: 100, net: 'X' },
     { x1: 0, y1: 100, x2: 0, y2: 50 }, // 端点 (0,100) 落在上一段内部
     { x1: 0, y1: 50, x2: 0, y2: 0, net: 'Y' },
   ]);
-  const r = buildSheetNets(page, SYM);
-  // (0,100) 处被判为接触 → 三段同一连通体 → 网名冲突，而不是"引脚 1 拿到 X、Y 各一半"
+  const r = buildSheetNets(page, SYM, { contacts: 'all' });
   const p1 = r.pins.find((p) => p.pinNumber === '1');
   assert.equal(p1.reason, 'label-conflict');
   assert.deepEqual(p1.labels.sort(), ['X', 'Y']);
@@ -331,6 +331,61 @@ test('comparePinConnectivity：划分一致 → pass；两个方向的分裂都�
   assert.equal(pcbSplit.pcbSplit[0].pcbNet, 'A');
 
   assert.equal(comparePinConnectivity([], []).verdict, 'unknown');
+});
+
+test('中段接触（F82）：默认只认端点重合，显式 contacts 才把"压在段中"当连通', () => {
+  const page = pageDoc([
+    { x1: -50, y1: 100, x2: 250, y2: 100, net: 'X' }, // 穿过两个引脚，但没有共享顶点
+    { x1: 0, y1: 50, x2: 0, y2: 0, net: 'Y' },        // 与引脚无关的第二段
+  ]);
+  const def = buildSheetNets(page, SYM);
+  assert.equal(def.pins.find((p) => p.pinNumber === '1').reason, 'unattached');
+  assert.equal(def.stats.midContacts, 0);
+
+  const all = buildSheetNets(page, SYM, { contacts: 'all' });
+  assert.ok(all.stats.midContacts >= 2);
+  assert.equal(all.pins.find((p) => p.pinNumber === '1').name, 'X');
+  assert.equal(all.pins.find((p) => p.pinNumber === '2').name, 'X');
+});
+
+test('选板（F81）：按位号命中率挑板，且要求命中率 ≥90% 且领先次优 ≥10 个百分点', () => {
+  const boardDoc = (uuid, designators) => ({
+    docType: 'PCB',
+    uuid,
+    records: designators.flatMap((d, i) => [
+      { hdr: { type: 'COMPONENT', id: `${uuid}-c${i}` }, body: {} },
+      { hdr: { type: 'ATTR' }, body: { parentId: `${uuid}-c${i}`, key: 'Designator', value: d } },
+    ]),
+  });
+  const sch = ['R1', 'R2', 'C1', 'C2', 'C3'].map((designator) => ({ designator }));
+
+  const clear = chooseBoardDoc([boardDoc('A', ['R1', 'R2', 'C1', 'C2', 'C3']), boardDoc('B', ['X1'])], sch);
+  assert.equal(clear.mode, 'scored');
+  assert.equal(clear.chosen.uuid, 'A');
+  assert.equal(clear.best.matched, 5);
+
+  // 并列（两块板都是同样 5 个位号）→ ambiguous，不挑
+  const tie = chooseBoardDoc([boardDoc('A', ['R1', 'R2', 'C1', 'C2', 'C3']), boardDoc('B', ['R1', 'R2', 'C1', 'C2', 'C3'])], sch);
+  assert.equal(tie.mode, 'ambiguous');
+  assert.equal(tie.chosen, null);
+
+  // 最高只有 3/5 → weak（不够确定）
+  const weak = chooseBoardDoc([boardDoc('A', ['R1', 'R2', 'C1']), boardDoc('B', ['R9'])], sch);
+  assert.equal(weak.mode, 'weak');
+  assert.equal(weak.chosen, null);
+});
+
+test('复用块未展开（F83）：有分裂时降级 unknown，零分裂时不动结论', () => {
+  const split = {
+    verdict: 'mismatch', schSplit: [{ schNet: 'G1' }], pcbSplit: [], compared: 4, schNets: 2, pcbNets: 2, notes: [],
+  };
+  const downgraded = applyReuseBlockCaveat(split, 728);
+  assert.equal(downgraded.verdict, 'unknown');
+  assert.match(downgraded.downgraded, /复用块/);
+
+  const clean = { verdict: 'pass', schSplit: [], pcbSplit: [], compared: 4, schNets: 2, pcbNets: 2, notes: [] };
+  assert.equal(applyReuseBlockCaveat(clean, 728).verdict, 'pass', '零分裂不受缺口影响');
+  assert.equal(applyReuseBlockCaveat(split, 0).verdict, 'mismatch', '没有复用块就不降级');
 });
 
 test('CLI：夹具返回 0；不存在的文件返回 2', () => {

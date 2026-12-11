@@ -14,10 +14,61 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { resolve, dirname } from 'node:path';
 import { readProjectFile, indexDocs } from '../ir/project.js';
-import { docToBoard, pickBoardDoc } from '../ir/pcbdoc.js';
+import { docToBoard, pickBoardDoc, scanDesignators } from '../ir/pcbdoc.js';
 import { extractSchParts, extractSymbolPins } from '../ir/schdoc.js';
 import { buildProjectNets } from '../ir/schnet.js';
-import { compareDesignators, comparePinNumbers, comparePinNets, comparePinConnectivity } from '../verdict/schematic.js';
+import { compareDesignators, comparePinNumbers, comparePinNets, comparePinConnectivity, applyReuseBlockCaveat } from '../verdict/schematic.js';
+
+const norm = (s) => String(s ?? '').trim().toUpperCase();
+
+/**
+ * 多板工程选板：按**位号命中率**挑"原理图对应的那块板"（P1-4e）。
+ *
+ * 依据很直白：原理图和 PCB 是同一份设计的两种视图，位号集合重叠最多的那块板就是它对应的板。
+ * 只在命中数唯一最高时才认（并列或零命中一律 `ambiguous` → 结论降级 unknown），
+ * 因为"两份候选一样像"时硬挑一块，等于给读的人编一个不存在的对手。
+ *
+ * 扫描只读 `COMPONENT` + `Designator`（`scanDesignators`），不做几何实例化。
+ * @param {any[]} pcbDocs
+ * @param {{designator?:string}[]} schParts
+ */
+export function chooseBoardDoc(pcbDocs, schParts) {
+  const schSet = new Set((schParts ?? []).map((p) => norm(p.designator)).filter(Boolean));
+  const rows = pcbDocs.map((d) => {
+    const set = new Set(scanDesignators(d).map(norm).filter(Boolean));
+    const matched = [...set].filter((k) => schSet.has(k)).length;
+    return {
+      uuid: d.uuid,
+      doc: d,
+      matched,
+      pcbDes: set.size,
+      schDes: schSet.size,
+      missing: schSet.size - matched,
+      extra: set.size - matched,
+    };
+  });
+  rows.sort((a, b) => b.matched - a.matched || (a.missing + a.extra) - (b.missing + b.extra) || (a.uuid < b.uuid ? -1 : 1));
+  const best = rows[0];
+  const tied = rows.filter((r) => r.matched === best.matched && (r.missing + r.extra) === (best.missing + best.extra));
+  const second = rows[1] ?? null;
+  const ratio = best.schDes ? best.matched / best.schDes : 0;
+  const margin = best.schDes ? ((best.matched - (second?.matched ?? 0)) / best.schDes) : 0;
+  // 判据（两条都要满足，否则不认这块板）：
+  //   · 命中率 ≥90%：原理图的位号至少要在这块板上找到九成；
+  //   · 领先次优 ≥10 个百分点：两块候选一样像时，硬挑一块等于编一个对手。
+  const ambiguous = !best.matched || tied.length > 1;
+  const mode = ambiguous ? 'ambiguous' : (ratio >= 0.9 && margin >= 0.1) ? 'scored' : 'weak';
+  return {
+    mode,
+    chosen: mode === 'scored' ? best.doc : null,
+    best,
+    ratio,
+    margin,
+    runnerUp: second,
+    candidates: rows,
+    ambiguous,
+  };
+}
 
 /**
  * @param {string[]} argv
@@ -48,13 +99,29 @@ export function cmdSchematic(argv) {
     return 2;
   }
   const { map } = indexDocs(proj.docs);
-  const doc = pickBoardDoc(proj.docs, a.doc ? String(a.doc) : undefined);
+  const sch = extractSchParts(proj.docs);
+  const pcbDocs = proj.docs.filter((d) => d.docType === 'PCB');
+
+  // 选板：显式 `--doc` > 只有一块板 > 多块板时按**位号命中率**挑（P1-4e）。
+  // 不挑就默认拿"最大那块板"，在 esp32s31/b1 这类工程上会拿错板子刷出假"不一致"（F81）。
+  let doc = null;
+  let pick = null;
+  if (a.doc) {
+    doc = pickBoardDoc(proj.docs, String(a.doc));
+    if (!doc) { console.error(`工程里没有 uuid=${String(a.doc)} 的 PCB 文档`); return 2; }
+    pick = { mode: 'explicit', pcbDocs: pcbDocs.length };
+  } else if (pcbDocs.length <= 1) {
+    doc = pickBoardDoc(proj.docs);
+    pick = { mode: 'single', pcbDocs: pcbDocs.length };
+  } else {
+    pick = chooseBoardDoc(pcbDocs, sch.parts);
+    doc = pick.chosen ?? pickBoardDoc(proj.docs);
+  }
   if (!doc) {
     console.error('工程里没有 PCB 文档：无法与原理图对账');
     return 2;
   }
   const { board, meta } = docToBoard(doc, map, { project: proj.title });
-  const sch = extractSchParts(proj.docs);
   const diff = compareDesignators(board.components, sch.parts, { schPages: sch.pages.length });
   const symbolPins = extractSymbolPins(proj.docs);
   const pins = comparePinNumbers(board.prims, sch.parts, symbolPins);
@@ -66,29 +133,73 @@ export function cmdSchematic(argv) {
   const nets = comparePinNets(board.prims, project.pins);
   const conn = comparePinConnectivity(board.prims, project.pins);
 
-  // 多板工程：一套原理图对应多块 PCB 时，位号集合不能直接和"某一块板"比——
-  // 那会把别的板上的器件算成"PCB 缺少"。这种情况结论只能是 unknown。
-  //
-  // 引脚编号/引脚网络/网络划分同理：它们都是拿"某一块板"的焊盘去对，
-  // 挑错板就会刷出成百条"不一致"（那是**选错对手**，不是设计错）。
-  // 所以多板时三条链路一并降级为 unknown，并把理由写在 notes 里。
-  const pcbDocs = proj.docs.filter((d) => d.docType === 'PCB');
-  if (pcbDocs.length > 1) {
-    const why = `工程含 ${pcbDocs.length} 块 PCB 文档：原理图与"哪一块板"对应无法从文件结构唯一确定，不做断言（不是"不一致"）`;
+  // 名字分歧的形状：把"原理图网名 → PCB 网名"配对计数。
+  // 一边倒的配对（一个原理图网名只对应一个 PCB 网名）通常是**系统性改名**，
+  // 不是接错线；否则就是真的连到了别的网络。两者处理方式完全不同，所以先在输出里分开。
+  /** @type {Map<string, number>} */
+  const renamePairs = new Map();
+  /** @type {Map<string, Set<string>>} */
+  const schToPcbNames = new Map();
+  for (const r of nets.rows) {
+    const k = `${r.schNet} → ${r.pcbNet}`;
+    renamePairs.set(k, (renamePairs.get(k) ?? 0) + 1);
+    const set = schToPcbNames.get(r.schNet) ?? new Set();
+    set.add(r.pcbNet);
+    schToPcbNames.set(r.schNet, set);
+  }
+  const renameList = [...renamePairs].sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1));
+  const oneToOne = [...schToPcbNames.values()].filter((s) => s.size === 1).length;
+
+  // 复用块（层次块）实例数：`COMPONENT` 带 `Reuse Block` 属性。
+  // 块内页没有展开 → 跨块连通我没重建，所以**划分出现分裂时**不能把责任全推给设计（F83）。
+  // 反过来：分裂数为 0 时不受影响——少展开只可能造成假分裂，不可能造成假合并。
+  let reuseBlocks = 0;
+  for (const d of proj.docs) {
+    if (d.docType !== 'SCH_PAGE') continue;
+    for (const r of d.records ?? []) {
+      if (r?.hdr?.type === 'ATTR' && r.body?.key === 'Reuse Block') reuseBlocks += 1;
+    }
+  }
+  const connVerdict = applyReuseBlockCaveat(conn, reuseBlocks);
+  Object.assign(conn, { verdict: connVerdict.verdict, downgraded: connVerdict.downgraded });
+
+  // 选板结果要落到结论上：
+  //   · `scored`（命中率唯一最高且够高）→ 照常比对，并把"选了哪块、次优多少"写进 notes；
+  //   · `weak`（最高命中不够高）或 `ambiguous`（并列/零命中）→ 四条链路一并降级 unknown：
+  //     选错对手会刷出假"不一致"（F81）。
+  if (pick?.mode === 'scored' && pick.best) {
+    diff.notes.push(`多板工程按位号命中率选板：${pick.best.uuid}（命中 ${pick.best.matched}/${pick.best.schDes}，`
+      + `次优 ${pick.runnerUp ? `${pick.runnerUp.uuid} 命中 ${pick.runnerUp.matched}` : '无'}）——这是启发式选择，文件里没有显式绑定`);
+  }
+  if (pick?.mode === 'weak' || pick?.mode === 'ambiguous') {
+    const cand = (pick.candidates ?? []).slice(0, 5).map((r) => `${r.uuid.slice(0, 8)} 命中 ${r.matched}`).join('、');
+    const why = pick.mode === 'weak'
+      ? `工程含 ${pick.candidates?.length ?? 0} 块 PCB 文档，最高命中只有 ${pick.best.matched}/${pick.best.schDes}`
+        + `（${cand}）：不够确定，不做断言（不是"不一致"）`
+      : `工程含 ${pick.candidates?.length ?? 0} 块 PCB 文档，位号命中率无法唯一确定原理图对应哪块板（${cand}），不做断言（不是"不一致"）`;
     diff.verdict = 'unknown';
     diff.notes.push(why);
     const downgrade = (x, what) => {
-      x.downgraded = `${what}：工程含 ${pcbDocs.length} 块 PCB，拿错板子会刷出假"不一致"（原本判"${x.verdict}"，不作数）`;
+      x.downgraded = `${what}：${why.replace(/^工程含/, '多板工程（含')}（原本判"${x.verdict}"，不作数）`;
       x.verdict = 'unknown';
     };
     downgrade(pins, '引脚编号');
     downgrade(nets, '引脚网络');
-    downgrade(conn, '网络划分');
+    // 划分层已经有"复用块未展开"的降级理由时，别用选板理由盖掉它
+    if (!conn.downgraded) downgrade(conn, '网络划分');
   }
 
   const out = {
     project: proj.title,
     pcbDoc: doc.uuid,
+    boardPick: pick
+      ? {
+        mode: pick.mode,
+        candidates: (pick.candidates ?? []).length || null,
+        best: pick.best ? { uuid: pick.best.uuid, matched: pick.best.matched, schDes: pick.best.schDes, pcbDes: pick.best.pcbDes } : null,
+        top: (pick.candidates ?? []).slice(0, 5).map((r) => ({ uuid: r.uuid, matched: r.matched, pcbDes: r.pcbDes })),
+      }
+      : null,
     pcbComponents: (board.components ?? []).length,
     schPages: sch.pages.length,
     schComponents: sch.parts.length,
@@ -114,6 +225,9 @@ export function cmdSchematic(argv) {
       unnamed: nets.unlabeled,
       unattached: nets.unattached,
       conflicts: nets.conflicts,
+      renamePairs: renameList.slice(0, 20).map(([pair, n]) => ({ pair, pins: n })),
+      renamePairTotal: renameList.length,
+      renameOneToOne: oneToOne,
       mismatchedRows: nets.rows.slice(0, 50),
     },
     connectivity: {
@@ -127,6 +241,7 @@ export function cmdSchematic(argv) {
       splits: [...conn.schSplit, ...conn.pcbSplit].slice(0, 50),
     },
     schNetStats: project.stats,
+    reuseBlocks,
     pages: pageNets,
     padCoverage: meta?.instance?.padCoverage ?? null,
   };
@@ -142,6 +257,14 @@ export function cmdSchematic(argv) {
   } else {
     console.log(`原理图 ↔ PCB 位号一致性：${proj.title}`);
     console.log(`  PCB 文档    ${doc.uuid}（${out.pcbComponents} 个器件实例）`);
+    if (pick?.mode === 'scored' && pick.best) {
+      console.log(`  选板        按位号命中率：命中 ${pick.best.matched}/${pick.best.schDes}`
+        + `（${pick.candidates.length} 块候选；次优 ${pick.runnerUp ? `${pick.runnerUp.uuid.slice(0, 8)} 命中 ${pick.runnerUp.matched}` : '无'}）`);
+    } else if (pick?.mode === 'weak') {
+      console.log(`  选板        最高命中 ${pick.best.matched}/${pick.best.schDes}（${pick.candidates.length} 块候选）——不够确定，四条链路一律降级`);
+    } else if (pick?.mode === 'ambiguous') {
+      console.log(`  选板        未定（${pick.candidates.length} 块候选中没有唯一最高命中，四条链路一律降级）`);
+    }
     console.log(`  原理图      ${out.schPages} 页 / ${out.schComponents} 条位号记录（去重 ${out.schUnique}；另有 ${out.schSymbols} 个电源符号无位号）`);
     const text = diff.verdict === 'pass' ? '一致：位号集合相同'
       : diff.verdict === 'mismatch' ? '不一致：两侧位号集合不同'
@@ -174,6 +297,10 @@ export function cmdSchematic(argv) {
       for (const r of nets.rows.slice(0, 10)) {
         console.log(`    ${r.designator}.${r.pinNumber}：原理图 ${r.schNet} / PCB ${r.pcbNet}`);
       }
+      if (renameList.length) {
+        console.log(`    名字分歧形状：${renameList.length} 组"原理图→PCB"配对，其中 ${oneToOne}/${schToPcbNames.size} 个原理图网名只对应一个 PCB 网名（一边倒=系统性改名，不是接错线）`);
+        console.log(`    前几组：${renameList.slice(0, 5).map(([p, n]) => `${p}（${n} 脚）`).join('；')}`);
+      }
     }
 
     // 网络划分（不看名字）：匿名网也能核对
@@ -192,6 +319,7 @@ export function cmdSchematic(argv) {
     }
     console.log(`  原理图网络  ${st.nets} 个命名网络（其中跨页 ${st.multiPageNets} 个）、匿名连通体 ${st.unnamedNets} 个`
       + `；未命名引脚 ${st.unnamed}（含 ${st.pinsOnOpenNets} 个接在悬空线上）`);
+    if (reuseBlocks) console.log(`  复用块      ${reuseBlocks} 个实例（块内页未展开：跨块连通没重建，覆盖率是下界）`);
     for (const m of out.notes) console.log(`  warn: ${m}`);
     if (meta?.instance?.padCoverage !== null && meta?.instance?.padCoverage !== undefined && meta.instance.padCoverage < 1) {
       console.log(`  注意：焊盘覆盖率 ${(meta.instance.padCoverage * 100).toFixed(1)}%——没进 IR 的焊盘不参与任何结论`);

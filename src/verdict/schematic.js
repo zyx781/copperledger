@@ -350,3 +350,25 @@ export function comparePinConnectivity(pads, schPins) {
     notes,
   };
 }
+
+/**
+ * 复用块（层次块）未展开时的结论降级（F83）。
+ *
+ * 工程用了复用块，块内页没有展开 → 跨块连通我没重建。此时**出现分裂**不能全算设计的错：
+ * 少展开只可能造成假分裂，不可能造成假合并，所以：
+ *   · 分裂数 0 → 原结论照旧（`pass` 不会被这个缺口污染）；
+ *   · 有分裂 → 降级 `unknown`，把"可能是建模缺口"写清楚，别让读的人去改一个可能不存在的错。
+ *
+ * @param {ReturnType<typeof comparePinConnectivity>} conn
+ * @param {number} reuseBlocks 复用块实例数（`ATTR key='Reuse Block'` 的条数）
+ */
+export function applyReuseBlockCaveat(conn, reuseBlocks) {
+  if (!reuseBlocks || conn.verdict !== 'mismatch') return conn;
+  const splits = conn.schSplit.length + conn.pcbSplit.length;
+  return {
+    ...conn,
+    verdict: 'unknown',
+    downgraded: `网络划分：工程含 ${reuseBlocks} 个复用块实例，块内页未展开、跨块连通没重建——`
+      + `${splits} 处分裂可能是建模缺口，也可能是真实分歧，不裁定`,
+  };
+}

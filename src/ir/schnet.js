@@ -114,9 +114,15 @@ function onSegmentInterior(px, py, s) {
  * 页内网络重建。
  * @param {{uuid?:string, records?:any[]}} pageDoc
  * @param {Map<string, {number:string,x:number,y:number}[]>} symbolPins
+ * @param {{contacts?:'endpoint'|'pin'|'all'}} [opts]
+ *   `contacts` 控制"线压中段"算不算连通（默认 `endpoint`，理由见 F82）：
+ *   · `endpoint`：只认端点重合（EasyEDA 在 T 型接点处会把线拆成两段，顶点共享）；
+ *   · `pin`：另外允许**引脚**落在别的线段内部；
+ *   · `all`：允许任何点（含线端点）落在别的线段内部——会把它只是"画在一起"的两条线焊成一个网。
  * @returns {{pins:any[], nets:any[], stats:any, notes:string[]}}
  */
-export function buildSheetNets(pageDoc, symbolPins) {
+export function buildSheetNets(pageDoc, symbolPins, opts = {}) {
+  const contacts = opts.contacts ?? 'endpoint';
   const circuit = extractPageCircuit(pageDoc);
   const page = circuit.uuid;
   const notes = [];
@@ -178,10 +184,10 @@ export function buildSheetNets(pageDoc, symbolPins) {
     }
   }
 
-  // 3) 中段接触：引脚点/线端点落在另一段线内部 → 并入同网
+  // 3) 中段接触（可选，见 F82）：点落在另一段线内部 → 并入同网
   const candidates = new Map();
-  for (const k of pinAt.keys()) candidates.set(k, true);
-  for (const s of segs) { candidates.set(`${s.ax},${s.ay}`, true); candidates.set(`${s.bx},${s.by}`, true); }
+  if (contacts === 'pin' || contacts === 'all') for (const k of pinAt.keys()) candidates.set(k, true);
+  if (contacts === 'all') for (const s of segs) { candidates.set(`${s.ax},${s.ay}`, true); candidates.set(`${s.bx},${s.by}`, true); }
   let midContacts = 0;
   for (const k of candidates.keys()) {
     const [px, py] = k.split(',').map(Number);
@@ -324,7 +330,7 @@ export function buildProjectNets(pages, symbolPins, opts = {}) {
   const sheets = [];
   const pins = [];
   for (const d of pages ?? []) {
-    const s = buildSheetNets(d, symbolPins);
+    const s = buildSheetNets(d, symbolPins, { contacts: opts.contacts });
     sheets.push(s.stats);
     pins.push(...s.pins);
   }

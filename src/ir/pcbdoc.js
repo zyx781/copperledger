@@ -181,6 +181,35 @@ export function pickBoardDoc(docs, uuid) {
 }
 
 /**
+ * 只扫一块 PCB 文档的**位号集合**，不做几何实例化。
+ *
+ * 用途：一个工程有多块 PCB 时，先拿位号集合与原理图算命中率，选出"原理图对应的那块板"。
+ * 完整 `docToBoard` 要解析封装/焊盘/覆铜，27 块板时太贵；这里只走一遍记录，
+ * 代价与文件大小线性相关，用来排序足够了（排序用的集合与 `docToBoard` 的 `components` 同源：
+ * 都是 `COMPONENT` 记录 + 其 `ATTR key=Designator`）。
+ *
+ * @param {{records?:any[]}} doc
+ * @returns {string[]} 位号（保留原始写法，可能有空串之外的重复）
+ */
+export function scanDesignators(doc) {
+  const recs = doc?.records ?? [];
+  /** @type {Map<string,string>} */
+  const byParent = new Map();
+  for (const r of recs) {
+    if (r?.hdr?.type !== 'ATTR' || !r.body?.parentId) continue;
+    if (r.body.key !== 'Designator') continue;
+    byParent.set(String(r.body.parentId), String(r.body.value ?? '').trim());
+  }
+  const out = [];
+  for (const r of recs) {
+    if (r?.hdr?.type !== 'COMPONENT') continue;
+    const d = byParent.get(String(r.hdr.id));
+    if (d) out.push(d);
+  }
+  return out;
+}
+
+/**
  * 焊盘定义 → IR 形状字段。
  * @param {any} pad 封装的 PAD 记录载荷
  * @param {{x:number,y:number,rotation:number}} at 板级绝对位置与角度（度）
