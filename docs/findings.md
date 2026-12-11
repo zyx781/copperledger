@@ -3568,13 +3568,13 @@ P1-1b 卡了很久的"标注池只有 6 条"。本轮把 F87 的三段链批量�
 real-clearance=46  real-short=38  unexplained=45  same-net-contact=13
 ```
 
-> **补记（F95 之后重跑的真实数字）**：上表是 `board-edge` 这一类建立之前的口径。
-> 现在 `pick-labels --target 40` 的实测是：可用几何判词 **149 条**
-> （`real-clearance=48 / real-short=39 / unexplained=41 / same-net-contact=17 / board-edge=4`），
-> 抽出的 40 条按 **9/9/9/9/4** 分布——`board-edge` 池子只有 4 条，就按 4 条计入，
-> 不拿别的类填。来源是 7 块语料板（H610 15 / x86 14 / b4 4 / b1 1 / b3 2 / b12 1 /
-> viewer-fulltest 1）+ `case7-seeded12` 2 条。
-> 几何总数没变（1237）：`board-edge` 那 4 条是从 `unexplained` 里分出来的，不是新增判词。
+> **补记（F95/F98 之后重跑的真实数字）**：上表是 `board-edge` 这一类建立之前的口径。
+> 现在语料是 **24 块板 / 1355 条判词 / 1313 条几何判词**，`pick-labels --target 40` 的实测是：
+> 可用几何判词 **186 条**（`real-clearance=49 / real-short=39 / unexplained=42 /
+> same-net-contact=24 / board-edge=32`），抽出的 40 条正好 **8/8/8/8/8**，
+> 来源 8 处（h610 13 / x86 11 / moji2 8 / usb-card 4 / viewer-fulltest 1 / b1 1 / b12 1 / case7 1）。
+> 另见 F98：语料里 **1138/1355 = 84%** 的判词是 `Hole × Hole`（钻孔间距），
+> 我们的 IR 不建模孔位，所以这一类既判不了也不进标注池。
 
 ### 三、配额从"按比例"改成"每类保底"
 
@@ -3893,3 +3893,56 @@ pour-split / pour-unreached / missing-via / pour-antipad`。
 "没有可用的通孔焊盘，跳过"——而且**它只在 `warnings` 里留一句**，`ok` 仍是 `true`。
 这是本项目第三次踩"只看 `ok` 不看 `warnings`"（F92 是前两次之一），
 所以 `seed-real.mjs` 的收尾必须把 warnings 打出来，不允许静默跳过。
+
+## F98 · 语料扩到 24 块板：84% 的引擎判词是「孔对孔」，标注池只认能配上图元对的那些
+
+**状态：已验证（`tools/corpus-drc.mjs --only oshwhub-sample7,oshwhub-htx-bench,oshwhub-usb-card,oshwhub-moji2`）**
+
+新增 4 块板后：**24 块板 / 1355 条判词 / 1313 条几何判词 / 15 块板有判词**。
+
+| 类别 | 条数 |
+|---|---|
+| `real-short` | 36 |
+| `real-clearance` | 45 |
+| `board-edge`（F95 新增） | 28 |
+| `same-net-contact` | 20 |
+| `engine-noise` | 0 |
+| `unexplained` | 1184 |
+| 几何合计 | 1313 |
+| 非几何（connectivity / netlist） | 32 / 10 |
+
+新增 4 块板各自的画像：
+
+| 板 | 图元 | 判词 | 构成 |
+|---|---|---|---|
+| `oshwhub-htx-bench` | 686 | 0 | 干净板（DRC passed），做"不误报"的对照 |
+| `oshwhub-sample7` | 1175 | 1 | 只有 1 条 `Netlist Error`（原理图与 PCB 网表不一致） |
+| `oshwhub-moji2` | 1235 | 27 | `board-edge` 17 / `same-net-contact` 7 / `real-clearance` 1 / `unexplained` 2 |
+| `oshwhub-usb-card` | 2204 | 49 | `board-edge` 11 / `unexplained` 38（全是 `Hole × Hole`） |
+
+### 这轮最重要的数字：`Hole × Hole` 占全部判词的 84%
+
+按对象对统计 1355 条判词：
+
+```
+Hole×Hole = 1138   SMD Pad×SMD Pad = 92   Board Outline×SMD Pad = 19
+Track×SMD Pad = 17   SMD Pad×Slot Region = 15   Track×? = 12
+```
+
+**1138/1355 = 84%** 是"孔到孔的钻孔间距"。我们的 IR 不建模钻孔（F88 里 H610 的 998 条就是这个），
+所以这一类既判不了、也不该拿去标注。这也解释了为什么 `unexplained` 有 1184 条：
+其中 1138 条是这一类，只有 42 条能配上图元对、进得了标注池。
+
+`Board Outline×SMD Pad = 19` 也印证 F95：`board-edge` 这一类在语料里不是孤例（28 条，来自 4 块板）。
+
+### 标注池和候选跟着变（M3 的前置条件）
+
+```
+node tools/pick-labels.mjs --target 40
+→ 可用几何判词 186 条（real-clearance=49 real-short=39 unexplained=42 same-net-contact=24 board-edge=32）
+→ 抽出 40 条：8 / 8 / 8 / 8 / 8（五类均分，不再需要"某一类只有 4 条"）
+→ 来源 8 处：h610 13 / x86 11 / moji2 8 / usb-card 4 / viewer-fulltest 1 / b1 1 / b12 1 / case7 1
+```
+
+池子从 149 → **186**，`board-edge` 从 4 → 32，五类终于能均分。M3 仍卡在人工双盲标注，
+但"候选够不够、每类样本是否够用"这一条已经不是瓶颈了。
