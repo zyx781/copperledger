@@ -1,0 +1,231 @@
+#!/usr/bin/env node
+/**
+ * `tools/engine-drc.mjs` —— 把一份**导出包**（`.epro2`）变成引擎 DRC 结果（`drc.json`）。
+ *
+ * 为什么要有这一步（F86 / F87）：
+ *   · `.epro2` 在编辑器里**没有工程上下文**（`dmt_*` 全返回空），DRC 是画布层服务，调不到；
+ *   · `.eprj3` 工程 8–10 秒就能出 DRC；
+ *   · 所以流程是三段：导出包 →（导入成工程）→（打开工程跑 DRC）→ `drc.json`。
+ *
+ * 全部在**工程根内**的临时目录里做，跑完删掉（`--keep` 保留）：
+ *   `<projectsRoot>/_cl-drc/<id>/`          ← 导出包副本（`sys_FileSystem` 只认根内路径）
+ *   `<projectsRoot>/_cl-drc/<id>/proj/`     ← 导入出来的 `.eprj3`
+ *
+ * 用法：
+ *   node tools/engine-drc.mjs datasets/cache/oshwhub-b1.epro2 --out out/b1-drc.json
+ *   node tools/engine-drc.mjs <导出包> --out drc.json --pcb <UUID> --keep --json
+ *
+ * 退出码：0 成功；2 没有客户端 / 文件不存在 / 工程根读不到（"没检查"不是"通过"）；3 导入或 DRC 失败。
+ */
+
+import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { basename, dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { createHash } from 'node:crypto';
+import { openBareEditor, openProject, invoke, closeSession } from '../src/eda/session.js';
+
+const HERE = dirname(fileURLToPath(import.meta.url));
+const IMPORT_ENTRY = resolve(HERE, '..', 'src', 'eda', 'import.entry.js');
+const PATHS_ENTRY = resolve(HERE, '..', 'src', 'eda', 'paths.entry.js');
+const DRC_ENTRY = resolve(HERE, '..', 'src', 'eda', 'drc.entry.js');
+
+const argv = process.argv.slice(2);
+const a = { _: [] };
+for (let i = 0; i < argv.length; i++) {
+  const t = argv[i];
+  if (!t.startsWith('--')) { a._.push(t); continue; }
+  const k = t.slice(2);
+  const next = argv[i + 1];
+  if (next === undefined || next.startsWith('--')) a[k] = true;
+  else { a[k] = next; i++; }
+}
+
+const input = String(a._[0] ?? '');
+if (!input) {
+  console.error('用法：node tools/engine-drc.mjs <导出包.epro2> --out drc.json [--board-of ir.json] [--pcb UUID] [--keep] [--json] [--timeout 毫秒]');
+  process.exit(2);
+}
+const inputAbs = resolve(input);
+if (!existsSync(inputAbs)) {
+  console.error(`文件不存在：${inputAbs}`);
+  process.exit(2);
+}
+const outPath = resolve(String(a.out ?? 'out/engine-drc.json'));
+const timeoutMs = Number(a.timeout ?? 600_000);
+
+// 对号约束（F87）：ir 与 drc 必须是**同一块板**。多板工程里两边各挑一块的后果是
+// "6 条 No Connection" 配到 "2992 个图元的另一块板"上，判定与标注全废。
+// `--board-of ir.json` 直接读 IR 的 exportMeta.docUuid 当目标板，并在结束时核对引擎实际用的板。
+let pcbUuid = a.pcb ? String(a.pcb) : undefined;
+let expectedDocUuid = null;
+if (a['board-of']) {
+  const irPath = resolve(String(a['board-of']));
+  if (!existsSync(irPath)) {
+    console.error(`--board-of 指向的 IR 不存在：${irPath}`);
+    process.exit(2);
+  }
+  const ir = JSON.parse(readFileSync(irPath, 'utf8'));
+  const docUuid = ir?.exportMeta?.docUuid ?? null;
+  if (!docUuid) {
+    console.error('--board-of 的 IR 里没有 exportMeta.docUuid，无法确定该对哪块板');
+    process.exit(2);
+  }
+  pcbUuid = docUuid;
+  expectedDocUuid = docUuid;
+  console.error(`按 IR 对板：${docUuid}（${ir?.exportMeta?.channel ?? '?'}）`);
+}
+
+/** 找一个不会被同名占用的工作目录 */
+function makeWorkdir(root, tag) {
+  const base = join(root, '_cl-drc', tag);
+  if (!existsSync(base)) { mkdirSync(base, { recursive: true }); return base; }
+  const alt = `${base}-${Date.now().toString(36)}`;
+  mkdirSync(alt, { recursive: true });
+  return alt;
+}
+
+/** 在 proj 目录里找到刚导入的 `.eprj3`（导入会按工程友好名建一层目录） */
+function findEprj3(dir) {
+  for (const name of readdirSync(dir)) {
+    const p = join(dir, name);
+    const st = statSync(p);
+    if (st.isDirectory()) {
+      const hit = findEprj3(p);
+      if (hit) return hit;
+    } else if (name.toLowerCase().endsWith('.eprj3')) return p;
+  }
+  return null;
+}
+
+let session = null;
+let work = null;
+const cleanup = () => {
+  if (session) { try { closeSession(session, { destroy: true }); } catch { /* 已关闭 */ } session = null; }
+};
+process.on('exit', cleanup);
+
+// 1) 裸编辑器会话：拿工程根
+try {
+  session = openBareEditor({ headless: true });
+} catch (e) {
+  console.error(`打不开 EDA 客户端会话（装了客户端并且 lceda-pro 在 PATH 上吗？）：${e?.message ?? e}`);
+  process.exit(2);
+}
+
+let roots = null;
+try {
+  roots = await invoke(session.sessionId, PATHS_ENTRY, {}, 60_000);
+} catch (e) {
+  roots = { ok: false, error: String(e?.message ?? e) };
+}
+
+const projectsRoot = a.stage
+  ? resolve(String(a.stage))
+  : roots?.projectsPaths?.[0];
+if (!projectsRoot) {
+  console.error('读不到工程根（`sys_FileSystem.getProjectsPaths()` 为空）：请用 --stage <目录> 指定一个工程根内的目录');
+  process.exit(2);
+}
+
+// 2) 把导出包复制进工程根（sys_FileSystem 只认根内路径，F87）
+const tag = createHash('sha1').update(inputAbs).digest('hex').slice(0, 10);
+work = makeWorkdir(projectsRoot, tag);
+const stagedName = `${basename(inputAbs).replace(/[^\x20-\x7e]/g, '_')}`;
+const staged = join(work, stagedName.endsWith('.epro2') ? stagedName : `${stagedName}.epro2`);
+copyFileSync(inputAbs, staged);
+const projDir = join(work, 'proj');
+mkdirSync(projDir, { recursive: true });
+
+// 3) 导入成工程
+let imported = null;
+try {
+  imported = await invoke(session.sessionId, IMPORT_ENTRY, { uri: staged, folderPath: projDir, fileFormat: 'eprj3' }, timeoutMs);
+} catch (e) {
+  console.error(`导入调用失败：${e?.message ?? e}`);
+  if (!a.keep) rmSync(work, { recursive: true, force: true });
+  process.exit(3);
+}
+if (!imported?.ok) {
+  console.error(`导入失败：${imported?.error ?? JSON.stringify(imported)}`);
+  if (!a.keep) rmSync(work, { recursive: true, force: true });
+  process.exit(3);
+}
+const eprj3 = findEprj3(projDir);
+if (!eprj3) {
+  console.error(`导入成功但没找到 .eprj3（${projDir} 下）`);
+  if (!a.keep) rmSync(work, { recursive: true, force: true });
+  process.exit(3);
+}
+closeSession(session.sessionId, { destroy: true });
+session = null;
+
+// 4) 打开工程跑 DRC
+let projSession = null;
+try {
+  const s = openProject(eprj3, { headless: true });
+  projSession = s.sessionId;
+} catch (e) {
+  console.error(`打开导入后的工程失败：${e?.message ?? e}`);
+  if (!a.keep) rmSync(work, { recursive: true, force: true });
+  process.exit(3);
+}
+
+let value = null;
+try {
+  value = invoke(projSession, DRC_ENTRY, {
+    pcbUuid,
+    projectWaitMs: a['project-wait'] ? Number(a['project-wait']) : 60_000,
+  }, timeoutMs);
+} catch (e) {
+  console.error(`DRC 调用失败：${e?.message ?? e}`);
+} finally {
+  try { closeSession(projSession, { destroy: true }); } catch { /* ignore */ }
+}
+
+if (!value || value.ok !== true) {
+  console.error(`DRC 采集失败：${JSON.stringify(value?.error ?? value, null, 2)}`);
+  if (!a.keep) rmSync(work, { recursive: true, force: true });
+  process.exit(3);
+}
+
+// 对号核对：引擎实际跑的那块板必须就是 IR 说的那块
+const ranUuid = value?.pcb?.uuid ?? null;
+if (expectedDocUuid && ranUuid && ranUuid !== expectedDocUuid) {
+  console.error(`对号失败：IR 的板是 ${expectedDocUuid}，引擎跑的却是 ${ranUuid}（${value?.pcb?.name ?? '?'}）——`
+    + '这份 drc.json 与那份 ir.json 不是同一块板，不能一起用');
+  if (!a.keep) rmSync(work, { recursive: true, force: true });
+  process.exit(3);
+}
+
+mkdirSync(dirname(outPath), { recursive: true });
+writeFileSync(outPath, JSON.stringify(value, null, 1), 'utf8');
+
+const summary = {
+  input: inputAbs,
+  out: outPath,
+  project: { name: imported.imported.friendlyName, uuid: imported.imported.uuid, eprj3 },
+  pcb: value.pcb ?? null,
+  drcState: value.drcState,
+  totalCount: value.totalCount,
+  violations: (value.violations ?? []).length,
+  byErrorType: value.byErrorType,
+  staged: a.keep ? work : null,
+};
+if (a.keep) mkdirSync(work, { recursive: true });
+if (a.json) {
+  console.log(JSON.stringify(summary, null, 2));
+} else {
+  console.log(`DRC 已写出：${outPath}`);
+  console.log(`  工程      ${imported.imported.friendlyName}（导入自 ${stagedName}）`);
+  console.log(`  板        ${value?.pcb?.name ?? '?'}（${value?.pcb?.uuid ?? '?'}）`);
+  console.log(`  状态      ${value.drcState}   总数 ${value.totalCount}   判词 ${summary.violations} 条`);
+  for (const [k, v] of Object.entries(value.byErrorType ?? {}).sort((x, y) => y[1] - x[1])) {
+    console.log(`  ${String(k).padEnd(26)} ${v}`);
+  }
+  if (a.keep) console.log(`  保留现场  ${work}`);
+}
+if (!a.keep) {
+  // 导入出来的工程目录在工程根里，跑完就删——不留垃圾，也不动用户自己的工程
+  try { rmSync(work, { recursive: true, force: true }); } catch { /* ignore */ }
+}
+process.exit(0);

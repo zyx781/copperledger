@@ -3453,3 +3453,67 @@ P1-1b（标注集扩样）与 P1-2b（12 类真实板植入）都卡在"要更�
 `--open <某 .epro2>` 退出 3 且给出"没有工程上下文"原文（两条都在本轮实跑过，日志见提交说明）。
 这两个 bug 没法用单测守（要真客户端），所以把**修法写进代码注释 + 本节**，并保留
 `argsReceived` / `hasProjectContext` 两个诊断字段——下次谁再怀疑"参数没到"，看返回体就知道。
+
+## F87 · `.epro2` → 工程 → DRC 三段链跑通了；但**两边会各挑一块板**，必须先对号
+
+**状态：已验证（oshwhub-b1，本机 2026-12-11；`tools/engine-drc.mjs`）**
+
+F86 确认 `.epro2` 在编辑器里没有工程上下文，DRC 必须走 `.eprj*`。本轮把"导出包 → 工程 → DRC"
+整条链做成了工具（`tools/engine-drc.mjs`），并把三个只能靠试才知道的约束写进了实现：
+
+### 一、`sys_FileSystem` 只认**工程根内**的绝对路径
+
+`readFileFromFileSystem(uri)` 的参数说明是"需要包含完整文件名称的绝对路径"，实测：
+
+| uri 形式 | 结果 |
+|---|---|
+| `D:\新建文件夹\copperledger\datasets\cache\oshwhub-sample5.epro2`（工程根外） | `undefined`（**不抛错**） |
+| `file:///D:/…` / `file://D:/…` / `/D:/…` | `undefined` |
+| `C:\Users\zyx\Documents\LCEDA-Pro\projects\_cl-in\s5.epro2`（工程根内） | `File`，`size 549578`，魔数 `50 4b 03 04` |
+
+所以工具得先把导出包**复制进工程根**（`sys_FileSystem.getProjectsPaths()[0]`）再读。
+"返回 undefined 而不抛错"这点很容易被当成"文件不存在"，实际上路径在根外也是这个表现。
+
+### 二、导入接口与落盘形态
+
+```js
+await eda.sys_FileManager.importProjectByProjectFile(
+  file, 'EasyEDA Pro',
+  { importOption: 'ImportDocument' },
+  { operation: 'Offline Client Local Path', folderPath, fileFormat: 'eprj3' },
+)
+→ { itemType: 'Project', uuid, friendlyName, teamUuid }
+```
+
+`uuid` 是工程文件绝对路径的 SHA-256；产物是 `<folderPath>/<友好名>/<友好名>.eprj3` + `pcb/` + `sch/`。
+实测 549 KB 的包导入 + 打开 + DRC 全链 **16 s**（含两次开会话）。
+
+### 三、对号陷阱：引擎默认挑第一块板，离线默认挑图元最多的板
+
+b1（27 块 PCB 的工程）第一次跑出来是这样：
+
+```
+引擎 DRC  → 板 4baae275…（907支架-JBC245-磁控-主，68 图元）      6 条 No Connection
+离线 IR   → 板 8ef18954…（前板，2992 图元）                     —— 完全另一块板
+```
+
+两边都没错，但**凑成一对就是废的**：6 条判词会被归因到一块根本不含这些对象的板上。
+修法不是"记得传 `--pcb`"，而是把对号变成工具的硬约束：
+
+- `--board-of ir.json`：直接读 IR 的 `exportMeta.docUuid` 当目标板；
+- DRC 结束后核对引擎实际用的 `pcb.uuid`，不一致就退出 3 并写明两边 uuid。
+
+修完后同一工程：`板 前板（8ef18954…）· 状态 failed · 判词 2 条（Differential Pair Error）`，
+`verdict` 把它们都判成 `same-net-contact`（同网接触，可豁免），真实违规 0。
+顺带确认：**PCB uuid 在 `.epru` 与编辑器工程两边是一致的**（`4baae275…` 两处都能找到），
+这就是能对号的基础。
+
+### 四、这条链解锁了什么
+
+P1-1b（标注集 6 → 40）与 P1-2b（12 类真实板植入）此前都缺"真实板 + 引擎 DRC"这一半数据。
+现在任意 `.epro2` 都能在 20 s 内变成 `ir.json` + `drc.json` 一对（前提是同一块板，见上）。
+剩下的是**跑量**与**人工双标**，不再是能力缺口。
+
+门禁：`node tools/engine-drc.mjs <导出包> --out drc.json` 退出 0 并写出判词；
+`--board-of` 与引擎实际板不一致时退出 3（本轮两种情形都实跑过）。
+整条链要真客户端，没法进 `node --test`，所以把约束写进实现注释 + 本节，并在输出里打板名与 uuid。

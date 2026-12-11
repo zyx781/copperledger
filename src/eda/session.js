@@ -96,6 +96,18 @@ export function openProject(path, opts = {}) {
 }
 
 /**
+ * 开一个"裸编辑器"会话（不带工程）：导入工程、列工程根这类操作要在没有工程上下文时做。
+ * @param {{headless?:boolean}} [opts]
+ */
+export function openBareEditor(opts = {}) {
+  const argv = ['open'];
+  if (opts.headless) argv.push('--headless', 'true');
+  const env = extractJson(cli(argv, 120_000));
+  if (!env.ok) throw new Error(`open（裸编辑器）失败：${JSON.stringify(env.error ?? env)}`);
+  return { sessionId: env.value.sessionId, status: 'alive', headless: !!env.value.headless, origin: 'cli', path: null, title: '' };
+}
+
+/**
  * 关掉一个会话（只关我们自己开的；用户自己开的窗口不要动）。
  * @param {string} sessionId
  * @param {{destroy?:boolean}} [opts]

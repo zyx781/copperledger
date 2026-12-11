@@ -126,6 +126,18 @@ node bin/copperledger.js drc --session <id> --out 报错.json
 `.epro2` 请走离线通道 `copperledger import`（下一节）。同一块设计要跑 DRC 又要离线 IR 时，
 两边必须来自**同一个工程**（`.eprj*` 跑 DRC、`.epro2` 导出跑 import），否则 ir 与 drc 对不上号。
 
+**只有 `.epro2` 怎么办**（F87）：`tools/engine-drc.mjs` 会自动把它导入成工程再跑 DRC：
+
+```bash
+node bin/copperledger.js import 板.epro2 --out ir.json                  # ① 离线 IR（选哪块板）
+node tools/engine-drc.mjs 板.epro2 --board-of ir.json --out drc.json    # ② 同一块板的引擎 DRC
+node bin/copperledger.js verdict ir.json --drc drc.json --out v.json    # ③ 归因
+```
+
+`--board-of ir.json` 是硬约束：它读 IR 的 `exportMeta.docUuid` 指定板，并在 DRC 结束后核对
+引擎实际跑的那块板，不一致直接退出 3。多板工程里两边**各自默认挑板**（引擎挑第一块、离线挑图元最多的），
+不指定就会拿 "6 条判词" 去归因 "另一块板"（b1 上实测踩到过）。
+
 **这一步最容易踩的坑**：`ir --open` / `drc --open` 报 `工程内没有 PCB`。
 先看错误原文——本版区分三种（F86 起）：
 
