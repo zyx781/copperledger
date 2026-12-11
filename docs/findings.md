@@ -3014,3 +3014,38 @@ pour-antipad        0 → 1        ← 只有一例
 - `src/verdict/gapmech.js`：`gapMechanism(a, b, netHasWire, {inPourHole})`——第四个参数是上下文，
   没有上下文时**不许猜**（回落到 `pour-unreached`）
 - 单测：合成 IR（`pour.poly` + `pour.holes`）端到端，另加对照组（把洞去掉 → 网络连通、不再报断口）
+
+---
+
+## F74 · 只有覆铜、没有走线的网络被切成两岛，机制却报"整组只有焊盘"
+
+**状态：已验证（合成夹具复现，已修复）**
+
+合成夹具 `cases/case5-mech` 的 `N_SPLIT`：两块同网覆铜相距 0.2 mm，网络里没有走线、没有过孔。
+
+旧行为：`gapMechanism` 先把 `!netHasWire` 判成 `no-wire-on-net`（"整组只有焊盘 / 真没布"），
+可断口两侧明明都是 `pour`。修法因此指错：不是"去布线"，而是"把两岛连起来 / 改灌铜"。
+
+修复：把 `pour↔pour` 与"一侧是 pour"的两类提到 `no-wire-on-net` **之前**判断——
+`no-wire-on-net` 描述的是**纯焊盘网络**，不是"没有走线就算"。
+
+门禁：`test/mech-fixture.test.js`（`N_SPLIT` 必须 `pour-split`）+ `test/gapmech.test.js` 新增用例。
+
+**为什么之前没发现**：真实语料里"只有覆铜、没有任何走线"的网络很少（大多数网络至少一根线），
+第一次把这种形态单独摆成一块板才暴露。这也是要建"每个机制一格"夹具的理由。
+
+---
+
+## F75 · 缺过孔的跨层断口，类别说 missing-via，机制却落到 other
+
+**状态：已验证（合成夹具复现，已修复）**
+
+合成夹具的 `N_MISSVIA`：两段同网走线分别在 Top / Bottom，端点坐标完全相同（F55 的形态）。
+
+旧行为：同层没有可比的形状对 → `best.a/b` 为 null → 机制直接 `other`；
+而 `verdict` 已经是 `missing-via`。两个字段自相矛盾：类别知道是缺孔，机制说"未分类"。
+
+修复：`diagnoseOpenGap` 把 `missingVia` 作为上下文传进 `gapMechanism`，新增机制
+`missing-via` 与说明（"补一个过孔，不是挪线"）。门禁同上。
+
+**对 `mechGate` 的影响**：这一类从此不再计入 `other`，语料上的 other 占比只会更低。

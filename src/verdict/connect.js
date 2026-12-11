@@ -207,7 +207,7 @@ function diagnoseOpenGap(comps, entryByUid, entries, netHasWire = true) {
   // 同网反焊盘（F73）：铜皮在自己的焊盘周围挖了一圈洞 → 这不是"铜皮没盖到"，
   // 是热焊盘辐条没连上/灌铜设置的问题，修法完全不同，必须单独成一类。
   const antipad = pourAntipadAround(best.a, best.b) || pourAntipadAround(best.b, best.a);
-  const mech = gapMechanism(best.a, best.b, netHasWire, { inPourHole: antipad });
+  const mech = gapMechanism(best.a, best.b, netHasWire, { inPourHole: antipad, missingVia: verdict === 'missing-via' });
   // 修复方向（F71）：挪多少、从哪挪到哪。只有"两端都是具体图元且真的有间隙"时才给
   const fix = Number.isFinite(best.d) ? gapFix(best.a, best.b, best.d) : null;
   return {

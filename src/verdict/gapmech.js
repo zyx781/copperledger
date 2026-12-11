@@ -58,8 +58,21 @@ export function trackProjKind(pad, trk) {
  * @returns {string} 机制名
  */
 export function gapMechanism(a, b, netHasWire, ctx = {}) {
+  // 缺过孔：断口两侧根本没有同层可比的形状，`a`/`b` 会是 null。
+  // 这不是"没分类"，而是一类有明确修法（补一个过孔）的断口，必须单独成类（F75）。
+  if (ctx.missingVia) return 'missing-via';
   if (!a || !b) return 'other';
   const kinds = [a.kind, b.kind].sort().join('↔');
+  // 铜皮相关的两种要先于 `no-wire-on-net` 判断（F74）：
+  // "整组只有焊盘"描述的是**纯焊盘网络**；一个只有两块覆铜、没有任何走线的网络
+  // 如果被归成"没布线"，修法就指错了（实际是铜皮被切成两岛）。
+  if (kinds === 'pour↔pour') return 'pour-split';
+  if (a.kind === 'pour' || b.kind === 'pour') {
+    // F73：同网反焊盘不是"没盖到"，修法完全不同（改灌铜/热焊盘，不是挪图元）
+    if (ctx.inPourHole) return 'pour-antipad';
+    const other = a.kind === 'pour' ? b : a;
+    return `pour-unreached:${other.kind}`;
+  }
   if (!netHasWire) return 'no-wire-on-net';
   if (kinds === 'pad↔via') return 'via-standoff';
   if (kinds === 'pad↔pad') return 'pad-to-pad';
@@ -74,13 +87,6 @@ export function gapMechanism(a, b, netHasWire, ctx = {}) {
   if (kinds === 'track↔via') return 'track-via-gap';
   if (kinds === 'track↔track') return 'route-break';
   if (kinds === 'via↔via') return 'via-via-gap';
-  if (kinds === 'pour↔pour') return 'pour-split';
-  if (a.kind === 'pour' || b.kind === 'pour') {
-    // F73：同网反焊盘不是"没盖到"，修法完全不同（改灌铜/热焊盘，不是挪图元）
-    if (ctx.inPourHole) return 'pour-antipad';
-    const other = a.kind === 'pour' ? b : a;
-    return `pour-unreached:${other.kind}`;
-  }
   // 不认识的组合也要**自述**：把图元种类带出去，别留一个说不清的黑桶
   return `other:${kinds}`;
 }
@@ -126,6 +132,7 @@ export const MECHANISM_NOTE = {
   'pour-split': '同网铜皮被切成两块，彼此没连（常见于被异网反焊盘削成孤岛）',
   'pour-unreached': '同网铜皮的边界离该图元还有距离（热焊盘辐条没连上，或铜皮被削了一角）',
   'pour-antipad': '同网铜皮在这个焊盘/过孔周围挖了一圈洞：洞里就是它自己，辐条一根没连上（改灌铜/热焊盘设置）',
+  'missing-via': '同网两段走线分处不同层、端点坐标重合：少放了一个过孔（补孔，不是挪线）',
   other: '机制未分类',
 };
 

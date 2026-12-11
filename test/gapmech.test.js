@@ -36,6 +36,8 @@ test('机制：F71 把原来掉进 other 的组合也认下来', () => {
   assert.equal(gapMechanism(trk([0, 0], [1, 0]), trk([1.1, 0], [3, 0]), true), 'route-break');
   assert.equal(gapMechanism(via(0, 0), via(1, 0), true), 'via-via-gap');
   assert.equal(gapMechanism(pour(0, 0), pour(5, 0), true), 'pour-split');
+  // F74：只有覆铜、没有任何走线的网络，也要先说 pour-split，不能落成 no-wire-on-net
+  assert.equal(gapMechanism(pour(0, 0), pour(5, 0), false), 'pour-split');
   // 铜皮那一侧要带上"另一侧是什么"，因为修法不一样（改铜皮边界 vs 拉走线）
   assert.equal(gapMechanism(pour(0, 0), pad(2, 0), true), 'pour-unreached:pad');
   assert.equal(gapMechanism(trk([0, 0], [1, 0]), pour(5, 0), true), 'pour-unreached:track');
@@ -111,7 +113,7 @@ test('机制门禁（F71）：other 占比超过上限就算失败，且按家�
 
 test('机制说明：每种已知机制都有一句人话', () => {
   for (const k of ['track-endpoint', 'track-interior', 'via-standoff', 'pad-to-pad', 'no-wire-on-net',
-    'track-via-gap', 'route-break', 'via-via-gap', 'pour-split', 'pour-unreached', 'pour-antipad']) {
+    'track-via-gap', 'route-break', 'via-via-gap', 'pour-split', 'pour-unreached', 'pour-antipad', 'missing-via']) {
     assert.ok(MECHANISM_NOTE[k] && MECHANISM_NOTE[k].length > 6, k);
     assert.equal(mechanismNote(k), MECHANISM_NOTE[k]);
   }
