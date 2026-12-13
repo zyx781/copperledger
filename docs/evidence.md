@@ -319,6 +319,17 @@ node tools/engine-netlist.mjs datasets/cache/jlc-full-objects.epro2 \
 （`noConn > 0 || netErr > 0`）会把它判成"可比"，这正是最不可比的场景。
 判据本体 `src/eda/netlist-fingerprint.js` 有 6 项测试（含 `Number(null) === 0` 的坑）。
 
+### 原理图侧也当不了尺子（F117）
+
+```bash
+node bin/copperledger.js schematic datasets/cache/jlc-full-objects.epro2   # 离线，不需要客户端
+```
+
+预期：`PCB 4 个器件实例` / `原理图 18 条位号（9 页）` / `最高命中 2/18 —— 不够确定，四条链路一律降级` /
+`原理图网络 0 个命名网络、匿名连通体 33`。
+所以这块板的原理图与 PCB 不是同一套设计，连通类判词**既没有引擎网表可对，也没有原理图网表可对**——
+唯一读数是离线引擎那 21 条 + `conn` 自建重建（F111）。
+
 
 ---
 
