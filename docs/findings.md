@@ -4441,3 +4441,74 @@ Gerber_InnerLayer2.G2    → IR 层 16  1985.2 KB
 | `Gerber 铜落在 IR 铜范围内` | 4 层全 FAIL（原点 + 板外铜） | 4 层全 ok，平移量与板外口径写进结论 |
 | 测试 | 492 | **498**（`test/gerber-frame.test.js` 6 项） |
 | 可复跑命令 | 无 | `node tools/engine-gerber.mjs --project <工程.eprj3> --out <目录>` |
+
+---
+
+## F109 · 登录模式（ONLINE）下也能跑引擎 DRC：挡住我们的不是"在线"，是 `saveTo` 选了离线形态
+
+**状态：已验证（`engine-drc.mjs --online` 端到端跑通 b10；新增 `src/eda/import-online.entry.js`）**
+
+F108 里记了一句"ONLINE 模式下 `.epro2 → 工程` 走不通"。追下去发现结论要改写：
+**挡住的不是"在线模式"，而是我们传的 `saveTo` 形态**。
+
+### 官方文档怎么说（与我们实测一致）
+
+`importProjectByProjectFile` 的 `saveTo` 有三种形态，官方文档对第一种写得很清楚：
+
+> `Offline Client Local Path` 仅离线客户端可用，该形态在 `folderPath` 下创建客户端本地工程
+> —— [SYS_FileManager.importProjectByProjectFile()](https://prodocs.lceda.cn/cn/api/reference/pro-api.sys_filemanager.importprojectbyprojectfile_1.html)、
+> [ISYS_FileManagerImportProjectSaveToOfflineClient](https://prodocs.lceda.cn/cn/api/reference/pro-api.isys_filemanagerimportprojectsavetoofflineclient.html)
+
+我们一直传的是 `{ operation: 'Offline Client Local Path', folderPath }`（为了拿到磁盘上的 `.eprj3`），
+所以 ONLINE 下必然报"非离线客户端环境无法调用本接口"。换成 `{ operation: 'Existing Project', existingProjectUuid }`
+就通了——导入落到**云端工程**里，而不是本地目录。
+
+同时确认官方这条也是死规定（我们试过，确实切不了）：
+
+> 在线模式是固定的：既不能切换为在线，也不能从在线切换出去
+> —— [命令行客户端 CLI](https://prodocs.lceda.cn/cn/api/guide/cli.html)
+
+### 实测：三条约束，一条一条钉住
+
+| # | 约束 | 证据 |
+|---|---|---|
+| 1 | `readFileFromFileSystem` 只认**工程根内**的绝对路径 | 传 `D:/新建文件夹/copperledger/test/fixtures/mini.epro2` → 返回 `undefined`；同一文件复制到 `.../LCEDA-Pro/projects/_cl-probe/` 下 → 读到 1457 B |
+| 2 | `getProjectsPaths()` 在 ONLINE 下直接抛"非半、全离线客户端环境无法调用本接口" | 所以工程根不能问客户端，必须 `--stage` 显式给 |
+| 3 | `openProject(uuid)` 对云端工程在**新会话**里返回 `false`；只有在**刚导入过它的同一会话**里才 `true` | 两次对照：新会话 open → false / 导入后立刻 open → true，`getCurrentProjectInfo().uuid` 也对上 |
+
+第 3 条决定了工具结构：**导入 → 打开 → 列 PCB → 跑 DRC 必须在同一个会话里顺序做完**，
+不能像离线路径那样"导入一段、另起会话打开"。
+
+### 跑通的结果（b10，真实板，与离线结果对照）
+
+```
+node tools/engine-drc.mjs datasets/cache/oshwhub-b10.epro2 --out out/b10-online.drc.json \
+  --online --project <临时工程UUID> --stage C:/Users/<你>/Documents/LCEDA-Pro/projects --pcb PCB6
+→ DRC 已写出：out/b10-online.drc.json
+  板 PCB6（9ccd5c23…）工程内共 13 块   状态 passed   总数 0   判词 0 条
+```
+
+离线跑同一块板（`datasets/engine-drc/oshwhub-b10.drc.json`）也是 `passed / 0`——b10 本来就是负例板，
+所以"0 条"是**同一结论**，不是"没跑到"。引擎侧确实执行了：另一块板（PCB15_1）在同一工程里报出
+`state failed / total 1 / Netlist Error 1`，说明通道是活的。
+
+### 代价（必须写在前面，别当它免费）
+
+1. **导入会往云端工程里追加文档，只增不减**：同一份导出包导入三次，工程里就有 `PCB6`、`PCB6_1`、`PCB6_2`…
+   这类副本（实测工程里堆到 13 块）。所以要么每批开一个**新的**临时工程，要么 `--pcb <板名>` 精确选板。
+2. **`deleteProject` 在 CLI 会话里返回 `false`**：连试三次、工程仍在（`getProjectInfo` 依旧返回它），
+   `getAllProjectsUuid(个人团队哈希)` 也列不出东西（无团队上下文）。**删工程只能回客户端 GUI 做**。
+3. **文档 uuid 会重新分配**：同一块板离线导入是 `f99de79…`，在线导入成了 `ecb28bc…`。
+   所以 F87 那条"`ir.exportMeta.docUuid` ↔ `drc.pcb.uuid` 对号"在 ONLINE 路上**不成立**；
+   工具现在遇到 uuid 对不上会**停下并说明改用 `--pcb <板名>`**，不静默接受（错板对账比不对账更坏）。
+
+### 方法选择（三种都能用，看代价）
+
+| 路线 | 能不能用 | 代价 |
+|---|---|---|
+| `--project <工程.eprj3>`（打开磁盘上的文件夹工程，F108） | ONLINE ✅ | 无。**Gerber/DRC 都行**，前提是磁盘上已有 `.eprj3` |
+| `--online --project <临时工程UUID>`（本条） | ONLINE ✅ | 云端留一个你删不掉（只能 GUI 删）的临时工程；文档只增不减 |
+| `<导出包> --stage <工程根>`（`Offline Client Local Path`） | 仅半离线/全离线 | 干净、可脚本化清场，但当前客户端在 ONLINE 下切不过去 |
+
+**结论：登录模式下能做，且已经做成工具。** 想要"干净可批量"的那条路，仍然需要客户端处在半离线模式——
+那是产品侧的固定限制（官方文档明写），不是我们少写了代码。

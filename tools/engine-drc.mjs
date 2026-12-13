@@ -14,6 +14,8 @@
  * 用法：
  *   node tools/engine-drc.mjs datasets/cache/oshwhub-b1.epro2 --out out/b1-drc.json
  *   node tools/engine-drc.mjs <导出包> --out drc.json --pcb <UUID> --keep --json
+ *   # ONLINE（已登录）模式：导入必须走"已有工程"，且导入→打开→DRC 要在同一会话里做完（F109）
+ *   node tools/engine-drc.mjs <导出包> --out drc.json --online --project <临时工程UUID> [--stage <工程根>] [--pcb <uuid|名字>]
  *
  * 退出码：0 成功；2 没有客户端 / 文件不存在 / 工程根读不到（"没检查"不是"通过"）；3 导入或 DRC 失败。
  */
@@ -23,22 +25,35 @@ import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createHash } from 'node:crypto';
 import { openBareEditor, openProject, invoke, closeSession } from '../src/eda/session.js';
+import { assertKnown, flagValue } from './lib/flags.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const IMPORT_ENTRY = resolve(HERE, '..', 'src', 'eda', 'import.entry.js');
+const IMPORT_ONLINE_ENTRY = resolve(HERE, '..', 'src', 'eda', 'import-online.entry.js');
 const PATHS_ENTRY = resolve(HERE, '..', 'src', 'eda', 'paths.entry.js');
 const DRC_ENTRY = resolve(HERE, '..', 'src', 'eda', 'drc.entry.js');
 
+const USAGE = 'node tools/engine-drc.mjs <导出包.epro2> --out drc.json [--board-of ir.json] [--pcb UUID|名字] '
+  + '[--online --project <临时工程UUID> [--stage <工程根>]] [--keep] [--json] [--timeout 毫秒]';
 const argv = process.argv.slice(2);
+assertKnown(argv, {
+  bool: ['--keep', '--json', '--online'],
+  value: ['--out', '--board-of', '--pcb', '--project', '--stage', '--timeout', '--project-wait'],
+  script: 'tools/engine-drc.mjs',
+  usage: USAGE,
+});
+
 const a = { _: [] };
-for (let i = 0; i < argv.length; i++) {
-  const t = argv[i];
-  if (!t.startsWith('--')) { a._.push(t); continue; }
-  const k = t.slice(2);
-  const next = argv[i + 1];
-  if (next === undefined || next.startsWith('--')) a[k] = true;
-  else { a[k] = next; i++; }
+{
+  const valueFlags = new Set(['--out', '--board-of', '--pcb', '--project', '--stage', '--timeout', '--project-wait']);
+  for (let i = 0; i < argv.length; i++) {
+    const t = argv[i];
+    if (!t.startsWith('-')) { a._.push(t); continue; }
+    if (valueFlags.has(t)) { a[t.slice(2)] = argv[i + 1]; i++; continue; }
+    a[t.replace(/^-+/, '')] = true; // 开关：--keep / --json / --online
+  }
 }
+const online = argv.includes('--online');
 
 const input = String(a._[0] ?? '');
 if (!input) {
@@ -124,6 +139,10 @@ const projectsRoot = a.stage
   : roots?.projectsPaths?.[0];
 if (!projectsRoot) {
   console.error('读不到工程根（`sys_FileSystem.getProjectsPaths()` 为空）：请用 --stage <目录> 指定一个工程根内的目录');
+  if (online) {
+    console.error('  ONLINE 模式必然走到这里：`getProjectsPaths()` 明确报"非半、全离线客户端环境无法调用本接口"，');
+    console.error('  所以 ONLINE 必须显式给 --stage（例如 C:/Users/<你>/Documents/LCEDA-Pro/projects）。');
+  }
   process.exit(2);
 }
 
@@ -133,6 +152,106 @@ work = makeWorkdir(projectsRoot, tag);
 const stagedName = `${basename(inputAbs).replace(/[^\x20-\x7e]/g, '_')}`;
 const staged = join(work, stagedName.endsWith('.epro2') ? stagedName : `${stagedName}.epro2`);
 copyFileSync(inputAbs, staged);
+
+if (online) {
+  // ---- ONLINE（已登录）分支：导入到已有工程 → 同一会话里打开 → 跑 DRC（F109）----
+  if (!a.project) {
+    console.error('--online 需要 --project <临时工程 UUID>：ONLINE 模式只能导入到**已有工程**（离线路径形态被禁用）');
+    if (!a.keep) rmSync(work, { recursive: true, force: true });
+    process.exit(2);
+  }
+  let imp = null;
+  try {
+    imp = await invoke(session.sessionId, IMPORT_ONLINE_ENTRY, { uri: staged, projectUuid: String(a.project) }, timeoutMs);
+  } catch (e) {
+    console.error(`导入（ONLINE）调用失败：${e?.message ?? e}`);
+    if (!a.keep) rmSync(work, { recursive: true, force: true });
+    process.exit(3);
+  }
+  if (!imp?.ok) {
+    console.error(`导入（ONLINE）失败：${imp?.error ?? JSON.stringify(imp)}`);
+    for (const s of imp?.steps ?? []) console.error(`  ${s.k}: ${JSON.stringify(s.v)}`);
+    if (!a.keep) rmSync(work, { recursive: true, force: true });
+    process.exit(3);
+  }
+  if (imp.warning) console.error(`注意：${imp.warning}`);
+
+  const pcbs = imp.pcbs ?? [];
+  if (!pcbs.length) {
+    console.error('导入后工程里没有 PCB（这不是"0 条判词"，是"没找到板"）');
+    if (!a.keep) rmSync(work, { recursive: true, force: true });
+    process.exit(3);
+  }
+  // 选板：--pcb 可以是 uuid 或名字；不给就取**列表最后一块**（最新导入的追加在末尾）
+  const baseName = (n) => String(n ?? '').replace(/_\d+$/, '');
+  const dup = pcbs.filter((p) => baseName(p.name) === baseName(pcbs[pcbs.length - 1]?.name));
+  if (dup.length > 1 && !a.pcb) {
+    console.error(`注意：工程里有 ${dup.length} 块同名板（${dup.map((p) => p.name).join(' / ')}）——同一份导出包被导入过多次。`);
+    console.error('  重复导入只增不减：建议每批用一个**新的**临时工程，或用 --pcb <板名> 精确选板。');
+  }
+  let target = null;
+  if (pcbUuid) {
+    target = pcbs.find((p) => p.uuid === pcbUuid || p.name === pcbUuid) ?? null;
+    if (!target) {
+      console.error(`--pcb ${pcbUuid} 在工程的 PCB 列表里找不到：${pcbs.map((p) => `${p.name}(${p.uuid})`).join(' / ')}`);
+      if (!a.keep) rmSync(work, { recursive: true, force: true });
+      process.exit(3);
+    }
+  } else {
+    target = pcbs[pcbs.length - 1];
+  }
+
+  let value = null;
+  try {
+    value = await invoke(session.sessionId, DRC_ENTRY, { pcbUuid: target.uuid, projectWaitMs: Number(a['project-wait'] ?? 60_000) }, timeoutMs);
+  } finally {
+    try { closeSession(session.sessionId, { destroy: true }); } catch { /* ignore */ }
+    session = null;
+  }
+  if (!value?.ok) {
+    console.error(`DRC 采集失败：${JSON.stringify(value?.error ?? value, null, 2)}`);
+    if (!a.keep) rmSync(work, { recursive: true, force: true });
+    process.exit(3);
+  }
+  const ranUuid = value?.pcb?.uuid ?? null;
+  if (expectedDocUuid && ranUuid && ranUuid !== expectedDocUuid) {
+    // ONLINE 导入会**重新分配文档 uuid**（实测：同一块板离线导入是 f99de79…，在线导入成 ecb28bc…），
+    // 所以"按 IR 的 docUuid 对号"在这条路上不成立。这时不许静默接受，必须停下来说清楚怎么对。
+    console.error(`对号失败：IR 的板 uuid 是 ${expectedDocUuid}，引擎跑的却是 ${ranUuid}（${value?.pcb?.name ?? '?'}）。`);
+    console.error('  ONLINE 模式导入会重新分配文档 uuid，docUuid 对不上是预期行为；请改用 --pcb <板名> 选板，并人工核对板名。');
+    if (!a.keep) rmSync(work, { recursive: true, force: true });
+    process.exit(3);
+  }
+  if (!a.keep) rmSync(work, { recursive: true, force: true });
+  mkdirSync(dirname(outPath), { recursive: true });
+  writeFileSync(outPath, JSON.stringify(value, null, 1), 'utf8');
+  const summary = {
+    mode: 'online',
+    input: inputAbs,
+    out: outPath,
+    project: { uuid: String(a.project), name: imp.imported?.friendlyName ?? null },
+    pcb: value.pcb ?? null,
+    pcbsInProject: pcbs.length,
+    drcState: value.drcState,
+    totalCount: value.totalCount,
+    violations: (value.violations ?? []).length,
+    byErrorType: value.byErrorType,
+  };
+  if (a.json) {
+    console.log(JSON.stringify(summary, null, 2));
+  } else {
+    console.log(`DRC 已写出：${outPath}`);
+    console.log(`  模式      ONLINE（导入到已有工程 ${summary.project.name ?? summary.project.uuid}）`);
+    console.log(`  板        ${value?.pcb?.name ?? '?'}（${value?.pcb?.uuid ?? '?'}）　工程内共 ${pcbs.length} 块`);
+    console.log(`  状态      ${value.drcState}   总数 ${value.totalCount}   判词 ${summary.violations} 条`);
+    for (const [k, v] of Object.entries(value.byErrorType ?? {}).sort((x, y) => y[1] - x[1])) {
+      console.log(`  ${String(k).padEnd(26)} ${v}`);
+    }
+    console.log('  注意：临时工程里的文档只增不减；`deleteProject` 在 CLI 会话里返回 false，删工程要在客户端 GUI 里做');
+  }
+  process.exit(0);
+}
+
 const projDir = join(work, 'proj');
 mkdirSync(projDir, { recursive: true });
 
