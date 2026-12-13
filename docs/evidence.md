@@ -283,6 +283,27 @@ node tools/engine-drc.mjs datasets/cache/oshwhub-b12.epro2 \
 （`node bin/copperledger.js conn datasets/engine-drc/jlc-full-objects.ir.json` → 5 个网络 / **3 个未连接网络**），
 在线那 0 条与"没查"不可区分。工具会把 `connectivityComparable=false` 写进 JSON 并打印提示。
 
+## 15. 「在线 0 条 No Connection 到底是没查还是都连上了」——网表指纹（F115）
+
+```bash
+# 离线通道：导入成本地工程再读（约 75 s，其中 60 s 是 JLCEDA_PRO 格式自己的超时）
+node tools/engine-netlist.mjs datasets/cache/jlc-full-objects.epro2 \
+     --ir datasets/engine-drc/jlc-full-objects.ir.json --out out/netlist-offline.json
+# 在线通道：导入到已有云工程（同 --online 的约束；工程里板多时用 --pcb 点名）
+node tools/engine-netlist.mjs datasets/cache/jlc-full-objects.epro2 \
+     --online --project <云工程UUID> --stage C:/Users/<你>/Documents/LCEDA-Pro/projects \
+     --pcb CBB_TEST --out out/netlist-online.json
+```
+
+预期读数（两条通道一致）：`getAllNetName()` = **0**、`getNetlist('Protel2')` = **20 字符 / 1 非空行**
+（只有 `PROTEL NETLIST 2.0` 表头，sha1 `3ef75b0a2874…`）。
+**对照板**（同一云工程里的 `PCB_Caven_3.14`）= 72 个网络名 / 49236 字符——API 是好的，"空"是真空。
+
+结论：在线通道在导入板上**查不了也补不了**（源网表取不到，`setNetlist` 没有输入），
+所以 `jlc-full-objects` 的连通类判词只认离线通道那一次读数 + `copperledger conn` 重建；
+几何类判词仍然两边都能对账（F110）。
+副作用事实：`pcb_Net.getNetlist('JLCEDA_PRO')` 在 4.1.123 上对所有板都 ≥60 s 不返回，指纹必须用 `Protel2`。
+
 ---
 
 ## 10. 「自检 / 单元测试 / 案例断言」的计数

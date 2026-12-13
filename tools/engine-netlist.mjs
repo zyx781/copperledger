@@ -1,127 +1,312 @@
 #!/usr/bin/env node
 /**
- * `tools/engine-netlist.mjs` —— 让引擎自己导出一份原理图网表，当**第二把尺子**。
+ * `tools/engine-netlist.mjs` —— 读引擎里那张**网表**的指纹，用来回答 F110 留下的那个问题：
+ * 「连通/网表类判词以哪条通道为准？」
  *
- * 链路（和 `tools/seed-real.mjs` 的第一段相同）：
- *   导出包 →（导入成工程）→（打开工程、等图纸一致）→ `getNetlistFile()` → `netlist.txt`
- *
- * 为什么值得单独做一个工具：`copperledger schematic` 的四层对账全是我们从记录流重建的，
- * 一直**没有外部尺子**（PCB 侧有引擎 DRC 当尺子，原理图侧没有）。有了这份网表，
- * 才能回答"我们自己重建的引脚→网络，和引擎算的是不是同一张图"。
+ * 背景：`jlc-full-objects` 离线 DRC 报 21 条（含 16 条 `No Connection` + 1 条 `Netlist Error`），
+ * 同一份 `.epro2` 走在线通道只报 4 条（全是 Safe Spacing）。0 条既可能是"真的都连上了"，
+ * 也可能是"引擎根本没查"。判据是：**PCB 自己那张网表里有没有引脚绑定**。
+ * 所以这个工具不跑 DRC，只把三条读数摆在一起：
+ *   ① PCB 侧网表（`pcb_Net.getNetlist` / `getAllNetName`）—— 引擎 DRC 判连通时用的就是它；
+ *   ② 原理图侧网表（`sch_ManufactureData.getNetlistFile`）—— 有原理图才有；
+ *   ③ 我们离线 IR 的连通重建（可选 `--ir`，读 `exportMeta` 与网络数）。
  *
  * 用法：
- *   node tools/engine-netlist.mjs datasets/cache/oshwhub-sample7.epro2 --out .cl-netlist
- *   node tools/engine-netlist.mjs <包.epro2> --type Protel2 --keep
+ *   # 离线通道：导入成临时本地工程再读（结论对"离线导入是否丢网表绑定"直接可判）
+ *   node tools/engine-netlist.mjs datasets/cache/jlc-full-objects.epro2 --json
+ *   # 在线通道：导入到已有云工程（同 engine-drc 的 --online 约束）
+ *   node tools/engine-netlist.mjs <导出包> --online --project <工程UUID> --stage <工程根> [--pcb <板名|UUID>]
  *
- * 退出码：0 成功；2 环境/参数问题；3 导入或取网表失败。
+ * 退出码：0 成功；2 环境/参数问题（没客户端、文件不存在、没有工程根）；3 导入或采集失败。
  */
 
-import { copyFileSync, existsSync, mkdirSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join, resolve } from 'node:path';
-import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
+import { createHash } from 'node:crypto';
 import { openBareEditor, openProject, invoke, closeSession } from '../src/eda/session.js';
+import { assertKnown, flagValue } from './lib/flags.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
-const ROOT = resolve(HERE, '..');
-const IMPORT_ENTRY = resolve(ROOT, 'src', 'eda', 'import.entry.js');
-const PATHS_ENTRY = resolve(ROOT, 'src', 'eda', 'paths.entry.js');
-const NETLIST_ENTRY = resolve(ROOT, 'src', 'eda', 'sch-netlist.entry.js');
+const IMPORT_ENTRY = resolve(HERE, '..', 'src', 'eda', 'import.entry.js');
+const IMPORT_ONLINE_ENTRY = resolve(HERE, '..', 'src', 'eda', 'import-online.entry.js');
+const PATHS_ENTRY = resolve(HERE, '..', 'src', 'eda', 'paths.entry.js');
+const NETLIST_ENTRY = resolve(HERE, '..', 'src', 'eda', 'netlist.entry.js');
+
+const SCRIPT = 'tools/engine-netlist.mjs';
+const USAGE = 'node tools/engine-netlist.mjs <导出包.epro2> [--out netlist.json] [--ir ir.json] [--pcb UUID|名字] '
+  + '[--online --project <工程UUID> [--stage <工程根>]] [--deep] [--sch] [--call-ms 60000] [--keep] [--json] [--timeout 毫秒]';
 
 const argv = process.argv.slice(2);
-const a = { _: [] };
-for (let i = 0; i < argv.length; i++) {
-  const t = argv[i];
-  if (!t.startsWith('--')) { a._.push(t); continue; }
-  const k = t.slice(2);
-  const next = argv[i + 1];
-  if (next === undefined || next.startsWith('--')) a[k] = true;
-  else { a[k] = next; i++; }
-}
+assertKnown(argv, {
+  bool: ['--keep', '--json', '--online', '--deep', '--sch'],
+  value: ['--out', '--ir', '--pcb', '--project', '--stage', '--timeout', '--project-wait', '--call-ms'],
+  script: SCRIPT,
+  usage: USAGE,
+});
 
+const a = { _: [] };
+{
+  const valueFlags = new Set(['--out', '--ir', '--pcb', '--project', '--stage', '--timeout', '--project-wait', '--call-ms']);
+  for (let i = 0; i < argv.length; i++) {
+    const t = argv[i];
+    if (!t.startsWith('-')) { a._.push(t); continue; }
+    if (valueFlags.has(t)) { a[String(t).slice(2)] = argv[i + 1]; i++; continue; }
+    a[t.replace(/^-+/, '')] = true;
+  }
+}
+const online = argv.includes('--online');
 const input = String(a._[0] ?? '');
 if (!input) {
-  console.error('用法：node tools/engine-netlist.mjs <导出包.epro2> [--out 目录] [--type JLCEDA] [--keep]');
+  console.error(`用法：${USAGE}`);
   process.exit(2);
 }
 const inputAbs = resolve(input);
-if (!existsSync(inputAbs)) { console.error(`文件不存在：${inputAbs}`); process.exit(2); }
-const outDir = resolve(String(a.out ?? '.cl-netlist'));
-const timeoutMs = Number(a.timeout ?? 600_000);
-/** `--visible`：用**可见窗口**开一个会话（F99 的未验证假设：文档层 API 可能要渲染才初始化） */
-const headless = a.visible !== true;
+if (!existsSync(inputAbs)) {
+  console.error(`文件不存在：${inputAbs}`);
+  process.exit(2);
+}
+const timeoutMs = Number(flagValue(argv, '--timeout', { script: SCRIPT, usage: USAGE }) ?? 600_000);
+const outPath = resolve(String(a.out ?? 'out/engine-netlist.json'));
 
+/** 网表文本 → 指纹 + 粗粒度形状（不同格式行结构不同，这里只数"能数清楚的"） */
+function summarize(text) {
+  if (!text) return null;
+  const lines = text.split(/\r?\n/);
+  const nonEmpty = lines.filter((l) => l.trim().length);
+  const sha1 = createHash('sha1').update(text).digest('hex');
+  // 常见网表格式的"声明行"前缀：Protel/PADS 用 '[' ']' '(' ')' '*'，JLCEDA_PRO 用 'NET'/'~'，
+  // 数不清就只给总数，绝不猜一个"网络数"出来（没读到 ≠ 没有）。
+  const byPrefix = {};
+  for (const l of nonEmpty) {
+    const m = /^([^\sA-Za-z0-9_]{0,2}[A-Za-z]{0,8})/.exec(l.trim());
+    const k = (m?.[1] ?? '').slice(0, 8) || '(其他)';
+    byPrefix[k] = (byPrefix[k] ?? 0) + 1;
+  }
+  return {
+    chars: text.length, lines: lines.length, nonEmptyLines: nonEmpty.length, sha1,
+    byPrefix: Object.fromEntries(Object.entries(byPrefix).sort((x, y) => y[1] - x[1]).slice(0, 12)),
+    head: text.slice(0, 1600),
+  };
+}
+
+let session = null;
+const cleanup = () => {
+  if (session) { try { closeSession(session, { destroy: true }); } catch { /* 已关闭 */ } session = null; }
+};
+process.on('exit', cleanup);
+
+let work = null;
 function findEprj3(dir) {
   for (const name of readdirSync(dir)) {
     const p = join(dir, name);
-    if (statSync(p).isDirectory()) { const hit = findEprj3(p); if (hit) return hit; }
-    else if (name.toLowerCase().endsWith('.eprj3')) return p;
+    const st = statSync(p);
+    if (st.isDirectory()) {
+      const hit = findEprj3(p);
+      if (hit) return hit;
+    } else if (name.toLowerCase().endsWith('.eprj3')) return p;
   }
   return null;
 }
 
-let session = null;
-let projSession = null;
-let work = null;
-const close = (id) => { if (id) { try { closeSession(id, { destroy: true }); } catch { /* ignore */ } } };
-const fail = (code, msg) => {
-  console.error(msg);
-  close(projSession); close(session);
-  if (!a.keep && work) rmSync(work, { recursive: true, force: true });
-  process.exit(code);
-};
+try {
+  session = openBareEditor({ headless: true });
+} catch (e) {
+  console.error(`打不开 EDA 客户端会话（装了客户端并且 lceda-pro 在 PATH 上吗？）：${e?.message ?? e}`);
+  process.exit(2);
+}
 
-try { session = openBareEditor({ headless }).sessionId; } catch (e) { fail(2, `打不开 EDA 会话：${e?.message ?? e}`); }
 let roots = null;
-try { roots = await invoke(session, PATHS_ENTRY, {}, 60_000); } catch { roots = null; }
+try {
+  roots = await invoke(session.sessionId, PATHS_ENTRY, {}, 60_000);
+} catch (e) { roots = { ok: false, error: String(e?.message ?? e) }; }
 const projectsRoot = a.stage ? resolve(String(a.stage)) : roots?.projectsPaths?.[0];
-if (!projectsRoot) fail(2, '读不到工程根：请用 --stage 指定');
+if (!projectsRoot) {
+  console.error('读不到工程根：请用 --stage <目录> 指定一个工程根内的目录');
+  if (online) console.error('  ONLINE 模式必然走到这里（`getProjectsPaths()` 明确报"非半、全离线客户端环境无法调用本接口"）。');
+  process.exit(2);
+}
 
+// 导出包必须先复制进工程根（`sys_FileSystem` 只认根内路径，F87）
 const tag = createHash('sha1').update(inputAbs).digest('hex').slice(0, 10);
 work = join(projectsRoot, '_cl-netlist', tag);
+if (existsSync(work)) work = `${work}-${Date.now().toString(36)}`;
 mkdirSync(work, { recursive: true });
-const staged = join(work, basename(inputAbs));
+const stagedName = basename(inputAbs).replace(/[^\x20-\x7e]/g, '_');
+const staged = join(work, stagedName.endsWith('.epro2') ? stagedName : `${stagedName}.epro2`);
 copyFileSync(inputAbs, staged);
-const projDir = join(work, 'proj');
-mkdirSync(projDir, { recursive: true });
 
+let pcbUuid = a.pcb ? String(a.pcb) : undefined;
+let pcbs = [];
 let imported = null;
-try { imported = await invoke(session, IMPORT_ENTRY, { uri: staged, folderPath: projDir, fileFormat: 'eprj3', importOption: a.importOption }, timeoutMs); } catch (e) { imported = { ok: false, error: String(e?.message ?? e) }; }
-if (!imported?.ok) fail(3, `导入失败：${imported?.error ?? JSON.stringify(imported)}`);
-console.log(`导入选项：${imported.importOption ?? '(默认)'}；工程：${imported.imported?.friendlyName ?? '?'}`);
-const eprj3 = findEprj3(projDir);
-if (!eprj3) fail(3, '导入成功但找不到 .eprj3');
-close(session); session = null;
 
-try { projSession = openProject(eprj3, { headless }).sessionId; } catch (e) { fail(3, `打开工程失败：${e?.message ?? e}`); }
-if (!headless) console.log('用了可见窗口（--visible）：会短暂弹出编辑器窗口，结束时自动关闭。');
-
-let nl = null;
-try { nl = await invoke(projSession, NETLIST_ENTRY, { netlistType: String(a.type ?? 'JLCEDA') }, timeoutMs); } catch (e) { nl = { ok: false, error: String(e?.message ?? e) }; }
-if (!nl?.ok) {
-  if (nl?.warnings?.length) for (const w of nl.warnings) console.error('  warn ' + w);
-  if (nl?.schematicRawKeys) console.error('  图纸列表对象的键：' + nl.schematicRawKeys.join(','));
-  if (nl?.apiProbe) console.error('  API 探测：' + JSON.stringify(nl.apiProbe));
-  if (nl?.schematics) console.error('  图页数：' + nl.schematics.length + ' → ' + JSON.stringify(nl.schematics.slice(0, 3)));
-  fail(3, `取网表失败：${nl?.error ?? JSON.stringify(nl)}`);
+if (online) {
+  if (!a.project) {
+    console.error('--online 需要 --project <工程 UUID>：ONLINE 模式只能导入到**已有工程**');
+    if (!a.keep) rmSync(work, { recursive: true, force: true });
+    process.exit(2);
+  }
+  let imp = null;
+  try {
+    imp = await invoke(session.sessionId, IMPORT_ONLINE_ENTRY, { uri: staged, projectUuid: String(a.project) }, timeoutMs);
+  } catch (e) {
+    console.error(`导入（ONLINE）调用失败：${e?.message ?? e}`);
+    if (!a.keep) rmSync(work, { recursive: true, force: true });
+    process.exit(3);
+  }
+  if (!imp?.ok) {
+    console.error(`导入（ONLINE）失败：${imp?.error ?? JSON.stringify(imp)}`);
+    for (const s of imp?.steps ?? []) console.error(`  ${s.k}: ${JSON.stringify(s.v)}`);
+    if (!a.keep) rmSync(work, { recursive: true, force: true });
+    process.exit(3);
+  }
+  if (imp.warning) console.error(`注意：${imp.warning}`);
+  imported = imp.imported ?? null;
+  pcbs = imp.pcbs ?? [];
+} else {
+  const projDir = join(work, 'proj');
+  mkdirSync(projDir, { recursive: true });
+  let imp = null;
+  try {
+    imp = await invoke(session.sessionId, IMPORT_ENTRY, { uri: staged, folderPath: projDir, fileFormat: 'eprj3' }, timeoutMs);
+  } catch (e) {
+    console.error(`导入调用失败：${e?.message ?? e}`);
+    if (!a.keep) rmSync(work, { recursive: true, force: true });
+    process.exit(3);
+  }
+  if (!imp?.ok) {
+    console.error(`导入失败：${imp?.error ?? JSON.stringify(imp)}`);
+    if (!a.keep) rmSync(work, { recursive: true, force: true });
+    process.exit(3);
+  }
+  const eprj3 = findEprj3(projDir);
+  if (!eprj3) {
+    console.error(`导入成功但没找到 .eprj3（${projDir} 下）`);
+    if (!a.keep) rmSync(work, { recursive: true, force: true });
+    process.exit(3);
+  }
+  imported = { ...(imp.imported ?? {}), eprj3 };
+  // 本地工程换一个会话打开（导入会话拿不到工程上下文）
+  closeSession(session.sessionId, { destroy: true });
+  session = null;
+  try {
+    session = openProject(eprj3, { headless: true });
+  } catch (e) {
+    console.error(`打开导入后的工程失败：${e?.message ?? e}`);
+    if (!a.keep) rmSync(work, { recursive: true, force: true });
+    process.exit(3);
+  }
+  // 离线通道不在这里列 PCB：工程树可能在会话刚起来时还没装载完，
+  // 交给 `netlist.entry` 里的 `waitProjectTree` 去等（F40 的老坑）。
+  pcbs = null;
 }
-if (a.debug) console.log('DEBUG invoke 返回字段：' + Object.keys(nl).join(',') + '\n' + JSON.stringify({ ...nl, text: undefined }).slice(0, 1500));
 
-mkdirSync(outDir, { recursive: true });
-const txtPath = join(outDir, 'netlist.txt');
-writeFileSync(txtPath, nl.text ?? '', 'utf8');
-writeFileSync(join(outDir, 'meta.json'), JSON.stringify({
-  source: basename(inputAbs),
-  project: imported.imported?.friendlyName ?? null,
-  netlistType: nl.netlistType, fileName: nl.fileName,
-  chars: nl.chars, lines: nl.lines, warnings: nl.warnings ?? [],
-}, null, 1), 'utf8');
+if (pcbs && !pcbs.length) {
+  console.error('工程里没有 PCB（这不是"0 个网络"，是"没找到板"）');
+  if (!a.keep) rmSync(work, { recursive: true, force: true });
+  process.exit(3);
+}
+if (pcbs && pcbs.length > 1 && !a.pcb) {
+  console.error(`注意：工程里有 ${pcbs.length} 块 PCB：${pcbs.map((p) => p.name).join(' / ')}；默认取最后一块`);
+}
+let target = null;
+if (pcbs) {
+  target = pcbUuid ? (pcbs.find((p) => p.uuid === pcbUuid || p.name === pcbUuid) ?? null) : pcbs[pcbs.length - 1];
+  if (!target) {
+    console.error(`--pcb ${pcbUuid} 在列表里找不到：${pcbs.map((p) => `${p.name}(${p.uuid})`).join(' / ')}`);
+    if (!a.keep) rmSync(work, { recursive: true, force: true });
+    process.exit(3);
+  }
+  pcbUuid = target.uuid;
+}
 
-console.log(`网表：${txtPath}（格式 ${nl.netlistType}，${nl.chars} 字符 / ${nl.lines} 行）`);
-if (nl.warnings?.length) for (const w of nl.warnings) console.log('  warn ' + w);
-console.log('--- 前 12 行 ---');
-console.log(String(nl.head ?? '').split('\n').slice(0, 12).join('\n'));
+let value = null;
+try {
+  value = await invoke(session.sessionId, NETLIST_ENTRY, {
+    pcbUuid,
+    projectWaitMs: Number(a['project-wait'] ?? 60_000),
+    callMs: Number(a['call-ms'] ?? 60_000),
+    deep: argv.includes('--deep'),
+    sch: argv.includes('--sch'),
+  }, timeoutMs);
+} catch (e) {
+  console.error(`网表采集调用失败：${e?.message ?? e}`);
+} finally {
+  try { closeSession(session.sessionId, { destroy: true }); } catch { /* ignore */ }
+  session = null;
+}
 
-close(projSession); projSession = null;
 if (!a.keep) rmSync(work, { recursive: true, force: true });
+if (!value?.ok) {
+  console.error(`网表采集失败：${JSON.stringify(value?.error ?? value, null, 2)}`);
+  process.exit(3);
+}
+
+// 可选：把离线 IR 的网络数摆进来对账（同一块板的第三条读数）
+let irSide = null;
+if (a.ir) {
+  const irPath = resolve(String(a.ir));
+  if (!existsSync(irPath)) {
+    console.error(`--ir 指向的 IR 不存在：${irPath}`);
+    process.exit(2);
+  }
+  const ir = JSON.parse(readFileSync(irPath, 'utf8'));
+  const pads = (ir.prims ?? []).filter((p) => p.kind === 'pad');
+  const nets = new Set(pads.map((p) => p.net).filter(Boolean));
+  irSide = {
+    file: irPath,
+    docUuid: ir?.exportMeta?.docUuid ?? null,
+    prims: (ir.prims ?? []).length,
+    padInstances: pads.length,
+    padInstancesWithoutNet: pads.filter((p) => !p.net).length,
+    distinctPadNets: nets.size,
+  };
+}
+
+const pcbNet = value.pcbNet?.netlist ?? null;
+const schNet = value.schNet?.netlist ?? null;
+const summary = {
+  mode: online ? 'online' : 'offline',
+  input: inputAbs,
+  project: { uuid: String(online ? a.project : imported?.uuid ?? ''), name: imported?.friendlyName ?? null },
+  pcb: value.pcb ?? target,
+  pcbsInProject: pcbs ? pcbs.length : null,
+  pcbSide: {
+    netNames: value.pcbNet?.names?.count ?? null,
+    netNamesSample: value.pcbNet?.names?.sample ?? null,
+    detailCount: value.pcbNet?.detail?.count ?? null,
+    detailKeys: value.pcbNet?.detail?.keys ?? null,
+    netlist: pcbNet ? { type: pcbNet.type, ...summarize(pcbNet.text) } : null,
+  },
+  schSide: {
+    docs: value.schNet?.docs ?? null,
+    netlist: schNet ? { type: schNet.type, ...summarize(schNet.text) } : null,
+  },
+  irSide,
+  calls: value.calls ?? [],
+  warnings: value.warnings ?? [],
+};
+
+mkdirSync(dirname(outPath), { recursive: true });
+writeFileSync(outPath, JSON.stringify(summary, null, 1), 'utf8');
+
+if (a.json) {
+  console.log(JSON.stringify(summary, null, 2));
+} else {
+  console.log(`网表指纹：${outPath}`);
+  console.log(`  模式      ${summary.mode}　工程 ${summary.project.name ?? summary.project.uuid}`);
+  console.log(`  板        ${summary.pcb?.name ?? '?'}（${summary.pcb?.uuid ?? '?'}）　工程内 ${pcbs ? pcbs.length : '?'} 块`);
+  console.log(`  PCB 侧    网络名 ${summary.pcbSide.netNames ?? '读不到'} 个；详细结构 ${summary.pcbSide.detailCount ?? '读不到'} 条`
+    + `；网表 ${pcbNet ? `${pcbNet.type} ${pcbNet.chars} 字符 / ${pcbNet.lines} 行 / sha1 ${summary.pcbSide.netlist?.sha1?.slice(0, 12)}` : '取不到'}`);
+  console.log(`  原理图侧  ${value.schNet?.docs ? `${value.schNet.docs.length} 张图` : '清单读不到'}；`
+    + `网表 ${schNet ? `${schNet.type} ${schNet.chars} 字符 / ${schNet.lines} 行 / sha1 ${summary.schSide.netlist?.sha1?.slice(0, 12)}` : '取不到'}`);
+  if (irSide) {
+    console.log(`  离线 IR   ${irSide.prims} 图元 / ${irSide.padInstances} 个焊盘实例（无网络 ${irSide.padInstancesWithoutNet}）/ ${irSide.distinctPadNets} 个焊盘网络`);
+  }
+  for (const w of summary.warnings) console.log(`  警告      ${w}`);
+  for (const c of summary.calls) {
+    console.log(`  调用      ${String(c.api).padEnd(42)} ${c.ok ? 'ok' : 'FAIL'} ${String(c.ms).padStart(7)} ms${c.error ? `  ${c.error}` : ''}`);
+  }
+  console.log('  注意：`getAllNetName` 为空 **不等于** 这块板没有网络，也可能是"这个通道不提供"——两种要分开看');
+}
 process.exit(0);
