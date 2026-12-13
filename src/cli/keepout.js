@@ -9,21 +9,23 @@ import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 
 import { checkKeepouts } from '../verdict/keepout.js';
+import { readArgs } from './args.js';
+
+const SPEC = {
+  bool: ['--json'],
+  value: ['--step', '--out'],
+  enum: { '--scope': ['pour', 'all'] },
+};
+const USAGE = 'copperledger keepout <ir.json> [--scope pour|all] [--step 0.05] [--out F] [--json]';
 
 /**
  * @param {string[]} argv
  * @returns {number}
  */
 export function cmdKeepout(argv) {
-  const a = { _: [] };
-  for (let i = 0; i < argv.length; i++) {
-    const t = argv[i];
-    if (!t.startsWith('--')) { a._.push(t); continue; }
-    const k = t.slice(2);
-    const next = argv[i + 1];
-    if (next === undefined || next.startsWith('--')) a[k] = true;
-    else { a[k] = next; i++; }
-  }
+  const p = readArgs(argv, SPEC, { cmd: 'keepout', usage: USAGE });
+  if (!p.ok) return p.code;
+  const a = p.a;
   const file = a._[0];
   if (!file) {
     console.error('用法: copperledger keepout <ir.json> [--scope pour|all] [--step 0.05] [--out F] [--json]');

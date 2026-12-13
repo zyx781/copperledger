@@ -17,7 +17,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -212,4 +212,62 @@ test('schematic：`--fail-on mismatc` 退出 2（枚举白名单在第六条命�
   const p = run(['schematic', 'whatever.epro2', '--fail-on', 'mismatc']);
   assert.equal(p.status, 2);
   assert.match(p.stderr, /只接受 mismatch/);
+});
+
+// ------------------------------------------------ 其余命令接入同一份白名单（同一类缺陷的剩余复发点）
+
+test('cases：`--jsn` 退出 2（旧行为：打文本、退出 0，CI 里"看起来跑过了"）', () => {
+  const p = run(['cases', '--jsn']);
+  assert.equal(p.status, 2);
+  assert.match(p.stderr, /未知参数 --jsn/);
+  assert.match(p.stderr, /是不是想写 --json/);
+});
+
+test('cases：文档里写的 `-v` 真的生效了（旧版把它当位置参数丢掉，逐项明细从来没打出来过）', () => {
+  const brief = run(['cases']);
+  const verbose = run(['cases', '-v']);
+  assert.equal(brief.status, 0, brief.stderr);
+  assert.equal(verbose.status, 0, verbose.stderr);
+  const linesBrief = brief.stdout.trimEnd().split('\n').length;
+  const linesVerbose = verbose.stdout.trimEnd().split('\n').length;
+  assert.ok(linesVerbose > linesBrief * 3, `-v 应当打印逐项明细：${linesBrief} 行 → ${linesVerbose} 行`);
+  assert.match(verbose.stdout, /断言 175\/175/);
+});
+
+test('conn：`--topn`（拼错）退出 2 并建议 `--top`；合法 `--top` 照旧能跑', () => {
+  const bad = run(['conn', IR, '--topn', '5']);
+  assert.equal(bad.status, 2);
+  assert.match(bad.stderr, /未知参数 --topn（是不是想写 --top？）/);
+
+  const ok = run(['conn', IR, '--top', '5', '--json']);
+  assert.ok(ok.status === 0 || ok.status === 1, ok.stderr);
+  assert.doesNotThrow(() => JSON.parse(ok.stdout));
+});
+
+test('keepout：`--scope pourx` 退出 2（枚举值拼错同样不许"按默认 pour 跑"）', () => {
+  const p = run(['keepout', IR, '--scope', 'pourx']);
+  assert.equal(p.status, 2);
+  assert.match(p.stderr, /只接受 pour \/ all/);
+});
+
+test('pack：`--with-repai` 退出 2（证据包缺修复规划不能靠拼错参数悄悄发生）', () => {
+  const p = run(['pack', IR, '--drc', DRC, '--with-repai']);
+  assert.equal(p.status, 2);
+  assert.match(p.stderr, /未知参数 --with-repai/);
+});
+
+test('`-h` 在所有已接入的命令上都通（打用法、退出 0，不因为缺位置参数报输入错误）', () => {
+  for (const cmd of ['conn', 'pack', 'keepout', 'cases', 'ui', 'site']) {
+    const p = run([cmd, '-h']);
+    assert.equal(p.status, 0, `${cmd} -h：${p.stderr}`);
+    assert.match(p.stdout, /用法/, `${cmd} -h 没打用法`);
+  }
+});
+
+test('全仓只有一个参数解析实现：`src/cli/*.js` 里不许再出现复制粘贴的 `a[k] = next`', () => {
+  const dir = join(ROOT, 'src', 'cli');
+  const offenders = readdirSync(dir)
+    .filter((n) => n.endsWith('.js') && n !== 'args.js')
+    .filter((n) => /\[k\]\s*=\s*next/.test(readFileSync(join(dir, n), 'utf8')));
+  assert.deepEqual(offenders, [], `这些文件还在自己解析参数：${offenders.join(', ')}`);
 });

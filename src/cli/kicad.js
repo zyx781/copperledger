@@ -15,21 +15,19 @@ import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { dirname, resolve, basename } from 'node:path';
 import { validateIR } from '../ir/schema.js';
 import { kicadPcbToIr } from '../ir/kicadpcb.js';
+import { readArgs } from './args.js';
+
+const SPEC = { bool: ['--json'], value: ['--out'] };
+const USAGE = 'copperledger kicad <board.kicad_pcb> [--out ir.json] [--json]';
 
 /**
  * @param {string[]} argv
  * @returns {number}
  */
 export function cmdKicad(argv) {
-  const a = { _: [] };
-  for (let i = 0; i < argv.length; i++) {
-    const t = argv[i];
-    if (!t.startsWith('--')) { a._.push(t); continue; }
-    const k = t.slice(2);
-    const next = argv[i + 1];
-    if (next === undefined || next.startsWith('--')) a[k] = true;
-    else { a[k] = next; i++; }
-  }
+  const p = readArgs(argv, SPEC, { cmd: 'kicad', usage: USAGE });
+  if (!p.ok) return p.code;
+  const a = p.a;
   const inPath = String(a._[0] ?? '');
   if (!inPath) {
     console.error('用法：copperledger kicad <board.kicad_pcb> [--out ir.json] [--json]');

@@ -17,8 +17,15 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { startServer } from '../web/server.js';
 import { clearUploads, usage as uploadUsage } from '../web/uploads.js';
+import { readArgs } from './args.js';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
+
+const SPEC = {
+  bool: ['--open', '--clean'],
+  value: ['--port', '--dir'],
+};
+const USAGE = 'copperledger ui [--port 4318] [--open] [--clean] [--dir cases]';
 
 /** 人类可读的体积 */
 function fmtBytes(n) {
@@ -47,15 +54,9 @@ function openBrowser(url) {
  * @returns {Promise<number>}
  */
 export async function cmdUi(argv) {
-  const a = { _: [] };
-  for (let i = 0; i < argv.length; i++) {
-    const t = argv[i];
-    if (!t.startsWith('--')) { a._.push(t); continue; }
-    const k = t.slice(2);
-    const next = argv[i + 1];
-    if (next === undefined || next.startsWith('--')) a[k] = true;
-    else { a[k] = next; i++; }
-  }
+  const p = readArgs(argv, SPEC, { cmd: 'ui', usage: USAGE });
+  if (!p.ok) return p.code;
+  const a = p.a;
 
   const port = Number(a.port ?? 4318);
   const casesDir = a.dir ? resolve(String(a.dir)) : resolve('cases');

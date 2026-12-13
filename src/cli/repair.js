@@ -16,21 +16,23 @@ import { dirname, resolve } from 'node:path';
 import { validateIR } from '../ir/schema.js';
 import { validateDrcInput } from '../verdict/inputs.js';
 import { planRepairs, formatRepairReport } from '../verdict/repair.js';
+import { readArgs } from './args.js';
+
+const SPEC = {
+  bool: ['--json', '--no-conn'],
+  value: ['--ir', '--drc', '--out', '--apply', '--max-items', '--tol', '--local-radius', '--max-move'],
+};
+const USAGE = 'copperledger repair <ir.json> --drc drc.json [--out repair.json] [--apply patched-ir.json] ' +
+  '[--max-items 20] [--no-conn] [--json]';
 
 /**
  * @param {string[]} argv
  * @returns {number}
  */
 export function cmdRepair(argv) {
-  const a = { _: [] };
-  for (let i = 0; i < argv.length; i++) {
-    const t = argv[i];
-    if (!t.startsWith('--')) { a._.push(t); continue; }
-    const k = t.slice(2);
-    const next = argv[i + 1];
-    if (next === undefined || next.startsWith('--')) a[k] = true;
-    else { a[k] = next; i++; }
-  }
+  const p = readArgs(argv, SPEC, { cmd: 'repair', usage: USAGE });
+  if (!p.ok) return p.code;
+  const a = p.a;
 
   const irPath = String(a._[0] ?? a.ir ?? 'ir.json');
   const drcPath = a.drc ? String(a.drc) : 'drc.json';

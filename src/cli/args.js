@@ -102,7 +102,7 @@ export function closest(input, candidates) {
 export function parseArgs(argv, spec = EMPTY_SPEC, opts = {}) {
   const s = { ...EMPTY_SPEC, ...spec };
   const cmd = opts.cmd ? `copperledger ${opts.cmd}` : 'copperledger';
-  const bool = new Set([...(s.bool ?? []), '--help']);
+  const bool = new Set([...(s.bool ?? []), '--help', '-h']);
   const value = new Set(s.value ?? []);
   const enums = s.enum ?? {};
   const known = [...new Set([...bool, ...value, ...Object.keys(enums)])].sort();
@@ -118,19 +118,23 @@ export function parseArgs(argv, spec = EMPTY_SPEC, opts = {}) {
       a._.push(...argv.slice(i + 1));
       break;
     }
-    if (!t.startsWith('--')) {
+    // 单横线短参数（`-v`）也当参数：旧实现只认 `--`，于是文档里写的 `cases -v`
+    // **从来没生效过**（被当成位置参数丢掉）。负数（`-1`）仍按位置参数/取值处理。
+    const isFlag = t.length > 1 && t.startsWith('-') && !/^-\d/.test(t);
+    if (!isFlag) {
       a._.push(t);
       continue;
     }
 
-    // `--k=v`
+    // `--k=v` / `-k=v`
     let name = t;
     let inline = null;
     const eq = t.indexOf('=');
-    if (eq > 2) {
+    if (eq > 1) {
       name = t.slice(0, eq);
       inline = t.slice(eq + 1);
     }
+    const key = name.replace(/^-+/, '');
 
     if (bool.has(name)) {
       if (inline !== null) {
@@ -139,7 +143,7 @@ export function parseArgs(argv, spec = EMPTY_SPEC, opts = {}) {
           `${name} 只要写在那里就生效；要传值请换用取值参数。`,
         );
       }
-      a[name.slice(2)] = true;
+      a[key === 'h' ? 'help' : key] = true;
       continue;
     }
 
@@ -149,7 +153,7 @@ export function parseArgs(argv, spec = EMPTY_SPEC, opts = {}) {
         const next = argv[i + 1];
         // 旧实现把这种情况记成 `true`：`--out` 会写出一个名叫 `true` 的文件，
         // `--drc` 会去读名叫 `true` 的文件。这里直接拒绝。
-        if (next === undefined || (next.startsWith('--') && next !== '--')) {
+        if (next === undefined || (next.length > 1 && next.startsWith('-') && !/^-\d/.test(next))) {
           throw new ArgError(
             `${name} 需要一个值，但后面没有（${next === undefined ? '已到参数末尾' : `紧跟的是 ${next}`}）`,
             `旧版会把这种情况当成 true 并继续跑（比如 --out 写出一个名叫 true 的文件）。现在按参数错误处理。`,
@@ -169,7 +173,7 @@ export function parseArgs(argv, spec = EMPTY_SPEC, opts = {}) {
           '值非法时的退出码是 2，不是 0 —— 拼错的门禁不会退化成"通过"。',
         );
       }
-      a[name.slice(2)] = v;
+      a[key] = v;
       continue;
     }
 

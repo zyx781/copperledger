@@ -17,27 +17,28 @@ import { dirname, resolve } from 'node:path';
 import { validateIR } from '../ir/schema.js';
 import { validateDrcInput } from '../verdict/inputs.js';
 import { packEvidence, verifyEvidence } from '../evidence/pack.js';
+import { readArgs } from './args.js';
 
-/** 极简参数解析（与其它子命令一致：`--k v` / `--flag`） */
-function parseArgs(argv) {
-  const a = { _: [] };
-  for (let i = 0; i < argv.length; i++) {
-    const t = argv[i];
-    if (!t.startsWith('--')) { a._.push(t); continue; }
-    const k = t.slice(2);
-    const next = argv[i + 1];
-    if (next === undefined || next.startsWith('--')) a[k] = true;
-    else { a[k] = next; i++; }
-  }
-  return a;
-}
+const PACK_SPEC = {
+  bool: ['--json', '--with-repair'],
+  value: ['--ir', '--drc', '--out'],
+};
+const PACK_USAGE = 'copperledger pack <ir.json> --drc drc.json [--out evidence.json] [--with-repair] [--json]';
+
+const VERIFY_SPEC = {
+  bool: ['--json', '--no-recompute', '--allow-version-mismatch'],
+  value: [],
+};
+const VERIFY_USAGE = 'copperledger verify <evidence.json> [--no-recompute] [--allow-version-mismatch] [--json]';
 
 /**
  * @param {string[]} argv
  * @returns {number}
  */
 export function cmdPack(argv) {
-  const a = parseArgs(argv);
+  const p = readArgs(argv, PACK_SPEC, { cmd: 'pack', usage: PACK_USAGE });
+  if (!p.ok) return p.code;
+  const a = p.a;
   const irPath = String(a._[0] ?? a.ir ?? 'ir.json');
   const drcPath = a.drc ? String(a.drc) : 'drc.json';
 
@@ -80,7 +81,9 @@ export function cmdPack(argv) {
  * @returns {number}
  */
 export function cmdVerify(argv) {
-  const a = parseArgs(argv);
+  const p = readArgs(argv, VERIFY_SPEC, { cmd: 'verify', usage: VERIFY_USAGE });
+  if (!p.ok) return p.code;
+  const a = p.a;
   const packPath = String(a._[0] ?? 'evidence.json');
   let pack;
   try {

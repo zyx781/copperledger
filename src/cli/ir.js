@@ -23,22 +23,12 @@ const EXPORTER = resolve(HERE, '..', 'eda', 'exporter.entry.js');
 
 const MIL = 0.0254;
 
-/**
- * 解析 `--flag value` 形式的参数。
- * @param {string[]} argv
- */
-function parseArgs(argv) {
-  const out = { _: [] };
-  for (let i = 0; i < argv.length; i++) {
-    const t = argv[i];
-    if (!t.startsWith('--')) { out._.push(t); continue; }
-    const k = t.slice(2);
-    const next = argv[i + 1];
-    if (next === undefined || next.startsWith('--')) out[k] = true;
-    else { out[k] = next; i++; }
-  }
-  return out;
-}
+const SPEC = {
+  bool: ['--json', '--headless', '--close'],
+  value: ['--session', '--open', '--pcb', '--name', '--project-wait', '--timeout', '--out'],
+};
+const USAGE = 'copperledger ir (--session S | --open 工程.epro2) [--pcb UUID] [--name N] [--headless] ' +
+  '[--timeout 300000] [--out ir.json] [--json]';
 
 /** 由焊盘坐标推包围盒（mm）。 */
 function padsBBox(pads) {
@@ -108,7 +98,9 @@ const LAYER_KIND = {
  * @returns {Promise<number>}
  */
 export async function cmdIr(argv) {
-  const a = parseArgs(argv);
+  const p = readArgs(argv, SPEC, { cmd: 'ir', usage: USAGE });
+  if (!p.ok) return p.code;
+  const a = p.a;
   const asJson = !!a.json;
   const outPath = a.out ? resolve(String(a.out)) : resolve('ir.json');
 

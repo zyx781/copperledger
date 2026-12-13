@@ -16,30 +16,23 @@ import { indexDocs, readProjectFile } from '../ir/project.js';
 import { docToBoard, inventoryBoards, listBoards, pickBoardDoc } from '../ir/pcbdoc.js';
 import { boardStats, validateIR } from '../ir/schema.js';
 import { buildConnectivity } from '../verdict/connect.js';
+import { readArgs } from './args.js';
 
-/**
- * 解析 `--flag value` 形式的参数。
- * @param {string[]} argv
- */
-function parseArgs(argv) {
-  const out = { _: [] };
-  for (let i = 0; i < argv.length; i++) {
-    const t = argv[i];
-    if (!t.startsWith('--')) { out._.push(t); continue; }
-    const k = t.slice(2);
-    const next = argv[i + 1];
-    if (next === undefined || next.startsWith('--')) out[k] = true;
-    else { out[k] = next; i++; }
-  }
-  return out;
-}
+const SPEC = {
+  bool: ['--json', '--list', '--all', '--no-transform-search'],
+  value: ['--doc', '--out', '--arc-sense'],
+};
+const USAGE = 'copperledger import <工程.epro2|.epru> [--list] [--all] [--doc UUID] [--out ir.json] ' +
+  '[--arc-sense 1|-1] [--no-transform-search] [--json]';
 
 /**
  * @param {string[]} argv
  * @returns {number}
  */
 export function cmdImport(argv) {
-  const a = parseArgs(argv);
+  const p = readArgs(argv, SPEC, { cmd: 'import', usage: USAGE });
+  if (!p.ok) return p.code;
+  const a = p.a;
   const file = a._[0];
   if (!file) {
     console.error('用法: copperledger import <工程.epro2|.epru> [--list] [--doc UUID] [--out ir.json] [--json]');

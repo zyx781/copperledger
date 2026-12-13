@@ -18,6 +18,14 @@ import { classifyViolations } from '../verdict/classify.js';
 import { quantifyDrc, DEFAULT_GRID_MM } from '../verdict/drcstats.js';
 import { validateIR } from '../ir/schema.js';
 import { validateDrcInput } from '../verdict/inputs.js';
+import { readArgs } from './args.js';
+
+const SPEC = {
+  bool: ['--json'],
+  value: ['--ir', '--drc', '--tol', '--assoc-tol', '--grid', '--top', '--worst', '--out'],
+};
+const USAGE = 'copperledger drcstats ir.json --drc drc.json [--grid 10] [--top 10] [--worst 10] ' +
+  '[--tol 0.002] [--assoc-tol 0.5] [--out stats.json] [--json]';
 
 const bar = (n, max, width = 24) => {
   if (!max) return '';
@@ -30,15 +38,9 @@ const bar = (n, max, width = 24) => {
  * @returns {number}
  */
 export function cmdDrcStats(argv) {
-  const a = { _: [] };
-  for (let i = 0; i < argv.length; i++) {
-    const t = argv[i];
-    if (!t.startsWith('--')) { a._.push(t); continue; }
-    const k = t.slice(2);
-    const next = argv[i + 1];
-    if (next === undefined || next.startsWith('--')) a[k] = true;
-    else { a[k] = next; i++; }
-  }
+  const p = readArgs(argv, SPEC, { cmd: 'drcstats', usage: USAGE });
+  if (!p.ok) return p.code;
+  const a = p.a;
 
   const irPath = String(a._[0] ?? a.ir ?? 'ir.json');
   const drcPath = a.drc ? String(a.drc) : 'drc.json';

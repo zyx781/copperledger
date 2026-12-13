@@ -24,6 +24,14 @@ import { summarizeGerber } from '../gerber/measure.js';
 import { reconcile } from '../gerber/reconcile.js';
 import { readGerberSource } from './reconcile.js';
 import { cmdSchematic } from './schematic.js';
+import { readArgs } from './args.js';
+
+/** 本命令认识的参数（`args.js` 白名单） */
+const SPEC = {
+  bool: ['--json', '-v'],
+  value: ['--dir'],
+};
+const USAGE = 'copperledger cases [--dir cases] [--json] [-v]';
 
 /** @param {string} p */
 const readJson = (p) => JSON.parse(readFileSync(p, 'utf8'));
@@ -578,15 +586,9 @@ export function evaluateCases(opts = {}) {
  * @returns {number}
  */
 export function cmdCases(argv) {
-  const a = { _: [] };
-  for (let i = 0; i < argv.length; i++) {
-    const t = argv[i];
-    if (!t.startsWith('--')) { a._.push(t); continue; }
-    const k = t.slice(2);
-    const next = argv[i + 1];
-    if (next === undefined || next.startsWith('--')) a[k] = true;
-    else { a[k] = next; i++; }
-  }
+  const p = readArgs(argv, SPEC, { cmd: 'cases', usage: USAGE });
+  if (!p.ok) return p.code;
+  const a = p.a;
 
   let ev;
   try {

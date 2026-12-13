@@ -17,6 +17,13 @@ import { evaluateCases } from './cases.js';
 import { buildSite, GEOMETRIC, NON_GEOMETRIC } from '../report/site.js';
 import { classCounts } from '../report/html.js';
 import { buildConnectivity } from '../verdict/connect.js';
+import { readArgs } from './args.js';
+
+const SPEC = {
+  bool: ['--json'],
+  value: ['--dir', '--out', '--title'],
+};
+const USAGE = 'copperledger site [--dir cases] [--out site] [--title T] [--json]';
 
 /** @param {string} p */
 const readJson = (p) => JSON.parse(readFileSync(p, 'utf8'));
@@ -58,15 +65,9 @@ function emptyCounts() {
  * @returns {number}
  */
 export function cmdSite(argv) {
-  const a = { _: [] };
-  for (let i = 0; i < argv.length; i++) {
-    const t = argv[i];
-    if (!t.startsWith('--')) { a._.push(t); continue; }
-    const k = t.slice(2);
-    const next = argv[i + 1];
-    if (next === undefined || next.startsWith('--')) a[k] = true;
-    else { a[k] = next; i++; }
-  }
+  const p = readArgs(argv, SPEC, { cmd: 'site', usage: USAGE });
+  if (!p.ok) return p.code;
+  const a = p.a;
 
   const dir = resolve(String(a.dir ?? 'cases'));
   const outDir = resolve(String(a.out ?? 'site'));

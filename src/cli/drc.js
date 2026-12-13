@@ -10,24 +10,26 @@ import { dirname, resolve, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { listSessions, pickSession, openProject, invoke, closeSession } from '../eda/session.js';
+import { readArgs } from './args.js';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ENTRY = resolve(HERE, '..', 'eda', 'drc.entry.js');
+
+const SPEC = {
+  bool: ['--json', '--headless', '--close'],
+  value: ['--session', '--open', '--pcb', '--project-wait', '--timeout', '--out'],
+};
+const USAGE = 'copperledger drc (--session S | --open 工程.epro2) [--pcb UUID] [--headless] [--close] ' +
+  '[--timeout 600000] [--out drc.json] [--json]';
 
 /**
  * @param {string[]} argv
  * @returns {number}
  */
 export function cmdDrc(argv) {
-  const a = { _: [] };
-  for (let i = 0; i < argv.length; i++) {
-    const t = argv[i];
-    if (!t.startsWith('--')) { a._.push(t); continue; }
-    const k = t.slice(2);
-    const next = argv[i + 1];
-    if (next === undefined || next.startsWith('--')) a[k] = true;
-    else { a[k] = next; i++; }
-  }
+  const p = readArgs(argv, SPEC, { cmd: 'drc', usage: USAGE });
+  if (!p.ok) return p.code;
+  const a = p.a;
 
   let sessionId = a.session ? String(a.session) : null;
   let openedHere = null;

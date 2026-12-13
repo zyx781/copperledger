@@ -8,21 +8,23 @@
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { buildHtmlReport } from '../report/html.js';
+import { validateIR } from '../ir/schema.js';
+import { readArgs } from './args.js';
+
+const SPEC = {
+  bool: ['--json'],
+  value: ['--ir', '--verdict', '--conn', '--title', '--out'],
+};
+const USAGE = 'copperledger report <ir.json> [--verdict v.json] [--conn c.json] [--title T] [--out report.html]';
 
 /**
  * @param {string[]} argv
  * @returns {number}
  */
 export function cmdReport(argv) {
-  const a = { _: [] };
-  for (let i = 0; i < argv.length; i++) {
-    const t = argv[i];
-    if (!t.startsWith('--')) { a._.push(t); continue; }
-    const k = t.slice(2);
-    const next = argv[i + 1];
-    if (next === undefined || next.startsWith('--')) a[k] = true;
-    else { a[k] = next; i++; }
-  }
+  const p = readArgs(argv, SPEC, { cmd: 'report', usage: USAGE });
+  if (!p.ok) return p.code;
+  const a = p.a;
 
   const irPath = String(a._[0] ?? a.ir ?? 'ir.json');
   let ir;
@@ -34,6 +36,28 @@ export function cmdReport(argv) {
     if (a.conn) conn = JSON.parse(readFileSync(resolve(String(a.conn)), 'utf8'));
   } catch (e) {
     console.error(`读不到输入：${e.message}`);
+    return 2;
+  }
+
+  // 形状闸门：`--verdict` 传了 drc.json / `--conn` 传了别的报告时，旧版会一路跑到
+  // `verdict.items.length` 抛 TypeError，进程退出码 **1** —— 与"结论不通过"完全同码，
+  // 读日志的人分不清"报告说出了坏消息"和"工具自己崩了"。这里按输入错误处理（退出码 2）。
+  // IR 同样要过闸：`{"prims":"nope"}` 这种"合法 JSON、不是板子"的输入，旧版会**写出一份
+  // 5 KB 的报告并退出 0** —— 那是最坏的一种：文件存在、看着像结论、里面什么都没有。
+  const irIssues = validateIR(ir);
+  if (irIssues.length) {
+    console.error('IR 校验失败（退出码 2：这不是"没有违规"，是输入不是一份板子）:');
+    for (const m of irIssues.slice(0, 20)) console.error(`  ${m}`);
+    return 2;
+  }
+  if (verdict && !Array.isArray(verdict.items)) {
+    console.error(`--verdict 指向的文件不是 verdict 报告（缺 items 数组）：${String(a.verdict)}`);
+    console.error('  先跑 `copperledger verdict <ir.json> --drc drc.json --out verdict.json`。退出码 2：输入不对，不是"有违规"。');
+    return 2;
+  }
+  if (conn && !conn.summary) {
+    console.error(`--conn 指向的文件不是 conn 报告（缺 summary）：${String(a.conn)}`);
+    console.error('  先跑 `copperledger conn <ir.json> --out conn.json`。退出码 2：输入不对，不是"有短路"。');
     return 2;
   }
 

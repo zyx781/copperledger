@@ -15,25 +15,17 @@ import { listZipEntries, readZipEntry } from '../ir/zip.js';
 import { parseGerber } from '../gerber/parse.js';
 import { summarizeGerber } from '../gerber/measure.js';
 import { layerOfFile, reconcile } from '../gerber/reconcile.js';
+import { readArgs } from './args.js';
 
 /** 常见铜层与板框扩展名 */
 const GERBER_RE = /\.(GTL|GBL|GKO|G\d+|GPT|GBP|GTS|GBS|GTO|GBO)$/i;
 
-/**
- * @param {string[]} argv
- */
-function parseArgs(argv) {
-  const out = { _: [] };
-  for (let i = 0; i < argv.length; i++) {
-    const t = argv[i];
-    if (!t.startsWith('--')) { out._.push(t); continue; }
-    const k = t.slice(2);
-    const next = argv[i + 1];
-    if (next === undefined || next.startsWith('--')) out[k] = true;
-    else { out[k] = next; i++; }
-  }
-  return out;
-}
+const SPEC = {
+  bool: ['--json'],
+  value: ['--gerber', '--out', '--tol', '--area-tol', '--coverage-min', '--unsupported'],
+};
+const USAGE = 'copperledger reconcile <ir.json> --gerber <Gerber.zip|目录|单文件> [--json] [--out F] ' +
+  '[--tol mm] [--area-tol ratio] [--coverage-min ratio] [--unsupported policy]';
 
 /**
  * 把 --gerber 指向的东西读成 [{name, text}]。
@@ -66,7 +58,9 @@ export function readGerberSource(p) {
  * @returns {number}
  */
 export function cmdReconcile(argv) {
-  const a = parseArgs(argv);
+  const p = readArgs(argv, SPEC, { cmd: 'reconcile', usage: USAGE });
+  if (!p.ok) return p.code;
+  const a = p.a;
   const irPath = a._[0];
   if (!irPath || !a.gerber) {
     console.error('用法: copperledger reconcile <ir.json> --gerber <Gerber.zip|目录> [--json] [--out F]');

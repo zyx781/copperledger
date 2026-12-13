@@ -1,0 +1,92 @@
+/**
+ * 输入闸门与**退出码语义**：0 / 1 / 2 三个码不能互相冒充。
+ *
+ * 这个文件来自一次实测：`copperledger report ir.json --verdict drc.json`
+ * （把 DRC 报告当 verdict 报告传）会让 `verdict.items.length` 抛 TypeError，
+ * 进程按 Node 默认记成退出码 **1**——和"门禁命中、结论不通过"完全同码。
+ * 于是日志里"报告说不通过"与"工具崩了"无法区分，这正是本项目一直禁的那类
+ * "把没做到写成做到"（F25/F32/F49/F59/F60/F104/F105），只是这次是反方向：
+ * **把没跑起来写成了不通过。**
+ *
+ * 修法两条：
+ *   1. 每条吃下游报告的命令自己做**形状闸门**（缺 `items` / 缺 `summary` → 退出 2 并说明该跑哪条命令）；
+ *   2. `bin/copperledger.js` 兜住任何未捕获异常 → 退出 2，并打印"这不是不通过"。
+ */
+
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { mkdtempSync, writeFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const HERE = dirname(fileURLToPath(import.meta.url));
+const ROOT = resolve(HERE, '..');
+const BIN = resolve(ROOT, 'bin', 'copperledger.js');
+const IR = join(ROOT, 'cases', 'case3-seeded', 'ir.json');
+const DRC = join(ROOT, 'cases', 'case3-seeded', 'drc.json');
+
+/** @param {string[]} args */
+const run = (args) => spawnSync(process.execPath, [BIN, ...args], { encoding: 'utf8', cwd: ROOT });
+
+test('report：把 drc.json 当 --verdict 传 → 退出 2（旧行为：TypeError、退出 1，与"不通过"同码）', () => {
+  const p = run(['report', IR, '--verdict', DRC, '--out', join(tmpdir(), 'cl-never.html')]);
+  assert.equal(p.status, 2, p.stdout + p.stderr);
+  assert.match(p.stderr, /不是 verdict 报告/);
+  assert.match(p.stderr, /copperledger verdict/);
+});
+
+test('report：把 drc.json 当 --conn 传 → 退出 2，并指明该跑哪条命令', () => {
+  const p = run(['report', IR, '--conn', DRC, '--out', join(tmpdir(), 'cl-never2.html')]);
+  assert.equal(p.status, 2);
+  assert.match(p.stderr, /不是 conn 报告/);
+  assert.match(p.stderr, /copperledger conn/);
+});
+
+test('report：正常输入仍然退出 0 并写出文件（闸门没把正常路径挡掉）', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'cl-report-'));
+  try {
+    const out = join(dir, 'r.html');
+    const p = run(['report', IR, '--out', out]);
+    assert.equal(p.status, 0, p.stderr);
+    assert.match(p.stdout, /报告已写出/);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('report：`{"prims":"nope"}` 这种"合法 JSON 但不是板子"的输入退出 2（旧行为：写出一份 5 KB 空报告并退出 0）', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'cl-crash-'));
+  try {
+    const bad = join(dir, 'bad-ir.json');
+    writeFileSync(bad, JSON.stringify({ project: 'x', prims: 'nope' }), 'utf8');
+    const p = run(['report', bad, '--out', join(dir, 'r.html')]);
+    assert.equal(p.status, 2, p.stdout + p.stderr);
+    assert.match(p.stderr, /IR 校验失败/);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('bin：内部异常记退出码 2（不是 1），且明说"这不是检查不通过"', () => {
+  const p = spawnSync(process.execPath, [BIN, 'selftest'], {
+    encoding: 'utf8',
+    cwd: ROOT,
+    env: { ...process.env, CL_FAULT_INJECT: '1' },
+  });
+  assert.equal(p.status, 2, p.stdout + p.stderr);
+  assert.match(p.stderr, /内部错误/);
+  assert.match(p.stderr, /不是[\s\S]{0,8}检查不通过/);
+});
+
+test('退出码三分：通过 0 / 门禁命中 1 / 没跑起来 2，同一条命令上都能见到', () => {
+  const ok = run(['selftest']);
+  assert.equal(ok.status, 0, ok.stderr);
+
+  const gate = run(['verdict', IR, '--drc', DRC, '--fail-on', 'real']);
+  assert.equal(gate.status, 1, gate.stderr);
+
+  const broken = run(['verdict', join(ROOT, 'test', 'fixtures', '__nope__.json'), '--drc', DRC]);
+  assert.equal(broken.status, 2, broken.stderr);
+});

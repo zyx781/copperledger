@@ -8,21 +8,22 @@
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { buildConnectivity } from '../verdict/connect.js';
+import { readArgs } from './args.js';
+
+const SPEC = {
+  bool: ['--json', '--full'],
+  value: ['--in', '--top', '--out'],
+};
+const USAGE = 'copperledger conn <ir.json> [--out conn.json] [--full] [--top N] [--json]';
 
 /**
  * @param {string[]} argv
  * @returns {number}
  */
 export function cmdConn(argv) {
-  const a = { _: [] };
-  for (let i = 0; i < argv.length; i++) {
-    const t = argv[i];
-    if (!t.startsWith('--')) { a._.push(t); continue; }
-    const k = t.slice(2);
-    const next = argv[i + 1];
-    if (next === undefined || next.startsWith('--')) a[k] = true;
-    else { a[k] = next; i++; }
-  }
+  const p = readArgs(argv, SPEC, { cmd: 'conn', usage: USAGE });
+  if (!p.ok) return p.code;
+  const a = p.a;
 
   const inPath = String(a._[0] ?? a.in ?? 'ir.json');
   if (!/\.json$/i.test(inPath)) {
