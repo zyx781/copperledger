@@ -25,6 +25,7 @@ import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createHash } from 'node:crypto';
 import { openBareEditor, openProject, invoke, closeSession } from '../src/eda/session.js';
+import { judgeNetlistBinding } from '../src/eda/netlist-fingerprint.js';
 import { assertKnown, flagValue } from './lib/flags.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -32,6 +33,7 @@ const IMPORT_ENTRY = resolve(HERE, '..', 'src', 'eda', 'import.entry.js');
 const IMPORT_ONLINE_ENTRY = resolve(HERE, '..', 'src', 'eda', 'import-online.entry.js');
 const PATHS_ENTRY = resolve(HERE, '..', 'src', 'eda', 'paths.entry.js');
 const DRC_ENTRY = resolve(HERE, '..', 'src', 'eda', 'drc.entry.js');
+const NETLIST_ENTRY = resolve(HERE, '..', 'src', 'eda', 'netlist.entry.js');
 
 const USAGE = 'node tools/engine-drc.mjs <导出包.epro2> --out drc.json [--board-of ir.json] [--pcb UUID|名字] '
   + '[--online --project <临时工程UUID> [--stage <工程根>]] [--keep] [--json] [--timeout 毫秒]';
@@ -207,8 +209,27 @@ if (online) {
   }
 
   let value = null;
+  let fingerprint = null;
   try {
     value = await invoke(session.sessionId, DRC_ENTRY, { pcbUuid: target.uuid, projectWaitMs: Number(a['project-wait'] ?? 60_000) }, timeoutMs);
+    // 顺手读一次网表指纹（F116）：同一会话、同一块板，"0 条 No Connection"到底是什么意思由它决定。
+    // 读失败不能当"没问题"——判据函数对"没读到"给的是 partial/不可比。
+    if (value?.ok) {
+      try {
+        const nl = await invoke(session.sessionId, NETLIST_ENTRY, { pcbUuid: target.uuid, projectWaitMs: Number(a['project-wait'] ?? 60_000), callMs: 20_000 }, timeoutMs);
+        const side = nl?.pcbNet?.netlist ?? null;
+        const nonEmptyLines = side ? side.text.split(/\r?\n/).filter((l) => l.trim().length).length : null;
+        fingerprint = {
+          netNames: nl?.pcbNet?.names?.count ?? null,
+          nonEmptyLines,
+          chars: side?.chars ?? null,
+          type: side?.type ?? null,
+          calls: nl?.calls ?? [],
+        };
+      } catch (e) {
+        fingerprint = { netNames: null, nonEmptyLines: null, chars: null, error: String(e?.message ?? e) };
+      }
+    }
   } finally {
     try { closeSession(session.sessionId, { destroy: true }); } catch { /* ignore */ }
     session = null;
@@ -230,11 +251,13 @@ if (online) {
   if (!a.keep) rmSync(work, { recursive: true, force: true });
   mkdirSync(dirname(outPath), { recursive: true });
   writeFileSync(outPath, JSON.stringify(value, null, 1), 'utf8');
-  // 连通/网表类在"导入的板"上没有可判性（F111）：在线导入把网表绑定丢了，`No Connection` 无从产生，
-  // 于是 0 条既可能是"真的都连上了"，也可能是"根本没查"。这条必须打出来，不能让它被读成通过。
+  // 连通/网表类在"导入的板"上是否可判，不再按判词条数猜，而是看**网表本身有没有绑定**（F115/F116）：
+  // 导入板实测是 0 网络 / 只有表头（那 0 条 `No Connection` 是"没查"）；
+  // 同一会话里的健康板是 72 网络 / 49 KB，所以"网表空"是真空，不是 API 不工作。
   const noConn = value.byErrorType?.['No Connection'] ?? 0;
   const netErr = value.byErrorType?.['Netlist Error'] ?? 0;
-  const connectivityComparable = noConn > 0 || netErr > 0;
+  const binding = judgeNetlistBinding(fingerprint ?? {});
+  const connectivityComparable = binding.comparable;
   const summary = {
     mode: 'online',
     input: inputAbs,
@@ -247,6 +270,7 @@ if (online) {
     violations: (value.violations ?? []).length,
     byErrorType: value.byErrorType,
     connectivityComparable,
+    netlistBinding: { ...binding, fingerprint },
   };
   if (a.json) {
     console.log(JSON.stringify(summary, null, 2));
@@ -258,9 +282,11 @@ if (online) {
     for (const [k, v] of Object.entries(value.byErrorType ?? {}).sort((x, y) => y[1] - x[1])) {
       console.log(`  ${String(k).padEnd(26)} ${v}`);
     }
+    console.log(`  网表      ${binding.state}：${binding.reason}`);
     if (!connectivityComparable) {
-      console.log('  注意      连通/网表类 0 条 **不代表连通没问题**：导入的板没有可信网表绑定（F111），'
-        + '`No Connection` 在这条通道上无从产生；连通结论请看离线通道 + `copperledger conn`');
+      console.log('  注意      连通/网表类 **不可比**：连通结论请看离线通道 + `copperledger conn`');
+    } else if (noConn + netErr === 0) {
+      console.log('  注意      网表有绑定且 `No Connection`=0：这一次是"查过且都连上了"，与"没查"不同');
     }
     console.log('  注意：临时工程里的文档只增不减；`deleteProject` 在 CLI 会话里返回 false，删工程要在客户端 GUI 里做');
   }

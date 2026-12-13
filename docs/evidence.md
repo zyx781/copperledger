@@ -304,6 +304,22 @@ node tools/engine-netlist.mjs datasets/cache/jlc-full-objects.epro2 \
 几何类判词仍然两边都能对账（F110）。
 副作用事实：`pcb_Net.getNetlist('JLCEDA_PRO')` 在 4.1.123 上对所有板都 ≥60 s 不返回，指纹必须用 `Protel2`。
 
+## 16. 连通类"可不可比"是随结果落盘的字段，不是注释（F116）
+
+`tools/engine-drc.mjs --online` 现在会在 DRC 之后**同一个会话**里读一次网表指纹，并按三态判定：
+
+| 三态 | 读数 | 可比 |
+|---|---|---|
+| `bound` | 网络名 > 0 且网表 ≥2 个非空行 | ✅（此时 `No Connection`=0 是"查过且都连上"） |
+| `empty` | 0 个网络名且只有表头 | ❌（0 条 = 没查） |
+| `partial` | 读数矛盾或缺失 | ❌（不下结论） |
+
+实测（同一云工程）：`PCB_Caven_3.14` → `bound`（72 网络 / 3222 行）；
+`CBB_TEST_4`（导入板）→ `empty`，而它同时报了 1 条 `Netlist Error` —— 旧判据
+（`noConn > 0 || netErr > 0`）会把它判成"可比"，这正是最不可比的场景。
+判据本体 `src/eda/netlist-fingerprint.js` 有 6 项测试（含 `Number(null) === 0` 的坑）。
+
+
 ---
 
 ## 10. 「自检 / 单元测试 / 案例断言」的计数

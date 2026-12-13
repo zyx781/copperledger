@@ -118,7 +118,9 @@ if (A.deep) {
   } else if (all !== undefined) out.pcbNet.detail = { raw: typeof all };
 }
 
-for (const kind of [String(A.netlistType ?? 'JLCEDA_PRO'), 'Protel2', 'PADS', 'JLCEDA']) {
+// 格式顺序：`Protel2` 先试（300 ms 出结果），`JLCEDA_PRO` 放最后——它在 4.1.123 上对所有板
+// 都 ≥60 s 不返回（F115），放前面等于每次白等一分钟。
+for (const kind of [...new Set([String(A.netlistType ?? 'Protel2'), 'PADS', 'JLCEDA_PRO'])]) {
   const text = await withTimeout(`pcb_Net.getNetlist(${kind})`, async () => asText(await eda.pcb_Net.getNetlist(kind)), callMs);
   if (text) {
     out.pcbNet.netlist = {
