@@ -30,8 +30,8 @@
 
 ## 1b. 但"没植入"不等于"真实板上没有"：机制普查（F112 / F118 扩到 36 块）
 
-`tools/mechanism-census.mjs` 对 **36 块**语料 IR（37 个 EasyEDA 导出包里除 1 块空板）逐个重建连通，
-把 `openMechanisms` 汇总（详见 [`mechanism-census.md`](mechanism-census.md)，35 块有图元、1 块空板跳过）。
+`tools/mechanism-census.mjs` 对 **36 块**语料 IR（37 个 EasyEDA 导出包里除 1 块空板 `jlc-reuseblock-a3967`）
+逐个重建连通，把 `openMechanisms` 汇总（详见 [`mechanism-census.md`](mechanism-census.md)）。
 2026-12-13 晚把原先没进过 IR 的 12 块 oshwhub 板（`tspi3m` / `liangshan-pai` / `eda-pager` / `sw3538-pd` /
 `mocintosh-dock` / `sample1-4` / `sample6` / `sample8` / `sample9`）用**离线通道**补齐后重跑，
 样本量 24 → 36 块、图元 +6.4 万：
