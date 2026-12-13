@@ -14,21 +14,24 @@
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { checkIsolation } from '../verdict/elec.js';
+import { readArgs } from './args.js';
+
+/** 本命令认识的参数（`args.js` 白名单） */
+const SPEC = {
+  bool: ['--json'],
+  value: ['--ir', '--config', '--domain-a', '--domain-b', '--out'],
+  enum: { '--fail-on': ['breach'] },
+};
+const USAGE = 'copperledger elec <ir.json> --config <elec.json> [--domain-a A --domain-b B] [--out F] [--fail-on breach]';
 
 /**
  * @param {string[]} argv
  * @returns {number}
  */
 export function cmdElec(argv) {
-  const a = { _: [] };
-  for (let i = 0; i < argv.length; i++) {
-    const t = argv[i];
-    if (!t.startsWith('--')) { a._.push(t); continue; }
-    const k = t.slice(2);
-    const next = argv[i + 1];
-    if (next === undefined || next.startsWith('--')) a[k] = true;
-    else { a[k] = next; i++; }
-  }
+  const p = readArgs(argv, SPEC, { cmd: 'elec', usage: USAGE });
+  if (!p.ok) return p.code;
+  const a = p.a;
 
   const irPath = String(a._[0] ?? a.ir ?? 'ir.json');
   if (!a.config) {

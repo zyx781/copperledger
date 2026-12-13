@@ -17,6 +17,16 @@
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { regress } from '../verdict/regress.js';
+import { readArgs } from './args.js';
+
+/** 本命令认识的参数（`args.js` 白名单） */
+const SPEC = {
+  bool: ['--json', '--require-conn', '--loose'],
+  value: ['--before', '--after', '--conn-before', '--conn-after', '--out'],
+  enum: { '--fail-on': ['introduced'] },
+};
+const USAGE = 'copperledger regress --before A.json --after B.json [--conn-before F --conn-after F] ' +
+  '[--require-conn] [--loose] [--out regress.json] [--fail-on introduced]';
 
 /** @param {string} p */
 function readJson(p) {
@@ -28,15 +38,9 @@ function readJson(p) {
  * @returns {number}
  */
 export function cmdRegress(argv) {
-  const a = { _: [] };
-  for (let i = 0; i < argv.length; i++) {
-    const t = argv[i];
-    if (!t.startsWith('--')) { a._.push(t); continue; }
-    const k = t.slice(2);
-    const next = argv[i + 1];
-    if (next === undefined || next.startsWith('--')) a[k] = true;
-    else { a[k] = next; i++; }
-  }
+  const p = readArgs(argv, SPEC, { cmd: 'regress', usage: USAGE });
+  if (!p.ok) return p.code;
+  const a = p.a;
 
   if (!a.before || !a.after) {
     console.error('用法: copperledger regress --before <verdict.json> --after <verdict.json> ' +

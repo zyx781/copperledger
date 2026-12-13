@@ -15,21 +15,24 @@
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { checkCurrent } from '../verdict/current.js';
+import { readArgs } from './args.js';
+
+/** 本命令认识的参数（`args.js` 白名单） */
+const SPEC = {
+  bool: ['--json'],
+  value: ['--ir', '--config', '--out'],
+  enum: { '--fail-on': ['over'] },
+};
+const USAGE = 'copperledger current <ir.json> --config <current.json> [--out F] [--fail-on over]';
 
 /**
  * @param {string[]} argv
  * @returns {number}
  */
 export function cmdCurrent(argv) {
-  const a = { _: [] };
-  for (let i = 0; i < argv.length; i++) {
-    const t = argv[i];
-    if (!t.startsWith('--')) { a._.push(t); continue; }
-    const k = t.slice(2);
-    const next = argv[i + 1];
-    if (next === undefined || next.startsWith('--')) a[k] = true;
-    else { a[k] = next; i++; }
-  }
+  const p = readArgs(argv, SPEC, { cmd: 'current', usage: USAGE });
+  if (!p.ok) return p.code;
+  const a = p.a;
 
   const irPath = String(a._[0] ?? a.ir ?? 'ir.json');
   if (!a.config) {

@@ -12,21 +12,24 @@ import { dirname, resolve } from 'node:path';
 import { classifyViolations, CLASSES, NON_GEOMETRIC } from '../verdict/classify.js';
 import { validateIR } from '../ir/schema.js';
 import { validateDrcInput, identityWarnings, fingerprint } from '../verdict/inputs.js';
+import { readArgs } from './args.js';
+
+/** 本命令认识的参数（`args.js` 的白名单，未知参数与非法枚举值都是退出码 2） */
+const SPEC = {
+  bool: ['--json'],
+  value: ['--ir', '--drc', '--tol', '--out'],
+  enum: { '--fail-on': ['real', 'any'] },
+};
+const USAGE = 'copperledger verdict <ir.json> --drc drc.json [--out verdict.json] [--fail-on real|any]';
 
 /**
  * @param {string[]} argv
  * @returns {number}
  */
 export function cmdVerdict(argv) {
-  const a = { _: [] };
-  for (let i = 0; i < argv.length; i++) {
-    const t = argv[i];
-    if (!t.startsWith('--')) { a._.push(t); continue; }
-    const k = t.slice(2);
-    const next = argv[i + 1];
-    if (next === undefined || next.startsWith('--')) a[k] = true;
-    else { a[k] = next; i++; }
-  }
+  const p = readArgs(argv, SPEC, { cmd: 'verdict', usage: USAGE });
+  if (!p.ok) return p.code;
+  const a = p.a;
 
   const irPath = String(a._[0] ?? a.ir ?? 'ir.json');
   const drcPath = a.drc ? String(a.drc) : 'drc.json';

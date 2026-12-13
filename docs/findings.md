@@ -3988,43 +3988,6 @@ if (!file) return { ok: false, error: '...', ...out };   // ← out 里也有 ok
 `tools/engine-netlist.mjs` 在失败时把 `warnings` / `schematics` / `schematicRawKeys` 全打出来，
 不允许"一句话失败"。
 
-## F103 · 原理图文档层 API 在**导入出来的工程**上一律返回 undefined（F99 的定论版）
-
-**状态：已验证（四条对照实验；`tools/engine-netlist.mjs` + `src/eda/sch-netlist.entry.js`）**
-
-F99 留了一个未验证假设："`dmt_Schematic` 这类文档层 API 可能要可见窗口才初始化"。这一轮把它和另外三条
-可能原因逐条排掉，结论是：**在 `importProjectByProjectFile` 导入出来的工程上，原理图文档层 API 全部返回 `undefined`**，
-与我们怎么调无关。
-
-| 对照 | 做法 | 结果 |
-|---|---|---|
-| ① 可见窗口 | `--visible`（非 headless，短暂弹出编辑器窗口，结束自动关） | `getAllSchematicPagesInfo` 仍 **undefined** |
-| ② 换导入选项 | `importOption: 'ImportDocumentExtractLibraries'`（枚举值，不是成员名） | 仍 **undefined** |
-| ③ 换查询入口 | `getAllSchematicsInfo` / `getAllSchematicPagesInfo` / `getCurrentSchematicInfo` 三个都调 | 三个全 **undefined** |
-| ④ 等就绪 | `dmt_Project.waitForReady(uuid)` + 打开图页 + `sch_Document.waitForAllDocsConsistent` | 仍 **undefined** |
-
-**关键的一条反证（说明不是"工程里没有原理图"）**：同一个导入工程在磁盘上有
-`.esch2`（原理图）+ `.epcb2`（PCB）+ `.eprj3`（工程）——我保留暂存目录直接数过文件类型。
-所以"数据在、API 读不到"。`eda.dmt_Schematic` 这个类**确实存在**，方法名也在原型上
-（探测结果：`hasDmtSchematic: true`，原型上有 `getAllSchematicsInfo` / `getAllSchematicPagesInfo` /
-`getCurrentSchematicInfo` 等 18 个方法）。**类在、方法在、数据在，就是调用返回 undefined。**
-
-### 为什么这件事必须写清楚，而不是"下次再说"
-
-`eda.dmt_Schematic?.getAllSchematicPagesInfo?.()` 这种可选链**不会抛错**：
-类名写错、方法不存在、调用失败，全都表现为同一个 `undefined`。
-第一版据此在 `warnings` 里写了"工程里确实没有原理图图页"——**这就是"没读到写成没有"**（F25/F32/F49/F59/F60 的第六次复发雏形）。
-现在的措辞是"读不到，**不能**据此断言没有"，并且把三个查询的结果一起打进 `apiProbe.tries`，
-让下一个人一眼能看出"是 API 返回空，不是工程为空"。
-
-### 对 P1-4g 的影响（下一步该怎么走）
-
-原理图侧的第二把尺子（引擎网表）**在导入工程这条路线上拿不到**。剩下的可行路线只有一条：
-对**在线工程**（编辑器里真正打开的云端项目）调同样三个 API。这条需要用户自己的会话/账号，
-本轮没有动（会话 `e40b125a` 是用户正在用的工程，规范里写明不碰）。
-也就是说：`schematic` 四层对账目前仍然是**单一尺子**（我们自己从记录流重建），这一条边界必须写在
-acceptance 里，不能因为"工具链都做完了"就默认它有外部校验。
-
 ## F100 · 10 万图元压力测试：判定链 17.4 s → **0.5 s**，两个 O(n²) 都在"逐条扫全局"上
 
 **状态：已验证（`tools/bench-scale.mjs` → `docs/perf-scale.md`；`node --test` 425 全绿、语料 24 块板逐类不变）**
@@ -4148,6 +4111,43 @@ M3（噪声识别准确率）唯一没做完的事是"两个人独立标注 40 �
 这正是全局记忆里写着的"不要用 PowerShell 往返改中文文件"——所以规矩只有一条：
 **改文本一律用文件读写工具**。这次的处理办法是整份文件重写（源内容仍在上下文里），没有去猜哪些字符坏了。
 
+## F103 · 原理图文档层 API 在**导入出来的工程**上一律返回 undefined（F99 的定论版）
+
+**状态：已验证（四条对照实验；`tools/engine-netlist.mjs` + `src/eda/sch-netlist.entry.js`）**
+
+F99 留了一个未验证假设："`dmt_Schematic` 这类文档层 API 可能要可见窗口才初始化"。这一轮把它和另外三条
+可能原因逐条排掉，结论是：**在 `importProjectByProjectFile` 导入出来的工程上，原理图文档层 API 全部返回 `undefined`**，
+与我们怎么调无关。
+
+| 对照 | 做法 | 结果 |
+|---|---|---|
+| ① 可见窗口 | `--visible`（非 headless，短暂弹出编辑器窗口，结束自动关） | `getAllSchematicPagesInfo` 仍 **undefined** |
+| ② 换导入选项 | `importOption: 'ImportDocumentExtractLibraries'`（枚举值，不是成员名） | 仍 **undefined** |
+| ③ 换查询入口 | `getAllSchematicsInfo` / `getAllSchematicPagesInfo` / `getCurrentSchematicInfo` 三个都调 | 三个全 **undefined** |
+| ④ 等就绪 | `dmt_Project.waitForReady(uuid)` + 打开图页 + `sch_Document.waitForAllDocsConsistent` | 仍 **undefined** |
+
+**关键的一条反证（说明不是"工程里没有原理图"）**：同一个导入工程在磁盘上有
+`.esch2`（原理图）+ `.epcb2`（PCB）+ `.eprj3`（工程）——我保留暂存目录直接数过文件类型。
+所以"数据在、API 读不到"。`eda.dmt_Schematic` 这个类**确实存在**，方法名也在原型上
+（探测结果：`hasDmtSchematic: true`，原型上有 `getAllSchematicsInfo` / `getAllSchematicPagesInfo` /
+`getCurrentSchematicInfo` 等 18 个方法）。**类在、方法在、数据在，就是调用返回 undefined。**
+
+### 为什么这件事必须写清楚，而不是"下次再说"
+
+`eda.dmt_Schematic?.getAllSchematicPagesInfo?.()` 这种可选链**不会抛错**：
+类名写错、方法不存在、调用失败，全都表现为同一个 `undefined`。
+第一版据此在 `warnings` 里写了"工程里确实没有原理图图页"——**这就是"没读到写成没有"**（F25/F32/F49/F59/F60 的第六次复发雏形）。
+现在的措辞是"读不到，**不能**据此断言没有"，并且把三个查询的结果一起打进 `apiProbe.tries`，
+让下一个人一眼能看出"是 API 返回空，不是工程为空"。
+
+### 对 P1-4g 的影响（下一步该怎么走）
+
+原理图侧的第二把尺子（引擎网表）**在导入工程这条路线上拿不到**。剩下的可行路线只有一条：
+对**在线工程**（编辑器里真正打开的云端项目）调同样三个 API。这条需要用户自己的会话/账号，
+本轮没有动（会话 `e40b125a` 是用户正在用的工程，规范里写明不碰）。
+也就是说：`schematic` 四层对账目前仍然是**单一尺子**（我们自己从记录流重建），这一条边界必须写在
+acceptance 里，不能因为"工具链都做完了"就默认它有外部校验。
+
 ## F104 · 外部评审 2026-12-11 指出的两个**真 bug**：`--json` 被当目录、`--labels` 静默失效
 
 **状态：已验证（评审提交 7b313cc 的检查意见；测试 438 → 449，新增 `test/bench-cli.test.js` 11 项）**
@@ -4198,3 +4198,70 @@ B02（`--labels` 不存在退出 2 且不打受控集报告）、候选文件不
 `acceptance.md` 的 M3 原来写"只差人工复核"——那是把工具侧的活儿说成做完了。现在改成
 **"缺的是人，不是工具"**，并把"评测器已接通人工格式（含混淆矩阵与区间）"写进证据列。
 评审这一条要求是对的：**标注数据接不进评测器，等于没标。**
+
+---
+
+## F105 · 门禁参数拼错 = 门禁静默关闭：18 份复制粘贴的参数解析，没有一份做校验
+
+**状态：已验证（`src/cli/args.js` 统一实现 + `test/cli-args.test.js` 22 项；6 条带门禁的命令全部接入，测试 449 → 471）**
+
+F104 修的是 `tools/bench.mjs` 的入口，修完顺手问了一句"同一个毛病在别处还有几处"。查下来：
+`src/cli/` 下 **18 个模块各自抄了一段一模一样的 6 行解析循环**，谁都没做校验，兜底动作是
+`a[k] = true` —— 也就是"参数写错"等于"这个参数没写"。
+
+### 三条实测复现（都在真仓库、真案例上跑）
+
+| 命令 | 旧行为 | 后果 |
+|---|---|---|
+| `verdict … --fail-on rael` | 退出码 **0** | `fail-on` 被设成字符串 `'rael'`，两个 `if (=== 'real' / === 'any')` 都不命中，落到函数末尾 `return 0`。**门禁没开，CI 打绿。** |
+| `verdict … --out`（漏值） | 退出码 0，生成一个名叫 **`true`** 的文件 | `resolve('true')` 是合法路径，写盘不报错；下次再跑又多一个 |
+| `verdict … --jsn` / `cases --jsn` | 退出码 0，打人类可读文本 | 消费方 `JSON.parse(stdout)` 报"意外 token"，与真正写错的参数名无关 |
+
+第一条是这一族里最坏的：**它不报错、不留痕、还把结论说成通过**。项目里"不许把没做到写成做到"
+（F25/F32/F49/F59/F60/F104）说的是同一件事，只不过前几次发生在解析器和导出层，这次发生在**门禁的参数层**。
+
+### 根因不是"忘了写校验"，而是"默认通过"的写法
+
+```js
+if (a['fail-on'] === 'real') return report.realCount > 0 ? 1 : 0;
+if (a['fail-on'] === 'any')  return …;
+return 0;                      // ← 任何没被上面认出的值都到这里
+```
+
+"只认一个正确值、其余一律返回 0"的门禁，天然等价于"默认通过"。所以修法不能只加校验，
+必须让**不认识的值没有落点**：参数层就不放行，命令层根本跑不到 `return 0` 那一行。
+
+### 修法：一个解析器 + 每条命令一份参数白名单
+
+新增 `src/cli/args.js`（唯一实现）：
+
+- 每条命令声明 `bool` / `value` / `enum` 三类参数，名称必须显式列出；
+- **未知参数 → 退出码 2**，并给最接近的合法写法（`--jsn` → "是不是想写 --json？"，
+  用 Levenshtein，阈值 `max(2, ⌊len/3⌋)`：相邻字母对调是最高频拼错，`rael`→`real` 必须命中）；
+- **取值参数漏值 → 退出码 2**（到末尾、或后面紧跟另一个 `--x`），不再冒充 `true`；
+- **枚举值不在白名单 → 退出码 2**，提示原文就写"值非法时的退出码是 2，不是 0 —— 拼错的门禁不会退化成通过"；
+- `--k=v` 内联写法支持（旧版会把 `--out=x` 存成键 `out=x`，静默丢失）；
+- `--` 之后全是位置参数；`--help` 对所有命令统一生效并退出 0。
+
+已接入的 6 条命令：`verdict`（`real|any`）、`rules`（`unsafe|any`）、`current`（`over`）、
+`elec`（`breach`）、`regress`（`introduced`）、`schematic`（`mismatch`）——**凡是能当门禁用的都在这里**。
+
+### 逐条反向门禁（`test/cli-args.test.js`，22 项）
+
+| 断言 | 反向证明什么 |
+|---|---|
+| `verdict --fail-on rael` → 2，且 stdout 里没有"真实违规" | 拼错不再打绿 |
+| `verdict --fail-on real` 在 case3 上 → 1，`realCount > 0` | 门禁没被"修参数"修软 |
+| `verdict --fail-on any` → 0 或 1 且 stdout 可解析 | 枚举是白名单，不是只认 `real` |
+| `--out` 漏值 → 2，且**目录里没有 `true` 文件** | 旧行为被钉死 |
+| `--out=<路径>` → 文件真的写出来 | 内联写法不是"改了就跑不动" |
+| `rules --fail-on unsaf` → 2 | 同族缺陷在第 5 条命令的复发点 |
+| `elec … --domain-a P --domain-b S` → 2 且报"读不到输入" | 合法参数不被误拦（只拦未知的那个） |
+| `regress --require-conn=1` → 2 | 开关不接受值 |
+
+### 这一轮**没**动的地方（写清楚，免得当成已做）
+
+另外 12 条命令（`cases`/`ir`/`conn`/`keepout`/`drc`/`drcstats`/`repair`/`report`/`site`/`ui`/`kicad`/`import`）
+仍是旧的解析循环。它们拼错参数最多让人拿到"格式不对的输出"，**不会把门禁关掉**，所以优先级低于上面 6 条；
+但它们同样会静默吞掉未知参数（`cases --jsn` 打文本、退出 0），下一轮按同一份 `args.js` 逐个接入。
+判断标准不是"改完了没有"，而是"还有没有一条命令能让 `--fail-on` 之类的检查悄悄失效"——这一条现在是 0。

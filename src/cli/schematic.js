@@ -18,6 +18,15 @@ import { docToBoard, pickBoardDoc, scanDesignators } from '../ir/pcbdoc.js';
 import { extractSchParts, extractSymbolPins } from '../ir/schdoc.js';
 import { buildProjectNets } from '../ir/schnet.js';
 import { compareDesignators, comparePinNumbers, comparePinNets, comparePinConnectivity } from '../verdict/schematic.js';
+import { readArgs } from './args.js';
+
+/** 本命令认识的参数（`args.js` 白名单） */
+const SPEC = {
+  bool: ['--json'],
+  value: ['--doc', '--out'],
+  enum: { '--fail-on': ['mismatch'] },
+};
+const USAGE = 'copperledger schematic <工程.epro2|.epru> [--doc UUID] [--out F] [--json] [--fail-on mismatch]';
 
 const norm = (s) => String(s ?? '').trim().toUpperCase();
 
@@ -75,15 +84,9 @@ export function chooseBoardDoc(pcbDocs, schParts) {
  * @returns {number}
  */
 export function cmdSchematic(argv) {
-  const a = { _: [] };
-  for (let i = 0; i < argv.length; i++) {
-    const t = argv[i];
-    if (!t.startsWith('--')) { a._.push(t); continue; }
-    const k = t.slice(2);
-    const next = argv[i + 1];
-    if (next === undefined || next.startsWith('--')) a[k] = true;
-    else { a[k] = next; i++; }
-  }
+  const p = readArgs(argv, SPEC, { cmd: 'schematic', usage: USAGE });
+  if (!p.ok) return p.code;
+  const a = p.a;
 
   const file = String(a._[0] ?? '');
   if (!file) {

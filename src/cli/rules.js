@@ -10,6 +10,7 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { extractRuleSnapshot, checkRuleConsistency } from '../verdict/rules.js';
+import { readArgs } from './args.js';
 
 const VERDICT_TEXT = {
   pass: '自洽：要求值与铺铜回退量一致',
@@ -18,20 +19,22 @@ const VERDICT_TEXT = {
   unknown: '未裁定：规则快照缺东西，不做断言',
 };
 
+/** 本命令认识的参数（`args.js` 白名单） */
+const SPEC = {
+  bool: ['--json'],
+  value: ['--drc', '--tol'],
+  enum: { '--fail-on': ['unsafe', 'any'] },
+};
+const USAGE = 'copperledger rules <drc.json> [--json] [--fail-on unsafe|any]';
+
 /**
  * @param {string[]} argv
  * @returns {number}
  */
 export function cmdRules(argv) {
-  const a = { _: [] };
-  for (let i = 0; i < argv.length; i++) {
-    const t = argv[i];
-    if (!t.startsWith('--')) { a._.push(t); continue; }
-    const k = t.slice(2);
-    const next = argv[i + 1];
-    if (next === undefined || next.startsWith('--')) a[k] = true;
-    else { a[k] = next; i++; }
-  }
+  const p = readArgs(argv, SPEC, { cmd: 'rules', usage: USAGE });
+  if (!p.ok) return p.code;
+  const a = p.a;
 
   const drcPath = String(a._[0] ?? a.drc ?? 'drc.json');
   let drc;
