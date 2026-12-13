@@ -109,6 +109,13 @@ node tools/label-check.mjs bench/labels-controlled.jsonl --require-labels  # 通
 （2026-12-11：**24** 块真实板 / 1355 条判词 / 1313 条几何判词；其中 1138 条是 `Hole × Hole` 钻孔间距，
 IR 不建模孔位 → 不进池，见 F98）。
 
+**1355 必须按类拆开引用（F111）**：`1355 = 1313 几何类 + 42 连通/网表类`
+（`connectivity` 32 + `netlist-mismatch` 10，实测分布：`unexplained 1180 / real-clearance 45 / real-short 36 /
+board-edge 32 / connectivity 32 / same-net-contact 20 / netlist-mismatch 10 / engine-noise 0`）。
+这 42 条落在**导入的板**上，而导入工程没有可信的网表绑定（58 个焊盘实例里 0 个带网络名）——
+离线通道能报是因为走线还留着网络名，在线通道对同一块板直接报 0，**0 与"没查"不可区分**。
+所以：几何类数字可以当板子的真值引用；连通类只能写"某通道观测 + `copperledger conn` 独立重建佐证"。
+
 **配额口径**：默认 `balanced` —— 每类先保底 `floor(target/类数)`，余量按池子大小补。
 不这么做的后果在 2026-12-11 实测过：池子是 35% unexplained / 29% clearance / 27% short / 9% contact，
 按比例抽 40 条会给 `same-net-contact` 只剩 3 条，而 M3 是**逐类**指标，n=3 估不出准确率。
