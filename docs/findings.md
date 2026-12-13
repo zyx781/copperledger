@@ -4512,3 +4512,52 @@ node tools/engine-drc.mjs datasets/cache/oshwhub-b10.epro2 --out out/b10-online.
 
 **结论：登录模式下能做，且已经做成工具。** 想要"干净可批量"的那条路，仍然需要客户端处在半离线模式——
 那是产品侧的固定限制（官方文档明写），不是我们少写了代码。
+
+---
+
+## F110 · 两条引擎通道逐板对照：几何类判词一模一样，连通/网表类在 full-objects 上对不上
+
+**状态：已验证（4 块板；结论一半成立、一半**未定论**，下面写清还差什么）**
+
+拿到 ONLINE 通道之后，第一件事是问它能不能替代离线通道：**同一份 `.epro2`，两条路跑出来的引擎 DRC 一样吗？**
+样本取"离线有多少条判词就知道该对多少"的四块板：
+
+| 板 | 离线（`--stage` / `Offline Client Local Path`） | ONLINE（`--online --project <临时工程>`） | 一致？ |
+|---|---|---|---|
+| `oshwhub-b12` | 4（Safe Spacing 4） | 4（Safe Spacing 4） | ✅ |
+| `oshwhub-b4` | 5（Safe Spacing 4 + Netlist Error 1） | 5（Safe Spacing 4 + Netlist Error 1） | ✅ |
+| `oshwhub-b10` | 0（passed） | 0（passed） | ✅ |
+| `jlc-full-objects` | **21**（Safe Spacing 4 + No Connection 16 + Netlist Error 1） | **4**（Safe Spacing 4） | ❌ |
+
+### 能确认的部分
+
+- **几何类判词两条通道完全一致**：b12 的 4 条 Safe Spacing、b4 的 4 条、full-objects 的 4 条，逐类逐数对上；
+- ONLINE 通道不是"跑了个空"：b4 那边连 `Netlist Error` 都照样报出来，说明网表通道在 ONLINE 也是活的；
+- 板名**不是稳定标识**：同一块 b12，离线叫 `PCB1`、在线导入后叫 `PCB_Caven_3.14`；`jlc-full-objects` 一个包里就有多块板
+  （`PCB1` 4 条 / `PCB3` 13 条），选错板会让结论看起来"不一致"——所以 `--pcb <板名>` 是必需的，
+  工具现在会在工程里有多块 PCB 时把名字全列出来。
+
+### 未定论的部分（不许写成"通道不一致"就完事）
+
+`jlc-full-objects` 的差是 **17 条连通/网表类**（No Connection 16 + Netlist Error 1），几何 4 条分毫不差。
+两个候选解释，现在都还没有证据：
+
+1. **离线导入丢了网表绑定** → 悬空引脚变多、`Netlist Error` 出现（16+1 是"导入副作用"，不是板子的真问题）；
+2. **在线导入没有重建网表** → 连通检查没有输入，自然 0 条 `No Connection`（"没检查"被读成了"没问题"）。
+
+要定论得做三件事（都已列进 `docs/next-steps-2026-12.md`）：
+对同一块板在**在线工程里手动"更新网表"后**重跑 DRC 看 16 条是否出现；对比两条通道的 `PAD_NET`/网表指纹；
+用 `conn` 在两条通道的 IR 上分别重建连通，比较悬空端数量。
+
+**在定论之前，语料里"连通/网表类"的引擎数字只能当"某条通道的观测值"，不能当板子的真值**——
+这条限制写在 `docs/acceptance.md` M3 的证据列里。
+
+### 数字
+
+| 项 | 值 |
+|---|---|
+| 对照板数 | 4（3 块一致 / 1 块只在几何类一致） |
+| 几何类一致性 | 4/4 板逐类相等 |
+| 连通类 | 3 块相等（0 vs 0、1 vs 1），1 块差 17 条（未定论） |
+| ONLINE 产物 | `out/online/oshwhub-b12.drc.json`、`oshwhub-b4`、`jlc-full-objects`（`out/` 已 gitignore） |
+| 临时工程 | `cl-corpus-20261213`（`c4ccc8a5…`），与 F109 的 `cl-probe-mxlsoecw` 一样**只能回 GUI 删** |

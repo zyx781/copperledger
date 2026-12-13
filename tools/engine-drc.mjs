@@ -189,6 +189,11 @@ if (online) {
     console.error(`注意：工程里有 ${dup.length} 块同名板（${dup.map((p) => p.name).join(' / ')}）——同一份导出包被导入过多次。`);
     console.error('  重复导入只增不减：建议每批用一个**新的**临时工程，或用 --pcb <板名> 精确选板。');
   }
+  // 多板导出包（一个 .epro2 里有多块 PCB）必须点名选板，否则"最后一块"可能不是你要对账的那块（F110 实测）
+  if (pcbs.length > 1 && !a.pcb) {
+    console.error(`注意：工程里有 ${pcbs.length} 块 PCB：${pcbs.map((p) => p.name).join(' / ')}`);
+    console.error(`  默认取最后一块（${pcbs[pcbs.length - 1].name}）；要指定请用 --pcb <板名|uuid>。`);
+  }
   let target = null;
   if (pcbUuid) {
     target = pcbs.find((p) => p.uuid === pcbUuid || p.name === pcbUuid) ?? null;
