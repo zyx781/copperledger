@@ -4935,3 +4935,77 @@ F115 把"连通类只认离线通道 + `conn` 重建"定下来了，但留了一
 | 读数 | PCB 4 器件 / SCH 18 位号 / 命中 2/18 / SCH 命名网络 0、匿名 33 / 未命名引脚 36 |
 | 结论 | 原理图侧**不能**仲裁连通类；工具输出"未裁定"而不是"不一致" |
 | 是否改变既有结论 | **否**（F115 的结论不变，只是把"没有第二把尺子"也测实了） |
+
+---
+
+## F118 · 语料其实有 87 个来源，不是 24 块——把剩下的 12 个 EasyEDA 包补齐
+
+**状态：已验证（离线通道，不需要客户端；机制普查 24 → 36 块）**
+
+一句"24 块板"被反复引用，容易被读成"语料只有 24 块"。实际是一个**阶梯**，每一层掉在哪要写清楚：
+
+| 层 | 数量 | 掉在哪 |
+|---|---|---|
+| `datasets/manifest.json` 登记来源 | **87** | 7 个嘉立创官方 + 30 个 oshwhub 用户 + 18 个 KiCad demo + 32 个 KiCad QA |
+| 已下载到 `datasets/cache` | **87**（sha256 全部校验通过） | 37 个 `.epro2` + 50 个 `.kicad_pcb` |
+| 走 EasyEDA 离线通道成 IR | 25 → **36**（本次 +11，另 1 块是空板） | 之前只把 25 个做成 `datasets/engine-drc/*.ir.json` |
+| **有引擎 DRC 判词**（`1355 条` 的来源） | **24** | 判词只能由**引擎 DRC** 产生：要么离线客户端、要么在线上传云工程 |
+| 走 KiCad 通道（`dataset-scan` / `kicad-drc`） | 50 块 | 另一条尺子，与本节的判词口径不混用 |
+
+所以"24 块板 / 1355 条判词"这句话没错，但它只是**最后一层**。本次把 12 个从没进过 IR 的包补齐：
+
+```
+oshwhub-tspi3m  liangshan-pai  eda-pager  sw3538-pd  mocintosh-dock
+oshwhub-sample1  sample2  sample3  sample4  sample6  sample8  sample9
+```
+
+逐块 `copperledger import` → `copperledger conn`（离线，不打开客户端）：
+
+| 板 | 图元 | 连通体 | 短路 | 未连接网络 | 浮空 |
+|---|---|---|---|---|---|
+| oshwhub-tspi3m | 31169 | 825 | 13 | 79 | 5 |
+| oshwhub-mocintosh-dock | 7596 | 359 | 10 | 89 | 2 |
+| oshwhub-sample9 | 6468 | 482 | 20 | 37 | 1 |
+| oshwhub-liangshan-pai | 4079 | 220 | 0 | 5 | 3 |
+| oshwhub-sample6 | 3603 | 204 | 1 | 7 | 0 |
+| oshwhub-sw3538-pd | 2481 | 129 | 0 | 4 | 0 |
+| oshwhub-sample1 | 1805 | 149 | 0 | 1 | 15 |
+| oshwhub-sample4 | 1746 | 131 | 0 | 1 | 27 |
+| oshwhub-eda-pager | 1669 | 136 | 3 | 7 | 1 |
+| oshwhub-sample2 | 1753 | 108 | 0 | 4 | 0 |
+| oshwhub-sample3 | 1394 | 128 | 0 | 8 | 1 |
+| oshwhub-sample8 | 731 | 134 | 0 | 1 | 10 |
+| **合计** | **64494** | **2999** | **47** | **243** | **65** |
+
+### 机制普查重跑：样本 24 → 36 块，结论不变
+
+`node tools/mechanism-census.mjs --md docs/mechanism-census.md` → 36 块板、13 种机制：
+
+| 机制 | 板数（旧 → 新） | 条数（旧 → 新） |
+|---|---|---|
+| `track-endpoint`（第 1 类 端点差一步） | 10 → **14** | 28 → **157** |
+| `pour-unreached:pad`（第 6 类只报"没连上"） | 12 → **22** | 44 → **89** |
+| `pad-to-pad` | 7 → **12** | 26 → 32 |
+| `pour-split`（第 8 类 覆铜孤岛） | 6 → **9** | 8 → 11 |
+| `route-break`（第 2 类） | 5 → **9** | 12 → 28 |
+| `missing-via`（第 7 类） | 3 → 3 | 4 → 4 |
+| `pour-antipad`（第 5 类） | 1 → 1 | 1 → 1 |
+
+**12 类里仍然只有第 6 类（热焊盘辐条）在真实板上没有观测实例**——样本翻一半，这条结论没变，
+反而更硬（F114 已经解释为什么它不该硬接进判定层：IR 里没有覆铜连接方式，硬接会在 h610 上造 2552 条假缺陷）。
+
+### 为什么不顺手把这 12 块也跑引擎 DRC
+
+引擎 DRC 要么走离线客户端（本机已切成 ONLINE 模式，官方文档明确写不能切回），
+要么走"导入云工程"——那会继续往云工程里堆重复文档（现在已经 41 块，只能人工在 GUI 里删，F115 期间留下）。
+所以这 12 块只做**离线连通重建**；判词级的 1355 条仍然只来自那 24 块，两者不混着说。
+
+### 数字
+
+| 项 | 值 |
+|---|---|
+| 命令 | `node bin/copperledger.js import datasets/cache/<板>.epro2 --out <ir.json>` → `node bin/copperledger.js conn <ir.json>` → `node tools/mechanism-census.mjs --md docs/mechanism-census.md` |
+| 语料阶梯 | 87 来源 = 37 `.epro2` + 50 `.kicad_pcb`；37 包中 36 块能读出板（1 块空板） |
+| 新增样本 | 64494 图元 / 2999 连通体 / 47 短路 / 243 未连接网络 / 65 浮空 |
+| 机制普查 | 24 → **36** 块、13 种机制；`track-endpoint` 10→14 块、`pour-unreached:pad` 12→22 块 |
+| 是否改变既有结论 | **否**（观测覆盖仍是 11/12；`1355 条判词`仍是 24 块的数，口径没动） |

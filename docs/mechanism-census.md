@@ -1,6 +1,6 @@
 # 语料连通机制普查（P1-2b / F112）
 
-> 24 块板（来自 `datasets/engine-drc`，1 块跳过：jlc-reuseblock-a3967: 0 图元（离线通道没读出板））。**只统计、不判定**：这张表没有"通过/不通过"。
+> 36 块板（来自 `datasets/engine-drc`，1 块跳过：jlc-reuseblock-a3967: 0 图元（离线通道没读出板））。**只统计、不判定**：这张表没有"通过/不通过"。
 >
 > 复核：`node tools/mechanism-census.mjs --md docs/mechanism-census.md`（需要先跑过 `tools/corpus-drc.mjs`）。
 
@@ -8,15 +8,15 @@
 
 | 机制 | 出现在几块板 | 总条数 |
 |---|---|---|
-| `pour-unreached:pad` | 12 | 44 |
-| `track-endpoint` | 10 | 28 |
-| `pad-to-pad` | 7 | 26 |
-| `route-break` | 5 | 12 |
-| `via-standoff` | 4 | 8 |
-| `pour-unreached:track` | 5 | 8 |
-| `pour-split` | 6 | 8 |
-| `track-interior` | 6 | 7 |
-| `track-via-gap` | 6 | 7 |
+| `track-endpoint` | 14 | 157 |
+| `pour-unreached:pad` | 22 | 89 |
+| `pad-to-pad` | 12 | 32 |
+| `track-via-gap` | 8 | 32 |
+| `route-break` | 9 | 28 |
+| `via-standoff` | 10 | 18 |
+| `track-interior` | 10 | 15 |
+| `pour-split` | 9 | 11 |
+| `pour-unreached:track` | 6 | 9 |
 | `missing-via` | 3 | 4 |
 | `pour-unreached:via` | 3 | 3 |
 | `pour-antipad` | 1 | 1 |
@@ -45,8 +45,20 @@
 | oshwhub-b7 | 4326 | 181 | 1 | 8 | 6 | 7 | pour-unreached:track×1 route-break×1 missing-via×2 pour-split×3 pour-unreached:pad×1 |
 | oshwhub-b8 | 883 | 80 | 0 | 0 | 0 | 0 | — |
 | oshwhub-b9 | 1202 | 83 | 0 | 1 | 1 | 0 | pour-unreached:via×1 |
+| oshwhub-eda-pager | 1669 | 136 | 3 | 7 | 1 | 3 | via-standoff×1 pour-unreached:pad×3 route-break×2 track-interior×1 |
 | oshwhub-htx-bench | 686 | 61 | 0 | 3 | 0 | 1 | pour-unreached:pad×3 |
+| oshwhub-liangshan-pai | 4079 | 220 | 0 | 5 | 3 | 3 | pour-split×1 route-break×1 track-interior×1 pour-unreached:pad×1 pad-to-pad×1 |
+| oshwhub-mocintosh-dock | 7596 | 359 | 10 | 89 | 2 | 18 | via-standoff×4 track-endpoint×75 pour-unreached:pad×7 pad-to-pad×1 track-interior×1 pour-split×1 |
 | oshwhub-moji2 | 1235 | 90 | 9 | 14 | 3 | 5 | track-interior×2 pour-unreached:pad×4 route-break×2 track-endpoint×3 track-via-gap×1 pad-to-pad×2 |
+| oshwhub-sample1 | 1805 | 149 | 0 | 1 | 15 | 0 | pour-unreached:pad×1 |
+| oshwhub-sample2 | 1753 | 108 | 0 | 4 | 0 | 19 | track-endpoint×1 pour-unreached:pad×3 |
+| oshwhub-sample3 | 1394 | 128 | 0 | 8 | 1 | 6 | pour-unreached:pad×6 pad-to-pad×1 via-standoff×1 |
+| oshwhub-sample4 | 1746 | 125 | 0 | 1 | 27 | 2 | pour-unreached:track×1 |
 | oshwhub-sample5 | 995 | 94 | 0 | 1 | 11 | 0 | pour-unreached:track×1 |
+| oshwhub-sample6 | 3603 | 204 | 1 | 7 | 0 | 8 | pour-unreached:pad×6 via-standoff×1 |
 | oshwhub-sample7 | 1175 | 63 | 0 | 7 | 0 | 10 | pour-unreached:pad×7 |
+| oshwhub-sample8 | 731 | 134 | 0 | 1 | 10 | 0 | pour-split×1 |
+| oshwhub-sample9 | 6468 | 482 | 20 | 37 | 1 | 49 | track-endpoint×20 route-break×8 pad-to-pad×2 track-via-gap×3 pour-unreached:pad×3 via-standoff×1 |
+| oshwhub-sw3538-pd | 2481 | 129 | 0 | 4 | 0 | 4 | pour-unreached:pad×4 |
+| oshwhub-tspi3m | 31169 | 825 | 13 | 79 | 5 | 23 | track-interior×5 track-endpoint×33 track-via-gap×22 pad-to-pad×1 route-break×5 pour-unreached:pad×11 via-standoff×2 |
 | oshwhub-usb-card | 2204 | 89 | 1 | 6 | 2 | 0 | pour-unreached:track×1 route-break×2 track-endpoint×1 track-via-gap×2 |
