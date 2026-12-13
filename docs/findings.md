@@ -4561,3 +4561,70 @@ node tools/engine-drc.mjs datasets/cache/oshwhub-b10.epro2 --out out/b10-online.
 | 连通类 | 3 块相等（0 vs 0、1 vs 1），1 块差 17 条（未定论） |
 | ONLINE 产物 | `out/online/oshwhub-b12.drc.json`、`oshwhub-b4`、`jlc-full-objects`（`out/` 已 gitignore） |
 | 临时工程 | `cl-corpus-20261213`（`c4ccc8a5…`），与 F109 的 `cl-probe-mxlsoecw` 一样**只能回 GUI 删** |
+
+---
+
+## F111 · 定论：导入的板上"连通/网表类"判词没有可判性——离线那 16 条有独立证据，在线那 0 条没有
+
+**状态：已验证（独立重建 + 两条通道对照；F110 的未定论项就此关闭）**
+
+F110 留的问题：`jlc-full-objects` 离线 21 条、在线 4 条，差 17 条连通/网表类，到底是"离线导入丢了网表"还是"在线导入根本没查"？
+三条证据，指向**后者**，并把结论落到一条可写进 acceptance 的规则上。
+
+### 证据 1：我们自己重建的连通，支持离线那 16 条
+
+不看引擎，只用仓库自己的连通重建跑同一条离线 IR：
+
+```
+node bin/copperledger.js conn datasets/engine-drc/jlc-full-objects.ir.json
+→ 185 个图元全部实化、78 个连通体、5 个网络、短路 0、**未连接网络 3**
+  机制：track-interior 1 / track-endpoint 1 / pour-unreached:pad 1
+```
+
+几何上确实有 3 个网络是断的（引擎按引脚计数报成 16 条），所以**离线那 16 条不是"导入丢网表产生的假象"**，
+它在我们的独立实现里找得到对应机制。
+
+### 证据 2：`.epro2` 里的焊盘几乎不带网络名
+
+离线 IR 的自述（`exportMeta.instance`）：
+
+```
+components 4 / padInstances 58 / padInstanceNoNet 58 / padBindings 58 / padCoverage 1
+nets 6（只有 6 个焊盘带网络名），prims 185
+```
+
+也就是说：**58 个焊盘实例里 0 个带网络名**，网络名只挂在走线/少数焊盘上。
+在这种输入上，"有多少引脚没连上"本质上取决于导入方**重建网表**的能力——这正是 F99/F103 记过的边界：
+引擎网表在导入工程上不可用。
+
+### 证据 3：在线通道对同一块板报 0 条，且 0 条不可解释
+
+`jlc-full-objects` 在线通道：`Safe Spacing 4`（与离线**分毫不差**）+ `No Connection 0` + `Netlist Error 0`。
+如果是"板子真的连得很好"，那也只能说"引擎没报"；而引擎要在没有网表绑定的板上报 `No Connection`，
+本身就没有输入可用。**0 条在这条通道上无法与"没查"区分。**
+
+### 定论（写进规则，不再逐案讨论）
+
+1. **几何类**（间距/短路/板边等）：两条通道都可判，实测逐类相等 → 可以作为板子的真值引用。
+2. **连通/网表类**（`No Connection` / `Netlist Error`）：只有"网表绑定完整"的板上才可判。
+   语料里的板全是**导入**的（`channel: epro2-offline` 或在线导入），两边都不满足这个前提：
+   - 离线通道能报，是因为导入保留了走线上的网络名，勉强有输入；数字要**配上 `copperledger conn` 的独立重建**才站得住；
+   - 在线通道报 0，是**不可判**，不是"通过"。
+3. 因此语料里"1355 条判词"这类汇总必须按类拆开引用；连通类只能写"某通道观测 + 自建重建佐证"。
+
+### 工具侧强制
+
+`engine-drc.mjs --online` 现在会算 `connectivityComparable = (No Connection + Netlist Error) > 0`：
+
+- 为 `false` 时，人读输出会多一行
+  "连通/网表类 0 条 **不代表连通没问题**：导入的板没有可信网表绑定（F111）…"，JSON 里也带这个字段；
+- 也就是说，**以后任何人拿到这份 drc.json 都不会把"0 条"读成"连得好"**。
+
+### 数字
+
+| 项 | 值 |
+|---|---|
+| 离线 DRC | 21 条（Safe Spacing 4 + No Connection 16 + Netlist Error 1） |
+| 在线 DRC | 4 条（Safe Spacing 4），`connectivityComparable=false` |
+| 独立重建（离线 IR） | 5 个网络 / 3 个未连接网络 / 机制三类各 1 |
+| 焊盘网络绑定 | 58 个焊盘实例里 **0 个**带网络名（`padInstanceNoNet 58`） |

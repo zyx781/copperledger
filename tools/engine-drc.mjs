@@ -230,6 +230,11 @@ if (online) {
   if (!a.keep) rmSync(work, { recursive: true, force: true });
   mkdirSync(dirname(outPath), { recursive: true });
   writeFileSync(outPath, JSON.stringify(value, null, 1), 'utf8');
+  // 连通/网表类在"导入的板"上没有可判性（F111）：在线导入把网表绑定丢了，`No Connection` 无从产生，
+  // 于是 0 条既可能是"真的都连上了"，也可能是"根本没查"。这条必须打出来，不能让它被读成通过。
+  const noConn = value.byErrorType?.['No Connection'] ?? 0;
+  const netErr = value.byErrorType?.['Netlist Error'] ?? 0;
+  const connectivityComparable = noConn > 0 || netErr > 0;
   const summary = {
     mode: 'online',
     input: inputAbs,
@@ -241,6 +246,7 @@ if (online) {
     totalCount: value.totalCount,
     violations: (value.violations ?? []).length,
     byErrorType: value.byErrorType,
+    connectivityComparable,
   };
   if (a.json) {
     console.log(JSON.stringify(summary, null, 2));
@@ -251,6 +257,10 @@ if (online) {
     console.log(`  状态      ${value.drcState}   总数 ${value.totalCount}   判词 ${summary.violations} 条`);
     for (const [k, v] of Object.entries(value.byErrorType ?? {}).sort((x, y) => y[1] - x[1])) {
       console.log(`  ${String(k).padEnd(26)} ${v}`);
+    }
+    if (!connectivityComparable) {
+      console.log('  注意      连通/网表类 0 条 **不代表连通没问题**：导入的板没有可信网表绑定（F111），'
+        + '`No Connection` 在这条通道上无从产生；连通结论请看离线通道 + `copperledger conn`');
     }
     console.log('  注意：临时工程里的文档只增不减；`deleteProject` 在 CLI 会话里返回 false，删工程要在客户端 GUI 里做');
   }
