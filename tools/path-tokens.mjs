@@ -16,13 +16,16 @@
  * 用法：
  *   node tools/path-tokens.mjs            # 全体普查，发现问题时退出码 1
  *   node tools/path-tokens.mjs --verbose  # 连"已识别记号"的分布一起打
- *   node tools/path-tokens.mjs --file datasets/cache/xxx.epro2
+ *   node tools/path-tokens.mjs --file <板文件名片段>
+ *
+ * 退出码：0 = 检查过的板全部读通；1 = 有未识别记号；2 = 没检查（语料缺失 / 参数写错 / `--file` 没匹配到任何板）。
  */
 import { readdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { parsePath, picks, ARC_SAGITTA_MM } from '../src/ir/epru.js';
 import { readProjectFile } from '../src/ir/project.js';
 import { pickBoardDoc } from '../src/ir/pcbdoc.js';
+import { assertKnown, flagValue } from './lib/flags.mjs';
 
 const MIL = 0.0254;
 const POURED_UNIT = 0.254;
@@ -30,9 +33,13 @@ const POURED_UNIT = 0.254;
 /** 走 parsePath 的记录类型 → 路径单位（与 src/ir/pcbdoc.js 保持一致） */
 const UNITS = { POLY: MIL, FILL: MIL, REGION: MIL };
 
+const USAGE = 'node tools/path-tokens.mjs [--verbose] [--file <板文件名片段>]';
 const argv = process.argv.slice(2);
+assertKnown(argv, { bool: ['--verbose'], value: ['--file'], script: 'tools/path-tokens.mjs', usage: USAGE });
 const verbose = argv.includes('--verbose');
-const only = argv.includes('--file') ? argv[argv.indexOf('--file') + 1] : null;
+// 旧写法 `argv[argv.indexOf('--file') + 1]`：`--file` 漏值时 `indexOf` 得 −1、
+// 加 1 得 0，于是把脚本名当成过滤词 —— 结果是**扫全语料并打"全部通过"**。
+const only = flagValue(argv, '--file', { script: 'tools/path-tokens.mjs', usage: USAGE }) ?? null;
 
 /**
  * 把 (记录类型, 路径) 交给 parsePath，收集它读不懂的东西。
@@ -47,10 +54,27 @@ function check(what, path, scale, openPaths = 'never') {
 }
 
 const dir = resolve('datasets/cache');
-const files = readdirSync(dir)
-  .filter((f) => f.endsWith('.epro2'))
-  .filter((f) => !only || f.includes(only))
-  .sort();
+/** @type {string[]} */
+let allFiles = [];
+try {
+  allFiles = readdirSync(dir)
+    .filter((f) => f.endsWith('.epro2'))
+    .sort();
+} catch {
+  // 语料目录不存在时旧版直接抛 ENOENT → 进程退出码 1（与"发现未识别记号"同码）。
+  console.error(`语料目录不存在：${dir} —— 这是"没检查"，不是"通过"`);
+  console.error('先取语料：node tools/fetch-datasets.mjs');
+  process.exit(2);
+}
+const files = allFiles.filter((f) => !only || f.includes(only));
+
+// `--file` 没匹配到任何板时，旧版会打"datasets/cache 里没有 .epro2 —— 先取语料"：
+// 语料明明在，错的是过滤词。把"没匹配到"和"没有语料"分开说，别让读的人去下语料。
+if (only && !files.length) {
+  console.error(`\`--file ${only}\` 没匹配到任何板（本机 datasets/cache 里其实有 ${allFiles.length} 块）。`);
+  console.error('  这是"没检查"，不是"通过"。用 `node tools/path-tokens.mjs` 跑全量，或换个片段。');
+  process.exit(2);
+}
 
 /** 已识别记号的出现次数（CIRCLE 之类简写没有记号，所以另有一列形态统计） */
 const seen = new Map();

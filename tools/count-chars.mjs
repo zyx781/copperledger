@@ -9,14 +9,23 @@
  * 退出码：超限返回 1（可以直接接进 CI）。
  */
 import { readFileSync } from 'node:fs';
+import { assertKnown, flagValue } from './lib/flags.mjs';
 
+const USAGE = 'node tools/count-chars.mjs <markdown 文件> [--limit 2000]';
 const args = process.argv.slice(2);
-const file = args.find((a) => !a.startsWith('--'));
-const limitIdx = args.indexOf('--limit');
-const limit = limitIdx >= 0 ? Number(args[limitIdx + 1]) : 2000;
+assertKnown(args, { bool: [], value: ['--limit'], script: 'tools/count-chars.mjs', usage: USAGE });
+const file = args.find((a) => !a.startsWith('-'));
+// 旧写法 `Number(args[idx + 1])`：漏值得到 NaN，`total <= NaN` 恒为 false，
+// 于是"没给的限值"变成了"任何字数都超限"——方向反了但同样不报参数错。
+const limitRaw = flagValue(args, '--limit', { script: 'tools/count-chars.mjs', usage: USAGE });
+const limit = limitRaw === undefined ? 2000 : Number(limitRaw);
+if (!Number.isFinite(limit) || limit <= 0) {
+  console.error(`--limit 需要一个正数，收到 "${limitRaw}"`);
+  process.exit(2);
+}
 
 if (!file) {
-  console.error('用法: node tools/count-chars.mjs <markdown 文件> [--limit 2000]');
+  console.error(`用法: ${USAGE}`);
   process.exit(2);
 }
 

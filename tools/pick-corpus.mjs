@@ -11,16 +11,23 @@
  */
 
 import { readFileSync, writeFileSync } from 'node:fs';
+import { assertKnown, flagValue } from './lib/flags.mjs';
 
+const USAGE = 'node tools/pick-corpus.mjs <tree.json> --out entries.json';
 const args = process.argv.slice(2);
-const treePath = args[0];
-const outIdx = args.indexOf('--out');
-const outPath = outIdx >= 0 ? args[outIdx + 1] : 'entries.json';
+assertKnown(args, { bool: [], value: ['--out'], script: 'tools/pick-corpus.mjs', usage: USAGE });
+const treePath = args.find((a) => !a.startsWith('-'));
+// 旧写法同样在"漏值"时静默写默认文件名，与显式给了 `--out` 无法区分。
+const outPath = flagValue(args, '--out', { script: 'tools/pick-corpus.mjs', usage: USAGE }) ?? 'entries.json';
 const TARGET_QA = Number(process.env.QA_COUNT ?? 30);
 const MAX_BYTES = 10 * 1024 * 1024;
 /** 小于这个字节数的是占位文件（KiCad QA 里确实有 29 字节的 fakeboard），不是板子 */
 const MIN_BYTES = 2048;
 
+if (!treePath) {
+  console.error(`用法: ${USAGE}`);
+  process.exit(2);
+}
 const tree = JSON.parse(readFileSync(treePath, 'utf8'));
 if (tree.truncated) throw new Error('tree 被截断，结果不完整，拒绝继续');
 

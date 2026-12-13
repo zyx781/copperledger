@@ -17,14 +17,26 @@ import { kicadPcbToIr } from '../src/ir/kicadpcb.js';
 import { readProjectFile, indexDocs } from '../src/ir/project.js';
 import { docToBoard, pickBoardDoc } from '../src/ir/pcbdoc.js';
 import { realizePrim } from '../src/verdict/shapes.js';
+import { assertKnown, flagValue } from './lib/flags.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+const USAGE = 'node tools/probe-nan.mjs [--family <family>]';
 const args = process.argv.slice(2);
-const famIdx = args.indexOf('--family');
-const family = famIdx >= 0 ? args[famIdx + 1] : null;
+assertKnown(args, { bool: [], value: ['--family'], script: 'tools/probe-nan.mjs', usage: USAGE });
+// 旧写法 `args.indexOf('--family')` + 下标 +1：漏值时静默变成"不过滤"，
+// `--family kicad-q` 拼错也照样打"没有发现非有限包围盒"。
+const family = flagValue(args, '--family', { script: 'tools/probe-nan.mjs', usage: USAGE }) ?? null;
 
 const manifest = JSON.parse(readFileSync(join(ROOT, 'datasets/manifest.json'), 'utf8'));
-const srcs = manifest.sources.filter((s) => !family || (s.family ?? 'kicad-demo') === family);
+const allSources = manifest.sources;
+const srcs = allSources.filter((s) => !family || (s.family ?? 'kicad-demo') === family);
+
+if (!srcs.length) {
+  console.error(`--family ${family} 没有匹配到任何来源（清单里共 ${allSources.length} 个）——这是"没检查"，不是"通过"`);
+  const fams = [...new Set(allSources.map((s) => s.family ?? 'kicad-demo'))].sort();
+  console.error(`  现有 family：${fams.join(' ')}`);
+  process.exit(2);
+}
 
 const loadIr = (src) => {
   const file = join(ROOT, 'datasets/cache', `${src.id}.${src.format ?? 'kicad_pcb'}`);

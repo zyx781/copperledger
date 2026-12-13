@@ -4318,3 +4318,49 @@ return 0;                      // ← 任何没被上面认出的值都到这里
 
 `test/cli-exit-codes.test.js` 用同一条命令族把三个码各见一次（`selftest`→0、`verdict --fail-on real`→1、
 不存在的 IR→2），这样"某个码悄悄变成另一个"会被当场抓住。
+
+---
+
+## F107 · 守门人自己也睡着了：4 个自检工具的 `--file/--family/--limit/--out` 漏值都会静默跑全量
+
+**状态：已验证（`tools/lib/flags.mjs` + `test/tools-flags.test.js` 8 项；测试 484 → 492）**
+
+F105/F106 把 `src/cli` 的参数层与退出码统一之后，回头扫了一遍**每轮必跑**的自检工具
+（AGENTS.md 里那串 `path-tokens` / `probe-nan` / `fetch-datasets` / `pad-anchor-check` / `dataset-scan`）。
+它们用的正是 F105 那种写法：`args.indexOf('--x')` + `args[idx + 1]`。
+
+| 工具 | 输入 | 旧行为 | 后果 |
+|---|---|---|---|
+| `path-tokens.mjs` | `--file`（漏值） | `indexOf` 得 −1、+1 得 0 → 过滤词变成**脚本自己**，匹配为空 → 走"没有可检查的板"分支 | 用户以为只查一块板，实际**一块没查**；报错还让人去下语料（语料明明在） |
+| `path-tokens.mjs` | `--file __no_such__` | 同上 | 同上：把"过滤词不对"说成"没有语料" |
+| `probe-nan.mjs` | `--family`（漏值） | `family` 变成 `undefined` → 等于**不过滤** | 打"检查了 87 块板：没有发现非有限包围盒"，而你要的不是全量 |
+| `probe-nan.mjs` | `--family nope` | `srcs` 为空 → `checked = 0` | 报"没有可检查的板…先取语料"（原因说错） |
+| `count-chars.mjs` | `--limit`（漏值） | `Number(undefined)` = NaN → `total <= NaN` 恒假 | 任何字数都判"超限"——方向反了但同样不报参数错 |
+| `pick-corpus.mjs` | `--out`（漏值） | 静默退回 `entries.json` | 与"显式指定"无法区分，容易覆盖上一次挑选结果 |
+
+另有一处纯崩溃：`datasets/cache` 不存在时 `path-tokens` 直接抛 ENOENT，退出码 **1**——
+与"发现未识别记号"同码（F106 的同一个病：1 被两种含义共用）。
+
+### 修法
+
+`tools/lib/flags.mjs`（与 `src/cli/args.js` 同一套规则，独立脚本版）：
+
+- `flagValue(argv, '--x')`：给了名字没给值（到末尾 / 紧跟另一个参数 / `--x=` 空值）→ **退出 2**；
+- `assertKnown(argv, {bool, value})`：未知参数 → 退出 2，附 Levenshtein 最近邻（`--verbos` → `--verbose`）；
+- 过滤不到任何东西（`--file` / `--family`）→ 退出 2 并**分别说明**"过滤词不对"与"没有语料"；
+- 语料目录不存在 → 退出 2（不再是 ENOENT 崩成 1）。
+
+### 现场复核（本机 37 块 `.epro2` / 87 个来源）
+
+```
+node tools/path-tokens.mjs                 → 37 块板全部读通，退出 0
+node tools/path-tokens.mjs --file b10      → 1 块板（过滤真的生效了），退出 0
+node tools/path-tokens.mjs --file（漏值）  → 退出 2，"--file 需要一个值"
+node tools/probe-nan.mjs                   → 87/87 无非有限包围盒，退出 0
+node tools/probe-nan.mjs --family nope     → 退出 2，并列出存在的 family
+```
+
+### 一句话
+
+**参数写错最坏的后果不是报错，而是被当成没写**——对守门人来说，"没按你说的检查"与"检查通过"
+在输出上完全一样。这一条在 `src/cli`（F105）、退出码（F106）、`tools/`（本条）三处都已堵上。
