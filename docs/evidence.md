@@ -240,6 +240,51 @@ case4 另有一条 `warn: 铺铜回退量不唯一：0 mm / 0.254 mm`（如实�
 把要求值改成 0 / 0.2 / 0.3 会分别得到 `unsafe` / `unsafe` / `false-positive`，
 这三组对照由 `test/rules.test.js` 固化（`node --test test/rules.test.js`）。
 
+---
+
+## 13. 「内层 Gerber 的 `.G1` 就是 IR 的第 15 层」——真实导出（F108）
+
+需要一块**有内层**并且能在本机导出的板。语料里官方 X86-PC 是 4 层（`datasets/cache/official/X86-PC-eprj3.zip`）：
+
+```bash
+# 1) 展开成文件夹型工程（zip 里就是 .eprj3 + pcb/ + sch/）
+node -e "…"   # 或任意解压工具；展开到 datasets/cache/official/x86-unzipped/
+# 2) 让编辑器真实导一次 Gerber
+node tools/engine-gerber.mjs --project datasets/cache/official/x86-unzipped/X86-PC-eprj3.eprj3 \
+     --out datasets/cache/gerber/x86
+# 3) 三源对账
+node bin/copperledger.js reconcile datasets/engine-drc/jlc-x86.ir.json --gerber datasets/cache/gerber/x86
+```
+
+预期（第 2 步）：铜层四个，`Gerber_TopLayer.GTL → 1`、`Gerber_BottomLayer.GBL → 2`、
+**`Gerber_InnerLayer1.G1 → 15`、`Gerber_InnerLayer2.G2 → 16`**（14 + k，不是 13 + k）。
+
+预期（第 3 步）：四个铜层的"覆铜填充面积 ↔ Gerber region"比 **0.9993 / 0.9993 / 1.0006 / 1.0004**
+（层的面积各不相同：12.9k / 20.9k / 31.2k / 32.0k mm²，错位一格不可能落在 ±1% 内）；
+"Gerber 铜落在 IR 铜范围内"四层全 ok（Gerber 按导出原点、IR 按板内坐标，整体平移 43 mm 时按平移比较）。
+仍会 FAIL 的是 `焊盘+过孔 ↔ Gerber flash`（这块板用了 6 种本版不支持的光圈宏）——如实留着，不算"通过"。
+
+---
+
+## 14. 「登录模式（ONLINE）也能跑引擎 DRC」（F109 / F110 / F111）
+
+```bash
+# 先在客户端 GUI 里建一个临时工程（用完只能回 GUI 删），拿到它的 uuid
+node tools/engine-drc.mjs datasets/cache/oshwhub-b12.epro2 \
+     --out out/online/b12.drc.json --online --project <临时工程uuid> \
+     --stage C:/Users/<你>/Documents/LCEDA-Pro/projects [--pcb <板名>]
+```
+
+预期：`4 条 / Safe Spacing 4`——与离线通道（`datasets/engine-drc/oshwhub-b12.drc.json`）逐类相等。
+`oshwhub-b4` 5=5（含 `Netlist Error 1`）、`oshwhub-b10` 0=0。
+
+**连通/网表类在导入的板上不可判（F111）**：`jlc-full-objects` 离线 21 条、在线 4 条，差的 17 条全是
+`No Connection`/`Netlist Error`；离线那 16 条有独立佐证
+（`node bin/copperledger.js conn datasets/engine-drc/jlc-full-objects.ir.json` → 5 个网络 / **3 个未连接网络**），
+在线那 0 条与"没查"不可区分。工具会把 `connectivityComparable=false` 写进 JSON 并打印提示。
+
+---
+
 ## 10. 「自检 / 单元测试 / 案例断言」的计数
 
 不手写，直接看脚本生成的事实表：
