@@ -6,19 +6,19 @@
 
 ---
 
-## 0. 现在站在哪里（全部可复核）
+## 0. 现在站在哪里（全部可复核，2026-12-13 更新）
 
 | 项 | 当前值 | 一条命令 |
 |---|---|---|
-| 命令 | **21 / 21** | `node bin/copperledger.js --help` |
-| 单元测试 | **367 项 / 36 文件** | `node --test` |
+| 命令 | **24 / 24** | `node bin/copperledger.js --help` |
+| 单元测试 | **492 项 / 49 文件** | `node --test` |
 | 自检 | **22 / 22** | `node bin/copperledger.js selftest` |
-| 案例 / 断言 | **5 / 5、88 / 88** | `node bin/copperledger.js cases` |
+| 案例 / 断言 | **10 / 10、175 / 175** | `node bin/copperledger.js cases` |
 | 单位回归 | 0.254000365 mm（残差 1.437e-6） | `units --check` |
-| 实证条目 | **F1 – F73** | `docs/findings.md` |
-| 外部语料 | 30 块抽样（F70），按 manifest 下载 | `docs/datasets.md` |
-| 受控标注 | **7 条**（4 正 / 3 负） | `node tools/bench.mjs` |
-| 判词工作台 | 21 条命令之一，浏览器冒烟 16 项 | `node bin/copperledger.js ui --open` |
+| 实证条目 | **F1 – F107** | `docs/findings.md` |
+| 外部语料 | 87 个来源 / 37 块可解析 `.epro2`（F98），按 manifest 下载 | `docs/datasets.md` |
+| 受控标注 | **7 条**（4 正 / 3 负）+ 人工复核候选 **40 条**（待两人独立标） | `node tools/bench.mjs` |
+| 判词工作台 | 24 条命令之一，浏览器冒烟 23 项 | `node bin/copperledger.js ui --open` |
 
 四个入口：数字 → [`docs/evidence.md`](evidence.md)；结论 → [`site/index.html`](../site/index.html)；
 自己查 → `copperledger ui`；踩过的坑 → [`docs/findings.md`](findings.md)。
@@ -80,6 +80,25 @@
 
 P0 之后的数字：测试 375 项 / 39 文件；`ui-probe` 23 项；`case2` 4302 图元 fit 重绘 P95 2.3 ms；
 合成 10 万图元 P95 45.8 ms；首屏 1.6–1.8 s（其中案例库断言约 1.3 s，已列为 P2 优化项）。
+
+---
+
+## 2.6 2026-12-13 这一轮修掉的（F105 – F107）：入口三件套
+
+外部评审（F104）之后顺手追问了一句"同一个毛病在别处还有几处"，结果牵出连续三条同族缺陷，
+全部属于项目最常见的那一类：**"参数写错"被当成"参数没写"**，于是"没检查"被打成"通过"。
+
+| # | 缺陷 | 旧行为 | 现在 | 测试 |
+|---|---|---|---|---|
+| F105 | `src/cli/` 下 18 份复制粘贴的参数解析，零校验 | `verdict --fail-on rael` → **退出 0**（门禁静默关闭）；`--out` 漏值 → 写出名叫 `true` 的文件；`--jsn` → 打文本、退出 0 | 统一 `src/cli/args.js` 白名单，24 条命令全接入；未知参数/缺值/非法枚举 → 退出 2 + 最近邻建议 | `test/cli-args.test.js` 29 项 |
+| F106 | 退出码 1 被两种含义共用 | `report --verdict drc.json` 抛 TypeError → 退出 **1**（与"门禁命中"同码）；`{"prims":"nope"}` → 写出 5.2 KB 空报告并退出 0 | 形状闸门（`items`/`summary`/`validateIR`）+ `bin` 兜住内部异常 → 2，并打印"这不是不通过" | `test/cli-exit-codes.test.js` 6 项 |
+| F107 | 4 个**守门人工具**的 `--file/--family/--limit/--out` 漏值 | 静默跑全量并打绿（`path-tokens --file` 实际一块没查） | `tools/lib/flags.mjs` 同规则；过滤不到东西时区分"过滤词不对"与"没有语料" | `test/tools-flags.test.js` 8 项 |
+
+顺带抓到的一条：**文档里写的 `cases -v` 从来没有生效过**（旧解析只认 `--`，`-v` 被当位置参数丢掉），
+所以"逐项明细"一次都没打出来过；现在 `cases` 12 行 → `cases -v` **187 行**。
+
+这一轮的净收益不是新功能，而是把"**跑绿"的可信度**补上：以前有三条路能让检查悄悄不跑却仍然绿，
+现在这三条路各自有一组命令级回归钉住。
 
 ---
 
@@ -176,7 +195,7 @@ P0 之后的数字：测试 375 项 / 39 文件；`ui-probe` 23 项；`case2` 43
 |---|---|---|
 | 10 万图元性能 | 2 天 | ✅ **已完成**（`tools/bench-scale.mjs` + `docs/perf-scale.md`）：抓到两个 O(n²)，模块 17.4 s → **0.50 s**、CLI 8.7 s → **0.83 s**，语料 24 块板逐类不变（F100） |
 | 多层 / 跨洞覆铜 / 断路夹具 | 2 天 | ✅ **已完成**：`cases/case9-multilayer`（内层铜 / 通孔跨层 / 盲孔只连部分层 / 内层断路 / 同坐标不同层无孔），案例 9→10、断言 159→175（F101） |
-| 内层 Gerber `.G<n> → 14+n` 实测 | 1 天 | 需要一块有内层**且带 Gerber 导出**的板；当前只有约定、无样本 |
+| 内层 Gerber `.G<n> → 14+n` 实测 | 1 天 | ✅ **已完成**：`tools/engine-gerber.mjs` 让编辑器真实导出 X86-PC（4 层），文件名 `Gerber_InnerLayer1.G1/.G2` 确认 `.G1 → 15`、`.G2 → 16`；四层覆铜面积比 0.9993～1.0006。顺带修掉"原点不同被判缺铜"与"板外铜撑大包围盒"两个口径问题（F108） |
 | 外部使用者试用 2–3 人 | 3 天 | 判据：全新目录 5 分钟内看到一条证据 |
 | 演示视频 / 2000 字简述 / 厂商运行记录 | 3 天 | W9 未开始；简述已有骨架 `docs/summary-2000.md` |
 

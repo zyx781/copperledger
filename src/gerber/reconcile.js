@@ -58,10 +58,18 @@ export function layerOfFile(name, override = {}) {
 
 /**
  * IR 侧按层汇总面积与计数（与 Gerber 侧独立实现，互为印证）。
+ *
+ * 同时算两个包围盒（F108）：
+ *   `bbox`        全部铜（含**板外**图元，例如 X86-PC 的 PCIEX1_1 有 38 个焊盘落在板框外，F89）
+ *   `bboxInBoard` 只有与板框包围盒相交的铜 —— 这才是能与 Gerber 对得上的口径
+ * 编辑器的 Gerber 只画板上铜，拿"含板外焊盘"的 bbox 去比，会把 55 mm 的差算成"缺铜/多铜"。
+ *
  * @param {any} ir
+ * @param {{outlineBox?: {minX:number,minY:number,maxX:number,maxY:number}|null}} [opts]
  */
-export function summarizeIr(ir) {
+export function summarizeIr(ir, opts = {}) {
   const copperLayers = (ir.layers ?? []).filter((l) => l.kind === 'copper').map((l) => l.id);
+  const ob = opts.outlineBox ?? null;
   /** @type {Map<number, any>} */
   const perLayer = new Map();
   const get = (id) => {
@@ -70,19 +78,35 @@ export function summarizeIr(ir) {
         pads: 0, vias: 0, tracks: 0, pours: 0,
         areaPadMm2: 0, areaViaMm2: 0, areaTrackMm2: 0, areaPourMm2: 0,
         bbox: null,
+        bboxInBoard: null,
       });
     }
     return perLayer.get(id);
   };
   const extend = (box, pts) => {
+    if (!pts.length) return;
+    if (!box.bbox) box.bbox = { minX: pts[0].x, minY: pts[0].y, maxX: pts[0].x, maxY: pts[0].y };
     for (const p of pts) {
-      if (!box.bbox) box.bbox = { minX: p.x, minY: p.y, maxX: p.x, maxY: p.y };
-      else {
-        if (p.x < box.bbox.minX) box.bbox.minX = p.x;
-        if (p.x > box.bbox.maxX) box.bbox.maxX = p.x;
-        if (p.y < box.bbox.minY) box.bbox.minY = p.y;
-        if (p.y > box.bbox.maxY) box.bbox.maxY = p.y;
-      }
+      if (p.x < box.bbox.minX) box.bbox.minX = p.x;
+      if (p.x > box.bbox.maxX) box.bbox.maxX = p.x;
+      if (p.y < box.bbox.minY) box.bbox.minY = p.y;
+      if (p.y > box.bbox.maxY) box.bbox.maxY = p.y;
+    }
+    if (!ob) return;
+    let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+    for (const p of pts) {
+      if (p.x < minX) minX = p.x;
+      if (p.x > maxX) maxX = p.x;
+      if (p.y < minY) minY = p.y;
+      if (p.y > maxY) maxY = p.y;
+    }
+    // 与板框包围盒不相交 → 这块铜在板外，Gerber 不会画它
+    if (maxX < ob.minX || minX > ob.maxX || maxY < ob.minY || minY > ob.maxY) return;
+    if (!box.bboxInBoard) box.bboxInBoard = { minX, minY, maxX, maxY };
+    for (const k of ['minX', 'minY', 'maxX', 'maxY']) {
+      const v = k === 'minX' ? minX : k === 'maxX' ? maxX : k === 'minY' ? minY : maxY;
+      if (k === 'minX' ? v < box.bboxInBoard.minX : k === 'maxX' ? v > box.bboxInBoard.maxX
+        : k === 'minY' ? v < box.bboxInBoard.minY : v > box.bboxInBoard.maxY) box.bboxInBoard[k] = v;
     }
   };
 
@@ -125,17 +149,29 @@ export function summarizeIr(ir) {
   return perLayer;
 }
 
-/** 两个 bbox 的相对偏差（取宽高比值里较小的那个），以及"是否被包含" */
+/**
+ * 两个 bbox 的相对偏差（宽高差）、是否被包含，以及**是否只是整体平移**。
+ *
+ * 为什么要多一个 `sameExtent`（F108 实测出来的）：编辑器的 Gerber 按**导出原点**落坐标，
+ * 而 IR 用板内坐标，两者常常差一个常数平移。实测 X86-PC（4 层）：
+ *   Gerber 179.13×224.05 @(-42.6,-83.1)   IR 179.13×224.05 @(0.4,-224.0)
+ * 宽高**完全相同**、只是平移 43 mm —— 旧版按"必须包含"判 FAIL，等于把"原点不同"
+ * 说成"Gerber 画出 IR 之外的铜"，于是每一块有原点偏移的板都会红。
+ * 平移不改变形状，所以这里单独标出来交给调用方按"同尺寸、平移 N mm"通过。
+ */
 export function bboxCompare(inner, outer, tolMm) {
-  if (!inner || !outer) return { contained: null, dw: null, dh: null };
+  if (!inner || !outer) {
+    return { contained: null, dw: null, dh: null, sameExtent: null, dx: null, dy: null };
+  }
+  const dw = +((inner.maxX - inner.minX) - (outer.maxX - outer.minX)).toFixed(4);
+  const dh = +((inner.maxY - inner.minY) - (outer.maxY - outer.minY)).toFixed(4);
+  const dx = +(((inner.minX + inner.maxX) - (outer.minX + outer.maxX)) / 2).toFixed(4);
+  const dy = +(((inner.minY + inner.maxY) - (outer.minY + outer.maxY)) / 2).toFixed(4);
   const contained =
     inner.minX >= outer.minX - tolMm && inner.maxX <= outer.maxX + tolMm &&
     inner.minY >= outer.minY - tolMm && inner.maxY <= outer.maxY + tolMm;
-  return {
-    contained,
-    dw: +((inner.maxX - inner.minX) - (outer.maxX - outer.minX)).toFixed(4),
-    dh: +((inner.maxY - inner.minY) - (outer.maxY - outer.minY)).toFixed(4),
-  };
+  const sameExtent = Math.abs(dw) <= tolMm && Math.abs(dh) <= tolMm;
+  return { contained, dw, dh, sameExtent, dx, dy };
 }
 
 /**
@@ -157,7 +193,9 @@ export function reconcile(ir, gerberLayers, opts = {}) {
   const areaTol = opts.areaTolRatio ?? 0.05;
   const coverageMin = opts.coverageMin ?? 0.98;
   const unsupportedPolicy = opts.unsupportedPolicy ?? 'unknown';
-  const irByLayer = summarizeIr(ir);
+  const irOutlineBox = outlineBBox(ir.outline);
+  const irByLayer = summarizeIr(ir, { outlineBox: irOutlineBox });
+
   const copperLayers = (ir.layers ?? []).filter((l) => l.kind === 'copper').map((l) => l.id);
 
   /** @type {any[]} */
@@ -167,7 +205,6 @@ export function reconcile(ir, gerberLayers, opts = {}) {
   const unsupportedSemantics = [];
 
   const outlineGerber = gerberLayers.find((g) => layerOfFile(g.name, opts.layerMap) === 'outline');
-  const irOutlineBox = outlineBBox(ir.outline);
   if (outlineGerber && irOutlineBox) {
     const cmp = bboxCompare(outlineGerber.summary.bbox, irOutlineBox, tolMm);
     // R11：只判"Gerber 板框在 IR 板框内"是单向包含：
@@ -227,13 +264,24 @@ export function reconcile(ir, gerberLayers, opts = {}) {
     // 所以"IR 走线面积 ↔ Gerber draw 面积"不是同一个东西（实测比 1.6~2.3）。
     // 硬拿它判定，会得出"导出器漏了一半铜"这种错误结论。
 
-    const cmp = bboxCompare(s.bbox, box.bbox, tolMm);
+    // 与 Gerber 比"板内铜"：板外焊盘（F89）编辑器不画，混进来会把差值算成缺铜（F108）。
+    const irBoxForCmp = box.bboxInBoard ?? box.bbox;
+    const cmp = bboxCompare(s.bbox, irBoxForCmp, tolMm);
+    // 同尺寸 + 只是平移 = 坐标系原点不同，不是"Gerber 多画了铜"（F108）。
+    const alignedByTranslation = cmp.contained === false && cmp.sameExtent === true;
+    const offBoardNote = box.bboxInBoard && box.bbox
+      && (box.bboxInBoard.minX !== box.bbox.minX || box.bboxInBoard.maxX !== box.bbox.maxX
+        || box.bboxInBoard.minY !== box.bbox.minY || box.bboxInBoard.maxY !== box.bbox.maxY)
+      ? `；IR 全部铜 ${fmtBox(box.bbox)}（含板外图元，口径不同，不参与本项）`
+      : '';
     checks.push({
       name: `层 ${layerId}：Gerber 铜落在 IR 铜范围内`,
       // 这一项只查"Gerber 没画出 IR 范围之外的铜"，是单向的；
       // 反向（IR 的铜是否都出现在 Gerber 里）由下面的覆盖检查负责（R14）。
-      ok: cmp.contained !== false,
-      detail: `Gerber ${fmtBox(s.bbox)} vs IR ${fmtBox(box.bbox)}；Δ宽 ${cmp.dw} Δ高 ${cmp.dh} mm`,
+      ok: cmp.contained !== false || alignedByTranslation,
+      detail: `Gerber ${fmtBox(s.bbox)} vs IR ${fmtBox(irBoxForCmp)}；Δ宽 ${cmp.dw} Δ高 ${cmp.dh} mm`
+        + (alignedByTranslation ? `；同尺寸但原点不同，整体平移 (${cmp.dx}, ${cmp.dy}) mm —— 按平移后比较，判通过` : '')
+        + offBoardNote,
     });
 
     // 覆铜：只有离线通道的 IR 是**填充结果**，这时面积才与 Gerber 的 region 可比
@@ -396,7 +444,11 @@ export function reconcile(ir, gerberLayers, opts = {}) {
       'Gerber 的 %LPC 擦除极性、光圈宏、步进重复本版不支持：出现即进入门禁（默认降级为 incomplete，policy=fail 则 mismatch）',
       '面积只报数不判定：Gerber 把覆铜导出成"区域 + 细光圈描边"，描边在 IR 里没有对应物',
       '覆铜面积只在离线通道（IR 是填充结果）才与 Gerber 的 region 对比；编辑器通道的 IR 只有轮廓',
-      '内层 Gerber（.G<n>）映射为 IR 的 14+n（编辑器第 1 个内层 = 15），可用 layerMap 显式覆盖；本样本没有内层板，映射未经实测',
+      '内层 Gerber（.G<n>）映射为 IR 的 14+n（编辑器第 1 个内层 = 15），可用 layerMap 显式覆盖；'
+        + '已用 X86-PC（4 层，真实导出 `Gerber_InnerLayer1.G1`/`Gerber_InnerLayer2.G2`）实测确认：'
+        + '按此映射，四个铜层的覆铜面积比 0.9993～1.0006（F108）',
+      'Gerber 按导出原点落坐标、IR 用板内坐标：两者常差一个常数平移；「铜落在范围内」在"同尺寸 + 平移"时判通过并报出平移量，'
+        + 'IR 侧只用与板框相交的铜（板外图元编辑器不画，F89/F108）',
       '覆盖率是下界估计：只在采样点上判"是否压在 Gerber 铜上"，采样步长 0.2 mm',
       'Gerber 侧的贯通连接按"同坐标同孔径出现在 ≥2 个铜层"推断，未读图纸标注',
       '连通体数量的两边差异不作判据（版图覆铜按只与同网合并处理），只比"有没有跨网连接"',
