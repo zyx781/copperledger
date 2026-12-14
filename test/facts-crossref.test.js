@@ -1,0 +1,67 @@
+/**
+ * `tools/facts.mjs` 的"手写数字交叉引用"单测（F121）。
+ *
+ * 背景：`docs/usage.md` 曾在 `facts --check` 全绿的情况下，写着 `6/6 个案例通过；断言 103/103`
+ * 和 `178 条单测`——因为门禁只管脚本自己生成的两处，手写的那几句没人对账。
+ * 这里用**注入的 reader** 造出"过期文档"，验证对账确实会红，且能说清是哪一句、写的是多少、实测是多少。
+ */
+
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+
+import { checkDocCrossReferences } from '../tools/facts.mjs';
+
+const FACTS = {
+  tests: { total: 524, files: 54 },
+  cases: { cases: 10, checks: 175, passed: 175 },
+  findings: 120,
+};
+
+const GOOD = {
+  'docs/usage.md': [
+    '- run: node --test                                                   # 524 条单测（54 个文件）',
+    '10/10 个案例通过；断言 175/175',
+  ].join('\n'),
+  'docs/summary-2000.md': [
+    '**524 项测试 / 54 个文件、10 个案例 / 175 条断言、24 条命令**',
+    '记录成实证的坑有 **120 条**',
+  ].join('\n'),
+  'docs/submission.md': [
+    '| 四 | 验证到什么程度 | 测试 524 / 案例 10 / 断言 175 / 命令 24 |',
+    '| 三 | 怎么接进 EDA | 两条入口；F1–F120 实证清单（120 条，带复现方法） |',
+  ].join('\n'),
+};
+
+const readerOf = (docs) => (file) => (file in docs ? docs[file] : null);
+
+test('一致时返回空清单', () => {
+  assert.deepEqual(checkDocCrossReferences(FACTS, readerOf(GOOD)), []);
+});
+
+test('过期的测试数会被点名，且说清"写的是多少、实测是多少"', () => {
+  const bad = { ...GOOD, 'docs/usage.md': GOOD['docs/usage.md'].replace('524 条单测（54 个文件）', '178 条单测（39 个文件）') };
+  const drift = checkDocCrossReferences(FACTS, readerOf(bad));
+  assert.equal(drift.length, 1);
+  assert.match(drift[0], /docs\/usage\.md/);
+  assert.match(drift[0], /178 \/ 39，实测是 524 \/ 54/);
+});
+
+test('案例/断言那一句过期也会红（这是当初真实发生过的那一条）', () => {
+  const bad = { ...GOOD, 'docs/usage.md': GOOD['docs/usage.md'].replace('10/10 个案例通过；断言 175/175', '6/6 个案例通过；断言 103/103') };
+  const drift = checkDocCrossReferences(FACTS, readerOf(bad));
+  assert.equal(drift.length, 1);
+  assert.match(drift[0], /6 \/ 6 \/ 103 \/ 103，实测是 10 \/ 10 \/ 175 \/ 175/);
+});
+
+test('那一句被删掉也算漂移（不许用"删掉就对"绕过）', () => {
+  const bad = { ...GOOD, 'docs/summary-2000.md': '记录成实证的坑有 **120 条**' };
+  const drift = checkDocCrossReferences(FACTS, readerOf(bad));
+  assert.equal(drift.length, 1);
+  assert.match(drift[0], /找不到「第 4 节的测试与文件数」/);
+});
+
+test('文件读不到时明确报"读不到"，不当作通过', () => {
+  const drift = checkDocCrossReferences(FACTS, readerOf({}));
+  assert.equal(drift.length, 6, '六条交叉引用逐条报缺');
+  assert.ok(drift.every((d) => /读不到（不当作通过）/.test(d)));
+});

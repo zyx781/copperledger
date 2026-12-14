@@ -102,6 +102,12 @@ function commandFacts() {
   return { ready, planned, total: rows.length };
 }
 
+/** findings.md 里的实证条目数（`## F…` 标题数） */
+function findingsFacts() {
+  const src = readFileSync(join(ROOT, 'docs/findings.md'), 'utf8');
+  return (src.match(/^## F\d+/gm) ?? []).length;
+}
+
 /**
  * 收集全部事实。
  * @returns {Record<string, any>}
@@ -115,10 +121,80 @@ export function collectFacts() {
     selftest: selftestFacts(),
     cases: caseFacts(),
     units: unitsFacts(),
+    findings: findingsFacts(),
   };
 }
 
-/** facts.md 正文（不含时间戳，便于 --check 比对） */
+/**
+ * 文档里**手写**的数字也要跟着事实表走（F121）。
+ *
+ * 为什么加这一层：2026-12-14 照 `docs/usage.md` 敲了一遍，发现手册里还写着 `6/6 个案例通过；
+ * 断言 103/103`、`178 条单测`——这些数字没有任何门禁盯着，`facts.mjs` 原先只管它自己生成的
+ * `docs/facts.md` 与 README 事实块。于是补成"关键位置的数字由脚本对账"：
+ * 只查**定死的那几句话**（原文正则），不全文扫描——`findings.md` 里本来就满是历史数字，
+ * 全文扫描必然误伤，而"只在它该出现的那一句里对账"既能抓漂移，又不会逼人删历史。
+ */
+const DOC_CROSSREFS = [
+  {
+    file: 'docs/usage.md',
+    what: 'CI 片段里的单测条数',
+    re: /node --test\s+#\s*(\d+) 条单测（(\d+) 个文件）/,
+    want: (f) => [f.tests.total, f.tests.files],
+  },
+  {
+    file: 'docs/usage.md',
+    what: '第 1 节三条命令的实测输出（案例 / 断言）',
+    re: /(\d+)\/(\d+) 个案例通过；断言 (\d+)\/(\d+)/,
+    want: (f) => [f.cases.cases, f.cases.cases, f.cases.passed, f.cases.checks],
+  },
+  {
+    file: 'docs/summary-2000.md',
+    what: '第 4 节的测试与文件数',
+    re: /\*\*(\d+) 项测试 \/ (\d+) 个文件/,
+    want: (f) => [f.tests.total, f.tests.files],
+  },
+  {
+    file: 'docs/summary-2000.md',
+    what: '实证条目数（应与 findings.md 的 `## F…` 条数一致）',
+    re: /记录成实证的坑有 \*\*(\d+) 条\*\*/,
+    want: (f) => [f.findings],
+  },
+  {
+    file: 'docs/submission.md',
+    what: '第 4 栏的测试数',
+    re: /\| 四 \| 验证到什么程度 \| 测试 (\d+) \/ 案例 (\d+) \/ 断言 (\d+) \//,
+    want: (f) => [f.tests.total, f.cases.cases, f.cases.checks],
+  },
+  {
+    file: 'docs/submission.md',
+    what: '第 3 栏的实证条数',
+    re: /F1–F(\d+) 实证清单（(\d+) 条/,
+    want: (f) => [f.findings, f.findings],
+  },
+];
+
+/**
+ * 对账：返回漂移清单（空 = 一致）。文件不在就报"读不到"，不当作通过。
+ * @param {Record<string, any>} f 事实对象
+ * @param {(file: string) => string|null} read 读文件（测试里可注入）
+ */
+export function checkDocCrossReferences(f, read) {
+  const drift = [];
+  for (const spec of DOC_CROSSREFS) {
+    const text = read(spec.file);
+    if (text === null) { drift.push(`${spec.file}：读不到（不当作通过）`); continue; }
+    const m = text.match(spec.re);
+    if (!m) { drift.push(`${spec.file}：找不到「${spec.what}」那一句（正则 ${spec.re}）`); continue; }
+    const got = m.slice(1).map((x) => Number(x));
+    const want = spec.want(f);
+    if (got.length !== want.length || got.some((x, i) => x !== want[i])) {
+      drift.push(`${spec.file}：${spec.what} 写的是 ${got.join(' / ')}，实测是 ${want.join(' / ')}`);
+    }
+  }
+  return drift;
+}
+
+/** 事实表正文（不含时间戳，便于 --check 比对） */
 function factsMarkdown(f) {
   const rows = [
     ['工具版本', `v${f.version}`, '`node bin/copperledger.js --version`'],
@@ -129,6 +205,7 @@ function factsMarkdown(f) {
     ['案例断言（通过 / 总数）', `${f.cases.passed} / ${f.cases.checks}`, '`node bin/copperledger.js cases -v`'],
     ['DRC 基准单位（推断 / 期望）', `${f.units.baseMm} / ${f.units.expectedMm} mm`, '`node bin/copperledger.js units --check`'],
     ['单位自检最大相对误差', String(f.units.maxRelError), '同上'],
+    ['实证条目数（findings.md）', String(f.findings), '`grep -c "^## F" docs/findings.md`'],
   ];
   const pad = (s) => String(s);
   return [
@@ -214,13 +291,19 @@ function main(argv) {
       if (text.slice(a, b + END.length) !== block) drift.push(`${f}：事实块过期`);
     }
     if (!same) drift.unshift('docs/facts.md 与实测不一致');
+    // 手写数字的交叉引用（F121）
+    const readDoc = (file) => {
+      const abs = join(ROOT, file);
+      return existsSync(abs) ? readFileSync(abs, 'utf8') : null;
+    };
+    drift.push(...checkDocCrossReferences(facts, readDoc));
     if (drift.length) {
       console.error('事实表已漂移：');
       for (const d of drift) console.error('  - ' + d);
       console.error('跑 `node tools/facts.mjs --write` 重新生成。');
       return 1;
     }
-    console.log(`事实表一致：测试 ${facts.tests.total} 项（${facts.tests.files} 个文件）、自检 ${facts.selftest.total} 项、案例断言 ${facts.cases.passed}/${facts.cases.checks}`);
+    console.log(`事实表一致：测试 ${facts.tests.total} 项（${facts.tests.files} 个文件）、自检 ${facts.selftest.total} 项、案例断言 ${facts.cases.passed}/${facts.cases.checks}、实证 ${facts.findings} 条`);
     return 0;
   }
 
