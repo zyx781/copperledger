@@ -29,19 +29,21 @@ node bin/copperledger.js      # 打印命令表
 ```bash
 node bin/copperledger.js selftest          # 几何与单位核心
 node bin/copperledger.js units --check     # DRC 单位换算回归
-node bin/copperledger.js cases             # 四个真实案例 + 跨案例回归
+node bin/copperledger.js cases             # 九个案例 + 跨案例回归
 ```
 
 实测：
 
 ```
 22/22 通过                                    ← selftest
-推断 0.254000365 mm（期望 0.254），最大相对误差 1.437e-6     ← units --check
+推断 0.254000365 mm（期望 0.254），最大相对误差 0.000001437     ← units --check
 样本 4 组 → PASS：换算口径与既有结论一致
-6/6 个案例通过；断言 103/103                     ← cases
+10/10 个案例通过；断言 175/175                  ← cases
 ```
 
 三条都是**离线**的：不装编辑器、不联网、不需要工程文件。CI 里就是这个组合（见第 8 节）。
+（干净 clone 里 `node --test` 是 **519 过 + 1 跳过**——跳过的那条要 `datasets/cache`
+才会跑，`docs/facts.md` 记的是声明数 520。实测记录见 [trial-2026-12-14.md](trial-2026-12-14.md)。）
 
 ---
 
@@ -204,6 +206,11 @@ cases/case1-driver/   四层驱动板（原始备份，未布通）        ir.js
 cases/case2-sic/      碳化硅大电流降压数控模块（真实工程）   ir.json（纯离线读入）
 cases/case3-seeded/   受控实验板：在真实板上植入已知间距的走线矩阵
 cases/case4-pfc/      PFC 电源板（真实工程 + 真实 Gerber）
+cases/case5-mech/     断口机制夹具（合成 29 图元：9 类机制各一处）
+cases/case6-sch/      原理图 ↔ PCB 夹具（合成 .epro2：改名/互换/漏件/匿名网）
+cases/case7-seeded12/ 真实板 oshwhub-b1 上的 12 条受控植入（断口/微缝/临界间距/网表）
+cases/case8-analyzer/ 真实板 oshwhub-b10：跨域直连 + 载流不足
+cases/case9-multilayer/ 四层板夹具（合成几何，只验分层语义）
 ```
 
 ---
@@ -596,18 +603,20 @@ node bin/copperledger.js verify ev.json
 
 ---
 
-## 4C. 外部语料：57 块真实板怎么复现（判"我们准不准"）
+## 4C. 外部语料：87 个来源、36 块真实板怎么复现（判"我们准不准"）
 
-自有板只有 4 块，说不了"准不准"。语料分三族，**同一套判定内核**：
+自有板只有 4 块，说不了"准不准"。语料分四族，**同一套判定内核**：
 
 | family | 是什么 | 通道 |
 |---|---|---|
 | `jlc-official` | 嘉立创EDA 官方样本工程（`.epro2` 离线导出包，6 块可判） | **原生**，无格式转换 |
-| `kicad-demo` | KiCad 官方 demo（`.kicad_pcb`，17 块可判） | 转换通道 |
-| `kicad-qa` | KiCad 官方 QA 板（边角语义，29 块可判） | 转换通道 |
+| `oshwhub-user` | 立创开源硬件平台用户工程（`.epro2`，24 块有引擎 DRC 判词 + 12 块只做离线连通） | **原生** |
+| `kicad-demo` | KiCad 官方 demo（`.kicad_pcb`，17 块可判 + 1 块 0 图元） | 转换通道 |
+| `kicad-qa` | KiCad 官方 QA 板（边角语义，29 块可判 + 3 块 0 图元） | 转换通道 |
 
 ```bash
-node tools/fetch-datasets.mjs                                    # 下载 + 校验 sha256（57 块 / 76 MB，缓存在 datasets/cache/，已 gitignore）
+node tools/fetch-datasets.mjs                                    # 下载 + 校验 sha256（87 块 / 157 MB，缓存在 datasets/cache/，已 gitignore）
+node tools/fetch-datasets.mjs --list                             # 87 个来源的 sha256 逐条"校验通过"
 node tools/dataset-scan.mjs --family jlc-official                # 只跑官方原生语料
 node tools/dataset-scan.mjs --json datasets/scan-report.json --md datasets/scan-table.md
 node tools/dataset-scan.mjs --only jlc-h610 --sweep-cap 60000    # 单块；放开间距扫描的图元上限
@@ -737,13 +746,17 @@ node bin/copperledger.js site --out site
 
 ```
 站点已写出：…/copperledger/site/index.html
-  页面      6 个（1 张总览 + 5 个案例），共 1086 KB
-  断言      103/103
+  页面      10 个（1 张总览 + 9 个案例），共 3045 KB
+  断言      175/175
   ok   case1-driver     判词    0 条（非几何 428）  真实 0  未裁定 0
   ok   case2-sic        判词    0 条（非几何 0）    真实 0  未裁定 0
   ok   case3-seeded     判词    6 条（非几何 440）  真实 4  未裁定 2
   ok   case4-pfc        判词    0 条（非几何 67）   真实 0  未裁定 0
   ok   case5-mech       判词    0 条（非几何 0）    真实 0  未裁定 0
+  ok   case6-sch        判词    0 条（非几何 0）    真实 0  未裁定 0
+  ok   case7-seeded12   判词    7 条（非几何 24）   真实 3  未裁定 0
+  ok   case8-analyzer   判词    0 条（非几何 0）    真实 0  未裁定 0
+  ok   case9-multilayer 判词    0 条（非几何 0）    真实 0  未裁定 0
 ```
 
 打开：
@@ -771,7 +784,7 @@ file:///D:/新建文件夹/copperledger/site/index.html
 **为什么页面上的数字可信**
 
 页面不重算任何判词：判词归因、连通重建、电气、载流、对账全部复用 `copperledger cases`
-同一条代码路径（`evaluateCases`），所以网页上的"103/103"和命令行跑出来必然是同一个数——
+同一条代码路径（`evaluateCases`），所以网页上的"175/175"和命令行跑出来必然是同一个数——
 "网页另算一套"是这类交付物最常见的翻车点。CI 里还有一步会生成站点并检查
 **页数正确**且**零外部引用**（不引 CDN、不引字体、不引图表库）。
 
@@ -836,7 +849,7 @@ GET  /api/export/:id/report.html|verdict.json|model.json|opens.csv
 最小门禁（离线，无客户端）：
 
 ```yaml
-- run: node --test                                                   # 178 条单测
+- run: node --test                                                   # 520 条单测（53 个文件）
 - run: node bin/copperledger.js selftest
 - run: node bin/copperledger.js cases
 - run: node bin/copperledger.js site --out site                # 静态站点能生成（页数/零外链在 CI 里另查）
