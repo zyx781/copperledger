@@ -109,6 +109,13 @@ node tools/label-check.mjs bench/labels-controlled.jsonl --require-labels  # 通
 （2026-12-11：**24** 块真实板 / 1355 条判词 / 1313 条几何判词；其中 1138 条是 `Hole × Hole` 钻孔间距，
 IR 不建模孔位 → 不进池，见 F98）。
 
+**"24 块"是语料阶梯的最后一层，不是语料总量**（F118）：
+`87` 个登记来源（37 `.epro2` + 50 `.kicad_pcb`）→ 全部下载且 sha256 校验 → `37` 个 `.epro2` 里
+`36` 块能产出 IR（`jlc-reuseblock-a3967` 是空板）→ 其中 **只有 24 块有引擎 DRC 判词**，
+`1355` 就是这 24 块上跑出来的。2026-12-13 补进 IR 的 12 块（3 万 → 7 万图元级）只有离线连通重建，
+**它们的分歧数不能加到 1355 上**，只能单独按板引用（见 `docs/coverage-12classes.md` §1b）。
+把"24"读成"语料只有 24 块"是这一栏最常见的误读。
+
 **1355 必须按类拆开引用（F111）**：`1355 = 1313 几何类 + 42 连通/网表类`
 （`connectivity` 32 + `netlist-mismatch` 10，实测分布：`unexplained 1180 / real-clearance 45 / real-short 36 /
 board-edge 32 / connectivity 32 / same-net-contact 20 / netlist-mismatch 10 / engine-noise 0`）。
