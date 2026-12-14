@@ -74,10 +74,10 @@ node bin/copperledger.js regress --before out/v-before.json --after out/v-after.
     异网间距不足：实测 0.0500 mm < 要求 0.1020 mm
   ...
 修好 4 / 新增真实违规 0 / 判词未变 428
-连通性变化: 短路 2 → 0、未连接网络 91 → 91
+连通性变化: 短路 2 → 0、未连接网络 91 → 91、悬空图元 8 → 0
 通道范围：判词 + 连通
 结论：PASS —— 没有新增真实违规，连通性也没有退化
-稳定摘要：8d7656487beff375
+稳定摘要：b85a1c05f2386f8e
 ```
 
 **旁白**：
@@ -89,6 +89,9 @@ node bin/copperledger.js regress --before out/v-before.json --after out/v-after.
 > 还给了个去掉时间戳的稳定摘要，可以写进 CI 基线。
 >
 > 市面上所有工具都告诉你"修好了什么"，几乎没有工具告诉你"又改坏了什么"。
+>
+> **录之前重跑上面五条命令取当次读数**：数字（修好 4 / 未变 428 / 短路 2→0）与"稳定摘要"
+> 都随算法版本变，文档里的值是 2026-12-14 实测；摘要照抄进 CI 基线会在下次改判据时失效。
 
 **字幕**：每条判词都带证据 · 修好 4 / 新增 0 / 未变 428
 
@@ -152,7 +155,7 @@ ok   层 2：焊盘+过孔 ↔ Gerber flash          IR 1718（焊盘 132 + 过�
 **① 喂错输入**
 ```bash
 node bin/copperledger.js regress --before cases/case3-seeded/drc.json --after cases/case1-driver/drc.json
-# → 无法对账：--before 不像 verdict 报告：缺少 items 数组。regress 的输入必须是 verdict 的产出
+# → 无法对账：--before 不像 verdict 报告：缺少 items 数组。regress 的输入必须是 `copperledger verdict` 的产出，不是 drc.json / ir.json。（退出码 2）
 ```
 > 旁白：拿错了文件类型，它不会安静地输出一个"PASS"。一个以诚实为前提的工具，
 > 不能在最关键的门禁上对错误输入说通过。
