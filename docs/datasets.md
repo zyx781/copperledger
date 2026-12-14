@@ -479,7 +479,7 @@ kicad-demo-tinytapeout                    1        ← 唯一落在"已布通"�
 2. **`near-miss` 会被孤立焊盘占位**：两族各 1 例擦边都属"走线没走到焊盘"，
    新增 `pad-unreached` 后 `near-miss` 归 0。
 
-两个口径现在有**独立对照器**守着：`node tools/_cmp-splits.mjs --all` 把两套判据各抄一遍
+两个口径现在有**独立对照器**守着：`node tools/cmp-splits.mjs --all` 把两套判据各抄一遍
 （不共享代码，否则就是自己和自己比），逐板逐网对照"哪些网络只有一边算"。
 实测 **57 块全部一致、0 块漂移**。文档里的"分歧数"与"一致率"从此指向同一批网络。
 
@@ -579,7 +579,7 @@ node tools/probe-nan.mjs                            # 复扫"非有限坐标"的
 node tools/attribute-splits.mjs --family jlc-official --json datasets/split-attribution.json --verbose   # 分歧逐条归因（F52/F54）
 node tools/attribute-splits.mjs --family kicad-demo --json datasets/attribution-kicad-demo.json         # 两族同口径（§3.5）
 node tools/attribute-splits.mjs --family kicad-qa   --json datasets/attribution-kicad-qa.json
-node tools/_cmp-splits.mjs --all                     # 口径守门人：两套判据逐板对照（期望 0 块漂移）
+node tools/cmp-splits.mjs --all                     # 口径守门人：两套判据逐板对照（期望 0 块漂移）
 node tools/attribute-splits.mjs --only kicad-qa-issue16182 --routed-only --verbose   # 只看"已布通网络上仍判断开"的分歧（§3.6）
 node bin/copperledger.js import datasets/cache/jlc-h610.epro2 --list   # 单块调试（原生通道）
 node bin/copperledger.js kicad datasets/cache/kicad-demo-video.kicad_pcb --out /tmp/v.json
