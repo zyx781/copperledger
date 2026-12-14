@@ -330,6 +330,55 @@ node bin/copperledger.js schematic datasets/cache/jlc-full-objects.epro2   # 离
 所以这块板的原理图与 PCB 不是同一套设计，连通类判词**既没有引擎网表可对，也没有原理图网表可对**——
 唯一读数是离线引擎那 21 条 + `conn` 自建重建（F111）。
 
+### 17. 热焊盘普查：13 个孤立焊盘，两套独立几何代码同结论（F119）
+
+```bash
+node tools/thermal-census.mjs --dir datasets/engine-drc --top 0 --cross-conn
+node tools/thermal-census.mjs datasets/engine-drc/jlc-h610.ir.json --top 5    # 单块 0.5 s
+node tools/thermal-census.mjs cases/case5-mech/ir.json --cross-conn           # 夹具：环在、0 辐条、孤立
+```
+
+预期（2026-12-14 实测，37 个 IR 文件约 3 分钟）：
+
+| 读数 | 值 |
+|---|---|
+| 板 / 有覆铜几何 | 37 / **35**（`jlc-reuseblock-a3967` 空板、`jlc-viewer-fulltest` 无覆铜：不是没问题，是没东西可查） |
+| 环状同网洞 = 候选 | **79** |
+| 环采样结论 | `none` 61 / `insufficient` 18 / `ok` **0** |
+| 径向连续性复核后 | ≥1 根真辐条 **9** / 0 根 **70**（别处连着 57、哪儿都没连 **13**） |
+| 第二把尺子（连通重建） | 13/13 **孤立**（`size = 1`），无一在最大连通体里 |
+
+两条必须跟着数字一起读的边界：
+
+1. **单半径采样会误报辐条**：b1 的 `e765/e16` 在环半径上数出 2 根（覆盖 86°），
+   沿径向走 16 步没有一步贴到焊盘 —— 那段铜是覆铜边界凸起。所以现在每段角弧都要径向全通才算一根。
+2. **候选口径排除了正常热焊盘**：合格的四辐条会把洞切成 4 段弧，顶点半径比超过 1.6 → 进不了候选。
+   因此"0 个 `ok`"是口径产物，**不能**读成"语料里的热焊盘都不合格"。
+
+### 18. KiCad 两族的口径复核（2026-12-14 复跑，与 F54/F63 的记录一致）
+
+```bash
+node tools/dataset-scan.mjs --family kicad-demo --json out/scan-kicad-demo.json
+node tools/dataset-scan.mjs --family kicad-qa   --json out/scan-kicad-qa.json
+node tools/attribute-splits.mjs --family kicad-demo --json out/attr-kicad-demo.json
+node tools/attribute-splits.mjs --family kicad-qa   --json out/attr-kicad-qa.json
+```
+
+| 读数 | `kicad-demo` | `kicad-qa` |
+|---|---|---|
+| manifest 登记 | 18 | 32 |
+| 真扫到（有图元） | **17** | **29** |
+| `notApplicable`（0 图元，**不记成通过**） | 1（`constraints`，37478 B） | 3（`issue25650` 2209 B、`sliver` 3122 B、`reference-images-load-save`） |
+| 纯走线网络 / 分歧 | 694 / **56** → 91.9% | 1029 / **12** → 98.8% |
+| 分歧归因 | `not-routed` 56 | `not-routed` 8 + `missing-via` 3 + `pad-unreached` 1 |
+
+这两行 91.9% / 98.8% 与 F63 记录的窄口径（56/694、12/1029）**逐位一致**，宽口径 55.2% / 80.5%
+（218/487、189/968）是另一个分母，两组数不能混着引用。
+另外：本机没有 `kicad-cli`，所以 `tools/kicad-drc.mjs` 这条第二把尺子在本机是**退出 2 = 没检查**，
+不是"通过"（F66 的约定）。
+
+
+
 
 ---
 
