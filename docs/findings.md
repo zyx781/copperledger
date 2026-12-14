@@ -5076,7 +5076,7 @@ b1 的 `e765/e16`、`e765/e17`、`e767/e17`（都在 PGND 网、L2）在环半�
 
 | 项 | 值 |
 |---|---|
-| 命令 | `node tools/thermal-census.mjs --dir datasets/engine-drc --top 0 --cross-conn`（37 块约 3 分钟；h610 单块 0.5 s） |
+| 命令 | `node tools/thermal-census.mjs --dir datasets/engine-drc --top 0 --cross-conn`（37 块约 3 分钟；h610 单块 0.5 s）；加 `--md docs/thermal-census.md` 直接把表落盘（自动生成，不手写） |
 | 候选 | 79 个（35 块有覆铜板；两块无覆铜几何要单独说明） |
 | 真辐条 | ≥1 根 9 个 / 0 根 70 个（其中 57 个别处连着、13 个哪儿都没连） |
 | 交叉核对 | 13/13 孤立（`size = 1`），与环带采样独立 |

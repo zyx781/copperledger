@@ -86,6 +86,8 @@
 > 所以普查加了径向连续性复核：79 个里只有 9 个真有辐条。
 > 第 6 类因此从"没有观测实例"改成"**有观测、但仍是观测而非植入**"，同时记下口径的自我限制：
 > 候选只挑"整圈缝"，**合格的四辐条热焊盘进不了候选**，所以 0 个 `ok` 是口径产物，不是语料结论。
+> 全表（37 块 / 79 候选 / 13 个孤立逐条）在自动生成的 [`thermal-census.md`](thermal-census.md)，
+> 重算命令：`node tools/thermal-census.mjs --dir datasets/engine-drc --cross-conn --md docs/thermal-census.md`。
 
 
 ## 2. 缺的 5 类要怎么补（按代价从小到大）
