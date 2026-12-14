@@ -42,8 +42,8 @@ node bin/copperledger.js cases             # 九个案例 + 跨案例回归
 ```
 
 三条都是**离线**的：不装编辑器、不联网、不需要工程文件。CI 里就是这个组合（见第 8 节）。
-（干净 clone 里 `node --test` 是 **519 过 + 1 跳过**——跳过的那条要 `datasets/cache`
-才会跑，`docs/facts.md` 记的是声明数 520。实测记录见 [trial-2026-12-14.md](trial-2026-12-14.md)。）
+（干净 clone 里 `node --test` 是 **523 过 + 1 跳过**——跳过的那条要 `datasets/cache`
+才会跑，`docs/facts.md` 记的是声明数 524。实测记录见 [trial-2026-12-14.md](trial-2026-12-14.md)。）
 
 ---
 
@@ -135,6 +135,20 @@ node bin/copperledger.js import 板.epro2 --out ir.json                  # ① �
 node tools/engine-drc.mjs 板.epro2 --board-of ir.json --out drc.json    # ② 同一块板的引擎 DRC
 node bin/copperledger.js verdict ir.json --drc drc.json --out v.json    # ③ 归因
 ```
+
+**一批板要跑怎么办**（F120）：`tools/batch-engine-drc.mjs` 只做循环与续跑，单块逻辑仍调上面那条：
+
+```bash
+node tools/batch-engine-drc.mjs --dry-run                         # 先看计划，不碰客户端
+node tools/batch-engine-drc.mjs --family oshwhub-user --limit 3    # 试三块
+node tools/batch-engine-drc.mjs                                    # 全跑（幂等：已有判词的自动跳过）
+```
+
+它按 `datasets/manifest.json` 挑 `.epro2`，每块写成 `datasets/engine-drc/<id>.drc.json`，
+已有且能解析出判词总数的跳过（`--force` 重跑，半截文件必须重跑），
+每块跑完立刻往 `_batch-log.jsonl` 追加一行，中断可续。
+**它要在装了客户端的机器上跑**：本机客户端是 ONLINE 模式，一条导入会往云工程里堆 8 份删不掉的 PCB 文档
+（F115），所以补判词要换机器——`--dry-run` 在本机就能出计划。
 
 `--board-of ir.json` 是硬约束：它读 IR 的 `exportMeta.docUuid` 指定板，并在 DRC 结束后核对
 引擎实际跑的那块板，不一致直接退出 3。多板工程里两边**各自默认挑板**（引擎挑第一块、离线挑图元最多的），
@@ -849,7 +863,7 @@ GET  /api/export/:id/report.html|verdict.json|model.json|opens.csv
 最小门禁（离线，无客户端）：
 
 ```yaml
-- run: node --test                                                   # 520 条单测（53 个文件）
+- run: node --test                                                   # 524 条单测（54 个文件）
 - run: node bin/copperledger.js selftest
 - run: node bin/copperledger.js cases
 - run: node bin/copperledger.js site --out site                # 静态站点能生成（页数/零外链在 CI 里另查）

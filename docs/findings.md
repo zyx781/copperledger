@@ -5082,3 +5082,49 @@ b1 的 `e765/e16`、`e765/e17`、`e767/e17`（都在 PGND 网、L2）在环半�
 | 交叉核对 | 13/13 孤立（`size = 1`），与环带采样独立 |
 | 是否改变既有数字 | **否**：`CLASSES` 不变、判词不变、M3 不变；只新增只读报告 |
 | 测试 | `test/thermal-census.test.js` 8 项（case5 夹具 + 合成板：0 辐条/有走线/过孔压焊盘/大洞/无焊盘/异网/几何工具） |
+
+## F120 · 12 块新板的引擎 DRC 不该在本机补：写一条"拷到离线机器上跑"的批处理（`--dry-run` 先出计划）
+
+**状态：已验证（工具 + 4 项单测；真跑一块板仍要离线客户端，本机 ONLINE 不做）**
+
+F118 把语料从 24 块扩到 36 块，但**只有 24 块有引擎判词**。剩下 12 块（外加 `oshwhub-b9`）为什么不在本机补，
+F115 已经量过：本机客户端固定在 ONLINE 模式（官方文档写明不能切回离线），
+ONLINE 跑一块板就要往云工程里导一次，**一条导入 = 8 份 PCB 文档且 CLI 删不掉**（当时堆到 41 份，只能人工在 GUI 删）。
+
+所以正确做法是"换一台能跑离线客户端的机器"。为此写了 `tools/batch-engine-drc.mjs`：
+
+```bash
+node tools/batch-engine-drc.mjs --dry-run                        # 本机就能看计划，不碰客户端
+node tools/batch-engine-drc.mjs --family oshwhub-user --limit 3   # 有客户端的机器上先试三块
+node tools/batch-engine-drc.mjs --online --project <uuid> --stage <工程根>   # 只在本机 ONLINE 时用
+```
+
+本机 `--dry-run` 的实测（2026-12-14）：
+
+```
+要跑 13 块 / 已完成跳过 24 块 / 语料不在 0 块
+- oshwhub-tspi3m  - oshwhub-liangshan-pai  - oshwhub-eda-pager  - oshwhub-sw3538-pd
+- oshwhub-mocintosh-dock  - oshwhub-sample1  - sample2  - sample3  - sample4  - sample6  - sample8  - sample9
+- oshwhub-b9
+= jlc-x86（53 条）  jlc-esp32s31（0）  jlc-h610（1064 条）  jlc-ra6e2（0）  jlc-full-objects（21 条） …
+```
+
+**它只做循环，不重写单块逻辑**：断言、`--board-of` 对板、导入/打开/取值全都调 `tools/engine-drc.mjs`，
+避免两套实现各自漂移。三条设计约束：
+
+1. **幂等**：`datasets/engine-drc/<id>.drc.json` 已存在且能解析出判词总数 → 跳过（`--force` 重跑）。
+   半截文件（例如中断写出的 `{ not json`）**不算完成**，必须重跑——这是 4 项单测里钉住的一条。
+2. **断点**：每块跑完立刻往 `_batch-log.jsonl` 追加一行（id / 时间 / 状态 / 耗时 / 判词数 / 退出码），
+   中断不丢已完成的结果；下次重跑自动接着跑。
+3. **不把"没有"说成"没读到"**：语料不在的板单独列 `?`，退出码 2 并提示先跑 `fetch-datasets`；
+   没有客户端时**先预检再跑**（`lceda-pro --version`），不会跑一半才失败。
+
+**数字**
+
+| 项 | 值 |
+|---|---|
+| 命令 | `node tools/batch-engine-drc.mjs --dry-run`（本机）/ 去掉 `--dry-run`（离线机器） |
+| 计划 | 待跑 **13** 块（12 块新板 + `oshwhub-b9`）/ 已有 24 块 / 语料不在 0 块 |
+| 退出码 | 0 全部成功或全部已存在 · 2 参数/环境问题（无客户端、语料不在）· 3 有板失败 |
+| 测试 | `test/batch-engine-drc.test.js` 4 项（跳过/半截重跑/语料不在、`--only`、`--limit`、未知参数） |
+| 是否改变既有数字 | **否**：不产出任何判词，只是把"换机器补 12 块"这件事做成一条可复现的命令 |
