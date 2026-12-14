@@ -75,6 +75,9 @@ jobs:
       # 支撑矩阵是"结论的边界声明"，必须与代码同源（审查 §5）
       - name: 支撑矩阵一致性
         run: node tools/gen-support.mjs --check
+      # findings 索引（自动生成）：过期就红（F124）
+      - name: findings 索引一致性
+        run: node tools/findings-index.mjs --check
       # 证据包：打包 → 校验（完整性 + 独立复算），并证明篡改会被抓出来（W4）
       #
       # 临时文件一律用**相对路径**，不要写 /tmp。理由（F56）：

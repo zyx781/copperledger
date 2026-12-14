@@ -42,8 +42,8 @@ node bin/copperledger.js cases             # 九个案例 + 跨案例回归
 ```
 
 三条都是**离线**的：不装编辑器、不联网、不需要工程文件。CI 里就是这个组合（见第 8 节）。
-（干净 clone 里 `node --test` 是 **535 过 + 1 跳过**——跳过的那条要 `datasets/cache`
-才会跑，`docs/facts.md` 记的是声明数 536。实测记录见 [trial-2026-12-14.md](trial-2026-12-14.md)。）
+（干净 clone 里 `node --test` 是 **546 过 + 1 跳过**——跳过的那条要 `datasets/cache`
+才会跑，`docs/facts.md` 记的是声明数 547。实测记录见 [trial-2026-12-14.md](trial-2026-12-14.md)。）
 
 ---
 
@@ -149,6 +149,8 @@ node tools/batch-engine-drc.mjs                                    # 全跑（�
 每块跑完立刻往 `_batch-log.jsonl` 追加一行，中断可续。
 **它要在装了客户端的机器上跑**：本机客户端是 ONLINE 模式，一条导入会往云工程里堆 8 份删不掉的 PCB 文档
 （F115），所以补判词要换机器——`--dry-run` 在本机就能出计划。
+打包带走、目标机步骤、带回后核对：一条龙见 [`runbook-offline-drc.md`](runbook-offline-drc.md)
+（`node tools/pack-offline-drc.mjs` 出 13 块板的包，122.5 MB）。
 
 `--board-of ir.json` 是硬约束：它读 IR 的 `exportMeta.docUuid` 指定板，并在 DRC 结束后核对
 引擎实际跑的那块板，不一致直接退出 3。多板工程里两边**各自默认挑板**（引擎挑第一块、离线挑图元最多的），
@@ -863,7 +865,7 @@ GET  /api/export/:id/report.html|verdict.json|model.json|opens.csv
 最小门禁（离线，无客户端）：
 
 ```yaml
-- run: node --test                                                   # 536 条单测（56 个文件）
+- run: node --test                                                   # 547 条单测（59 个文件）
 - run: node bin/copperledger.js selftest
 - run: node bin/copperledger.js cases
 - run: node bin/copperledger.js site --out site                # 静态站点能生成（页数/零外链在 CI 里另查）

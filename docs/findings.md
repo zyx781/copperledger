@@ -9,6 +9,8 @@
 
 > 这些条目是本项目存在的理由。如果它们将来被官方修掉，本项目依然成立——因为
 > 「声明 / 判词 / 实物」三者需要独立证据链这件事不会消失。
+>
+> 全部条目的目录（自动生成）：[`findings-index.md`](findings-index.md)。
 
 ---
 
@@ -5212,3 +5214,78 @@ node tools/batch-engine-drc.mjs --online --project <uuid> --stage <工程根>   
 | 计数结果 | `sliver` 3 个 `gr_poly`（全在 `F.Cu`）/ `issue25650` 1 个 `gr_arc` / `constraints` 0 / `reference-images` 位图 3 张 |
 | 是否改变既有数字 | **否**：只新增统计与文案；`prims`、连通、分歧、一致率都不动 |
 | 测试 | `test/kicad-copper-graphics.test.js` 7 项（填充图形 / 非铜层 / 空心 / 有线宽线 / proxy / 位图 / 真实板 3 个） |
+
+## F123 · 任务 2 的出发动作：打包脚本 + 手册，以及一个把"有客户端"判成"没有"的预检 bug
+
+**状态：已验证（工具 + 8 项单测；真跑仍要离线客户端机器）**
+
+### 1. 一个真 bug：预检用错了开关
+
+`tools/batch-engine-drc.mjs`（F120）在真跑前用 `lceda-pro --version` 做"有没有客户端"的预检。
+本轮实测：**`--version` 不是合法全局开关**，返回 `{"ok":false,"error":{"code":"UNKNOWN_FLAG",
+"message":"Unknown global flag: --version"}}`——也就是说，一台**装了客户端**的机器也会被判成
+"本机没有嘉立创EDA 客户端"并退出 2。这条在 F120 时只验证了 `--dry-run`（不经过预检），所以没暴露。
+
+修法：预检改 `lceda-pro --help`，版本在输出的第一行（实测 `JLCEDA Pro 4.1.123.e61f456f`），
+解析抽到 `src/eda/version.js` 的 `parseLcedaVersion()`（认不出返回 null，不猜）。
+顺带把客户端版本写进每一行 `_batch-log.jsonl`（`clientVersion`），版本不是 4.1.123 时打印提醒
+（不硬拦——有的机器就是升级了，但判词口径可能不同，得让人知道）。
+
+### 2. 出发动作：`tools/pack-offline-drc.mjs`
+
+把"还没有判词的板"打成可带走的包，一条命令：
+
+```bash
+node tools/pack-offline-drc.mjs            # → out/offline-drc-bundle/
+node tools/pack-offline-drc.mjs --dry-run  # 只看清单与体积
+```
+
+实测：**13 块板，122.5 MB**（`.epro2` 56.7 + `.ir.json` 65.8）。包里有：
+`epro2/` 13 个、`ir/` 13 个（**必须带**：`--board-of` 靠 IR 的 `exportMeta.docUuid` 对板）、
+`board-list.json`（文件名 + sha256 + 字节数）、`SHA256SUMS.txt`（26 条，本机逐条核过全一致）、
+`README.md`（目标机器上的步骤）。
+
+三条约束（都写了单测）：
+1. 已有 `drc.json` 的板不带（`--force` 才全带）；`kicad_pcb` 来源永远不进包；
+2. 缺 `.epro2` 或缺 IR → **不出半截包**，退出 2 并说清是谁缺；
+3. `--only` / `--limit` 可裁子集。
+
+### 3. 手册：`docs/runbook-offline-drc.md`
+
+现状表（87 / 37 / 24 / 13）+ 三条路对比（A 离线机器 / B 停在离线连通 / C 本机 ONLINE 补但每块堆 8 份
+删不掉的云文档）+ 步骤（打包 → 目标机准备 → 放文件 → dry-run → 单块试水 → 全量 → 带回）+
+带回后的核对清单 + 失败对照表 + 验收打勾清单。
+
+### 4. 顺带的文档修正（审查时发现）
+
+- `docs/acceptance.md` M3 还写着"连通/网表类……且**未定论**"（F110 的旧话）——F115 已定论
+  （导入板网表是空的，在线 `No Connection`=0 是"没查"），改成定论表述；
+- 同文件案例标题写"4 块真实板 + 3 合成 + 3 受控 = 10"，实际 **9 个**（3 原始真实 + 3 受控 + 3 合成）；
+- Case 5 写"27 图元 / 14 网络"，实际 **29 图元 / 15 网络**（`case.json` 期望值就是 29）。
+
+### 数字
+
+| 项 | 值 |
+|---|---|
+| 命令 | `node tools/pack-offline-drc.mjs [--dry-run]`；`node tools/batch-engine-drc.mjs`（目标机） |
+| 打包 | 13 块板 / 122.5 MB / 26 条 sha256 全一致 |
+| 测试 | `test/pack-offline-drc.test.js` 5 项；`test/eda-version.test.js` 3 项 |
+| 是否改变既有数字 | **否**：不产出判词、不动任何语料统计 |
+
+## F124 · findings.md 5200 行 122 条没有目录：生成一张索引表
+
+**状态：已验证（脚本 + 3 项单测；`--check` 可挂 CI）**
+
+`docs/findings.md` 是项目的证据库，已 5200+ 行、122 条，却没有目录——要回忆"`gr_poly` 那条结论在哪"
+只能全文搜。新增 `tools/findings-index.mjs`（内核 `tools/lib/findings-index.mjs`），从
+`## F编号 · 标题` 与紧随的 `**状态：…**` 行机械生成 `docs/findings-index.md`：
+
+- 122 行表（`#` / 标题 / 状态），竖线转义，状态缺失写"（无状态行）"不编；
+- `--check` 只比对不写（过期退出 1），可进 CI；
+- 单测含"真实 findings.md 至少 100 条、≥90% 带状态行"——格式漂了会红。
+
+| 项 | 值 |
+|---|---|
+| 命令 | `node tools/findings-index.mjs` / `--check` |
+| 输出 | `docs/findings-index.md`（表头注明"自动生成，勿手改"） |
+| 测试 | `test/findings-index.test.js` 3 项 |

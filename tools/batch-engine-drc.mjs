@@ -30,6 +30,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { assertKnown, flagValue } from './lib/flags.mjs';
+import { parseLcedaVersion } from '../src/eda/version.js';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = resolve(HERE, '..');
@@ -157,11 +158,21 @@ if (!todo.length) {
 }
 
 // ---------- 环境预检：没有客户端就别跑一半才失败 ----------
-const doctor = spawnSync('lceda-pro', ['--version'], { encoding: 'utf8', shell: process.platform === 'win32' });
+// 注意：`lceda-pro --version` 不是合法全局开关（实测返回 UNKNOWN_FLAG）；
+// 版本在 `lceda-pro --help` 的第一行（`JLCEDA Pro 4.1.123.e61f456f`）。F123 修。
+const doctor = spawnSync('lceda-pro', ['--help'], { encoding: 'utf8', shell: process.platform === 'win32' });
 if (doctor.error || doctor.status !== 0) {
   console.error('本机没有嘉立创EDA 客户端（PATH 上找不到 `lceda-pro`）：');
   console.error('  这条命令要在装了客户端的机器上跑；只想看计划请加 --dry-run。');
   process.exit(2);
+}
+const parsed = parseLcedaVersion(doctor.stdout);
+const clientVersion = parsed?.version ?? null;
+if (clientVersion) console.log(`客户端：JLCEDA Pro ${clientVersion}`);
+else console.log('客户端：lceda-pro 在 PATH 上（读不出版本号，继续）');
+if (clientVersion && !clientVersion.startsWith('4.1.123')) {
+  console.error(`注意：实测版本 ${clientVersion} 与既有判词所用的 4.1.123 不一致——判词口径可能不同，`
+    + '建议先在目标机器上核对再全量跑（units --check 不检测版本漂移）。');
 }
 if (!existsSync(outDir)) mkdirSync(outDir, { recursive: true });
 
@@ -185,6 +196,7 @@ for (const p of todo) {
   const row = {
     id: p.id,
     at: new Date().toISOString(),
+    clientVersion,
     status: r.status === 0 && done ? 'ok' : 'fail',
     ms,
     total: done?.total ?? null,
