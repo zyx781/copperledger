@@ -409,6 +409,14 @@ export function kicadPcbToIr(text, opts = {}) {
     footprintsScaled: 0,
     /** 器件位置来自 (transform ...) 而不是 (at)（KiCad 2026 起的新写法） */
     footprintsViaTransform: 0,
+    /**
+     * 落在**铜层**的板级图形（`gr_poly` / `gr_rect` / `gr_circle` / 有宽度的 `gr_line|gr_arc`）——本工具没建模（F122）。
+     * 这类图形在 KiCad 里就是铜：`kicad-qa-sliver` 板上那 3 个 `gr_poly (fill solid) (layer "F.Cu")` 就是铜。
+     * 只计数、不猜几何：**"0 图元"不等于"没有铜"**，调用方必须把这个数带进结论。
+     */
+    copperGraphics: { total: 0, byTag: {}, byLayer: {}, filled: 0 },
+    /** 落在铜层的**位图**（`(image …)`）：不是矢量铜，本工具不建模，但"没建模"要说出来（F122） */
+    copperImages: 0,
   };
 
   // 铜层：先把 (layers ...) 里所有 *.Cu 收齐并按 F → In1.. → B 排序
@@ -428,6 +436,49 @@ export function kicadPcbToIr(text, opts = {}) {
     order: i,
   }));
   const copperLayerIds = layers.map((l) => l.id);
+
+  // ── 板级图形落在铜层上：本工具不建模，但必须**计数**（F122）──
+  //
+  // 为什么非要数：`kicad-qa-sliver` 板上一个走线/焊盘/覆铜都没有，只有 3 个
+  // `(gr_poly (fill solid) (layer "F.Cu"))`——那就是铜。不数的话，报告写"解析结果 0 图元"，
+  // 读者会以为这块板没有铜，而真相是**我们没读**（"没读到 ≠ 没有"的第六次复发）。
+  {
+    const PROXY = new Set(['gr_bbox', 'gr_vector']); // KiCad 自己标成 proxy，不出铜
+    const CLOSED = new Set(['gr_poly', 'gr_rect', 'gr_circle']);
+    for (const node of top) {
+      if (!Array.isArray(node)) continue;
+      const tag = String(node[0] ?? '');
+      // 位图落在铜层：不是矢量铜，单独计数（不给它编几何，也不假装它不存在）
+      if (tag === 'image') {
+        const ln = node.find((x) => Array.isArray(x) && x[0] === 'layer');
+        if (/\.Cu$/.test(String(ln?.[1] ?? ''))) stats.copperImages++;
+        continue;
+      }
+      if (!tag.startsWith('gr_') || PROXY.has(tag)) continue;      const layerNode = node.find((x) => Array.isArray(x) && x[0] === 'layer');
+      const layerName = layerNode ? String(layerNode[1] ?? '') : '';
+      if (!/\.Cu$/.test(layerName)) continue;
+      const stroke = child(node, 'stroke');
+      // 注意 `child()` 内部就是 `node.find(...)`：node 为 null 会直接抛，所以这里必须逐个判空
+      const width = stroke ? Number(nums(child(stroke, 'width'))[0] ?? 0) : 0;
+      const fillNode = node.find((x) => Array.isArray(x) && x[0] === 'fill');
+      const fillVal = fillNode ? String(fillNode[1] ?? 'no') : 'no';
+      // 语料里 `fill` 有四种写法：`no` 1275 / `yes` 818 / `none` 134 / `solid` 7（KiCad 6→7 改过词）。
+      // 只有 yes/solid 是"填了"；用白名单而不是 `!== 'no'`，否则 `none` 会被当成填充。
+      const filled = fillVal === 'yes' || fillVal === 'solid';
+      // 只有"填了的闭合图形"或"有宽度的线/弧"才真的是铜；`gr_text` 之类落在铜层也只是字
+      const isCopper = (CLOSED.has(tag) && filled) || (!CLOSED.has(tag) && width > 0);
+      if (!isCopper) continue;
+      stats.copperGraphics.total++;
+      if (filled) stats.copperGraphics.filled++;
+      stats.copperGraphics.byTag[tag] = (stats.copperGraphics.byTag[tag] ?? 0) + 1;
+      stats.copperGraphics.byLayer[layerName] = (stats.copperGraphics.byLayer[layerName] ?? 0) + 1;
+    }
+    if (stats.copperGraphics.total) {
+      const detail = Object.entries(stats.copperGraphics.byTag).map(([t, n]) => `${t} ${n}`).join(' / ');
+      warnings.push(`有 ${stats.copperGraphics.total} 个铜层图形（${detail}）未建模：本工具只解析走线/过孔/焊盘/覆铜填充。`
+        + '**没读不等于没有铜**——这类板的"0 图元"不能读成"这块板没有铜"（F122）');
+    }
+  }
 
   // 网络表：文件头部的 (net 0 "") / (net 1 "GND")
   //

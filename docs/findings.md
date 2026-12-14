@@ -5128,3 +5128,87 @@ node tools/batch-engine-drc.mjs --online --project <uuid> --stage <工程根>   
 | 退出码 | 0 全部成功或全部已存在 · 2 参数/环境问题（无客户端、语料不在）· 3 有板失败 |
 | 测试 | `test/batch-engine-drc.test.js` 4 项（跳过/半截重跑/语料不在、`--only`、`--limit`、未知参数） |
 | 是否改变既有数字 | **否**：不产出任何判词，只是把"换机器补 12 块"这件事做成一条可复现的命令 |
+
+## F121 · 文档里"手写"的数字没人对账：`facts --check` 全绿，手册却写着 `6/6 个案例`
+
+**状态：已验证（6 条交叉引用 + 5 项单测；被自己的新门禁抓红过一次）**
+
+2026-12-14 在干净 clone 里照 `docs/usage.md` 敲了一遍（记录见 `docs/trial-2026-12-14.md`），
+发现手册的"实测原文"早就过期：`6/6 个案例通过；断言 103/103`、`站点 6 个页面`、
+`node --test # 178 条单测`、`57 块真实板 / 76 MB`。而 `node tools/facts.mjs --check` 当时是**全绿**的
+——因为它只管自己生成的两处（`docs/facts.md` 与 README 事实块），手写的那几句没有任何门禁。
+
+### 做法：只给"定死的那六句"对账
+
+`tools/facts.mjs` 新增 `checkDocCrossReferences(facts, read)`，对六处**原文正则**核对：
+
+| 文件 | 查什么 |
+|---|---|
+| `docs/usage.md` | CI 片段里的单测条数与文件数；第 1 节"X/Y 个案例通过；断言 A/B" |
+| `docs/summary-2000.md` | 第 4 节的"X 项测试 / Y 个文件"；"记录成实证的坑有 X 条" |
+| `docs/submission.md` | 第 4 栏"测试 X / 案例 Y / 断言 Z"；第 3 栏"F1–F120（120 条）" |
+
+为什么只查六句、不做全文扫描：`docs/findings.md` 本来就满是历史数字（"测试 506→512"这种），
+全文扫必然误伤；而"只在它该出现的那一句里对账"既能抓漂移，又不逼人删历史。
+
+三条不许含糊的纪律（都写了单测）：
+1. **句子找不到 → 报"找不到"**，删掉那句不能当通过；
+2. **文件读不到 → 报"读不到（不当作通过）"**；
+3. **数字不符 → 说清"写的是多少、实测是多少"**（例如 `178 / 39，实测是 529 / 55`）。
+
+顺带把 `findings.md` 的 `## F…` 条数也做成事实项，`summary` / `submission` 里的"120 条"从此对得上。
+
+### 数字
+
+| 项 | 值 |
+|---|---|
+| 命令 | `node tools/facts.mjs --check`（漂移退出 1；`--write` 只重生成它自己的两份） |
+| 交叉引用 | 6 条（usage ×2、summary ×2、submission ×2） |
+| 自证 | 加完这 5 个测试后，`529 / 55` 立刻把 usage/summary/submission 里的 `524 / 54` 顶红，改完才绿 |
+| 测试 | `test/facts-crossref.test.js` 5 项（一致 / 陈旧测试数 / 陈旧案例数 / 句子被删 / 文件读不到） |
+
+## F122 · 4 块"0 图元"的 KiCad 板里有 7 个铜层图形：分清"这块板真没铜"与"我们没读"
+
+**状态：已验证（计数器 + 7 项单测；不改变任何既有数字）**
+
+`--family kicad-demo/kicad-qa` 里有 4 块板报告"解析结果 0 图元"，扫描表把它们记成
+`notApplicable`。原来的措辞统一是"包里没有可判的铜"——这句话把两种完全不同的情况混成了一种：
+
+| 板 | 文件里到底有什么 | 该怎么说 |
+|---|---|---|
+| `kicad-demo-constraints-constraints` | 53 个 `gr_*` 全是**规则/标注图形**，无一个落铜层 | 真的没有可判的铜 ✅ |
+| `kicad-qa-issue25650` | 1 个 `gr_arc` 落在 `F.Cu`（有线宽） | **没读**，不是没有 |
+| `kicad-qa-sliver` | **3 个 `gr_poly (fill solid) (layer "F.Cu")`** ——那就是铜（这块板就是"铜刺"回归用例） | **没读**，不是没有 |
+| `kicad-qa-reference-images-load-save` | 3 张 `(image)` 落在 `F.Cu`/`B.Cu` | 非矢量铜（位图），不判 |
+
+### 做法：数出来，说清楚，但不编几何
+
+`src/ir/kicadpcb.js` 在解析开头扫一遍板级图形，把"落在铜层、且真的是铜"的项计数：
+
+- 闭合图形（`gr_poly`/`gr_rect`/`gr_circle`）**填了**才算铜；
+- 线/弧（`gr_line`/`gr_arc`/`gr_curve`）**有线宽**才算铜；
+- `gr_bbox`/`gr_vector` 是 KiCad 自己标的 proxy，不算；非铜层（如 `Edge.Cuts`）不算；
+- 铜层上的 `(image …)` 单位图计数，不混进"图形"。
+
+结果写进 `stats.copperGraphics = {total, byTag, byLayer, filled}` 与 `stats.copperImages`，
+并给一条警告；`tools/dataset-scan.mjs` 的 `notApplicable` 文案据此分三档
+（真没铜 / 有铜没读 / 只有位图）。
+
+**为什么不顺手把它们建成覆铜几何**：这类图形铜没有网络名，也没有"填充结果"语义
+（是不是已经挖掉反焊盘不知道）。按 F22/F114 的教训，硬建模会把"未裁定"变成假缺陷；
+先把"我们没读"说清楚，是这一步该做的事。
+
+### 顺带修掉的一个真 bug：`fill` 的四种写法
+
+语料里 `(fill …)` 有四种值：`no` 1275 / `yes` 818 / **`none` 134** / **`solid` 7**（KiCad 6→7 改过词）。
+原来的判断是 `!== 'no'`，于是 `none` 会被当成"填充"——如果哪天把这些图形接进几何，
+134 个空心图形会变成实心铜。现在用白名单（`yes` / `solid`），并有单测钉住。
+
+### 数字
+
+| 项 | 值 |
+|---|---|
+| 命令 | `node tools/dataset-scan.mjs --only kicad-qa-sliver` / `--family kicad-qa` |
+| 计数结果 | `sliver` 3 个 `gr_poly`（全在 `F.Cu`）/ `issue25650` 1 个 `gr_arc` / `constraints` 0 / `reference-images` 位图 3 张 |
+| 是否改变既有数字 | **否**：只新增统计与文案；`prims`、连通、分歧、一致率都不动 |
+| 测试 | `test/kicad-copper-graphics.test.js` 7 项（填充图形 / 非铜层 / 空心 / 有线宽线 / proxy / 位图 / 真实板 3 个） |

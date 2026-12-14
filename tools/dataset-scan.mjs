@@ -104,6 +104,9 @@ function loadBoard(src) {
         customPartial: stats.customPartial ?? 0,
         customParts: stats.customParts ?? 0,
         customProxies: stats.customProxies ?? 0,
+        // 板级铜层图形（`gr_poly` 之类）没建模：0 图元的板上必须靠它区分"没铜"与"没读"（F122）
+        copperGraphics: stats.copperGraphics ?? null,
+        copperImages: stats.copperImages ?? 0,
         padLossReason: [
           (stats.padsUnsupported ?? 0) > 0 ? `trapezoid/读不懂 ${stats.padsUnsupported} 个` : '',
           (stats.customPartial ?? 0) > 0 ? `custom 只建了一部分 ${stats.customPartial} 个` : '',
@@ -200,6 +203,18 @@ function scanOneInner(src) {
   const tParse = Date.now() - t0;
 
   if (!ir.prims.length) {
+    // 0 图元有两种截然不同的原因，必须分开说（F122）：
+    //   ① 文件里真的没有铜（约束/规则演示文件、空板）；
+    //   ② 文件里有铜，但写成了我们不建模的形式（板级 `gr_poly` 落在铜层）。
+    // 混成一句"包里没有可判的铜"就是把"没读到"写成"没有"。
+    const cg = importStats?.copperGraphics ?? null;
+    const imgs = importStats?.copperImages ?? 0;
+    const text = cg?.total
+      ? `解析结果 0 图元，但文件里有 ${cg.total} 个铜层图形（${Object.entries(cg.byTag).map(([t, n]) => `${t} ${n}`).join(' / ')}）未建模：`
+        + '**是没读，不是没有铜**（F122）'
+      : (imgs > 0
+        ? `解析结果 0 图元：文件里没有矢量铜，但铜层上有 ${imgs} 张位图（\`(image)\`）未建模——非矢量铜，不判`
+        : '解析结果 0 图元：文件里没有可判的铜，不能记成通过');
     return {
       id: src.id,
       family: src.family ?? 'kicad-demo',
@@ -207,7 +222,8 @@ function scanOneInner(src) {
       loader,
       docUuid,
       bytes,
-      notApplicable: '解析结果 0 图元：包里没有可判的铜，不能记成通过',
+      notApplicable: text,
+      copperGraphics: cg ?? null,
       warnings,
     };
   }

@@ -1,0 +1,18 @@
+fix(ir): 板级铜层图形不再"静默消失"——数出来并说清"是没读，不是没有铜"（F122）
+
+- 4 块 KiCad 板报"0 图元"，原来的措辞一律是"包里没有可判的铜"，把两种事混成了一种：
+  `kicad-qa-sliver` 文件里有 3 个 `gr_poly (fill solid) (layer "F.Cu")`（那就是铜）、
+  `issue25650` 有 1 段落在 F.Cu 的 `gr_arc`、`reference-images` 只有 3 张位图、
+  `constraints` 53 个图形一个都不在铜层（这一块才真是"没有铜"）
+- src/ir/kicadpcb.js 新增统计：`stats.copperGraphics {total, byTag, byLayer, filled}` 与 `stats.copperImages`，
+  闭合图形"填了"才算铜、线/弧"有线宽"才算铜、proxy（gr_bbox/gr_vector）与非铜层不算；
+  有铜层图形时给一条警告：**没读不等于没有铜**
+- tools/dataset-scan.mjs 的 notApplicable 文案据此分三档（真没铜 / 有铜没读 / 只有位图）
+- 顺手修掉一个真 bug：`(fill …)` 在语料里有四种写法（no 1275 / yes 818 / none 134 / solid 7），
+  原来用 `!== 'no'` 判定，会把 134 个 `none` 当成"填充"；改成白名单 yes|solid
+- 修的过程中自己踩坑并被全套扫描抓住：`child(null,…)` 抛错让 8 块板报 error（failed 8），
+  改成逐个判空后重回 failed 0；`datasets/scan-report.json` / `scan-table.md` 一并重新生成
+  （87 / 82 可判 / 5 不适用 / 0 失败 / 238489 图元 —— 与改动前一致，只多了铜层图形的计数）
+- 测试：新增 test/kicad-copper-graphics.test.js 7 项；node --test 529 → 536（56 文件）
+- 文档：docs/findings.md 补 F121（上一提交漏了条目）与 F122；docs/datasets.md 说清"不适用"的两种原因；
+  facts / summary / submission 的测试数与实证条数对齐（536 / 56、122 条）

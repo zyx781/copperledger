@@ -42,8 +42,8 @@ node bin/copperledger.js cases             # 九个案例 + 跨案例回归
 ```
 
 三条都是**离线**的：不装编辑器、不联网、不需要工程文件。CI 里就是这个组合（见第 8 节）。
-（干净 clone 里 `node --test` 是 **528 过 + 1 跳过**——跳过的那条要 `datasets/cache`
-才会跑，`docs/facts.md` 记的是声明数 529。实测记录见 [trial-2026-12-14.md](trial-2026-12-14.md)。）
+（干净 clone 里 `node --test` 是 **535 过 + 1 跳过**——跳过的那条要 `datasets/cache`
+才会跑，`docs/facts.md` 记的是声明数 536。实测记录见 [trial-2026-12-14.md](trial-2026-12-14.md)。）
 
 ---
 
@@ -863,7 +863,7 @@ GET  /api/export/:id/report.html|verdict.json|model.json|opens.csv
 最小门禁（离线，无客户端）：
 
 ```yaml
-- run: node --test                                                   # 529 条单测（55 个文件）
+- run: node --test                                                   # 536 条单测（56 个文件）
 - run: node bin/copperledger.js selftest
 - run: node bin/copperledger.js cases
 - run: node bin/copperledger.js site --out site                # 静态站点能生成（页数/零外链在 CI 里另查）

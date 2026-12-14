@@ -1,5 +1,5 @@
 {
- "generatedAt": "2026-12-10T15:49:09.035Z",
+ "generatedAt": "2026-12-14T11:16:38.748Z",
  "corpus": {
   "manifest": "datasets/manifest.json",
   "boards": 87,
@@ -17,9 +17,9 @@
    "loader": "epro2",
    "docUuid": "c79c9d432c293f85",
    "bytes": 27011696,
-   "parseMs": 5081,
-   "connMs": 16867,
-   "sweepMs": 9540,
+   "parseMs": 9487,
+   "connMs": 21606,
+   "sweepMs": 10893,
    "sweepSkip": null,
    "copperLayers": 4,
    "prims": 48931,
@@ -54,10 +54,9 @@
      "track-endpoint": 15,
      "track-via-gap": 1,
      "route-break": 3,
-     "pour-unreached:pad": 7,
+     "pour-unreached:pad": 8,
      "track-interior": 1,
-     "pour-split": 1,
-     "no-wire-on-net": 1
+     "pour-split": 1
     },
     "openFixes": {
      "actionable": 22,
@@ -429,9 +428,9 @@
    "loader": "epro2",
    "docUuid": "68c42f56805b0d99",
    "bytes": 2140556,
-   "parseMs": 274,
-   "connMs": 1933,
-   "sweepMs": 1227,
+   "parseMs": 293,
+   "connMs": 2253,
+   "sweepMs": 1431,
    "sweepSkip": null,
    "copperLayers": 6,
    "prims": 5619,
@@ -464,10 +463,9 @@
     "openMechanisms": {
      "pour-unreached:via": 1,
      "pad-to-pad": 15,
-     "pour-unreached:pad": 2,
+     "pour-unreached:pad": 3,
      "track-endpoint": 1,
-     "via-standoff": 4,
-     "no-wire-on-net": 1
+     "via-standoff": 4
     },
     "openFixes": {
      "actionable": 20,
@@ -854,9 +852,9 @@
    "loader": "epro2",
    "docUuid": "21339f5bdd88441886f7ddfd0ae97f1c",
    "bytes": 7002211,
-   "parseMs": 2323,
-   "connMs": 80472,
-   "sweepMs": 38077,
+   "parseMs": 2847,
+   "connMs": 88142,
+   "sweepMs": 41339,
    "sweepSkip": null,
    "copperLayers": 6,
    "prims": 44550,
@@ -893,9 +891,9 @@
      "track-endpoint": 1,
      "pour-unreached:via": 1,
      "pour-antipad": 1,
-     "track-via-gap": 2,
-     "pour-unreached:pad": 1,
-     "no-wire-on-net": 1
+     "track-via-gap": 1,
+     "missing-via": 1,
+     "pour-unreached:pad": 2
     },
     "openFixes": {
      "actionable": 5,
@@ -1056,9 +1054,9 @@
    "loader": "epro2",
    "docUuid": "dd88ba56c6a8406e84b9fe4562b25cde",
    "bytes": 1370446,
-   "parseMs": 45,
-   "connMs": 169,
-   "sweepMs": 134,
+   "parseMs": 44,
+   "connMs": 178,
+   "sweepMs": 136,
    "sweepSkip": null,
    "copperLayers": 2,
    "prims": 2361,
@@ -1091,7 +1089,7 @@
     "openMechanisms": {
      "track-endpoint": 2,
      "track-interior": 1,
-     "route-break": 1
+     "missing-via": 1
     },
     "openFixes": {
      "actionable": 3,
@@ -1201,7 +1199,7 @@
    "loader": "epro2",
    "docUuid": "d49778642d5238d5",
    "bytes": 1133264,
-   "parseMs": 15,
+   "parseMs": 16,
    "connMs": 2,
    "sweepMs": 1,
    "sweepSkip": null,
@@ -1236,7 +1234,7 @@
     "openMechanisms": {
      "track-interior": 1,
      "track-endpoint": 1,
-     "no-wire-on-net": 1
+     "pour-unreached:pad": 1
     },
     "openFixes": {
      "actionable": 2,
@@ -1304,7 +1302,7 @@
    "loader": "epro2",
    "docUuid": "d49778642d5238d5",
    "bytes": 882158,
-   "parseMs": 11,
+   "parseMs": 10,
    "connMs": 1,
    "sweepMs": 0,
    "sweepSkip": null,
@@ -1339,7 +1337,7 @@
     "openMechanisms": {
      "track-interior": 1,
      "track-endpoint": 1,
-     "no-wire-on-net": 1
+     "pour-unreached:pad": 1
     },
     "openFixes": {
      "actionable": 2,
@@ -1408,7 +1406,8 @@
    "loader": "epro2",
    "docUuid": "9ed774c4363f4bdaa8c6cb80cbcb9285",
    "bytes": 315582,
-   "notApplicable": "解析结果 0 图元：包里没有可判的铜，不能记成通过",
+   "notApplicable": "解析结果 0 图元：文件里没有可判的铜，不能记成通过",
+   "copperGraphics": null,
    "warnings": [
     "没有识别到任何铜层，判定层无法工作",
     "没有可用的 BOARD_OUTLINE：共 0 条、其中 0 条是开口段，接续后仍未闭合；板框相关结论（含\"板框外\"统计）全部不成立",
@@ -1421,8 +1420,8 @@
    "note": "单端胆机功放板，2 层，未布线为主，含覆铜",
    "loader": "kicadpcb",
    "bytes": 158878,
-   "parseMs": 10,
-   "connMs": 6,
+   "parseMs": 7,
+   "connMs": 9,
    "sweepMs": 6,
    "sweepSkip": null,
    "copperLayers": 2,
@@ -1446,6 +1445,13 @@
     "customPartial": 0,
     "customParts": 0,
     "customProxies": 0,
+    "copperGraphics": {
+     "total": 0,
+     "byTag": {},
+     "byLayer": {},
+     "filled": 0
+    },
+    "copperImages": 0,
     "padLossReason": ""
    },
    "boardAreaMm2": 0,
@@ -1457,7 +1463,7 @@
     "unrealized": 0,
     "contactPairs": 96,
     "openMechanisms": {
-     "no-wire-on-net": 1
+     "pour-unreached:pad": 1
     },
     "openFixes": {
      "actionable": 0,
@@ -1519,9 +1525,9 @@
    "note": "同上第二版",
    "loader": "kicadpcb",
    "bytes": 173660,
-   "parseMs": 5,
-   "connMs": 9,
-   "sweepMs": 7,
+   "parseMs": 4,
+   "connMs": 7,
+   "sweepMs": 9,
    "sweepSkip": null,
    "copperLayers": 2,
    "prims": 88,
@@ -1544,6 +1550,13 @@
     "customPartial": 0,
     "customParts": 0,
     "customProxies": 0,
+    "copperGraphics": {
+     "total": 0,
+     "byTag": {},
+     "byLayer": {},
+     "filled": 0
+    },
+    "copperImages": 0,
     "padLossReason": ""
    },
    "boardAreaMm2": 0,
@@ -1617,8 +1630,8 @@
    "note": "PIC 编程器，2 层，370 段走线 + 6 过孔 + GND 覆铜",
    "loader": "kicadpcb",
    "bytes": 643403,
-   "parseMs": 49,
-   "connMs": 525,
+   "parseMs": 50,
+   "connMs": 536,
    "sweepMs": 154,
    "sweepSkip": null,
    "copperLayers": 2,
@@ -1642,6 +1655,13 @@
     "customPartial": 0,
     "customParts": 4,
     "customProxies": 0,
+    "copperGraphics": {
+     "total": 0,
+     "byTag": {},
+     "byLayer": {},
+     "filled": 0
+    },
+    "copperImages": 0,
     "padLossReason": ""
    },
    "boardAreaMm2": 0,
@@ -1653,7 +1673,7 @@
     "unrealized": 0,
     "contactPairs": 572,
     "openMechanisms": {
-     "no-wire-on-net": 1
+     "pour-unreached:pad": 1
     },
     "openFixes": {
      "actionable": 0,
@@ -1715,9 +1735,9 @@
    "note": "接口板，2 层",
    "loader": "kicadpcb",
    "bytes": 622284,
-   "parseMs": 65,
-   "connMs": 334,
-   "sweepMs": 128,
+   "parseMs": 64,
+   "connMs": 325,
+   "sweepMs": 130,
    "sweepSkip": null,
    "copperLayers": 2,
    "prims": 1217,
@@ -1740,6 +1760,13 @@
     "customPartial": 0,
     "customParts": 0,
     "customProxies": 0,
+    "copperGraphics": {
+     "total": 0,
+     "byTag": {},
+     "byLayer": {},
+     "filled": 0
+    },
+    "copperImages": 0,
     "padLossReason": ""
    },
    "boardAreaMm2": 0,
@@ -1793,9 +1820,9 @@
    "note": "层次原理图工程，器件较多",
    "loader": "kicadpcb",
    "bytes": 883812,
-   "parseMs": 43,
-   "connMs": 159,
-   "sweepMs": 150,
+   "parseMs": 44,
+   "connMs": 158,
+   "sweepMs": 155,
    "sweepSkip": null,
    "copperLayers": 2,
    "prims": 696,
@@ -1818,6 +1845,13 @@
     "customPartial": 0,
     "customParts": 0,
     "customProxies": 0,
+    "copperGraphics": {
+     "total": 0,
+     "byTag": {},
+     "byLayer": {},
+     "filled": 0
+    },
+    "copperImages": 0,
     "padLossReason": ""
    },
    "boardAreaMm2": 0,
@@ -1829,7 +1863,7 @@
     "unrealized": 0,
     "contactPairs": 974,
     "openMechanisms": {
-     "no-wire-on-net": 1
+     "pour-unreached:pad": 1
     },
     "openFixes": {
      "actionable": 0,
@@ -1891,9 +1925,9 @@
    "note": "Xilinx 下载线，2 层",
    "loader": "kicadpcb",
    "bytes": 336473,
-   "parseMs": 12,
-   "connMs": 175,
-   "sweepMs": 31,
+   "parseMs": 13,
+   "connMs": 176,
+   "sweepMs": 33,
    "sweepSkip": null,
    "copperLayers": 2,
    "prims": 326,
@@ -1916,6 +1950,13 @@
     "customPartial": 0,
     "customParts": 0,
     "customProxies": 0,
+    "copperGraphics": {
+     "total": 0,
+     "byTag": {},
+     "byLayer": {},
+     "filled": 0
+    },
+    "copperImages": 0,
     "padLossReason": ""
    },
    "boardAreaMm2": 0,
@@ -1989,9 +2030,9 @@
    "note": "开发板，2 层，密度较高（2.7 MB）",
    "loader": "kicadpcb",
    "bytes": 2770404,
-   "parseMs": 91,
-   "connMs": 1605,
-   "sweepMs": 1111,
+   "parseMs": 88,
+   "connMs": 1653,
+   "sweepMs": 1128,
    "sweepSkip": null,
    "copperLayers": 4,
    "prims": 4034,
@@ -2014,6 +2055,13 @@
     "customPartial": 0,
     "customParts": 0,
     "customProxies": 0,
+    "copperGraphics": {
+     "total": 0,
+     "byTag": {},
+     "byLayer": {},
+     "filled": 0
+    },
+    "copperImages": 0,
     "padLossReason": ""
    },
    "boardAreaMm2": 0,
@@ -2186,9 +2234,9 @@
    "note": "USB Hub，4 层，含内层覆铜",
    "loader": "kicadpcb",
    "bytes": 1063630,
-   "parseMs": 25,
-   "connMs": 382,
-   "sweepMs": 239,
+   "parseMs": 21,
+   "connMs": 384,
+   "sweepMs": 241,
    "sweepSkip": null,
    "copperLayers": 2,
    "prims": 1669,
@@ -2211,6 +2259,13 @@
     "customPartial": 0,
     "customParts": 7,
     "customProxies": 0,
+    "copperGraphics": {
+     "total": 0,
+     "byTag": {},
+     "byLayer": {},
+     "filled": 0
+    },
+    "copperImages": 0,
     "padLossReason": ""
    },
    "boardAreaMm2": 0,
@@ -2263,8 +2318,8 @@
    "loader": "kicadpcb",
    "bytes": 2000139,
    "parseMs": 100,
-   "connMs": 947,
-   "sweepMs": 541,
+   "connMs": 956,
+   "sweepMs": 546,
    "sweepSkip": null,
    "copperLayers": 2,
    "prims": 941,
@@ -2287,6 +2342,13 @@
     "customPartial": 0,
     "customParts": 0,
     "customProxies": 0,
+    "copperGraphics": {
+     "total": 0,
+     "byTag": {},
+     "byLayer": {},
+     "filled": 0
+    },
+    "copperImages": 0,
     "padLossReason": ""
    },
    "boardAreaMm2": 0,
@@ -2379,9 +2441,9 @@
    "note": "视频板，2 层，5.8 MB（KiCad 语料里最大的一块）",
    "loader": "kicadpcb",
    "bytes": 5787523,
-   "parseMs": 382,
-   "connMs": 5966,
-   "sweepMs": 4395,
+   "parseMs": 375,
+   "connMs": 5926,
+   "sweepMs": 4344,
    "sweepSkip": null,
    "copperLayers": 4,
    "prims": 10866,
@@ -2404,6 +2466,13 @@
     "customPartial": 0,
     "customParts": 0,
     "customProxies": 0,
+    "copperGraphics": {
+     "total": 0,
+     "byTag": {},
+     "byLayer": {},
+     "filled": 0
+    },
+    "copperImages": 0,
     "padLossReason": ""
    },
    "boardAreaMm2": 0,
@@ -2418,7 +2487,8 @@
      "track-interior": 4,
      "track-endpoint": 11,
      "track-via-gap": 7,
-     "route-break": 70
+     "route-break": 69,
+     "missing-via": 1
     },
     "openFixes": {
      "actionable": 92,
@@ -2575,9 +2645,9 @@
    "note": "KiCad 官方 demo：cm5_minima/CM5_MINIMA_3.kicad_pcb",
    "loader": "kicadpcb",
    "bytes": 3382011,
-   "parseMs": 96,
-   "connMs": 2926,
-   "sweepMs": 2291,
+   "parseMs": 94,
+   "connMs": 2910,
+   "sweepMs": 2269,
    "sweepSkip": null,
    "copperLayers": 6,
    "prims": 3192,
@@ -2600,6 +2670,13 @@
     "customPartial": 0,
     "customParts": 0,
     "customProxies": 0,
+    "copperGraphics": {
+     "total": 0,
+     "byTag": {},
+     "byLayer": {},
+     "filled": 0
+    },
+    "copperImages": 0,
     "padLossReason": ""
    },
    "boardAreaMm2": 0,
@@ -2713,7 +2790,13 @@
    "note": "KiCad 官方 demo：constraints/constraints.kicad_pcb",
    "loader": "kicadpcb",
    "bytes": 37478,
-   "notApplicable": "解析结果 0 图元：包里没有可判的铜，不能记成通过",
+   "notApplicable": "解析结果 0 图元：文件里没有可判的铜，不能记成通过",
+   "copperGraphics": {
+    "total": 0,
+    "byTag": {},
+    "byLayer": {},
+    "filled": 0
+   },
    "warnings": [
     "没有解析出任何图元"
    ]
@@ -2749,6 +2832,13 @@
     "customPartial": 0,
     "customParts": 0,
     "customProxies": 0,
+    "copperGraphics": {
+     "total": 0,
+     "byTag": {},
+     "byLayer": {},
+     "filled": 0
+    },
+    "copperImages": 0,
     "padLossReason": ""
    },
    "boardAreaMm2": 0,
@@ -2800,9 +2890,9 @@
    "note": "KiCad 官方 demo：multichannel/multichannel_mixer-unrouted.kicad_pcb",
    "loader": "kicadpcb",
    "bytes": 1942567,
-   "parseMs": 97,
-   "connMs": 502,
-   "sweepMs": 93,
+   "parseMs": 98,
+   "connMs": 498,
+   "sweepMs": 97,
    "sweepSkip": null,
    "copperLayers": 2,
    "prims": 494,
@@ -2825,6 +2915,13 @@
     "customPartial": 0,
     "customParts": 0,
     "customProxies": 0,
+    "copperGraphics": {
+     "total": 0,
+     "byTag": {},
+     "byLayer": {},
+     "filled": 0
+    },
+    "copperImages": 0,
     "padLossReason": ""
    },
    "boardAreaMm2": 0,
@@ -3224,9 +3321,9 @@
    "note": "KiCad 官方 demo：openair-max/One-Air-Max.kicad_pcb",
    "loader": "kicadpcb",
    "bytes": 2433726,
-   "parseMs": 126,
-   "connMs": 4895,
-   "sweepMs": 2333,
+   "parseMs": 127,
+   "connMs": 4916,
+   "sweepMs": 2347,
    "sweepSkip": null,
    "copperLayers": 4,
    "prims": 2805,
@@ -3249,6 +3346,17 @@
     "customPartial": 0,
     "customParts": 92,
     "customProxies": 0,
+    "copperGraphics": {
+     "total": 2,
+     "byTag": {
+      "gr_rect": 2
+     },
+     "byLayer": {
+      "F.Cu": 2
+     },
+     "filled": 2
+    },
+    "copperImages": 0,
     "padLossReason": ""
    },
    "boardAreaMm2": 0,
@@ -3263,8 +3371,7 @@
      "pad-to-pad": 2,
      "track-via-gap": 1,
      "track-endpoint": 1,
-     "pour-unreached:pad": 8,
-     "no-wire-on-net": 1
+     "pour-unreached:pad": 9
     },
     "openFixes": {
      "actionable": 4,
@@ -3433,7 +3540,9 @@
     "unresolvedNoRule": 413,
     "unresolvedPrims": 0
    },
-   "warnings": []
+   "warnings": [
+    "有 2 个铜层图形（gr_rect 2）未建模：本工具只解析走线/过孔/焊盘/覆铜填充。**没读不等于没有铜**——这类板的\"0 图元\"不能读成\"这块板没有铜\"（F122）"
+   ]
   },
   {
    "id": "kicad-demo-royalblue54l-feather-royalblue54l-feather",
@@ -3441,9 +3550,9 @@
    "note": "KiCad 官方 demo：royalblue54L_feather/RoyalBlue54L-Feather.kicad_pcb",
    "loader": "kicadpcb",
    "bytes": 3549654,
-   "parseMs": 160,
-   "connMs": 3801,
-   "sweepMs": 991,
+   "parseMs": 143,
+   "connMs": 3797,
+   "sweepMs": 994,
    "sweepSkip": null,
    "copperLayers": 8,
    "prims": 1852,
@@ -3466,6 +3575,13 @@
     "customPartial": 0,
     "customParts": 222,
     "customProxies": 0,
+    "copperGraphics": {
+     "total": 0,
+     "byTag": {},
+     "byLayer": {},
+     "filled": 0
+    },
+    "copperImages": 0,
     "padLossReason": ""
    },
    "boardAreaMm2": 0,
@@ -3578,9 +3694,9 @@
    "note": "KiCad 官方 demo：royalblue54L_feather/nfc_antenna/RoyalBlue54L-NFC-Antenna/RoyalBlue54L-NFC-Antenna.kicad_pcb",
    "loader": "kicadpcb",
    "bytes": 147777,
-   "parseMs": 4,
+   "parseMs": 3,
    "connMs": 0,
-   "sweepMs": 0,
+   "sweepMs": 1,
    "sweepSkip": null,
    "copperLayers": 2,
    "prims": 164,
@@ -3603,6 +3719,18 @@
     "customPartial": 0,
     "customParts": 0,
     "customProxies": 0,
+    "copperGraphics": {
+     "total": 4,
+     "byTag": {
+      "gr_poly": 4
+     },
+     "byLayer": {
+      "F.Cu": 2,
+      "B.Cu": 2
+     },
+     "filled": 4
+    },
+    "copperImages": 0,
     "padLossReason": ""
    },
    "boardAreaMm2": 0,
@@ -3646,7 +3774,9 @@
     "unresolvedNoRule": 0,
     "unresolvedPrims": 0
    },
-   "warnings": []
+   "warnings": [
+    "有 4 个铜层图形（gr_poly 4）未建模：本工具只解析走线/过孔/焊盘/覆铜填充。**没读不等于没有铜**——这类板的\"0 图元\"不能读成\"这块板没有铜\"（F122）"
+   ]
   },
   {
    "id": "kicad-demo-tiny-tapeout-tinytapeout-demo",
@@ -3654,9 +3784,9 @@
    "note": "KiCad 官方 demo：tiny_tapeout/tinytapeout-demo.kicad_pcb",
    "loader": "kicadpcb",
    "bytes": 4541774,
-   "parseMs": 288,
-   "connMs": 7441,
-   "sweepMs": 1559,
+   "parseMs": 297,
+   "connMs": 7430,
+   "sweepMs": 1555,
    "sweepSkip": null,
    "copperLayers": 4,
    "prims": 3409,
@@ -3679,6 +3809,13 @@
     "customPartial": 0,
     "customParts": 64,
     "customProxies": 0,
+    "copperGraphics": {
+     "total": 0,
+     "byTag": {},
+     "byLayer": {},
+     "filled": 0
+    },
+    "copperImages": 0,
     "padLossReason": ""
    },
    "boardAreaMm2": 0,
@@ -3793,8 +3930,19 @@
    "note": "KiCad 官方 QA 板：issue25650/issue25650.kicad_pcb",
    "loader": "kicadpcb",
    "bytes": 2209,
-   "notApplicable": "解析结果 0 图元：包里没有可判的铜，不能记成通过",
+   "notApplicable": "解析结果 0 图元，但文件里有 1 个铜层图形（gr_arc 1）未建模：**是没读，不是没有铜**（F122）",
+   "copperGraphics": {
+    "total": 1,
+    "byTag": {
+     "gr_arc": 1
+    },
+    "byLayer": {
+     "F.Cu": 1
+    },
+    "filled": 0
+   },
    "warnings": [
+    "有 1 个铜层图形（gr_arc 1）未建模：本工具只解析走线/过孔/焊盘/覆铜填充。**没读不等于没有铜**——这类板的\"0 图元\"不能读成\"这块板没有铜\"（F122）",
     "没有解析出任何图元"
    ]
   },
@@ -3829,6 +3977,13 @@
     "customPartial": 0,
     "customParts": 0,
     "customProxies": 0,
+    "copperGraphics": {
+     "total": 0,
+     "byTag": {},
+     "byLayer": {},
+     "filled": 0
+    },
+    "copperImages": 0,
     "padLossReason": ""
    },
    "boardAreaMm2": 0,
@@ -3880,8 +4035,19 @@
    "note": "KiCad 官方 QA 板：sliver.kicad_pcb",
    "loader": "kicadpcb",
    "bytes": 3122,
-   "notApplicable": "解析结果 0 图元：包里没有可判的铜，不能记成通过",
+   "notApplicable": "解析结果 0 图元，但文件里有 3 个铜层图形（gr_poly 3）未建模：**是没读，不是没有铜**（F122）",
+   "copperGraphics": {
+    "total": 3,
+    "byTag": {
+     "gr_poly": 3
+    },
+    "byLayer": {
+     "F.Cu": 3
+    },
+    "filled": 3
+   },
    "warnings": [
+    "有 3 个铜层图形（gr_poly 3）未建模：本工具只解析走线/过孔/焊盘/覆铜填充。**没读不等于没有铜**——这类板的\"0 图元\"不能读成\"这块板没有铜\"（F122）",
     "没有解析出任何图元"
    ]
   },
@@ -3892,7 +4058,7 @@
    "loader": "kicadpcb",
    "bytes": 4109,
    "parseMs": 0,
-   "connMs": 1,
+   "connMs": 0,
    "sweepMs": 0,
    "sweepSkip": null,
    "copperLayers": 2,
@@ -3916,6 +4082,13 @@
     "customPartial": 0,
     "customParts": 0,
     "customProxies": 0,
+    "copperGraphics": {
+     "total": 0,
+     "byTag": {},
+     "byLayer": {},
+     "filled": 0
+    },
+    "copperImages": 0,
     "padLossReason": ""
    },
    "boardAreaMm2": 0,
@@ -3994,6 +4167,13 @@
     "customPartial": 0,
     "customParts": 0,
     "customProxies": 0,
+    "copperGraphics": {
+     "total": 0,
+     "byTag": {},
+     "byLayer": {},
+     "filled": 0
+    },
+    "copperImages": 0,
     "padLossReason": ""
    },
    "boardAreaMm2": 0,
@@ -4069,7 +4249,7 @@
    "note": "KiCad 官方 QA 板：net_chains/stub_length_two_net.kicad_pcb",
    "loader": "kicadpcb",
    "bytes": 7891,
-   "parseMs": 0,
+   "parseMs": 1,
    "connMs": 0,
    "sweepMs": 0,
    "sweepSkip": null,
@@ -4094,6 +4274,13 @@
     "customPartial": 0,
     "customParts": 0,
     "customProxies": 0,
+    "copperGraphics": {
+     "total": 0,
+     "byTag": {},
+     "byLayer": {},
+     "filled": 0
+    },
+    "copperImages": 0,
     "padLossReason": ""
    },
    "boardAreaMm2": 0,
@@ -4147,7 +4334,7 @@
    "note": "KiCad 官方 QA 板：issue22102.kicad_pcb",
    "loader": "kicadpcb",
    "bytes": 10615,
-   "parseMs": 1,
+   "parseMs": 0,
    "connMs": 0,
    "sweepMs": 0,
    "sweepSkip": null,
@@ -4172,6 +4359,17 @@
     "customPartial": 0,
     "customParts": 0,
     "customProxies": 0,
+    "copperGraphics": {
+     "total": 2,
+     "byTag": {
+      "gr_arc": 2
+     },
+     "byLayer": {
+      "F.Cu": 2
+     },
+     "filled": 0
+    },
+    "copperImages": 0,
     "padLossReason": ""
    },
    "boardAreaMm2": 0,
@@ -4215,7 +4413,9 @@
     "unresolvedNoRule": 0,
     "unresolvedPrims": 0
    },
-   "warnings": []
+   "warnings": [
+    "有 2 个铜层图形（gr_arc 2）未建模：本工具只解析走线/过孔/焊盘/覆铜填充。**没读不等于没有铜**——这类板的\"0 图元\"不能读成\"这块板没有铜\"（F122）"
+   ]
   },
   {
    "id": "kicad-qa-reference-images-load-save",
@@ -4223,7 +4423,13 @@
    "note": "KiCad 官方 QA 板：reference_images_load_save.kicad_pcb",
    "loader": "kicadpcb",
    "bytes": 14322,
-   "notApplicable": "解析结果 0 图元：包里没有可判的铜，不能记成通过",
+   "notApplicable": "解析结果 0 图元：文件里没有矢量铜，但铜层上有 3 张位图（`(image)`）未建模——非矢量铜，不判",
+   "copperGraphics": {
+    "total": 0,
+    "byTag": {},
+    "byLayer": {},
+    "filled": 0
+   },
    "warnings": [
     "没有解析出任何图元"
    ]
@@ -4235,7 +4441,7 @@
    "loader": "kicadpcb",
    "bytes": 20223,
    "parseMs": 1,
-   "connMs": 0,
+   "connMs": 1,
    "sweepMs": 0,
    "sweepSkip": null,
    "copperLayers": 2,
@@ -4259,6 +4465,13 @@
     "customPartial": 0,
     "customParts": 0,
     "customProxies": 0,
+    "copperGraphics": {
+     "total": 0,
+     "byTag": {},
+     "byLayer": {},
+     "filled": 0
+    },
+    "copperImages": 0,
     "padLossReason": ""
    },
    "boardAreaMm2": 0,
@@ -4332,8 +4545,8 @@
    "note": "KiCad 官方 QA 板：issue5750.kicad_pcb",
    "loader": "kicadpcb",
    "bytes": 23311,
-   "parseMs": 1,
-   "connMs": 0,
+   "parseMs": 0,
+   "connMs": 1,
    "sweepMs": 0,
    "sweepSkip": null,
    "copperLayers": 2,
@@ -4357,6 +4570,13 @@
     "customPartial": 0,
     "customParts": 0,
     "customProxies": 0,
+    "copperGraphics": {
+     "total": 0,
+     "byTag": {},
+     "byLayer": {},
+     "filled": 0
+    },
+    "copperImages": 0,
     "padLossReason": ""
    },
    "boardAreaMm2": 0,
@@ -4368,7 +4588,7 @@
     "unrealized": 0,
     "contactPairs": 2,
     "openMechanisms": {
-     "no-wire-on-net": 1
+     "pour-unreached:pad": 1
     },
     "openFixes": {
      "actionable": 0,
@@ -4410,7 +4630,7 @@
    "note": "KiCad 官方 QA 板：ipc2581/round_unequal_drill.kicad_pcb",
    "loader": "kicadpcb",
    "bytes": 25785,
-   "parseMs": 1,
+   "parseMs": 0,
    "connMs": 1,
    "sweepMs": 0,
    "sweepSkip": null,
@@ -4435,6 +4655,13 @@
     "customPartial": 0,
     "customParts": 35,
     "customProxies": 1,
+    "copperGraphics": {
+     "total": 0,
+     "byTag": {},
+     "byLayer": {},
+     "filled": 0
+    },
+    "copperImages": 0,
     "padLossReason": ""
    },
    "boardAreaMm2": 0,
@@ -4515,6 +4742,13 @@
     "customPartial": 0,
     "customParts": 0,
     "customProxies": 0,
+    "copperGraphics": {
+     "total": 0,
+     "byTag": {},
+     "byLayer": {},
+     "filled": 0
+    },
+    "copperImages": 0,
     "padLossReason": ""
    },
    "boardAreaMm2": 0,
@@ -4567,8 +4801,8 @@
    "loader": "kicadpcb",
    "bytes": 34745,
    "parseMs": 1,
-   "connMs": 2,
-   "sweepMs": 1,
+   "connMs": 1,
+   "sweepMs": 0,
    "sweepSkip": null,
    "copperLayers": 2,
    "prims": 12,
@@ -4591,6 +4825,13 @@
     "customPartial": 0,
     "customParts": 0,
     "customProxies": 0,
+    "copperGraphics": {
+     "total": 0,
+     "byTag": {},
+     "byLayer": {},
+     "filled": 0
+    },
+    "copperImages": 0,
     "padLossReason": ""
    },
    "boardAreaMm2": 0,
@@ -4603,7 +4844,7 @@
     "contactPairs": 3,
     "openMechanisms": {
      "other": 1,
-     "no-wire-on-net": 1
+     "pour-unreached:pad": 1
     },
     "openFixes": {
      "actionable": 0,
@@ -4667,8 +4908,8 @@
    "note": "KiCad 官方 QA 板：issue24875/issue24875.kicad_pcb",
    "loader": "kicadpcb",
    "bytes": 37334,
-   "parseMs": 0,
-   "connMs": 1,
+   "parseMs": 1,
+   "connMs": 0,
    "sweepMs": 0,
    "sweepSkip": null,
    "copperLayers": 2,
@@ -4692,6 +4933,13 @@
     "customPartial": 0,
     "customParts": 0,
     "customProxies": 0,
+    "copperGraphics": {
+     "total": 0,
+     "byTag": {},
+     "byLayer": {},
+     "filled": 0
+    },
+    "copperImages": 0,
     "padLossReason": ""
    },
    "boardAreaMm2": 0,
@@ -4747,8 +4995,8 @@
    "note": "KiCad 官方 QA 板：issue6879.kicad_pcb",
    "loader": "kicadpcb",
    "bytes": 42480,
-   "parseMs": 0,
-   "connMs": 1,
+   "parseMs": 1,
+   "connMs": 0,
    "sweepMs": 0,
    "sweepSkip": null,
    "copperLayers": 2,
@@ -4772,6 +5020,13 @@
     "customPartial": 0,
     "customParts": 0,
     "customProxies": 0,
+    "copperGraphics": {
+     "total": 0,
+     "byTag": {},
+     "byLayer": {},
+     "filled": 0
+    },
+    "copperImages": 0,
     "padLossReason": ""
    },
    "boardAreaMm2": 0,
@@ -4848,6 +5103,13 @@
     "customPartial": 0,
     "customParts": 0,
     "customProxies": 0,
+    "copperGraphics": {
+     "total": 0,
+     "byTag": {},
+     "byLayer": {},
+     "filled": 0
+    },
+    "copperImages": 0,
     "padLossReason": ""
    },
    "boardAreaMm2": 0,
@@ -4902,7 +5164,7 @@
    "loader": "kicadpcb",
    "bytes": 61063,
    "parseMs": 1,
-   "connMs": 5,
+   "connMs": 6,
    "sweepMs": 3,
    "sweepSkip": null,
    "copperLayers": 2,
@@ -4926,6 +5188,13 @@
     "customPartial": 0,
     "customParts": 0,
     "customProxies": 0,
+    "copperGraphics": {
+     "total": 0,
+     "byTag": {},
+     "byLayer": {},
+     "filled": 0
+    },
+    "copperImages": 0,
     "padLossReason": ""
    },
    "boardAreaMm2": 0,
@@ -5020,7 +5289,7 @@
    "note": "KiCad 官方 QA 板：issue7975.kicad_pcb",
    "loader": "kicadpcb",
    "bytes": 67478,
-   "parseMs": 3,
+   "parseMs": 2,
    "connMs": 2,
    "sweepMs": 2,
    "sweepSkip": null,
@@ -5045,6 +5314,13 @@
     "customPartial": 0,
     "customParts": 0,
     "customProxies": 0,
+    "copperGraphics": {
+     "total": 0,
+     "byTag": {},
+     "byLayer": {},
+     "filled": 0
+    },
+    "copperImages": 0,
     "padLossReason": ""
    },
    "boardAreaMm2": 0,
@@ -5056,7 +5332,7 @@
     "unrealized": 0,
     "contactPairs": 12,
     "openMechanisms": {
-     "no-wire-on-net": 1
+     "pour-unreached:pad": 1
     },
     "openFixes": {
      "actionable": 0,
@@ -5099,7 +5375,7 @@
    "loader": "kicadpcb",
    "bytes": 74531,
    "parseMs": 1,
-   "connMs": 0,
+   "connMs": 1,
    "sweepMs": 0,
    "sweepSkip": null,
    "copperLayers": 2,
@@ -5123,6 +5399,13 @@
     "customPartial": 0,
     "customParts": 0,
     "customProxies": 0,
+    "copperGraphics": {
+     "total": 0,
+     "byTag": {},
+     "byLayer": {},
+     "filled": 0
+    },
+    "copperImages": 0,
     "padLossReason": ""
    },
    "boardAreaMm2": 0,
@@ -5177,8 +5460,8 @@
    "loader": "kicadpcb",
    "bytes": 84727,
    "parseMs": 2,
-   "connMs": 11,
-   "sweepMs": 4,
+   "connMs": 9,
+   "sweepMs": 5,
    "sweepSkip": null,
    "copperLayers": 4,
    "prims": 184,
@@ -5201,6 +5484,13 @@
     "customPartial": 0,
     "customParts": 0,
     "customProxies": 0,
+    "copperGraphics": {
+     "total": 0,
+     "byTag": {},
+     "byLayer": {},
+     "filled": 0
+    },
+    "copperImages": 0,
     "padLossReason": ""
    },
    "boardAreaMm2": 0,
@@ -5371,7 +5661,7 @@
    "loader": "kicadpcb",
    "bytes": 95586,
    "parseMs": 1,
-   "connMs": 1,
+   "connMs": 0,
    "sweepMs": 0,
    "sweepSkip": null,
    "copperLayers": 2,
@@ -5395,6 +5685,13 @@
     "customPartial": 0,
     "customParts": 0,
     "customProxies": 0,
+    "copperGraphics": {
+     "total": 0,
+     "byTag": {},
+     "byLayer": {},
+     "filled": 0
+    },
+    "copperImages": 0,
     "padLossReason": ""
    },
    "boardAreaMm2": 0,
@@ -5446,9 +5743,9 @@
    "note": "KiCad 官方 QA 板：issue14130.kicad_pcb",
    "loader": "kicadpcb",
    "bytes": 133935,
-   "parseMs": 2,
-   "connMs": 1,
-   "sweepMs": 2,
+   "parseMs": 1,
+   "connMs": 2,
+   "sweepMs": 1,
    "sweepSkip": null,
    "copperLayers": 2,
    "prims": 74,
@@ -5471,6 +5768,13 @@
     "customPartial": 0,
     "customParts": 0,
     "customProxies": 0,
+    "copperGraphics": {
+     "total": 0,
+     "byTag": {},
+     "byLayer": {},
+     "filled": 0
+    },
+    "copperImages": 0,
     "padLossReason": ""
    },
    "boardAreaMm2": 0,
@@ -5522,9 +5826,9 @@
    "note": "KiCad 官方 QA 板：issue24835/issue24835-min.kicad_pcb",
    "loader": "kicadpcb",
    "bytes": 148627,
-   "parseMs": 2,
+   "parseMs": 3,
    "connMs": 1,
-   "sweepMs": 5,
+   "sweepMs": 2,
    "sweepSkip": null,
    "copperLayers": 6,
    "prims": 533,
@@ -5547,6 +5851,13 @@
     "customPartial": 0,
     "customParts": 0,
     "customProxies": 0,
+    "copperGraphics": {
+     "total": 0,
+     "byTag": {},
+     "byLayer": {},
+     "filled": 0
+    },
+    "copperImages": 0,
     "padLossReason": ""
    },
    "boardAreaMm2": 0,
@@ -5721,7 +6032,7 @@
    "note": "KiCad 官方 QA 板：issue16182.kicad_pcb",
    "loader": "kicadpcb",
    "bytes": 175689,
-   "parseMs": 4,
+   "parseMs": 3,
    "connMs": 51,
    "sweepMs": 17,
    "sweepSkip": null,
@@ -5746,6 +6057,13 @@
     "customPartial": 0,
     "customParts": 0,
     "customProxies": 0,
+    "copperGraphics": {
+     "total": 0,
+     "byTag": {},
+     "byLayer": {},
+     "filled": 0
+    },
+    "copperImages": 0,
     "padLossReason": ""
    },
    "boardAreaMm2": 0,
@@ -5758,8 +6076,8 @@
     "contactPairs": 207,
     "openMechanisms": {
      "pour-unreached:pad": 1,
-     "track-endpoint": 3,
-     "other": 3
+     "missing-via": 5,
+     "track-endpoint": 1
     },
     "openFixes": {
      "actionable": 3,
@@ -5917,9 +6235,9 @@
    "note": "KiCad 官方 QA 板：issue23851/issue23851.kicad_pcb",
    "loader": "kicadpcb",
    "bytes": 208150,
-   "parseMs": 8,
-   "connMs": 8,
-   "sweepMs": 6,
+   "parseMs": 10,
+   "connMs": 7,
+   "sweepMs": 5,
    "sweepSkip": null,
    "copperLayers": 2,
    "prims": 119,
@@ -5942,6 +6260,13 @@
     "customPartial": 0,
     "customParts": 0,
     "customProxies": 0,
+    "copperGraphics": {
+     "total": 0,
+     "byTag": {},
+     "byLayer": {},
+     "filled": 0
+    },
+    "copperImages": 0,
     "padLossReason": ""
    },
    "boardAreaMm2": 0,
@@ -5953,7 +6278,7 @@
     "unrealized": 0,
     "contactPairs": 81,
     "openMechanisms": {
-     "no-wire-on-net": 1
+     "pour-unreached:pad": 1
     },
     "openFixes": {
      "actionable": 0,
@@ -6015,9 +6340,9 @@
    "note": "KiCad 官方 QA 板：bad_triangulation_case.kicad_pcb",
    "loader": "kicadpcb",
    "bytes": 302968,
-   "parseMs": 5,
-   "connMs": 40,
-   "sweepMs": 1,
+   "parseMs": 6,
+   "connMs": 39,
+   "sweepMs": 0,
    "sweepSkip": null,
    "copperLayers": 2,
    "prims": 70,
@@ -6040,6 +6365,13 @@
     "customPartial": 0,
     "customParts": 0,
     "customProxies": 0,
+    "copperGraphics": {
+     "total": 0,
+     "byTag": {},
+     "byLayer": {},
+     "filled": 0
+    },
+    "copperImages": 0,
     "padLossReason": ""
    },
    "boardAreaMm2": 0,
@@ -6091,9 +6423,9 @@
    "note": "KiCad 官方 QA 板：line_ending_drc/line_ending_drc_pass.kicad_pcb",
    "loader": "kicadpcb",
    "bytes": 384036,
-   "parseMs": 4,
-   "connMs": 1,
-   "sweepMs": 0,
+   "parseMs": 6,
+   "connMs": 0,
+   "sweepMs": 1,
    "sweepSkip": null,
    "copperLayers": 2,
    "prims": 294,
@@ -6116,6 +6448,19 @@
     "customPartial": 0,
     "customParts": 0,
     "customProxies": 0,
+    "copperGraphics": {
+     "total": 198,
+     "byTag": {
+      "gr_line": 68,
+      "gr_arc": 65,
+      "gr_curve": 65
+     },
+     "byLayer": {
+      "F.Cu": 198
+     },
+     "filled": 0
+    },
+    "copperImages": 0,
     "padLossReason": ""
    },
    "boardAreaMm2": 0,
@@ -6159,7 +6504,9 @@
     "unresolvedNoRule": 0,
     "unresolvedPrims": 0
    },
-   "warnings": []
+   "warnings": [
+    "有 198 个铜层图形（gr_line 68 / gr_arc 65 / gr_curve 65）未建模：本工具只解析走线/过孔/焊盘/覆铜填充。**没读不等于没有铜**——这类板的\"0 图元\"不能读成\"这块板没有铜\"（F122）"
+   ]
   },
   {
    "id": "kicad-qa-pns-regressions-boards-pic-programmer",
@@ -6167,9 +6514,9 @@
    "note": "KiCad 官方 QA 板：pns_regressions/boards/pic_programmer.kicad_pcb",
    "loader": "kicadpcb",
    "bytes": 631181,
-   "parseMs": 45,
-   "connMs": 523,
-   "sweepMs": 149,
+   "parseMs": 41,
+   "connMs": 511,
+   "sweepMs": 151,
    "sweepSkip": null,
    "copperLayers": 2,
    "prims": 598,
@@ -6192,6 +6539,13 @@
     "customPartial": 0,
     "customParts": 4,
     "customProxies": 0,
+    "copperGraphics": {
+     "total": 0,
+     "byTag": {},
+     "byLayer": {},
+     "filled": 0
+    },
+    "copperImages": 0,
     "padLossReason": ""
    },
    "boardAreaMm2": 0,
@@ -6203,7 +6557,7 @@
     "unrealized": 0,
     "contactPairs": 565,
     "openMechanisms": {
-     "no-wire-on-net": 1
+     "pour-unreached:pad": 1
     },
     "openFixes": {
      "actionable": 0,
@@ -6265,9 +6619,9 @@
    "note": "KiCad 官方 QA 板：odbpp/pad_backdrill.kicad_pcb",
    "loader": "kicadpcb",
    "bytes": 867242,
-   "parseMs": 17,
-   "connMs": 58,
-   "sweepMs": 28,
+   "parseMs": 21,
+   "connMs": 55,
+   "sweepMs": 27,
    "sweepSkip": null,
    "copperLayers": 4,
    "prims": 1265,
@@ -6290,6 +6644,13 @@
     "customPartial": 0,
     "customParts": 1,
     "customProxies": 1,
+    "copperGraphics": {
+     "total": 0,
+     "byTag": {},
+     "byLayer": {},
+     "filled": 0
+    },
+    "copperImages": 0,
     "padLossReason": ""
    },
    "boardAreaMm2": 0,
@@ -6405,9 +6766,9 @@
    "note": "KiCad 官方 QA 板：issue832.kicad_pcb",
    "loader": "kicadpcb",
    "bytes": 1019298,
-   "parseMs": 82,
-   "connMs": 1254,
-   "sweepMs": 488,
+   "parseMs": 80,
+   "connMs": 1262,
+   "sweepMs": 497,
    "sweepSkip": null,
    "copperLayers": 2,
    "prims": 2428,
@@ -6430,6 +6791,13 @@
     "customPartial": 0,
     "customParts": 0,
     "customProxies": 0,
+    "copperGraphics": {
+     "total": 0,
+     "byTag": {},
+     "byLayer": {},
+     "filled": 0
+    },
+    "copperImages": 0,
     "padLossReason": ""
    },
    "boardAreaMm2": 0,
@@ -6503,9 +6871,9 @@
    "note": "KiCad 官方 QA 板：issue7325.kicad_pcb",
    "loader": "kicadpcb",
    "bytes": 1836436,
-   "parseMs": 61,
-   "connMs": 1804,
-   "sweepMs": 737,
+   "parseMs": 57,
+   "connMs": 1790,
+   "sweepMs": 746,
    "sweepSkip": null,
    "copperLayers": 2,
    "prims": 1668,
@@ -6528,6 +6896,13 @@
     "customPartial": 0,
     "customParts": 0,
     "customProxies": 0,
+    "copperGraphics": {
+     "total": 0,
+     "byTag": {},
+     "byLayer": {},
+     "filled": 0
+    },
+    "copperImages": 0,
     "padLossReason": ""
    },
    "boardAreaMm2": 0,
@@ -6541,7 +6916,7 @@
     "openMechanisms": {
      "track-endpoint": 4,
      "route-break": 5,
-     "no-wire-on-net": 1
+     "pour-unreached:pad": 1
     },
     "openFixes": {
      "actionable": 9,
@@ -6698,9 +7073,9 @@
    "note": "KiCad 官方 QA 板：issue6284.kicad_pcb",
    "loader": "kicadpcb",
    "bytes": 3355770,
-   "parseMs": 466,
-   "connMs": 9329,
-   "sweepMs": 3041,
+   "parseMs": 428,
+   "connMs": 9154,
+   "sweepMs": 2974,
    "sweepSkip": null,
    "copperLayers": 2,
    "prims": 3378,
@@ -6723,6 +7098,13 @@
     "customPartial": 0,
     "customParts": 0,
     "customProxies": 0,
+    "copperGraphics": {
+     "total": 0,
+     "byTag": {},
+     "byLayer": {},
+     "filled": 0
+    },
+    "copperImages": 0,
     "padLossReason": ""
    },
    "boardAreaMm2": 0,
@@ -6797,9 +7179,9 @@
    "loader": "epro2",
    "docUuid": "5dcea860a48dc051",
    "bytes": 15881581,
-   "parseMs": 3721,
-   "connMs": 15910,
-   "sweepMs": 9167,
+   "parseMs": 3771,
+   "connMs": 15901,
+   "sweepMs": 9145,
    "sweepSkip": null,
    "copperLayers": 10,
    "prims": 31169,
@@ -6835,9 +7217,8 @@
      "track-via-gap": 22,
      "pad-to-pad": 1,
      "route-break": 5,
-     "pour-unreached:pad": 7,
-     "via-standoff": 2,
-     "no-wire-on-net": 4
+     "pour-unreached:pad": 11,
+     "via-standoff": 2
     },
     "openFixes": {
      "actionable": 63,
@@ -7191,9 +7572,9 @@
    "loader": "epro2",
    "docUuid": "ec385364f37c4c14b31eaa17f7bc5452",
    "bytes": 5217420,
-   "parseMs": 189,
-   "connMs": 612,
-   "sweepMs": 468,
+   "parseMs": 195,
+   "connMs": 621,
+   "sweepMs": 473,
    "sweepSkip": null,
    "copperLayers": 2,
    "prims": 4079,
@@ -7371,9 +7752,9 @@
    "loader": "epro2",
    "docUuid": "8bf562b0aa26021a",
    "bytes": 3103178,
-   "parseMs": 94,
-   "connMs": 223,
-   "sweepMs": 134,
+   "parseMs": 97,
+   "connMs": 227,
+   "sweepMs": 138,
    "sweepSkip": null,
    "copperLayers": 2,
    "prims": 1669,
@@ -7405,10 +7786,9 @@
     "contactPairs": 3028,
     "openMechanisms": {
      "via-standoff": 1,
-     "pour-unreached:pad": 1,
+     "pour-unreached:pad": 3,
      "route-break": 2,
-     "track-interior": 1,
-     "no-wire-on-net": 2
+     "track-interior": 1
     },
     "openFixes": {
      "actionable": 4,
@@ -7591,9 +7971,9 @@
    "loader": "epro2",
    "docUuid": "d672864cbfd3b7eb",
    "bytes": 1579053,
-   "parseMs": 74,
+   "parseMs": 77,
    "connMs": 44,
-   "sweepMs": 28,
+   "sweepMs": 29,
    "sweepSkip": null,
    "copperLayers": 2,
    "prims": 686,
@@ -7624,8 +8004,7 @@
     "unrealized": 0,
     "contactPairs": 939,
     "openMechanisms": {
-     "pour-unreached:pad": 2,
-     "no-wire-on-net": 1
+     "pour-unreached:pad": 3
     },
     "openFixes": {
      "actionable": 0,
@@ -7731,7 +8110,7 @@
    "docUuid": "89b901dc07fd43f1bb9cf763dbf1996d",
    "bytes": 2143857,
    "parseMs": 80,
-   "connMs": 227,
+   "connMs": 232,
    "sweepMs": 100,
    "sweepSkip": null,
    "copperLayers": 2,
@@ -7764,12 +8143,11 @@
     "contactPairs": 1767,
     "openMechanisms": {
      "track-interior": 2,
-     "pour-unreached:pad": 3,
+     "pour-unreached:pad": 4,
      "route-break": 2,
      "track-endpoint": 3,
      "track-via-gap": 1,
-     "pad-to-pad": 2,
-     "no-wire-on-net": 1
+     "pad-to-pad": 2
     },
     "openFixes": {
      "actionable": 10,
@@ -8025,9 +8403,9 @@
    "loader": "epro2",
    "docUuid": "8fdf89ba802948ecac98ac0eb4f88c15",
    "bytes": 1215919,
-   "parseMs": 53,
-   "connMs": 263,
-   "sweepMs": 228,
+   "parseMs": 56,
+   "connMs": 268,
+   "sweepMs": 234,
    "sweepSkip": null,
    "copperLayers": 4,
    "prims": 2204,
@@ -8213,9 +8591,9 @@
    "loader": "epro2",
    "docUuid": "e5f084ecc7bae6f6",
    "bytes": 1639798,
-   "parseMs": 117,
-   "connMs": 389,
-   "sweepMs": 308,
+   "parseMs": 118,
+   "connMs": 393,
+   "sweepMs": 303,
    "sweepSkip": null,
    "copperLayers": 4,
    "prims": 2481,
@@ -8368,9 +8746,9 @@
    "loader": "epro2",
    "docUuid": "0eb912d9f77e480d946c9681ccae1fc1",
    "bytes": 3126059,
-   "parseMs": 121,
-   "connMs": 260,
-   "sweepMs": 206,
+   "parseMs": 127,
+   "connMs": 259,
+   "sweepMs": 207,
    "sweepSkip": null,
    "copperLayers": 4,
    "prims": 7596,
@@ -8403,11 +8781,10 @@
     "openMechanisms": {
      "via-standoff": 4,
      "track-endpoint": 75,
-     "pour-unreached:pad": 4,
+     "pour-unreached:pad": 7,
      "pad-to-pad": 1,
      "track-interior": 1,
-     "pour-split": 1,
-     "no-wire-on-net": 3
+     "pour-split": 1
     },
     "openFixes": {
      "actionable": 78,
@@ -8797,9 +9174,9 @@
    "loader": "epro2",
    "docUuid": "c074bb6aa155b4ed",
    "bytes": 3386929,
-   "parseMs": 144,
-   "connMs": 198,
-   "sweepMs": 76,
+   "parseMs": 145,
+   "connMs": 204,
+   "sweepMs": 77,
    "sweepSkip": null,
    "copperLayers": 4,
    "prims": 1805,
@@ -8896,9 +9273,9 @@
    "loader": "epro2",
    "docUuid": "6564dc61f5314c04a3bbea4c31a0d68e",
    "bytes": 2759036,
-   "parseMs": 130,
-   "connMs": 442,
-   "sweepMs": 207,
+   "parseMs": 135,
+   "connMs": 435,
+   "sweepMs": 205,
    "sweepSkip": null,
    "copperLayers": 4,
    "prims": 1753,
@@ -9050,9 +9427,9 @@
    "loader": "epro2",
    "docUuid": "21cd22d796919df2",
    "bytes": 9148967,
-   "parseMs": 235,
-   "connMs": 255,
-   "sweepMs": 122,
+   "parseMs": 245,
+   "connMs": 262,
+   "sweepMs": 125,
    "sweepSkip": null,
    "copperLayers": 3,
    "prims": 1394,
@@ -9266,8 +9643,8 @@
    "docUuid": "eb429c87987bd667",
    "bytes": 1687132,
    "parseMs": 107,
-   "connMs": 165,
-   "sweepMs": 65,
+   "connMs": 168,
+   "sweepMs": 69,
    "sweepSkip": null,
    "copperLayers": 4,
    "prims": 1746,
@@ -9361,9 +9738,9 @@
    "loader": "epro2",
    "docUuid": "bd5ce99d473441ed875c237544255e79",
    "bytes": 549578,
-   "parseMs": 60,
-   "connMs": 55,
-   "sweepMs": 25,
+   "parseMs": 63,
+   "connMs": 56,
+   "sweepMs": 26,
    "sweepSkip": null,
    "copperLayers": 2,
    "prims": 995,
@@ -9439,9 +9816,9 @@
    "loader": "epro2",
    "docUuid": "60bd3c5408ad4d339f3b7f5038472bf0",
    "bytes": 3335069,
-   "parseMs": 210,
-   "connMs": 619,
-   "sweepMs": 530,
+   "parseMs": 217,
+   "connMs": 669,
+   "sweepMs": 585,
    "sweepSkip": null,
    "copperLayers": 3,
    "prims": 3603,
@@ -9472,9 +9849,8 @@
     "unrealized": 0,
     "contactPairs": 6183,
     "openMechanisms": {
-     "pour-unreached:pad": 4,
-     "via-standoff": 1,
-     "no-wire-on-net": 2
+     "pour-unreached:pad": 6,
+     "via-standoff": 1
     },
     "openFixes": {
      "actionable": 1,
@@ -9636,9 +10012,9 @@
    "loader": "epro2",
    "docUuid": "83fd793402ac43258ddf58fab1441572",
    "bytes": 631870,
-   "parseMs": 33,
-   "connMs": 131,
-   "sweepMs": 76,
+   "parseMs": 32,
+   "connMs": 133,
+   "sweepMs": 77,
    "sweepSkip": null,
    "copperLayers": 2,
    "prims": 1175,
@@ -9669,8 +10045,7 @@
     "unrealized": 0,
     "contactPairs": 2907,
     "openMechanisms": {
-     "pour-unreached:pad": 4,
-     "no-wire-on-net": 3
+     "pour-unreached:pad": 7
     },
     "openFixes": {
      "actionable": 0,
@@ -9831,9 +10206,9 @@
    "loader": "epro2",
    "docUuid": "422d3b3d9a304faeadc181f039b1e613",
    "bytes": 1511711,
-   "parseMs": 75,
-   "connMs": 356,
-   "sweepMs": 81,
+   "parseMs": 77,
+   "connMs": 364,
+   "sweepMs": 80,
    "sweepSkip": null,
    "copperLayers": 2,
    "prims": 731,
@@ -9927,9 +10302,9 @@
    "loader": "epro2",
    "docUuid": "1f7c8f24dd7a497b949a3ba99981f299",
    "bytes": 6824260,
-   "parseMs": 656,
-   "connMs": 1630,
-   "sweepMs": 809,
+   "parseMs": 643,
+   "connMs": 1636,
+   "sweepMs": 807,
    "sweepSkip": null,
    "copperLayers": 6,
    "prims": 6468,
@@ -10354,9 +10729,9 @@
    "loader": "epro2",
    "docUuid": "8ef18954225641e99be4d821aaa7fad2",
    "bytes": 3353698,
-   "parseMs": 182,
-   "connMs": 1461,
-   "sweepMs": 932,
+   "parseMs": 180,
+   "connMs": 1451,
+   "sweepMs": 934,
    "sweepSkip": null,
    "copperLayers": 4,
    "prims": 2992,
@@ -10473,9 +10848,9 @@
    "loader": "epro2",
    "docUuid": "8d2d2fc77d61e129",
    "bytes": 1398866,
-   "parseMs": 73,
-   "connMs": 305,
-   "sweepMs": 173,
+   "parseMs": 77,
+   "connMs": 295,
+   "sweepMs": 177,
    "sweepSkip": null,
    "copperLayers": 2,
    "prims": 1454,
@@ -10569,9 +10944,9 @@
    "loader": "epro2",
    "docUuid": "7b7fac8556ca45acbb1f5179a4bce793",
    "bytes": 2798530,
-   "parseMs": 257,
-   "connMs": 371,
-   "sweepMs": 209,
+   "parseMs": 256,
+   "connMs": 368,
+   "sweepMs": 218,
    "sweepSkip": null,
    "copperLayers": 4,
    "prims": 2397,
@@ -10602,9 +10977,8 @@
     "unrealized": 1,
     "contactPairs": 3435,
     "openMechanisms": {
-     "pour-unreached:pad": 5,
-     "pad-to-pad": 1,
-     "no-wire-on-net": 3
+     "pour-unreached:pad": 8,
+     "pad-to-pad": 1
     },
     "openFixes": {
      "actionable": 1,
@@ -10767,9 +11141,9 @@
    "loader": "epro2",
    "docUuid": "a6dd56640ad746eca77217b97240ab2c",
    "bytes": 2852264,
-   "parseMs": 139,
-   "connMs": 701,
-   "sweepMs": 144,
+   "parseMs": 144,
+   "connMs": 685,
+   "sweepMs": 143,
    "sweepSkip": null,
    "copperLayers": 2,
    "prims": 1092,
@@ -10866,9 +11240,9 @@
    "loader": "epro2",
    "docUuid": "6bf86ad55ed74b8f9b213f5596c64919",
    "bytes": 1785572,
-   "parseMs": 61,
-   "connMs": 390,
-   "sweepMs": 258,
+   "parseMs": 56,
+   "connMs": 404,
+   "sweepMs": 260,
    "sweepSkip": null,
    "copperLayers": 2,
    "prims": 1571,
@@ -10962,9 +11336,9 @@
    "loader": "epro2",
    "docUuid": "603c593a006f4ee289dee53fb32a2681",
    "bytes": 898887,
-   "parseMs": 38,
-   "connMs": 554,
-   "sweepMs": 408,
+   "parseMs": 40,
+   "connMs": 563,
+   "sweepMs": 419,
    "sweepSkip": null,
    "copperLayers": 2,
    "prims": 1646,
@@ -11062,9 +11436,9 @@
    "loader": "epro2",
    "docUuid": "68b7c78d133d4288a4a7190440daa990",
    "bytes": 1868431,
-   "parseMs": 157,
-   "connMs": 1472,
-   "sweepMs": 685,
+   "parseMs": 158,
+   "connMs": 1476,
+   "sweepMs": 681,
    "sweepSkip": null,
    "copperLayers": 4,
    "prims": 4326,
@@ -11097,11 +11471,9 @@
     "openMechanisms": {
      "pour-unreached:track": 1,
      "route-break": 1,
-     "other": 1,
-     "pour-split": 2,
-     "pour-unreached:pad": 1,
-     "track-via-gap": 1,
-     "no-wire-on-net": 1
+     "missing-via": 2,
+     "pour-split": 3,
+     "pour-unreached:pad": 1
     },
     "openFixes": {
      "actionable": 2,
@@ -11226,8 +11598,8 @@
    "docUuid": "5b495382f9a34dc5bf8d85c0bb9f2eb1",
    "bytes": 520007,
    "parseMs": 30,
-   "connMs": 159,
-   "sweepMs": 53,
+   "connMs": 164,
+   "sweepMs": 56,
    "sweepSkip": null,
    "copperLayers": 4,
    "prims": 883,
@@ -11303,9 +11675,9 @@
    "loader": "epro2",
    "docUuid": "3975df59c2cc4f099fda3afd834f3efe",
    "bytes": 1819649,
-   "parseMs": 56,
-   "connMs": 144,
-   "sweepMs": 96,
+   "parseMs": 55,
+   "connMs": 149,
+   "sweepMs": 99,
    "sweepSkip": null,
    "copperLayers": 2,
    "prims": 1202,
@@ -11383,8 +11755,8 @@
    "docUuid": "f99de79250b44df99dd94acfc91de742",
    "bytes": 1371413,
    "parseMs": 127,
-   "connMs": 556,
-   "sweepMs": 264,
+   "connMs": 570,
+   "sweepMs": 272,
    "sweepSkip": null,
    "copperLayers": 4,
    "prims": 2541,
@@ -11661,8 +12033,8 @@
    "loader": "epro2",
    "docUuid": "0f2df82f3f1342a2851ffdb8162ec194",
    "bytes": 441519,
-   "parseMs": 37,
-   "connMs": 292,
+   "parseMs": 39,
+   "connMs": 305,
    "sweepMs": 103,
    "sweepSkip": null,
    "copperLayers": 4,
@@ -11760,9 +12132,9 @@
    "loader": "epro2",
    "docUuid": "6ff394b6685b4586a8fd2d23be7dae38",
    "bytes": 1404237,
-   "parseMs": 78,
-   "connMs": 302,
-   "sweepMs": 138,
+   "parseMs": 80,
+   "connMs": 310,
+   "sweepMs": 140,
    "sweepSkip": null,
    "copperLayers": 2,
    "prims": 906,
@@ -11860,8 +12232,8 @@
    "loader": "epro2",
    "docUuid": "644ba8574f2447b398472f55de465678",
    "bytes": 583996,
-   "parseMs": 16,
-   "connMs": 70,
+   "parseMs": 17,
+   "connMs": 71,
    "sweepMs": 38,
    "sweepSkip": null,
    "copperLayers": 4,
