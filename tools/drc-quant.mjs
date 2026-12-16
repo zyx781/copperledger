@@ -3,7 +3,7 @@
  * DRC 报错的语料级量化（只聚合 classifyViolations 的逐条结果，不引入新判定）。
  *
  * 用法：
- *   node tools/drc-quant.mjs [--dir datasets/engine-drc] [--json out/drc-quant.json] [--md docs/drc-quant.md]
+ *   node tools/drc-quant.mjs [--dir datasets/engine-drc] [--projects datasets/cache] [--json out/drc-quant.json] [--md docs/drc-quant.md]
  *
  * 口径：
  *   - 引擎原始判词数来自每份 <id>.drc.json 的 violations（与 totalCount 对齐）；
@@ -17,6 +17,7 @@ import { fileURLToPath } from 'node:url'
 import { parseArgs } from 'node:util'
 import { validateIR } from '../src/ir/schema.js'
 import { checkEngineResult } from './lib/engine-results.mjs'
+import { verifyPendingProject } from './lib/pending-pins.mjs'
 import { classifyViolations } from '../src/verdict/classify.js'
 import { CLASSES, NON_GEOMETRIC, REAL, WAIVABLE, PENDING, CLASS_LABELS } from '../src/verdict/categories.js'
 import { MARGIN_BINS } from '../src/verdict/drcstats.js'
@@ -61,7 +62,7 @@ function addRule(m, key, cls) {
   r[groupOf(cls)]++
 }
 
-function quantize(dir) {
+function quantize(dir, projects) {
   const files = fs.existsSync(dir) ? fs.readdirSync(dir).filter(f => f.endsWith('.drc.json')).sort() : []
   if (!files.length) throw new Error(`没有找到 <id>.drc.json：${dir}`)
 
@@ -111,7 +112,10 @@ function quantize(dir) {
         } else marginNoRequirement++
       }
     }
+    const projectProof = projects && bPending
+      ? verifyPendingProject(projects, id, ir, pendingItems.slice(-bPending)) : undefined
     boards.push({
+      projectProof,
       id, engineViolations: raw.length, totalCount: drc.totalCount ?? null,
       real: bReal, waivable: bWaiv, pending: bPending, nonGeometric: bNon,
       counts: boardCounts,
@@ -181,6 +185,29 @@ function reviewTable(items) {
   return rows
 }
 
+function pinTable(q) {
+  const proofs = q.boards.filter(b => b.projectProof)
+  if (!proofs.length) return []
+  const rows = ['', '### 同板工程复核', '',
+    `已按清单核对 ${proofs.length} 份待复核工程的 SHA-256、板 UUID、图元和复核几何。可用 \`--projects datasets/cache\` 指定本地工程目录。`,
+    '记录流中跳过的行数见各板 JSON 的 `projectProof.skippedLines`。证据仅覆盖成功解析的对象。']
+  const pins = q.pendingItems.filter(p => p.reason === 'spacing-review:net-identity')
+  if (!pins.length) return rows
+  rows.push('', '按 PCB 所属板查找原理图页，用器件、位号、焊盘号和引脚号交叉核对。页内未找到接线不能证明设计者要求悬空。', '',
+    '| 板 / 下标 | 页 / 引脚 | 符号来源 | PCB 网名 | 页内重建 | 对侧网络 | 实测 / 要求 (mm) |', '|---|---|---|---|---|---|---|')
+  const cell = value => String(value ?? '—').replace(/[\r\n|<>]/g, ' ')
+  for (const { board, violationIndex, pinTrace: pin, verdict: v } of pins) {
+    const other = [v.primA, v.primB].find(p => p?.net)?.net
+    const target = pin ? `${pin.page} / ${pin.designator}.${pin.padNumber} (${pin.pinName})` : '未能唯一匹配'
+    const status = pin?.status === 'unattached' ? '未见导线连接' : pin?.schematicNet ?? pin?.status
+    const flags = [pin?.checkDisabled && 'Check=false', pin?.uniqueIdMismatch && 'Unique ID 不同'].filter(Boolean)
+    rows.push('| ' + [`${board} / ${violationIndex}`, target, pin?.symbolSource, pin ? '显式空串' : '待核对',
+      [status, ...flags].filter(Boolean).join('，') || '未知', other,
+      `${v.measuredMm?.toFixed(6)} / ${v.requiredMm?.toFixed(6)}`].map(cell).join(' | ') + ' |')
+  }
+  return rows
+}
+
 function markdown(q) {
   const L = []
   L.push('# DRC 报错量化画像', '')
@@ -202,6 +229,7 @@ function markdown(q) {
   L.push('', `## 待复核原因（${q.groups.pending} 条）`, '', '| 原因 | 数 | 占待复核 |', '|---|---:|---:|')
   for (const r of q.pendingReasons) L.push(`| \`${r.reason}\` | ${r.count} | ${r.shareOfPendingPct}% |`)
   L.push(...reviewTable(q.pendingItems))
+  L.push(...pinTable(q))
   L.push('', '## 根因（rootCause）', '', '| 根因 | 判词数 |', '|---|---:|')
   for (const r of q.rootCauses) L.push(`| \`${r.cause}\` | ${r.count} |`)
   L.push('', '## 余量分档（实测 ÷ 要求值）', '', '| 档位 | 数 | 占比 |', '|---|---:|---:|')
@@ -223,7 +251,7 @@ function markdown(q) {
 function main(argv) {
   let a
   try {
-    const options = { dir: { type: 'string' }, json: { type: 'string' }, md: { type: 'string' } }
+    const options = { dir: { type: 'string' }, projects: { type: 'string' }, json: { type: 'string' }, md: { type: 'string' } }
     a = parseArgs({ args: argv, options }).values
     for (const [key, value] of Object.entries(a)) if (!value.trim()) throw new Error(`--${key} 缺少取值`)
   } catch (e) { console.error('参数错误：' + e.message); return 2 }
@@ -231,7 +259,7 @@ function main(argv) {
   const jsonOut = path.resolve(ROOT, String(a.json ?? 'out/drc-quant.json'))
   const mdOut = a.md ? path.resolve(ROOT, String(a.md)) : null
   let q
-  try { q = quantize(dir) } catch (e) { console.error(e.message); return 2 }
+  try { q = quantize(dir, a.projects && path.resolve(ROOT, a.projects)) } catch (e) { console.error(e.message); return 2 }
   fs.mkdirSync(path.dirname(jsonOut), { recursive: true })
   fs.writeFileSync(jsonOut, JSON.stringify(q, null, 2) + '\n', 'utf8')
   if (mdOut) {

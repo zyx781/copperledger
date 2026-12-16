@@ -33,6 +33,8 @@ node tools/batch-engine-drc.mjs --check
 `node tools/drc-quant.mjs --md out/drc-quant.md`，会同时生成 `out/drc-quant.json`。
 按 `pendingItems` 里的 `board` 和 `violationIndex` 可回查原始判词，`verdict` 保留复算依据。
 可用 `--dir` 选择子集。工具逐份核对报告与同名 IR，统计范围仅覆盖目录中已有的报告。
+如已备齐待复核板的原始工程，运行 `node tools/drc-quant.mjs --projects datasets/cache --md out/drc-quant.md`。
+工具会按语料清单校验哈希，重建同板几何，并给空网焊盘附上[原理图引脚证据](docs/drc-quant.md#同板工程复核)。
 
 ### 从源码运行
 
@@ -48,7 +50,7 @@ node bin/copperledger.js cases        # 全部案例与断言，全部离线
 <!-- 本块由 tools/facts.mjs 生成，请勿手改 -->
 - 版本 v0.1.0
 - 命令 23/23 已实现
-- 单元测试 **638** 项（64 个文件；通过与否由 CI 的 node --test 保证）
+- 单元测试 **642** 项（65 个文件；通过与否由 CI 的 node --test 保证）
 - 自检 **22/22** 通过
 - 案例 **10** 个、断言 **176/176** 通过
 - DRC 基准单位 0.254000365 mm（残差 0.000001437）

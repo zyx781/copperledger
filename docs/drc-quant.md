@@ -101,6 +101,21 @@
 | oshwhub-usb-card | e6 | `spacing-review:outline-slot-diameter` | 1 | 5 | 板边穿过圆心，核对是否设计为半圆缺口 |
 | oshwhub-usb-card | e5 | `spacing-review:outline-slot-diameter` | 1 | 6 | 板边穿过圆心，核对是否设计为半圆缺口 |
 
+### 同板工程复核
+
+已按清单核对 4 份待复核工程的 SHA-256、板 UUID、图元和复核几何。可用 `--projects datasets/cache` 指定本地工程目录。
+记录流中跳过的行数见各板 JSON 的 `projectProof.skippedLines`。证据仅覆盖成功解析的对象。
+
+按 PCB 所属板查找原理图页，用器件、位号、焊盘号和引脚号交叉核对。页内未找到接线不能证明设计者要求悬空。
+
+| 板 / 下标 | 页 / 引脚 | 符号来源 | PCB 网名 | 页内重建 | 对侧网络 | 实测 / 要求 (mm) |
+|---|---|---|---|---|---|---|
+| oshwhub-b2 / 0 | ottoRobot / 3V3.1 (1) | DEVICE | 显式空串 | 未见导线连接，Check=false，Unique ID 不同 | VCC_3V3 | 0.000000 / 0.101600 |
+| oshwhub-sample6 / 24 | 02-USB/POWER / P1.3 (Shield3) | COMPONENT | 显式空串 | 未见导线连接 | GND | 0.104489 / 0.202999 |
+| oshwhub-sample6 / 25 | 02-USB/POWER / P1.2 (Shield2) | COMPONENT | 显式空串 | 未见导线连接 | GND | 0.104489 / 0.202999 |
+| oshwhub-sample6 / 26 | 02-USB/POWER / P1.4 (Shield4) | COMPONENT | 显式空串 | 未见导线连接 | GND | 0.104489 / 0.202999 |
+| oshwhub-sample6 / 27 | 02-USB/POWER / P1.1 (Shield1) | COMPONENT | 显式空串 | 未见导线连接 | GND | 0.104489 / 0.202999 |
+
 ## 根因（rootCause）
 
 | 根因 | 判词数 |
