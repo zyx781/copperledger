@@ -166,6 +166,62 @@ test('Board Outline × Slot Region 走槽区复核，不被板边分支误配到
   assert.equal(r.items[0].cls,'spacing-review');
   assert.equal(r.items[0].geometry?.reason,'outline-slot');
 });
+const outline=(id,path)=>({type:'Board Outline',id,layer:11,net:'',path});
+const slotContact={...v,obj1:'edge',obj1Type:'Board Outline',obj2:'s',obj2Type:'Slot Region',layerIds:[12]};
+const curvedSlot={...slot,path:[[0,0,'L',40,0,'CARC',90,40,40,'L',0,40,0,0]]};
+const bottom=outline('edge',[40,0,'L',0,0]);
+const rounding=outline('round',[40,40,'ARC',-90,40,0]);
+const rest=outline('corner',[0,0,'L',0,40,40,40]);
+test('F150：反向弧和多段板框完整覆盖同一槽，交换对象顺序仍保留待复核证据',()=>{
+  const reverse={...slotContact,obj1:'s',obj1Type:'Slot Region',obj2:'round',obj2Type:'Board Outline',
+    position:{x:40,y:40}};
+  const r=evaluate([slotContact,reverse],[curvedSlot,bottom,rounding,rest],[]);
+  for(const it of r.items){
+    assert.equal(it.cls,'spacing-review');
+    assert.equal(it.geometry.reason,'outline-slot-coincident');
+    assert.deepEqual(it.geometry.outlineSlot,{slotId:'s',outlineIds:['edge','round','corner'],edgeCount:4,arcCount:1});
+    assert.match(it.evidence,/逐段重合/);
+  }
+  assert.equal(r.waivableCount,0);
+});
+test('F150：缺边、重复边、弧向错误、端点偏差、无关附加边均不能证明完整重合',()=>{
+  for(const parts of [
+    [rest],
+    [rest,rounding,{...rounding,id:'dup'}],
+    [rest,outline('wrong',[40,40,'CARC',90,40,0])],
+    [rest,outline('near',[40,40.000001,'ARC',-90,40,0])],
+    [rounding,outline('more',[0,0,'L',0,40,40,40,50,50])],
+  ]){
+    const [it]=evaluate([slotContact],[curvedSlot,bottom,...parts],[]).items;
+    assert.equal(it.geometry.reason,'outline-slot');
+    assert.equal(it.geometry.outlineSlot,undefined);
+    assert.equal(it.cls,'spacing-review');
+  }
+});
+test('F150：闭合板框补回末边，开口路径不自动补边，圆形板框内部没有实体面',()=>{
+  const path=[0,-20,'L',40,-20,40,20,0,20];
+  const review=path=>evaluate([slotContact],[slot,outline('edge',path)],[]).items[0];
+  const closed=review([...path,0,-20]);
+  assert.equal(closed.cls,'spacing-review');
+  assert.equal(closed.geometry.reason,'outline-slot-diameter');
+  assert.equal(review(path).cls,'unexplained');
+  for(const circle of [['CIRCLE',0,0,40],[['CIRCLE',0,0,40]]]){
+    assert.equal(review(circle).cls,'unexplained');
+  }
+});
+test('F150：过圆心直线须贯穿整圆，端点止于圆心、偏心切割或远处标记不升级证据',()=>{
+  const run=(path,position={x:0,y:0})=>evaluate([{...slotContact,position}],
+    [{...slot,path:[slot.path]},outline('edge',path)],[]).items[0];
+  const through=[-5,0,'L',5,0];
+  const item=run(through);
+  assert.equal(item.cls,'spacing-review');
+  assert.equal(item.geometry.reason,'outline-slot-diameter');
+  assert.deepEqual(item.geometry.outlineSlot,{slotId:'s',outlineIds:['edge']});
+  assert.equal(run([-5,0,'L',0,0]).geometry.reason,'outline-slot');
+  assert.equal(run([-5,1,'L',5,1],{x:0,y:1}).geometry.reason,'outline-slot');
+  assert.equal(run(through,{x:0,y:1}).geometry.reason,'outline-slot');
+  assert.equal(run(through,{x:100,y:100}).cls,'unexplained');
+});
 test('Fill Region × Hole 按真实槽孔边界复算，铜覆盖钻孔判真实间距不足',()=>{
   const pour={kind:'pour',id:'p1',uid:1,net:'GND',layerIds:[1],
     poly:[{x:-1,y:-1},{x:3,y:-1},{x:3,y:3},{x:-1,y:3}],approxErrMm:0,raw:{from:'FILL'}};

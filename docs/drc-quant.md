@@ -80,21 +80,26 @@
 
 | 原因 | 数 | 占待复核 |
 |---|---:|---:|
-| `spacing-review:outline-slot` | 26 | 81.25% |
+| `spacing-review:outline-slot-coincident` | 24 | 75% |
 | `spacing-review:net-identity` | 5 | 15.63% |
+| `spacing-review:outline-slot-diameter` | 2 | 6.25% |
 | `spacing-review:precision` | 1 | 3.13% |
 
 ### 逐板复核清单
 
 下标从 0 开始，对应同名 `<板>.drc.json` 的 `violations` 数组。量化 JSON 的 `pendingItems` 保留对象 ID、位置与逐条判定依据。
 
-| 板 | 原因 | 条数 | 原始下标 | 建议核查 |
-|---|---|---:|---|---|
-| oshwhub-sample6 | `spacing-review:outline-slot` | 24 | 0–23 | 对照加工图确认槽与板框是否应相接 |
-| oshwhub-sample6 | `spacing-review:net-identity` | 4 | 24–27 | 对照原理图与焊盘网表，确认网络归属 |
-| oshwhub-usb-card | `spacing-review:outline-slot` | 2 | 5–6 | 对照加工图确认槽与板框是否应相接 |
-| oshwhub-b2 | `spacing-review:net-identity` | 1 | 0 | 对照原理图与焊盘网表，确认网络归属 |
-| oshwhub-liangshan-pai | `spacing-review:precision` | 1 | 0 | 核对原始坐标精度、间距上界与规则限值 |
+| 板 | 槽 ID | 原因 | 条数 | 原始下标 | 建议核查 |
+|---|---|---|---:|---|---|
+| oshwhub-sample6 | e24992 | `spacing-review:outline-slot-coincident` | 6 | 0, 4, 11–12, 19, 22 | 轮廓逐段重合，核对是否重复定义切割路径 |
+| oshwhub-sample6 | e24999 | `spacing-review:outline-slot-coincident` | 6 | 1, 5, 8, 13–14, 21 | 轮廓逐段重合，核对是否重复定义切割路径 |
+| oshwhub-sample6 | e25013 | `spacing-review:outline-slot-coincident` | 6 | 2, 6, 10, 17–18, 23 | 轮廓逐段重合，核对是否重复定义切割路径 |
+| oshwhub-sample6 | e25006 | `spacing-review:outline-slot-coincident` | 6 | 3, 7, 9, 15–16, 20 | 轮廓逐段重合，核对是否重复定义切割路径 |
+| oshwhub-sample6 | — | `spacing-review:net-identity` | 4 | 24–27 | 对照原理图与焊盘网表，确认网络归属 |
+| oshwhub-b2 | — | `spacing-review:net-identity` | 1 | 0 | 对照原理图与焊盘网表，确认网络归属 |
+| oshwhub-liangshan-pai | — | `spacing-review:precision` | 1 | 0 | 核对原始坐标精度、间距上界与规则限值 |
+| oshwhub-usb-card | e6 | `spacing-review:outline-slot-diameter` | 1 | 5 | 板边穿过圆心，核对是否设计为半圆缺口 |
+| oshwhub-usb-card | e5 | `spacing-review:outline-slot-diameter` | 1 | 6 | 板边穿过圆心，核对是否设计为半圆缺口 |
 
 ## 根因（rootCause）
 

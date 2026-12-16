@@ -60,6 +60,28 @@ test('F149：复核项可回查原始下标、对象与位置，跳过中间的�
   assert.doesNotMatch(md, /U47|ISEN_SHORTNI|35 份/)
 })
 
+test('F150：同板同原因按槽 ID 分组，保留所有原始下标', t => {
+  const f = fixture(t)
+  const reviewGeometry = [
+    { type: 'Board Outline', id: 'o', layer: 11, path: [-30, 0, 'L', 30, 0] },
+    { type: 'Slot Region', id: 'left', layer: 12, path: ['CIRCLE', -10, 0, 2] },
+    { type: 'Slot Region', id: 'right', layer: 12, path: ['CIRCLE', 10, 0, 2] },
+  ]
+  const violations = ['left', 'right', 'left'].map(id => ({
+    errorType: 'Safe Spacing', obj1: 'o', obj1Type: 'Board Outline', obj2: id, obj2Type: 'Slot Region',
+    position: { x: id === 'left' ? -10 : 10, y: 0 }, layerIds: [12], minDistance: 0, clearance: 0.5,
+  }))
+  f.pair('slots', { ...drc, drcState: 'failed', totalCount: 3, violations }, { ...ir, prims: [], reviewGeometry })
+  const run = f.run()
+  assert.equal(run.status, 0, run.stderr)
+  const md = readFileSync(f.md, 'utf8')
+  assert.match(md, /slots \| left \| .*outline-slot-diameter.* \| 2 \| 0, 2 \|/)
+  assert.match(md, /slots \| right \| .*outline-slot-diameter.* \| 1 \| 1 \|/)
+  const q = JSON.parse(readFileSync(f.json, 'utf8'))
+  assert.equal(q.groups.pending, 3)
+  assert.equal(q.groups.waivable, 0)
+})
+
 test('F149：合法零判词报告保留板数，无待复核清单', t => {
   const f = fixture(t)
   f.pair('empty')

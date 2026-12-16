@@ -159,21 +159,24 @@ function indexRanges(indices) {
 function reviewTable(items) {
   if (!items.length) return []
   const steps = {
-    'spacing-review:outline-slot': '对照加工图确认槽与板框是否应相接',
+    'spacing-review:outline-slot': '核查槽与板框间距及加工图',
+    'spacing-review:outline-slot-coincident': '轮廓逐段重合，核对是否重复定义切割路径',
+    'spacing-review:outline-slot-diameter': '板边穿过圆心，核对是否设计为半圆缺口',
     'spacing-review:net-identity': '对照原理图与焊盘网表，确认网络归属',
     'spacing-review:precision': '核对原始坐标精度、间距上界与规则限值',
   }
   const groups = new Map()
-  for (const { board, reason, violationIndex } of items) {
-    const key = JSON.stringify([board, reason])
-    if (!groups.has(key)) groups.set(key, { board, reason, indices: [] })
+  for (const { board, reason, violationIndex, verdict } of items) {
+    const slotId = verdict.geometry?.outlineSlot?.slotId
+    const key = JSON.stringify([board, reason, slotId])
+    if (!groups.has(key)) groups.set(key, { board, reason, slotId, indices: [] })
     groups.get(key).indices.push(violationIndex)
   }
   const rows = ['', '### 逐板复核清单', '',
     '下标从 0 开始，对应同名 `<板>.drc.json` 的 `violations` 数组。量化 JSON 的 `pendingItems` 保留对象 ID、位置与逐条判定依据。', '',
-    '| 板 | 原因 | 条数 | 原始下标 | 建议核查 |', '|---|---|---:|---|---|']
-  for (const { board, reason, indices } of [...groups.values()].sort((a, b) => b.indices.length - a.indices.length)) {
-    rows.push(`| ${board} | \`${reason}\` | ${indices.length} | ${indexRanges(indices)} | ${steps[reason] ?? '查看逐条判定依据，核对原始对象及规则'} |`)
+    '| 板 | 槽 ID | 原因 | 条数 | 原始下标 | 建议核查 |', '|---|---|---|---:|---|---|']
+  for (const { board, reason, slotId, indices } of [...groups.values()].sort((a, b) => b.indices.length - a.indices.length)) {
+    rows.push(`| ${board} | ${slotId ?? '—'} | \`${reason}\` | ${indices.length} | ${indexRanges(indices)} | ${steps[reason] ?? '查看逐条判定依据，核对原始对象及规则'} |`)
   }
   return rows
 }

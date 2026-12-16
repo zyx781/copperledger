@@ -3,6 +3,7 @@ import { parsePath } from '../ir/epru.js';
 import { MIL, classifyRings, place } from '../ir/pcbdoc.js';
 import { circle, capsule, region, poly, realizePrim, shapeDist } from './shapes.js';
 import { describePrim, holeGeometry } from './source-pairs.js';
+import { outlineSlotReviewer } from './outline-slot.js';
 
 // LAYER_FILL 圆弧角用 0.1 度，POURED 的坐标用 10 mil。只处理实际结果路径。
 function convertAngles(part) {
@@ -21,20 +22,30 @@ function extraShapes(part,meta) {
     return {x:q.x*MIL,y:q.y*MIL};
   };
   const scale=MIL*(part.scale??1);
+  // 板框只取边界。逐条解析可保留嵌套 R / CIRCLE 简写的闭合语义。
+  if(part.type==='Board Outline'){
+    const shapes=[];
+    let error=0;
+    for(const sub of Array.isArray(path[0])?path:[path]){
+      if(!Array.isArray(sub))return null;
+      const parsed=parsePath(sub,{scale,arcSense:meta.arcSense??1,tolMm:0.00005,openPaths:'endpoint'});
+      if(parsed.unparsed.length || (!parsed.open.length&&!parsed.rings.length))return null;
+      error=Math.max(error,parsed.approxErrMm);
+      for(const chain of [...parsed.open,...parsed.rings]){
+        for(let i=1;i<chain.length;i++)shapes.push(capsule(chain[i-1],chain[i],0));
+      }
+      // parsePath 已去掉重复终点，闭合环还需从末点连回起点。
+      for(const ring of parsed.rings)shapes.push(capsule(ring.at(-1),ring[0],0));
+    }
+    return {shapes,error};
+  }
   if(one[0]==='CIRCLE' && one.length===4 && one.slice(1).every(Number.isFinite) && one[3]>0)
     return {shapes:[circle(position({x:one[1]*scale,y:one[2]*scale}),one[3]*scale)],error:0};
-  const parsed=parsePath(path,{scale,arcSense:meta.arcSense??1,tolMm:0.00005,openPaths:part.type==='Board Outline'?'endpoint':'never'});
-  if(parsed.unparsed.length)return null;
+  const parsed=parsePath(path,{scale,arcSense:meta.arcSense??1,tolMm:0.00005,openPaths:'never'});
+  if(parsed.unparsed.length || parsed.open.length)return null;
   const shapes=[];
-  if(part.type==='Board Outline'){
-    for(const chain of [...parsed.open,...parsed.rings]){
-      for(let i=1;i<chain.length;i++)shapes.push(capsule(chain[i-1],chain[i],0));
-    }
-  }else{
-    if(parsed.open.length)return null;
-    for(const {shell,holes} of classifyRings(parsed.rings.map(r=>r.map(position))))
-      shapes.push(holes.length?region([shell],holes):poly(shell));
-  }
+  for(const {shell,holes} of classifyRings(parsed.rings.map(r=>r.map(position))))
+    shapes.push(holes.length?region([shell],holes):poly(shell));
   if(part.type==='Copper Region(Filled)' && !Number.isFinite(part.finenessMil))return null;
   const radius=part.type==='Copper Region(Filled)'?part.finenessMil*MIL/2:0;
   if(!Number.isFinite(radius)||radius<0)return null;
@@ -96,6 +107,7 @@ function straightWitness(parts,pos,limit){
 export function spacingReviewer(ir,source){
   if(!source || !Array.isArray(ir.reviewGeometry)||!Array.isArray(ir.exportMeta.copperLayers))return ()=>null;
   const meta=ir.exportMeta, layers=meta.copperLayers, extra=new Map(), cache=new Map();
+  let reviewOutlineSlot;
   for(const e of ir.reviewGeometry){
     const k=e.type+'|'+e.id;
     extra.set(k,extra.has(k)?null:e);
@@ -142,15 +154,22 @@ export function spacingReviewer(ir,source){
     const slot=[v.obj1Type,v.obj2Type].includes('Slot Region');
     const holePair=[v.obj1Type,v.obj2Type].includes('Hole');
     const uncertainNet=!slot && !holePair && !textPair && (!a.net?.trim() || !b.net?.trim());
-    const reason=witness?'precision':edge?'outline-slot':uncertainNet?'net-identity':'rule';
-    const cls=(!edge && (slot||holePair)) || (!witness && !uncertainNet && a.net!==b.net)
-      ? 'real-clearance':'spacing-review';
+    let contact=null;
+    if(edge && slot && reported===0 && gap<=error && Math.max(...offsets)<=error){
+      reviewOutlineSlot ??= outlineSlotReviewer(extra);
+      contact=reviewOutlineSlot(slotIdx===0?v.obj1:v.obj2,slotIdx===0?v.obj2:v.obj1);
+    }
+    const reason=contact?.reason ?? (witness?'precision':edge?'outline-slot':uncertainNet?'net-identity':'rule');
+    // 板框与槽区的工艺意图不能由网名或零净距推出。
+    const confirmed=slot ? !edge : (!edge && holePair) || (!witness && !uncertainNet && a.net!==b.net);
+    const cls=confirmed?'real-clearance':'spacing-review';
     const explanation=witness?'本地计算和原报告存在分歧，原始顶点到直线段的间距上界为 '+witness.upperMm.toFixed(9)+' mm，需核对坐标精度。':
-      edge?'槽与板框接触，请核查开槽工艺。':holePair?'铜与钻孔边界按实际孔几何复算，净距低于要求。':textPair?'铜文字按工程 FONT 矢量轮廓复算，与实际铜对象净距低于要求。':uncertainNet?'网络身份不全，不能判定电气短路或自动豁免。':
+      edge?(contact?.explanation ?? '板框净距低于要求，请核查加工图与间距规则。'):holePair?'铜与钻孔边界按实际孔几何复算，净距低于要求。':textPair?'铜文字按工程 FONT 矢量轮廓复算，与实际铜对象净距低于要求。':uncertainNet?'网络身份不全，不能判定电气短路或自动豁免。':
       cls==='spacing-review'?'请核对该对象对适用的规则。':'已核对同板对象及要求值。';
     const slotOwner=slotIdx===0?one.owner:slotIdx===1?two.owner:undefined;
     return {cls,primA:a,primB:b,measuredMm:gap,epsMm:error,
       geometry:{reason,deltaMm:delta,markerDistancesMm:offsets,matched:delta<=error,witness,
+        ...(contact?{outlineSlot:contact.detail}:{}),
         verifiedBelowLimit:gap+error<limit||!!witness,signedGapMm:signedGap,...(slotOwner?{slotOwner}:{})},
       association:{pairs:1,accepted:1,agree:delta<=error,basis:witness?'straight-edge-bound':'source-path-distance',
         sourceIds:[v.obj1,v.obj2],tolMm:error},
