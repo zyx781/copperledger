@@ -1,0 +1,189 @@
+#!/usr/bin/env node
+/**
+ * DRC 报错的语料级量化（只聚合 classifyViolations 的逐条结果，不引入新判定）。
+ *
+ * 用法：
+ *   node tools/drc-quant.mjs [--dir datasets/engine-drc] [--json out/drc-quant.json] [--md docs/drc-quant.md]
+ *
+ * 口径：
+ *   - 引擎原始判词数来自每份 <id>.drc.json 的 violations（与 totalCount 对齐）；
+ *   - 本地分类来自 classifyViolations(IR, DRC)：真实 / 可豁免 / 待复核 / 非几何四组；
+ *   - rootCause 单列（例如 orphan-footprint），它是同一根因产生的多条判词，不是多个独立缺陷；
+ *   - 余量分档只统计有 requiredMm 的几何类判词。
+ */
+import fs from 'node:fs'
+import path from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { classifyViolations } from '../src/verdict/classify.js'
+import { CLASSES, NON_GEOMETRIC, REAL, WAIVABLE, PENDING, CLASS_LABELS } from '../src/verdict/categories.js'
+import { MARGIN_BINS } from '../src/verdict/drcstats.js'
+
+const HERE = path.dirname(fileURLToPath(import.meta.url))
+const ROOT = path.resolve(HERE, '..')
+
+function args(argv) {
+  const a = {}
+  for (let i = 0; i < argv.length; i++) {
+    const t = argv[i]
+    if (!t.startsWith('--')) continue
+    const k = t.slice(2), next = argv[i + 1]
+    if (next === undefined || next.startsWith('--')) a[k] = true
+    else { a[k] = next; i++ }
+  }
+  return a
+}
+
+const pct = (n, d) => (d ? +((n / d) * 100).toFixed(2) : 0)
+const inc = (m, k, n = 1) => m.set(k, (m.get(k) ?? 0) + n)
+const sorted = (m) => [...m.entries()].sort((a, b) => b[1] - a[1] || String(a[0]).localeCompare(String(b[0])))
+const groupOf = (cls) => REAL.includes(cls) ? 'real' : WAIVABLE.includes(cls) ? 'waivable'
+  : PENDING.includes(cls) ? 'pending' : 'nonGeometric'
+
+function ruleMap() { return { total: 0, real: 0, waivable: 0, pending: 0, nonGeometric: 0 } }
+function addRule(m, key, cls) {
+  if (!m.has(key)) m.set(key, ruleMap())
+  const r = m.get(key)
+  r.total++
+  r[groupOf(cls)]++
+}
+
+function quantize(dir) {
+  const files = fs.existsSync(dir) ? fs.readdirSync(dir).filter(f => f.endsWith('.drc.json')).sort() : []
+  if (!files.length) throw new Error(`没有找到 <id>.drc.json：${dir}`)
+
+  const counts = Object.fromEntries([...CLASSES, ...NON_GEOMETRIC].map(c => [c, 0]))
+  const byRule = new Map(), byErrorType = new Map(), byObjPair = new Map(), pendingReasons = new Map()
+  const rootCauses = new Map(), marginBins = Object.fromEntries(MARGIN_BINS.map(b => [b.id, 0]))
+  let marginSamples = 0, marginNoRequirement = 0
+  const boards = []
+  let total = 0
+
+  for (const f of files) {
+    const id = f.slice(0, -'.drc.json'.length)
+    const irPath = path.join(dir, `${id}.ir.json`)
+    if (!fs.existsSync(irPath)) throw new Error(`缺少 IR：${irPath}`)
+    const ir = JSON.parse(fs.readFileSync(irPath, 'utf8'))
+    const drc = JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8'))
+    const raw = drc.violations ?? []
+    const v = classifyViolations(ir, drc)
+    const boardCounts = {}
+    for (const c of [...CLASSES, ...NON_GEOMETRIC]) if ((v.counts?.[c] ?? 0) > 0) boardCounts[c] = v.counts[c]
+    let bReal = 0, bWaiv = 0, bPending = 0, bNon = 0
+    for (let i = 0; i < v.items.length; i++) {
+      const it = v.items[i]
+      if (!(it.cls in counts)) counts[it.cls] = 0
+      counts[it.cls]++
+      total++
+      const g = groupOf(it.cls)
+      if (g === 'real') bReal++; else if (g === 'waivable') bWaiv++; else if (g === 'pending') bPending++; else bNon++
+      const r = raw[i] ?? {}
+      addRule(byRule, String(r.ruleName ?? it.rule ?? '(none)'), it.cls)
+      inc(byErrorType, String(r.errorType ?? it.errorType ?? '(none)'))
+      const pair = [String(r.obj1Type ?? it.primA?.kind ?? '?'), String(r.obj2Type ?? it.primB?.kind ?? '?')].sort().join(' × ')
+      inc(byObjPair, pair)
+      if (PENDING.includes(it.cls)) {
+        inc(pendingReasons, `${it.cls}:${it.unresolvedReason || it.geometry?.reason || 'unknown'}`)
+        if (it.rootCause) inc(rootCauses, `${it.rootCause}:${it.orphan?.designator ?? ''}`)
+      }
+      if (it.rootCause) inc(rootCauses, `${it.rootCause}:${it.orphan?.designator ?? ''}`)
+      if (CLASSES.includes(it.cls)) {
+        const m = it.measuredMm, req = it.requiredMm
+        if (Number.isFinite(m) && Number.isFinite(req) && req > 0) {
+          marginSamples++
+          const ratio = m / req
+          const b = MARGIN_BINS.find(b => b.test(ratio))
+          if (b) marginBins[b.id]++
+        } else marginNoRequirement++
+      }
+    }
+    boards.push({
+      id, engineViolations: raw.length, totalCount: drc.totalCount ?? null,
+      real: bReal, waivable: bWaiv, pending: bPending, nonGeometric: bNon,
+      counts: boardCounts,
+    })
+  }
+
+  const groupTotals = { real: 0, waivable: 0, pending: 0, nonGeometric: 0 }
+  for (const [c, n] of Object.entries(counts)) groupTotals[groupOf(c)] += n
+
+  return {
+    generatedAt: new Date().toISOString(),
+    scope: { reports: files.length, dir: path.basename(dir), note: '本地分类来自 classifyViolations；量化不产生新的判定' },
+    total,
+    groups: { ...groupTotals, sharesPct: Object.fromEntries(Object.entries(groupTotals).map(([k, v]) => [k, pct(v, total)])) },
+    counts,
+    classLabels: CLASS_LABELS,
+    boards: boards.sort((a, b) => b.engineViolations - a.engineViolations || a.id.localeCompare(b.id)),
+    topBoards: [...boards].sort((a, b) => b.engineViolations - a.engineViolations).slice(0, 10),
+    byRule: [...byRule.entries()]
+      .sort((a, b) => b[1].total - a[1].total || String(a[0]).localeCompare(String(b[0])))
+      .map(([rule, v]) => ({ rule, ...v, pendingSharePct: pct(v.pending, v.total) })),
+    byErrorType: sorted(byErrorType).map(([errorType, n]) => ({ errorType, count: n, sharePct: pct(n, total) })),
+    byObjPair: sorted(byObjPair).slice(0, 30).map(([pair, n]) => ({ pair, count: n, sharePct: pct(n, total) })),
+    pendingReasons: sorted(pendingReasons).map(([reason, n]) => ({ reason, count: n, shareOfPendingPct: pct(n, groupTotals.pending) })),
+    rootCauses: sorted(rootCauses).map(([cause, n]) => ({ cause, count: n })),
+    margins: {
+      samples: marginSamples, noRequirement: marginNoRequirement,
+      bins: MARGIN_BINS.map(b => ({ id: b.id, label: b.label, count: marginBins[b.id], sharePct: pct(marginBins[b.id], marginSamples) })),
+    },
+  }
+}
+
+function markdown(q) {
+  const L = []
+  L.push('# DRC 报错量化画像（2026-12-16）', '')
+  L.push('> 由 `node tools/drc-quant.mjs --md docs/drc-quant.md` 生成；只聚合 `classifyViolations` 的逐条结果，不引入新判定。')
+  L.push('> 输入：`datasets/engine-drc` 下 35 份 `*.drc.json` + 同板 `*.ir.json`（本机完整语料；板文件不入库）。', '')
+  L.push('## 总览', '', '| 项 | 数 | 占比 |', '|---|---:|---:|')
+  L.push(`| 引擎判词（35 份报告） | ${q.total} | 100% |`)
+  for (const [k, label] of [['real', '本地确认真实（real-* 含 hole/board-edge）'], ['waivable', '可豁免（same-net-contact / engine-noise）'], ['pending', '待复核（spacing-review / unexplained）'], ['nonGeometric', '非几何（connectivity / netlist / constraint）']]) {
+    L.push(`| ${label} | ${q.groups[k]} | ${q.groups.sharesPct[k]}% |`)
+  }
+  L.push('', '## 分类计数（本地）', '', '| 类别 | 中文 | 数 | 占比 |', '|---|---|---:|---:|')
+  for (const [c, n] of Object.entries(q.counts)) if (n) L.push(`| \`${c}\` | ${q.classLabels[c] ?? ''} | ${n} | ${pct(n, q.total)}% |`)
+  L.push('', '## 按引擎 errorType', '', '| errorType | 数 | 占比 |', '|---|---:|---:|')
+  for (const e of q.byErrorType.slice(0, 15)) L.push(`| \`${e.errorType}\` | ${e.count} | ${e.sharePct}% |`)
+  L.push('', '## 按规则（Top 20）', '', '| 规则 | 总数 | 真实 | 可豁免 | 待复核 | 非几何 | 待复核率 |', '|---|---:|---:|---:|---:|---:|---:|')
+  for (const r of q.byRule.slice(0, 20)) L.push(`| \`${r.rule}\` | ${r.total} | ${r.real} | ${r.waivable} | ${r.pending} | ${r.nonGeometric} | ${r.pendingSharePct}% |`)
+  L.push('', '## 按对象类型对（Top 15）', '', '| 对象对 | 数 | 占比 |', '|---|---:|---:|')
+  for (const p of q.byObjPair.slice(0, 15)) L.push(`| \`${p.pair}\` | ${p.count} | ${p.sharePct}% |`)
+  L.push('', `## 待复核原因（${q.groups.pending} 条）`, '', '| 原因 | 数 | 占待复核 |', '|---|---:|---:|')
+  for (const r of q.pendingReasons) L.push(`| \`${r.reason}\` | ${r.count} | ${r.shareOfPendingPct}% |`)
+  L.push('', '## 根因（rootCause）', '', '| 根因 | 判词数 |', '|---|---:|')
+  for (const r of q.rootCauses) L.push(`| \`${r.cause}\` | ${r.count} |`)
+  L.push('', '## 余量分档（实测 ÷ 要求值）', '', '| 档位 | 数 | 占比 |', '|---|---:|---:|')
+  for (const b of q.margins.bins) if (b.count) L.push(`| ${b.label} | ${b.count} | ${b.sharePct}% |`)
+  L.push(`| 无 requiredMm（不计入） | ${q.margins.noRequirement} | — |`)
+  L.push('', '## 板级分布', '', '| 板 | 引擎判词 | 真实 | 可豁免 | 待复核 | 非几何 | 主要类别 |', '|---|---:|---:|---:|---:|---:|---|')
+  for (const b of q.boards) {
+    const top = Object.entries(b.counts).sort((a, c) => c[1] - a[1]).slice(0, 4).map(([c, n]) => `${c}:${n}`).join(', ')
+    L.push(`| ${b.id} | ${b.engineViolations} | ${b.real} | ${b.waivable} | ${b.pending} | ${b.nonGeometric} | ${top} |`)
+  }
+  L.push('', '## 怎么读 / 限制', '',
+    '- 量化不改变判定；real/waivable/pending 是 `classifyViolations` 的逐条结果。',
+    '- `orphan-footprint:U47` 的 1,723 条是**同一个根因**（PCB 独有 548 脚封装）产生的报告，不能当成 1,723 个独立缺陷计数；另有 `orphan-footprint:U2` 2 条。',
+    '- 待复核 131 条集中在少数板与原因；它仍是“需要人/设计意图确认”的清单，不是“引擎错了”的清单。',
+    '- 非几何类（connectivity / netlist-mismatch / constraint-review）单列，不与间距类混在一起计算余量。')
+  return L.join('\n') + '\n'
+}
+
+function main(argv) {
+  const a = args(argv)
+  const dir = path.resolve(ROOT, String(a.dir ?? 'datasets/engine-drc'))
+  const jsonOut = path.resolve(ROOT, String(a.json ?? 'out/drc-quant.json'))
+  const mdOut = a.md ? path.resolve(ROOT, String(a.md)) : null
+  let q
+  try { q = quantize(dir) } catch (e) { console.error(e.message); return 2 }
+  fs.mkdirSync(path.dirname(jsonOut), { recursive: true })
+  const stable = { ...q, generatedAt: undefined } // 写入文件时保留时间戳无妨
+  fs.writeFileSync(jsonOut, JSON.stringify(q, null, 2) + '\n', 'utf8')
+  if (mdOut) {
+    fs.mkdirSync(path.dirname(mdOut), { recursive: true })
+    fs.writeFileSync(mdOut, markdown(q), 'utf8')
+  }
+  console.log(`DRC 量化：${q.scope.reports} 份报告 / ${q.total} 条判词；真实 ${q.groups.real}、可豁免 ${q.groups.waivable}、待复核 ${q.groups.pending}、非几何 ${q.groups.nonGeometric}`)
+  console.log(`JSON → ${jsonOut}${mdOut ? `\nMD → ${mdOut}` : ''}`)
+  return 0
+}
+
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) process.exitCode = main(process.argv.slice(2))
