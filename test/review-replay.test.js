@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {linkedBoard} from '../src/ir/associate.js';
 import {place,footprintFrame,polygonPadAbs} from '../src/ir/pcbdoc.js';
 import {pcbOnlyComponents} from '../src/ir/schematic-refs.js';
+import {reviewGeometry} from '../src/ir/review-geometry.js';
 import {classifyViolations} from '../src/verdict/classify.js';
 import {pendingCount} from '../src/verdict/categories.js';
 import {compareRuns,inspectDifferences} from '../src/evidence/kicadStability.js';
@@ -194,6 +195,27 @@ test('Text 在 IR 中没有独立几何：保留 unsupported-geometry，不用�
   const r=evaluate([tv],[],[pad,trace]);
   assert.equal(r.items[0].cls,'unexplained');
   assert.equal(r.items[0].unresolvedReason,'unsupported-geometry');
+});
+test('铜文字：从 FONT 矢量轮廓生成 Text 几何，并按真实轮廓与焊盘的间距分类',()=>{
+  const fontDoc={uuid:'FONT',docType:'FONT',records:[{hdr:{type:'FONT',id:JSON.stringify(['TXT','',5,10,0,0,0,0])},
+    body:{width:100,height:50,path:[[0,0,'L',10,0,10,5,0,5,0,0]]}}]};
+  const pcb={uuid:'p',docType:'PCB',records:[{hdr:{type:'STRING',id:'txt1'},
+    body:{text:'TXT',layerId:1,x:300,y:400,fontSize:50,strokeWidth:6,origin:'LEFT_TOP',angle:0,mirror:false,reverse:false,expansion:0}}]};
+  const map=new Map([['FONT',fontDoc],['p',pcb]]);
+  const {extra}=reviewGeometry(pcb,map,{rotSign:1,mirror:'none'},[],[1,2]);
+  const tx=extra.find(e=>e.type==='Text');
+  assert.ok(tx,'FONT 缓存对应的 String 应生成 Text 特殊几何');
+  assert.equal(tx.id,'txt1');
+  assert.equal(tx.layer,1);
+  const xs=tx.path.flatMap(r=>r.filter((_,i)=>i%2===0)), ys=tx.path.flatMap(r=>r.filter((_,i)=>i%2===1));
+  assert.ok(Math.min(...xs)>=300-1e-6 && Math.max(...xs)<=400+1e-6);
+  assert.ok(Math.min(...ys)>=350-1e-6 && Math.max(...ys)<=400+1e-6);
+  const txShape={type:'Text',id:'txt1',layer:1,net:'',
+    path:[[-1,-1,'L',1,-1,1,1,-1,1,-1,-1]]};
+  const tv={...v,obj1:'txt1',obj1Type:'Text',obj2:'c/p',obj2Type:'SMD Pad',position:{x:0,y:0},layerIds:[1]};
+  const r=evaluate([tv],[txShape],[{...pad,net:'GND'},trace]);
+  assert.equal(r.items[0].cls,'real-clearance');
+  assert.equal(r.items[0].geometry?.reason,'rule');
 });
 test('Hole × Hole 支持封装焊盘的圆孔/槽孔，与普通过孔按真实孔边净距比较',()=>{
   const slotPad={kind:'pad',id:'c/ps',uid:1,x:0,y:0,net:'X',layerIds:[12],rotation:0,padNumber:'1',

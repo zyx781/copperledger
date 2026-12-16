@@ -323,6 +323,23 @@ export function classifyViolations(ir, drc, opts = {}) {
       continue;
     }
 
+    // 铜文字只有工程 FONT 文档里的矢量轮廓能作为真实几何；先走同板专属复核，
+    // 不能把 Text 当作“附近某个焊盘/走线”的别名。没建模的方向/缺失轮廓保持 unsupported。
+    if (v.errorType === 'Safe Spacing' && (v.obj1Type === 'Text' || v.obj2Type === 'Text')) {
+      const checked = review(v, pos, requiredMm, engineActualMm);
+      const base = {
+        errorType: v.errorType, rule: v.ruleName ?? '',
+        positionMm: { x: +pos.x.toFixed(4), y: +pos.y.toFixed(4) },
+        layers: layers.slice().sort((a, b) => a - b),
+        requiredMm, engineActualMm, measuredMm: null,
+        primA: describePrim(source?.get(v.obj1)), primB: describePrim(source?.get(v.obj2)),
+      };
+      items.push(checked ? { ...base, ...checked } : { ...base, cls: 'unexplained',
+        unresolvedReason: 'unsupported-geometry',
+        evidence: 'Text 的独立矢量轮廓没进 IR（缺 FONT 缓存或方向/字距尚未建模），保留原始判词，不用邻近铜替代。' });
+      continue;
+    }
+
     // 这些类型没有对应的独立铜几何。就近选一块铜会产生错误的同网豁免。
     const unsupported=['Plane Zone','TearDrop','Text'];
     if((source && (unsupported.includes(v.obj1Type)||unsupported.includes(v.obj2Type))) ||

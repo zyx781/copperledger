@@ -5620,3 +5620,25 @@ F143 遗留的 4 条 `jlc-x86` `SMD Pad × Slot Region` 的 `unsupported-geometr
 需确认开槽工艺）、无网名/无网表焊盘 5（sample6 的 P1 四个槽脚 + b2 的 3V3 测试点）、
 铜文字 2（两个 fulltest 板各 1）、内层平面精度分歧 1（liangshan-pai）。
 复算：`node tools/drc-quant.mjs --md docs/drc-quant.md`。
+
+## F147 · 铜文字不再只是 unsupported：用工程 FONT 矢量轮廓复算 Text × 焊盘
+
+**状态：已验证（`jlc-full-objects` / `jlc-viewer-fulltest` 各 1 条 Text × SMD Pad；`node --test` 覆盖）**
+
+F146 后剩余 34 条里有两条 `Text × SMD Pad`（两个 fulltest 板各 1 条），引擎报 `minDistance=0`。
+工程包里的 `FONT` 文档已经保存了每个字符串的实际矢量轮廓（`body.path` 的封闭多边形），
+`STRING` 记录给出文字内容、层、锚点、字号、原点、角度与镜像/反向标志。修复：
+
+- `review-geometry.js` 读取 `FONT` 缓存，把无旋转/无镜像/无字距扩展的铜层文字
+  （顶层 PCB 文字和封装内 STRING）按实际轮廓换算成板级坐标，登记为 `Text` 特殊几何；
+  封装内文字的 node id 按引擎约定用「器件 id + STRING 记录 id」。
+- `spacingReviewer` 对 Text × 焊盘/走线/覆铜按真实矢量轮廓算净距；引擎的 Text 标记可能落在
+  文字布局框边缘，`textPair` 不再用「两对象距离上界」误拒，同时把无网铜文字按物理铜对象处理。
+- `classify.js` 在任何通用邻域匹配之前先对 Text 的 `Safe Spacing` 调用同板专属复核；
+  缺 FONT 缓存或方向/字距未建模时仍保留 `unexplained:unsupported-geometry`，不拿邻近铜替代。
+
+结果：`jlc-full-objects` / `jlc-viewer-fulltest` 各 1 → **0** 待复核；两条 Text 判词都按
+实际轮廓复算为真实间距不足（`signedGapMm < 0`），并按 F141 的 PCB 独有器件 U2 归到
+`orphan-footprint:U2`（4 → **6**）。全语料真实 2978 → **2980**，可豁免 88 不变，
+待复核 **34 → 32**。剩余 32 条：板框×槽区 26、无网名/无网表焊盘 5、内层平面精度分歧 1。
+复算：`node tools/drc-quant.mjs --md docs/drc-quant.md`。

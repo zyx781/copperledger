@@ -132,20 +132,21 @@ export function spacingReviewer(ir,source){
     // 零间距时引擎可能标在一个对象的外缘。要求标记落在至少一方的净距范围，
     // 同时约束另一方的位置，拒绝来自远处同名对象的判词。
     const slotIdx=[v.obj1Type,v.obj2Type].indexOf('Slot Region');
+    const textPair=[v.obj1Type,v.obj2Type].includes('Text');
     const markerInsideSlot=slotIdx>=0 && offsets[slotIdx]<=reported+error;
     if(![gap,error,...offsets].every(Number.isFinite)||Math.min(...offsets)>reported+error||
-       (!markerInsideSlot&&Math.max(...offsets)>gap+Math.max(limit,0.3))||
+       (!markerInsideSlot&&!textPair&&Math.max(...offsets)>gap+Math.max(limit,0.3))||
        (!witness&&(delta>error||gap+error>=limit)))return null;
     const a=one.prim,b=two.prim;
     const edge=[v.obj1Type,v.obj2Type].includes('Board Outline');
     const slot=[v.obj1Type,v.obj2Type].includes('Slot Region');
     const holePair=[v.obj1Type,v.obj2Type].includes('Hole');
-    const uncertainNet=!slot && !holePair && (!a.net?.trim() || !b.net?.trim());
+    const uncertainNet=!slot && !holePair && !textPair && (!a.net?.trim() || !b.net?.trim());
     const reason=witness?'precision':edge?'outline-slot':uncertainNet?'net-identity':'rule';
     const cls=(!edge && (slot||holePair)) || (!witness && !uncertainNet && a.net!==b.net)
       ? 'real-clearance':'spacing-review';
     const explanation=witness?'本地计算和原报告存在分歧，原始顶点到直线段的间距上界为 '+witness.upperMm.toFixed(9)+' mm，需核对坐标精度。':
-      edge?'槽与板框接触，请核查开槽工艺。':holePair?'铜与钻孔边界按实际孔几何复算，净距低于要求。':uncertainNet?'网络身份不全，不能判定电气短路或自动豁免。':
+      edge?'槽与板框接触，请核查开槽工艺。':holePair?'铜与钻孔边界按实际孔几何复算，净距低于要求。':textPair?'铜文字按工程 FONT 矢量轮廓复算，与实际铜对象净距低于要求。':uncertainNet?'网络身份不全，不能判定电气短路或自动豁免。':
       cls==='spacing-review'?'请核对该对象对适用的规则。':'已核对同板对象及要求值。';
     const slotOwner=slotIdx===0?one.owner:slotIdx===1?two.owner:undefined;
     return {cls,primA:a,primB:b,measuredMm:gap,epsMm:error,

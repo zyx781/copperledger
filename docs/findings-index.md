@@ -1,7 +1,7 @@
 # Findings 索引（自动生成，勿手改）
 
 > 由 `node tools/findings-index.mjs` 从 [`findings.md`](findings.md) 的 `## F…` 标题与 `**状态：…**` 行生成；
-> `node tools/findings-index.mjs --check` 只比对不写。共 146 条。
+> `node tools/findings-index.mjs --check` 只比对不写。共 147 条。
 
 | # | 标题 | 状态 |
 |---|---|---|
@@ -151,3 +151,4 @@
 | **F144** | net-tie 根因不止焊盘对焊盘：中间空网焊盘接同封装端子的走线也在内 | 已验证（`jlc-h610` 10 个 `ISEN_SHORTNI` 封装 / 16 条判词；`node --test` 覆盖） |
 | **F145** | 孔间距不再只认普通过孔：封装焊盘的圆孔、槽孔与过孔按真实孔边界复算 | 已验证（`jlc-h610` 7 条 + `jlc-full-objects` / `jlc-viewer-fulltest` 各 1 条；`node --test` 覆盖） |
 | **F146** | 槽区必须先走同板专属复核；同封装金属化孔环、等径无环焊盘分开处理 | 已验证（35 份 IR 重建；`node --test` 覆盖；量化 3172 条复核） |
+| **F147** | 铜文字不再只是 unsupported：用工程 FONT 矢量轮廓复算 Text × 焊盘 | 已验证（`jlc-full-objects` / `jlc-viewer-fulltest` 各 1 条 Text × SMD Pad；`node --test` 覆盖） |

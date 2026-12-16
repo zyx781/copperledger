@@ -202,7 +202,7 @@ export function linkedBoard(doc, docs, map, opts={}) {
     }
     meta.warnings.push(missing.length+' 条绑定没进 IR，不是没有。详见 associations.unresolved。');
   }
-  const {extra,unresolved,exceptions}=reviewGeometry(result.doc,map,meta.transform,missing);
+  const {extra,unresolved,exceptions}=reviewGeometry(result.doc,map,meta.transform,missing,meta.copperLayers);
   a.unresolved=unresolved;
   board.reviewGeometry=extra;
   board.bindingExceptions=exceptions;

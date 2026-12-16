@@ -1,9 +1,57 @@
 // 同板判词用的附加几何。此处的轮廓、槽孔和孤立引用不进入导电图。
-import { picks, keyedId } from './epru.js';
+import { picks, keyedId, parsePath } from './epru.js';
 import { MIL, footprintFrame, place } from './pcbdoc.js';
 
-export function reviewGeometry(doc, map, transform, missing) {
+function fontDocsFrom(map) {
+  const out = [];
+  for (const d of map?.values?.() ?? []) if (d?.docType === 'FONT') out.push(d);
+  return out;
+}
+
+function fontBody(fontDocs, text, fontSize, reverse) {
+  for (const d of fontDocs) for (const r of d.records ?? []) {
+    if (r?.hdr?.type !== 'FONT' || !Array.isArray(r.body?.path)) continue;
+    let key = r.hdr.id;
+    if (typeof key === 'string') { try { key = JSON.parse(key); } catch { continue; } }
+    if (!Array.isArray(key) || key[0] !== text) continue;
+    if (Number.isFinite(Number(key[2])) && Math.abs(Number(key[2]) - fontSize / 10) > 1e-6) continue;
+    if (Number.isFinite(Number(key[6])) && Boolean(Number(key[6])) !== Boolean(reverse)) continue;
+    return r.body;
+  }
+  return null;
+}
+
+// EDA 工程里 FONT 文档保存了每个字符串的实际矢量轮廓。只处理无旋转/无镜像/无字距扩展
+// 的铜文字（其余方向无法从当前缓存逐位确认，宁可保留未建模，不猜）。
+function copperTextRings(s, fontDocs) {
+  if (!s || s.angle && Number(s.angle) !== 0 || s.mirror || s.reverse || Number(s.expansion ?? 0) !== 0) return null;
+  const text = String(s.text ?? ''), fontSize = Number(s.fontSize);
+  if (!text || !(fontSize > 0)) return null;
+  const body = fontBody(fontDocs, text, fontSize, false);
+  const width = Number(body?.width), height = Number(body?.height);
+  if (!body || !(width >= 0 && height >= 0)) return null;
+  const origin = String(s.origin ?? 'LEFT_BOTTOM').toUpperCase();
+  const ox = origin.includes('CENTER') ? width / 2 : origin.includes('RIGHT') ? width : 0;
+  const oy = origin.includes('TOP') ? height : origin.includes('MIDDLE') ? height / 2 : 0;
+  const rings = [];
+  for (const sub of body.path) {
+    if (!Array.isArray(sub)) return null;
+    // FONT 路径单位换算到 mil 的系数为 10（与 body.width 对同一轮廓的比值一致）。
+    const parsed = parsePath([sub], { scale: 10, arcSense: 1 });
+    if (parsed.unparsed.length || parsed.open.length) return null;
+    for (const ring of parsed.rings) {
+      if (ring.length >= 3) rings.push(ring.map(p => ({ x: p.x - ox, y: p.y - oy })));
+    }
+  }
+  return rings.length ? rings : null;
+}
+
+const flatRing = (ring) => ring.flatMap(q => [q.x, q.y]);
+
+export function reviewGeometry(doc, map, transform, missing, copperLayers = []) {
   const attrs=new Map(), components=new Map(), extra=[];
+  const fontDocs = fontDocsFrom(map);
+  const copperSet = new Set(copperLayers);
   for(const r of picks(doc,'ATTR')){
     const {key,value}=r.body, id=String(r.body.parentId);
     if(!attrs.has(id))attrs.set(id,new Map());
@@ -29,6 +77,26 @@ export function reviewGeometry(doc, map, transform, missing) {
       if(b.layerId===12 && b.fillStyle==='SOLID')
         add('Slot Region',id+s.hdr.id,12,b.path,'',{frame:{x:frame.x,y:frame.y,angle:frame.angle,layerId:frame.layerId,originMil:frame.originMil},owner:id});
     }
+    for (const s of picks(fp, 'STRING')) {
+      const rings = copperTextRings(s.body, fontDocs);
+      if (!rings) continue;
+      let layer = Number(s.body.layerId ?? 0);
+      if (c.body.layerId === 2) { if (layer === 1) layer = 2; else if (layer === 2) layer = 1; }
+      if (!copperSet.has(layer)) continue;
+      const path = rings.map(ring => flatRing(ring.map(q => {
+        const r = place({ x: Number(s.body.x ?? 0) + q.x, y: Number(s.body.y ?? 0) + q.y }, frame, transform);
+        return { x: r.x, y: r.y };
+      })));
+      add('Text', id + s.hdr.id, layer, path, '');
+    }
+  }
+  for (const r of picks(doc, 'STRING')) {
+    const s = r.body, rings = copperTextRings(s, fontDocs);
+    if (!rings) continue;
+    const layer = Number(s.layerId ?? 0);
+    if (!copperSet.has(layer)) continue;
+    const path = rings.map(ring => flatRing(ring.map(q => ({ x: Number(s.x ?? 0) + q.x, y: Number(s.y ?? 0) + q.y }))));
+    add('Text', r.hdr.id, layer, path, '');
   }
   for(const r of doc.records){
     const b=r.body, id=r.hdr.id;

@@ -8,20 +8,19 @@
 | 项 | 数 | 占比 |
 |---|---:|---:|
 | 引擎判词（35 份报告） | 3172 | 100% |
-| 本地确认真实（real-* 含 hole/board-edge） | 2978 | 93.88% |
+| 本地确认真实（real-* 含 hole/board-edge） | 2980 | 93.95% |
 | 可豁免（same-net-contact / engine-noise） | 88 | 2.77% |
-| 待复核（spacing-review / unexplained） | 34 | 1.07% |
+| 待复核（spacing-review / unexplained） | 32 | 1.01% |
 | 非几何（connectivity / netlist / constraint） | 72 | 2.27% |
 
 ## 分类计数（本地）
 
 | 类别 | 中文 | 数 | 占比 |
 |---|---|---:|---:|
-| `real-clearance` | 间距不足 | 1780 | 56.12% |
+| `real-clearance` | 间距不足 | 1782 | 56.18% |
 | `hole-spacing` | 孔间距不足 | 1164 | 36.7% |
 | `board-edge` | 板边间距不足 | 34 | 1.07% |
 | `engine-noise` | 引擎噪声（可豁免） | 88 | 2.77% |
-| `unexplained` | 未裁定 | 2 | 0.06% |
 | `spacing-review` | 间距已复算，待复核 | 32 | 1.01% |
 | `connectivity` | 连通性（非几何） | 32 | 1.01% |
 | `netlist-mismatch` | 网表不一致（非几何） | 14 | 0.44% |
@@ -44,7 +43,7 @@
 |---|---:|---:|---:|---:|---:|---:|
 | `otherClearance` | 1164 | 1164 | 0 | 0 | 0 | 0% |
 | `copperThickness2oz` | 1054 | 1054 | 0 | 0 | 0 | 0% |
-| `copperThickness1oz` | 761 | 676 | 52 | 33 | 0 | 4.34% |
+| `copperThickness1oz` | 761 | 678 | 52 | 31 | 0 | 4.07% |
 | `Copper_copperRegion1` | 66 | 66 | 0 | 0 | 0 | 0% |
 | `DEFAULT` | 50 | 14 | 36 | 0 | 0 | 0% |
 | `Common` | 32 | 0 | 0 | 0 | 32 | 0% |
@@ -77,14 +76,13 @@
 | `? × SMD Pad` | 10 | 0.32% |
 | `Fill Region × SMD Pad` | 10 | 0.32% |
 
-## 待复核原因（34 条）
+## 待复核原因（32 条）
 
 | 原因 | 数 | 占待复核 |
 |---|---:|---:|
-| `spacing-review:outline-slot` | 26 | 76.47% |
-| `spacing-review:net-identity` | 5 | 14.71% |
-| `unexplained:unsupported-geometry` | 2 | 5.88% |
-| `spacing-review:precision` | 1 | 2.94% |
+| `spacing-review:outline-slot` | 26 | 81.25% |
+| `spacing-review:net-identity` | 5 | 15.63% |
+| `spacing-review:precision` | 1 | 3.13% |
 
 ## 根因（rootCause）
 
@@ -93,20 +91,20 @@
 | `orphan-footprint:U47` | 1723 |
 | `net-tie-footprint:ISEN_SHORTNI` | 76 |
 | `footprint-slot-contact:MTH_156A` | 8 |
-| `orphan-footprint:U2` | 4 |
+| `orphan-footprint:U2` | 6 |
 | `zero-annulus-pad` | 4 |
 
 ## 余量分档（实测 ÷ 要求值）
 
 | 档位 | 数 | 占比 |
 |---|---:|---:|
-| 已接触（实测 ≤ 0） | 1101 | 35.54% |
-| <25% 要求值 | 219 | 7.07% |
+| 已接触（实测 ≤ 0） | 1103 | 35.58% |
+| <25% 要求值 | 219 | 7.06% |
 | 25–50% | 162 | 5.23% |
-| 50–75% | 661 | 21.34% |
-| 75–90%（临界） | 698 | 22.53% |
-| 90–100%（擦边） | 257 | 8.3% |
-| 无 requiredMm（不计入） | 2 | — |
+| 50–75% | 661 | 21.32% |
+| 75–90%（临界） | 698 | 22.52% |
+| 90–100%（擦边） | 257 | 8.29% |
+| 无 requiredMm（不计入） | 0 | — |
 
 ## 板级分布
 
@@ -119,8 +117,8 @@
 | oshwhub-usb-card | 49 | 47 | 0 | 2 | 0 | hole-spacing:38, board-edge:9, spacing-review:2 |
 | oshwhub-sample6 | 45 | 4 | 4 | 28 | 9 | spacing-review:28, constraint-review:8, real-clearance:4, engine-noise:4 |
 | oshwhub-moji2 | 27 | 21 | 0 | 0 | 6 | board-edge:17, constraint-review:6, real-clearance:3, hole-spacing:1 |
-| jlc-full-objects | 21 | 3 | 0 | 1 | 17 | connectivity:16, real-clearance:3, unexplained:1, netlist-mismatch:1 |
-| jlc-viewer-fulltest | 21 | 3 | 0 | 1 | 17 | connectivity:16, real-clearance:3, unexplained:1, netlist-mismatch:1 |
+| jlc-full-objects | 21 | 4 | 0 | 0 | 17 | connectivity:16, real-clearance:4, netlist-mismatch:1 |
+| jlc-viewer-fulltest | 21 | 4 | 0 | 0 | 17 | connectivity:16, real-clearance:4, netlist-mismatch:1 |
 | oshwhub-mocintosh-dock | 21 | 12 | 0 | 0 | 9 | hole-spacing:12, constraint-review:8, netlist-mismatch:1 |
 | oshwhub-liangshan-pai | 16 | 14 | 0 | 1 | 1 | hole-spacing:14, spacing-review:1, netlist-mismatch:1 |
 | oshwhub-sample1 | 6 | 6 | 0 | 0 | 0 | real-clearance:6 |
@@ -151,7 +149,7 @@
 ## 怎么读 / 限制
 
 - 量化不改变判定；real/waivable/pending 是 `classifyViolations` 的逐条结果。
-- `orphan-footprint:U47` 的 1,723 条是**同一个根因**（PCB 独有 548 脚封装）产生的报告，不能当成 1,723 个独立缺陷计数；另有 `orphan-footprint:U2` 4 条。
+- `orphan-footprint:U47` 的 1,723 条是**同一个根因**（PCB 独有 548 脚封装）产生的报告，不能当成 1,723 个独立缺陷计数；另有 `orphan-footprint:U2` 6 条。
 - `net-tie-footprint:ISEN_SHORTNI` 的 76 条是同一类短接封装（引擎按异网 Safe Spacing 报出；含中间空网焊盘与其端子走线）的可豁免项，不计入真实缺陷。
-- 待复核 34 条集中在少数板与原因；它仍是“需要人/设计意图确认”的清单，不是“引擎错了”的清单。
+- 待复核 32 条集中在少数板与原因；它仍是“需要人/设计意图确认”的清单，不是“引擎错了”的清单。
 - 非几何类（connectivity / netlist-mismatch / constraint-review）单列，不与间距类混在一起计算余量。
