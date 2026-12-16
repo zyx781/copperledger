@@ -1,0 +1,136 @@
+{
+  "generatedAt": "2026-12-14T13:09:34.139Z",
+  "outDirNote": "epro2/ → 目标机器的 datasets/cache/；ir/ → 目标机器的 datasets/engine-drc/",
+  "boards": [
+    {
+      "id": "oshwhub-tspi3m",
+      "family": "oshwhub-user",
+      "epro2": "oshwhub-tspi3m.epro2",
+      "epro2Bytes": 15881581,
+      "epro2Sha256": "53d4521008b7dbe4a64e3b8ad11a9674172847045e94c5abf1f66ec7c68753c4",
+      "ir": "oshwhub-tspi3m.ir.json",
+      "irBytes": 34662806,
+      "irSha256": "4eb8c76131f5c5f8c9dfc78d6c25dc7050131b28eff809a4a32ab8290f7dc388"
+    },
+    {
+      "id": "oshwhub-liangshan-pai",
+      "family": "oshwhub-user",
+      "epro2": "oshwhub-liangshan-pai.epro2",
+      "epro2Bytes": 5217420,
+      "epro2Sha256": "0da4c18c556a270222442029abf5a78ca4f43e18145c2b349ba1d033cf61633f",
+      "ir": "oshwhub-liangshan-pai.ir.json",
+      "irBytes": 2461866,
+      "irSha256": "a4ee95efac01a91aab530315aca29108dcd3965bf1f37b1e60ae4d3b15fddbb9"
+    },
+    {
+      "id": "oshwhub-eda-pager",
+      "family": "oshwhub-user",
+      "epro2": "oshwhub-eda-pager.epro2",
+      "epro2Bytes": 3103178,
+      "epro2Sha256": "9c3db67f3ca0395b907477aa854c31066889d146eca1e2bc590e0b89e3ec3df5",
+      "ir": "oshwhub-eda-pager.ir.json",
+      "irBytes": 1614346,
+      "irSha256": "755dee6f27e675c55aacadc2d5b6d20f7770df6abda67008f3f6ed81edc4c3f1"
+    },
+    {
+      "id": "oshwhub-sw3538-pd",
+      "family": "oshwhub-user",
+      "epro2": "oshwhub-sw3538-pd.epro2",
+      "epro2Bytes": 1639798,
+      "epro2Sha256": "fd536465db415c4f71887bc698b4c492de7fa22bdd35f8517b68fe1d6fa974ba",
+      "ir": "oshwhub-sw3538-pd.ir.json",
+      "irBytes": 3771431,
+      "irSha256": "fe078ce184fbff6f1b678b740a06f3827b1899375c1a228914bdb5fafc7c6c49"
+    },
+    {
+      "id": "oshwhub-mocintosh-dock",
+      "family": "oshwhub-user",
+      "epro2": "oshwhub-mocintosh-dock.epro2",
+      "epro2Bytes": 3126059,
+      "epro2Sha256": "423c3ae7096d86e7563655e919206bbecd392aab37ff8a43a8b125e1e6a720fc",
+      "ir": "oshwhub-mocintosh-dock.ir.json",
+      "irBytes": 4757954,
+      "irSha256": "593a71a08d9cd0cd8c96b9fbac68d74732923da09ac70e8b20037de169ebba5d"
+    },
+    {
+      "id": "oshwhub-sample1",
+      "family": "oshwhub-user",
+      "epro2": "oshwhub-sample1.epro2",
+      "epro2Bytes": 3386929,
+      "epro2Sha256": "6f617c00616dec21157b4a8117b0c77dcc10dace1a2e6651a687cb89fadf4ece",
+      "ir": "oshwhub-sample1.ir.json",
+      "irBytes": 1729419,
+      "irSha256": "028bd1157fcfcd34ccd75c3533b911f33ed445a864671cebab35f254590406ae"
+    },
+    {
+      "id": "oshwhub-sample2",
+      "family": "oshwhub-user",
+      "epro2": "oshwhub-sample2.epro2",
+      "epro2Bytes": 2759036,
+      "epro2Sha256": "56c4eed6d4795428bd56ac69e9a17047f2b66420872bd318ba8ffaf0cc9998f1",
+      "ir": "oshwhub-sample2.ir.json",
+      "irBytes": 2274963,
+      "irSha256": "6a2c0db999125c0fec322ea59527947ca051c810d8f1deb019b1cb309c6e44ba"
+    },
+    {
+      "id": "oshwhub-sample3",
+      "family": "oshwhub-user",
+      "epro2": "oshwhub-sample3.epro2",
+      "epro2Bytes": 9148967,
+      "epro2Sha256": "e4b3a76dbf784bb3517bc4b208f3150820a0c2bbdd69640e126f52f5b0c05b87",
+      "ir": "oshwhub-sample3.ir.json",
+      "irBytes": 2217321,
+      "irSha256": "b8a1467d4dbab75ca57186cab4edde89eca1091e396a5ab70de58538db07abf6"
+    },
+    {
+      "id": "oshwhub-sample4",
+      "family": "oshwhub-user",
+      "epro2": "oshwhub-sample4.epro2",
+      "epro2Bytes": 1687132,
+      "epro2Sha256": "a51a053cfe71f6bdec0ab07e5aaaa3b06c829ea2941c1474165817be4b15894f",
+      "ir": "oshwhub-sample4.ir.json",
+      "irBytes": 1568016,
+      "irSha256": "203e01757942fb7ccef2733919f2496fa6d70972a3da3f141de7137cae596b0e"
+    },
+    {
+      "id": "oshwhub-sample6",
+      "family": "oshwhub-user",
+      "epro2": "oshwhub-sample6.epro2",
+      "epro2Bytes": 3335069,
+      "epro2Sha256": "317d7fc92f19b5441d690302f87a0e9a9b2dcedcc637f2f680ede650d29631a3",
+      "ir": "oshwhub-sample6.ir.json",
+      "irBytes": 3548448,
+      "irSha256": "690473927b62c1bd613466168def01be19ae8f2ebe6c376d9603c17089bb4087"
+    },
+    {
+      "id": "oshwhub-sample8",
+      "family": "oshwhub-user",
+      "epro2": "oshwhub-sample8.epro2",
+      "epro2Bytes": 1511711,
+      "epro2Sha256": "3aa54d3c36de373b3ed33bbedf9424a1a5c4ec5f7891527dae17e67e4c15bb88",
+      "ir": "oshwhub-sample8.ir.json",
+      "irBytes": 987338,
+      "irSha256": "972a7392d6300e68594cf5aa55bdc3e8a7d9cb74495fe4e563024e819ec0cfb2"
+    },
+    {
+      "id": "oshwhub-sample9",
+      "family": "oshwhub-user",
+      "epro2": "oshwhub-sample9.epro2",
+      "epro2Bytes": 6824260,
+      "epro2Sha256": "59e7999aec637adcc3d711cda76ed8a904109ffedb9ab2dcd90585c7aff96356",
+      "ir": "oshwhub-sample9.ir.json",
+      "irBytes": 8118720,
+      "irSha256": "6e3e114527757d7b4d9bafc2ed94e5ff997fc1e3f18015c24720c9a9d3b3ebf6"
+    },
+    {
+      "id": "oshwhub-b9",
+      "family": "oshwhub-user",
+      "epro2": "oshwhub-b9.epro2",
+      "epro2Bytes": 1819649,
+      "epro2Sha256": "1c0b31a41de2b11b478804b56a879cd9b61e7ab61fb1883a3ffa264a847deddb",
+      "ir": "oshwhub-b9.ir.json",
+      "irBytes": 1252866,
+      "irSha256": "9385444de222e152fe1a4c10f70afe76a4537805973580167471bc188311744b"
+    }
+  ]
+}

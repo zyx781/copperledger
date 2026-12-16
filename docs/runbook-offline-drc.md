@@ -10,8 +10,8 @@
 |---|---|---|
 | 登记语料 | **87** | `datasets/manifest.json`（URL + sha256） |
 | 进过 IR（离线通道） | 37 | 图元 / 连通体 / 短路 / 断口机制 |
-| **有引擎判词**（`verdict` 的输入） | **24** | 那 **1355 条**判词 = 1313 几何类 + 42 连通/网表类 |
-| **只有离线连通** | **13** | 12 块新板 + `oshwhub-b9`；只有 `conn` 的数字 |
+| **有引擎判词**（`verdict` 的输入） | **35 原板 + 2 另版** | 旧 24 份 1355 条 + 2026-12-16 新采 11 份 1817 条；另有 2 份客户端另版 5 条单列（F140） |
+| **原板仍无引擎判词** | **2** | `oshwhub-tspi3m`、`oshwhub-sample3`：原板 UUID 未被客户端导入保留，见 §7 |
 
 三个事实叠在一起，决定了绕法（F86 / F109 / F115）：`.epro2` 在编辑器里**没有工程上下文**（必须先导入）；
 本机客户端是 **ONLINE** 模式且官方写明不能切回离线；ONLINE 下导入只能"导入到已有工程"，
@@ -21,7 +21,7 @@
 
 | 方案 | 做法 | 成本 | 收益 | 建议 |
 |---|---|---|---|---|
-| **A** | 换一台**离线/半离线客户端**的机器跑 `batch-engine-drc` | 找一台机器 + 10–30 分钟 | 13 块板有判词，判词级样本 24 → 37 | **推荐** |
+| **A** | 换一台**离线/半离线客户端**的机器跑 `batch-engine-drc` | 找一台机器 + 约 10 分钟 | 实测 11 块原板对板成功（判词级原板样本 24 → 35），另 2 块只能采客户端另版（单列）；见 §7 | **已执行（2026-12-16）** |
 | **B** | 停在离线连通这一层 | 0 | 保持现状；口径不变 | 拿不到机器就选它 |
 | C | 在本机 ONLINE 模式补（`--online --project <uuid> --stage <root>`） | 每块再堆 8 份**删不掉**的云文档 | 同 A | 不推荐；除非你愿意在 GUI 里手工清 |
 
@@ -111,6 +111,9 @@ datasets/engine-drc/_batch-log.jsonl     ← 记录客户端版本与每块的�
 
 ### 2.6 本机核对（带回之后）
 
+> 2026-12-16 实际结果：`--check` 为 `complete=11 / total=1817 / incomplete=2`（两块原板 UUID 未被
+> 导入保留），退出 3；整库为 35 / 3172 / 2。详见 §7。
+
 ```bash
 # ① 只读验收本批 13 份报告，预期 complete=13、incomplete 为空
 node tools/batch-engine-drc.mjs --board-list offline-drc-bundle/board-list.json --check --json
@@ -188,3 +191,27 @@ node tools/batch-engine-drc.mjs --online --project <云工程UUID> --stage C:/Us
 - [ ] 所有 13 块跑 `verdict` 退出码 0/1，无 2
 - [ ] 引擎 `No Connection` 方向与离线 `conn` 不矛盾
 - [ ] 文档口径更新（24 → 37 或"1355 + 新增 N"），`facts --check` 绿、`count-chars` ≤ 2000
+
+## 7. 2026-12-16 执行记录（F140）
+
+客户端 `JLCEDA Pro 4.1.123.e61f456f`（半离线），与旧 24 份判词同一版本。`datasets/engine-drc/`
+原有 24 份报告、1355 条；本次新增 11 份、1817 条（累计 **35 块原板 / 3172 条**）。
+`batch-engine-drc --check`：单批 `complete=11 / total=1817 / incomplete=2`，整库
+`complete=35 / total=3172 / incomplete=2`，两块原板 `oshwhub-tspi3m`、`oshwhub-sample3` 仍缺。
+`_batch-log.jsonl` 共 13 行：11 `ok` + 2 `fail`（都是"找不到指定的 PCB: <IR 的 docUuid>"，
+客户端导入工程只列出同工程另一版本）。b9 耗时 317 s（最长），其余 16–34 s。
+
+| 板 | 判词 | 板 | 判词 |
+|---|---:|---|---:|
+| oshwhub-sample8 | 0 | oshwhub-sample1 | 6 |
+| oshwhub-liangshan-pai | 16 | oshwhub-sample2 | 0 |
+| oshwhub-eda-pager | 0 | oshwhub-sample4 | 4 |
+| oshwhub-sw3538-pd | 1 | oshwhub-sample6 | 45 |
+| oshwhub-mocintosh-dock | 21 | oshwhub-sample9 | 1724 |
+| oshwhub-b9 | 0 | | |
+
+重建带 `reviewGeometry` 的同板 IR 后，新 11 份的 verdict 分类：真实 37（real-clearance 7、
+hole-spacing 26、board-edge 4）、spacing-review 1760、netlist-mismatch 4、constraint-review 16，
+可豁免 0。两块原板的客户端导入没有保留 IR 的 docUuid，所以 `--board-of` 对板拒收；另建客户端另版
+（`out/alt/`）采得 tspi3m 另版 4 条（real-clearance 4）、sample3 另版 1 条（netlist-mismatch 1），
+共 5 条单列，不计入 13 块原板，也不覆盖原 IR。

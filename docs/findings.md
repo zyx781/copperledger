@@ -5431,3 +5431,36 @@ SW3538 中有 4 个 L1 实例。PD Brick 同板包含三类候选，L2 两侧经
 **状态：部分验证（4 张板、两批各 8 轮）**
 
 启用完整走线报告并加载可获得的同版工程文件。两批对象并集摘要相同。两张板逐项稳定，ext-evb 有 10 对对象的报告类型变化，ext-r5 有 1 对对象间歇出现。保留每轮原始结果及索引，不以并集代替单次检查。复现步骤见[复核说明](recheck.md)。
+
+## F140 · 13 块缺判词的板在离线客户端补跑：11 块原板匹配，2 块只有客户端另版
+
+**状态：已验证（嘉立创 EDA 专业版 4.1.123.e61f456f 半离线、2026-12-16 实跑）**
+
+半离线客户端上按[离线执行手册](runbook-offline-drc.md)对 13 块板批跑：`--dry-run` 13 块待跑、
+输入异常 0；先试 `oshwhub-sample8`（0 条、15.6 s），再全量。`datasets/engine-drc/*.drc.json`
+由 24 份变为 **35 份**；旧口径 1355 条不动，新增 **11 块原板 / 1817 条判词**（累计 35 块 / 3172 条）。
+`batch-engine-drc --check` 为 `complete=11 / total=1817 / incomplete=2`（整库 35 / 3172 / 2），退出 3；
+两块缺原板报告：`oshwhub-tspi3m`、`oshwhub-sample3`。
+
+| 板 | 判词数 | 板 | 判词数 |
+|---|---:|---|---:|
+| oshwhub-sample8 | 0 | oshwhub-sample1 | 6 |
+| oshwhub-liangshan-pai | 16 | oshwhub-sample2 | 0 |
+| oshwhub-eda-pager | 0 | oshwhub-sample4 | 4 |
+| oshwhub-sw3538-pd | 1 | oshwhub-sample6 | 45 |
+| oshwhub-mocintosh-dock | 21 | oshwhub-sample9 | 1724 |
+| oshwhub-b9 | 0 | | |
+
+用当前导入器重建带 `reviewGeometry` 的同板 IR 后，11 块分类为：真实 **37**（`real-clearance` 7、
+`hole-spacing` 26、`board-edge` 4）、`spacing-review` **1760**（sample9 1723、sample6 36、
+liangshan-pai 1）、`netlist-mismatch` 4、`constraint-review` 16，可豁免 0。旧 IR 没有
+`reviewGeometry` 时 1761 条落在 `unexplained`，所以复算归因要用重建的 IR；`datasets/engine-drc/*.ir.json`
+保持原样，以便通过交接清单的 SHA-256。
+
+两块原板 UUID 未被客户端导入保留：tspi3m 的 IR 是 `5dcea860a48dc051`，导入工程只列出
+`35086b7d90787675`；sample3 的 IR 是 `21cd22d796919df2`，导入工程列出 `b697a83180b38e62` /
+`f20ca1eb3b7448c5a396baf4e0bad941` / `4021b9e545806a0a`。`--board-of` 对板规则拒收，不凑数。
+用这两块客户端另版另建 IR/DRC（`out/alt/`，不进 `datasets/engine-drc`）：tspi3m 另版
+`35086b7d90787675` 有 4 条 `Safe Spacing`（4 条 `real-clearance`：SDMMC0_D1/$15N1360 3 条、
+$15N1360/$15N1310 1 条）；sample3 另版 `4021b9e545806a0a` 有 1 条 `Netlist Error`（`netlist-mismatch`）。
+另版 2 份 5 条单列，不改写原清单的 13 块；11 块 1817 条与 4.1.128 存档总数一致（[跨板验证](validation-matrix.md)）。
