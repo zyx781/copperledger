@@ -626,20 +626,36 @@ export function classifyViolations(ir, drc, opts = {}) {
   // 它的焊盘按设计就是异网相连，引擎对同封装两块焊盘的 Safe Spacing 属设计意图，不是缺陷。
   // 只在两侧都是同一位号焊盘、且有明确封装名时才豁免（F143）。
   const componentFootprints = ir.exportMeta?.componentFootprints ?? {};
+  const namedNetsByDesignator = new Map();
+  for (const p of ir.prims ?? []) {
+    if (p.kind !== 'pad' || !String(p.net ?? '').trim()) continue;
+    const d = String(p.raw?.designator ?? '').trim();
+    if (!d) continue;
+    if (!namedNetsByDesignator.has(d)) namedNetsByDesignator.set(d, new Set());
+    namedNetsByDesignator.get(d).add(String(p.net).trim());
+  }
   for (const it of items) {
     if (!['spacing-review', 'unexplained'].includes(it.cls) || it.errorType !== 'Safe Spacing') continue;
     const a = it.primA, b = it.primB;
-    if (!a || !b || a.kind !== 'pad' || b.kind !== 'pad') continue;
-    if (!a.component || a.component !== b.component || a.designator !== b.designator) continue;
-    const fp = String(componentFootprints[a.designator] ?? '');
+    if (!a || !b) continue;
+    const pad = a.kind === 'pad' ? a : b.kind === 'pad' ? b : null;
+    const other = pad === a ? b : a;
+    if (!pad || !other || (other.kind === 'pad' && pad.kind !== 'pad')) continue;
+    if (!pad.component || !pad.designator) continue;
+    if (other.kind === 'pad' && (other.component !== pad.component || other.designator !== pad.designator)) continue;
+    if (other.kind !== 'pad' && (!['track', 'via', 'pour'].includes(other.kind) ||
+        !namedNetsByDesignator.get(String(pad.designator).trim())?.has(String(other.net ?? '').trim()))) continue;
+    const fp = String(componentFootprints[pad.designator] ?? '');
     if (!/SHORT|NET[_-]?TIE/i.test(fp)) continue;
     it.cls = 'engine-noise';
     it.rootCause = 'net-tie-footprint';
-    it.netTie = { designator: a.designator, footprint: fp };
+    it.netTie = { designator: pad.designator, footprint: fp };
     delete it.unresolvedReason;
     delete it.decision;
-    it.evidence = `同一封装 ${fp}（位号 ${a.designator}）的两端按设计短接；引擎按异网 Safe Spacing 报出，属 net-tie 设计意图，按引擎噪声豁免。` +
-      (Number.isFinite(it.measuredMm) ? `本地实测净距 ${it.measuredMm} mm。` : '');
+    it.evidence = other.kind === 'pad'
+      ? `同一封装 ${fp}（位号 ${pad.designator}）的两端按设计短接；引擎按异网 Safe Spacing 报出，属 net-tie 设计意图，按引擎噪声豁免。`
+      : `同一封装 ${fp}（位号 ${pad.designator}）为 net-tie 短接封装；${other.kind} 的网络 ${other.net} 与该封装端子的网络一致，中间焊盘按设计与之相连。引擎按空网名异网 Safe Spacing 报出，属 net-tie 设计意图，按引擎噪声豁免。`;
+    it.evidence += Number.isFinite(it.measuredMm) ? `本地实测净距 ${it.measuredMm} mm。` : '';
   }
   const counts = {};
   for (const c of [...CLASSES, ...NON_GEOMETRIC]) counts[c] = 0;

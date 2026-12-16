@@ -162,11 +162,12 @@ function markdown(q) {
     const top = Object.entries(b.counts).sort((a, c) => c[1] - a[1]).slice(0, 4).map(([c, n]) => `${c}:${n}`).join(', ')
     L.push(`| ${b.id} | ${b.engineViolations} | ${b.real} | ${b.waivable} | ${b.pending} | ${b.nonGeometric} | ${top} |`)
   }
+  const netTie = q.rootCauses.find(r => r.cause.startsWith('net-tie-footprint:'))
   L.push('', '## 怎么读 / 限制', '',
     '- 量化不改变判定；real/waivable/pending 是 `classifyViolations` 的逐条结果。',
     '- `orphan-footprint:U47` 的 1,723 条是**同一个根因**（PCB 独有 548 脚封装）产生的报告，不能当成 1,723 个独立缺陷计数；另有 `orphan-footprint:U2` 2 条。',
-    '- `net-tie-footprint:ISEN_SHORTNI` 的 60 条是同一类短接封装（引擎按异网 Safe Spacing 报出）的可豁免项，不计入真实缺陷。',
-    '- 待复核 131 条集中在少数板与原因；它仍是“需要人/设计意图确认”的清单，不是“引擎错了”的清单。',
+    `- \`net-tie-footprint:ISEN_SHORTNI\` 的 ${netTie?.count ?? 0} 条是同一类短接封装（引擎按异网 Safe Spacing 报出；含中间空网焊盘与其端子走线）的可豁免项，不计入真实缺陷。`,
+    `- 待复核 ${q.groups.pending} 条集中在少数板与原因；它仍是“需要人/设计意图确认”的清单，不是“引擎错了”的清单。`,
     '- 非几何类（connectivity / netlist-mismatch / constraint-review）单列，不与间距类混在一起计算余量。')
   return L.join('\n') + '\n'
 }

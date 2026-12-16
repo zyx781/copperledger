@@ -99,6 +99,23 @@ test('net-tie 封装（名字含 SHORT）同封装焊盘间的 Safe Spacing 归 
   const plain=classifyViolations(base,{pcb:{uuid:'p'},violations:[v2]});
   assert.notEqual(plain.items[0].cls,'engine-noise','没有封装名证据时不能按 net-tie 豁免');
 });
+test('net-tie 封装的中间空网焊盘与同封装端子的走线相接，也归同一 engine-noise 根因',()=>{
+  const p1={...pad,id:'c/p1',uid:1,net:'',padNumber:'1'};
+  const p2={...p1,id:'c/p2',uid:2,net:'Y',padNumber:'2'};
+  const tr={...trace,id:'t',uid:3,net:'Y'};
+  const vr={...v,obj1:'t',obj2:'c/p1',obj1Type:'Track',obj2Type:'SMD Pad'};
+  const base={exportMeta:{channel:'epro2-offline',docUuid:'p',copperLayers:[1,2]},reviewGeometry:[],
+    layers:[{kind:'copper',id:1},{kind:'copper',id:2}],prims:[p1,p2,tr]};
+  const ir={...base,exportMeta:{...base.exportMeta,componentFootprints:{U1:'ISEN_SHORTNI'}}};
+  const r=classifyViolations(ir,{pcb:{uuid:'p'},violations:[vr]});
+  assert.equal(r.items[0].cls,'engine-noise');
+  assert.equal(r.items[0].rootCause,'net-tie-footprint');
+  assert.deepEqual(r.items[0].netTie,{designator:'U1',footprint:'ISEN_SHORTNI'});
+  assert.equal(r.waivableCount,1);
+  assert.equal(pendingCount(r.counts),0);
+  const unrelated=classifyViolations(ir,{pcb:{uuid:'p'},violations:[{...vr,obj1:'z'}]});
+  assert.notEqual(unrelated.items[0].cls,'engine-noise','走线网络不属于该短接封装端子时不能豁免');
+});
 test('同一空焊盘接触不同网才报告跨网风险，保留对应索引',()=>{
   const b={...trace,id:'b',uid:3,net:'Y'};
   const result=evaluate([v,{...v,obj1:'b'}],[],[pad,trace,b]);

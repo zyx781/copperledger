@@ -5542,3 +5542,22 @@ $15N1360/$15N1310 1 条）；sample3 另版 `4021b9e545806a0a` 有 1 条 `Netlis
 `unexplained` 43 → 15）；真实 2969 不变。`jlc-x86` 单板 32 → 4（只剩 MH5/MH7 的
 `Slot Region` 未建模），`jlc-h610` 55 → 23。重新生成的量化见
 [drc-quant.md](drc-quant.md)；重跑 `node tools/drc-quant.mjs --md docs/drc-quant.md` 可复算。
+
+## F144 · net-tie 根因不止焊盘对焊盘：中间空网焊盘接同封装端子的走线也在内
+
+**状态：已验证（`jlc-h610` 10 个 `ISEN_SHORTNI` 封装 / 16 条判词；`node --test` 覆盖）**
+
+量化后 `jlc-h610` 还剩 16 条 `Track × SMD Pad` 的 `Safe Spacing`：一侧是走线（网络
+`+VCCCORE`、`RT9624_PH*`、`ISEN*` 等），另一侧全是 `PR26/PR27/PR29/PR30/PR45/PR46/PR62/PR63/PR65/PR66`
+的 3 号焊盘，且 3 号焊盘网络为空。逐器件核对：这些封装的名称都是 `isen_shortni`，是同一类
+三焊盘 net-tie（中间盘把两端不同网络按设计短接）；中间盘没有网名，引擎把它当成异网对象，
+于是和端子走线之间的 `Safe Spacing` 也被报出。
+
+F143 的豁免原先只覆盖「两侧都是同一封装焊盘」；这次补上「一侧是 net-tie 封装的空网中间焊盘，
+另一侧是导电图元（走线 / 过孔 / 覆铜），且该图元的网络确实等于同一封装某个焊盘的命名网络」。
+仍然不凭邻近铜推断网名、不豁免无关网络的走线。归为 `engine-noise` + `rootCause:'net-tie-footprint'`，
+证据写入实际网络与封装名。
+
+结果：全语料 `engine-noise` 60 → **76**，待复核 71 → **55**；`jlc-h610` 23 → **7**（只剩下一项
+独立问题：封装孔 × 过孔的 7 条孔间距尚未建模）。真实 2969 不变。复算：
+`node tools/drc-quant.mjs --md docs/drc-quant.md`。
