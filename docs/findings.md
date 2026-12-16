@@ -5561,3 +5561,26 @@ F143 的豁免原先只覆盖「两侧都是同一封装焊盘」；这次补上
 结果：全语料 `engine-noise` 60 → **76**，待复核 71 → **55**；`jlc-h610` 23 → **7**（只剩下一项
 独立问题：封装孔 × 过孔的 7 条孔间距尚未建模）。真实 2969 不变。复算：
 `node tools/drc-quant.mjs --md docs/drc-quant.md`。
+
+## F145 · 孔间距不再只认普通过孔：封装焊盘的圆孔、槽孔与过孔按真实孔边界复算
+
+**状态：已验证（`jlc-h610` 7 条 + `jlc-full-objects` / `jlc-viewer-fulltest` 各 1 条；`node --test` 覆盖）**
+
+F144 后 `jlc-h610` 只剩 7 条 `Hole × Hole` 的 `unverified-drill`。旧 `drillSpacing` 只接受两侧
+都是 `viaType=NORMAL` 的过孔，把以下真实钻孔都拒之门外：
+
+- `PL10`/`PL11` 的槽孔（`holeType=SLOT, 102×67 mil`）对普通过孔两对，其中槽孔长轴由
+  `padAngle + relativeAngle` 再经镜像/旋转得到（与引擎 `minDistance` 逐位吻合）；
+- `AUDIO1`、`ECT7` 的圆孔焊盘对过孔五条（部分同网、部分孔边已重叠）。
+
+修复：`pcbdoc.js` 为槽孔记录世界坐标长轴角 `holeSlotAngleDeg`；`source-pairs.js` 新增
+`holeGeometry()`，统一给出普通过孔、封装圆孔、封装槽孔的圆/胶囊几何；`drillSpacing()` 用它
+计算孔边界净距，并允许「封装焊盘（通孔层 12）↔ 过孔」这种层组合。引擎距离只在夹到 0 时
+按接触理解，其余仍须与复算值相符；同网也检查孔间距。同时，`review-geometry.js` 给封装内
+`Slot Region` 记了 `owner`（供后续槽区归因使用）。
+
+结果：真实 **2969 → 2978**（`hole-spacing` 1157 → **1164**，`real-clearance` 1778 → **1780**），
+待复核 **55 → 46**，可豁免 76 不变。`jlc-h610` 7 → **0**；`jlc-full-objects` /
+`jlc-viewer-fulltest` 各 2 → **1**：剩下的 `Fill Region × Hole` 现在按槽孔净距算清，且因
+该孔属于 PCB 独有的 U2 封装，按 F141 的 orphan 根因归到 `orphan-footprint:U2`（2 → **4**）；
+各板只剩 `Text × SMD Pad` 的铜文字未建模。重跑 `node tools/drc-quant.mjs --md docs/drc-quant.md`。

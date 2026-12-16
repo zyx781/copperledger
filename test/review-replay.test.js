@@ -139,6 +139,22 @@ test('槽孔按原始圆形尺寸复算，重复编号和缺失路径不得裁�
     assert.equal(evaluate([slotRule],parts).items[0].cls,'unexplained');
   }
 });
+test('Hole × Hole 支持封装焊盘的圆孔/槽孔，与普通过孔按真实孔边净距比较',()=>{
+  const slotPad={kind:'pad',id:'c/ps',uid:1,x:0,y:0,net:'X',layerIds:[12],rotation:0,padNumber:'1',
+    shapeMm:['OVAL',2.5,1,0],raw:{component:'c',designator:'P1',plated:true,relativeAngle:0,holeSlotAngleDeg:0,
+      hole:{holeType:'SLOT',width:80,height:40},unit:'mil'}};
+  const via={kind:'via',id:'v1',uid:2,x:1.3,y:0,net:'X',layerIds:[1,2],diameter:0.5,hole:0.2,
+    raw:{from:'VIA',viaType:'NORMAL',holeExplicit:true,unit:'mil'}};
+  const d=1.3-1.016-0.1;
+  const raw={errorType:'Other Spacing',ruleName:'otherClearance',position:{x:(1.016+d/2)/0.0254,y:0},layerIds:[12],
+    obj1:'c/ps',obj1Type:'Hole',obj2:'v1',obj2Type:'Hole',clearance:0.3/0.254,minDistance:d/0.254};
+  const r=evaluate([raw],[],[slotPad,via]);
+  assert.equal(r.items[0].cls,'hole-spacing');
+  assert.ok(Math.abs(r.items[0].measuredMm-d)<1e-9);
+  assert.equal(r.counts['hole-spacing'],1);
+  assert.equal(evaluate([{...raw,minDistance:0.5/0.254}],[],[slotPad,via]).items[0].cls,'unexplained',
+    '引擎距离与槽孔复算不符时保持未裁定');
+});
 test('实际覆铜边界按填充精度计算，缺少精度不能默认补值',()=>{
   const p={type:'Copper Region(Filled)',id:'f',layer:1,scale:10,finenessMil:4,net:'X',
     path:[[0.5,-1,'L',2,-1,2,1,0.5,1,0.5,-1]]};

@@ -2,7 +2,7 @@ import { ptSegDist } from '../geom/dist.js';
 import { parsePath } from '../ir/epru.js';
 import { MIL, classifyRings, place } from '../ir/pcbdoc.js';
 import { circle, capsule, region, poly, realizePrim, shapeDist } from './shapes.js';
-import { describePrim } from './source-pairs.js';
+import { describePrim, holeGeometry } from './source-pairs.js';
 
 // LAYER_FILL 圆弧角用 0.1 度，POURED 的坐标用 10 mil。只处理实际结果路径。
 function convertAngles(part) {
@@ -43,10 +43,8 @@ function extraShapes(part,meta) {
 
 function normalShapes(p,type,layers) {
   if(type==='Hole'){
-    const h=p.raw?.hole;
-    const d=p.kind==='via'&&!p.raw?.holeInferred && p.raw?.viaType==='NORMAL'?p.hole:
-      p.kind==='pad' && h?.holeType==='ROUND' && h.width===h.height && p.raw.unit==='mil'?h.width*MIL:0;
-    return d>0 ? {shapes:[circle(p,d/2)],error:0} : null;
+    const hg=holeGeometry(p);
+    return hg ? {shapes:[hg.shape],error:0} : null;
   }
   const kind={'SMD Pad':'pad','SMD Test Point':'pad','TH Pad':'pad',Track:'track',Via:'via','Fill Region':'pour'}[type];
   if(kind!==p.kind || (kind==='pour'&&p.raw?.from!=='FILL'))return null;

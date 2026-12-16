@@ -828,6 +828,17 @@ export function docToBoard(doc, docsByUuid, opts = {}) {
         let layerId = Number(def.layerId ?? 12);
         if (c.layerId === 2 && layerId === 1) layerId = 2;
         else if (c.layerId === 2 && layerId === 2) layerId = 1;
+        // 槽孔的长轴方向按焊盘局部角与相对角合成，再走与焊盘相同的镜像/旋转。
+        // 只存原始 hole 的 width/height 不足以在分类阶段重建槽孔胶囊。
+        let holeSlotAngleDeg;
+        if (String(def.hole?.holeType ?? '').toUpperCase() === 'SLOT' &&
+            Number.isFinite(Number(def.centerX)) && Number.isFinite(Number(def.centerY))) {
+          const a = (Number(def.padAngle ?? 0) + Number(def.relativeAngle ?? 0)) * Math.PI / 180;
+          const q0 = place({ x: Number(def.centerX) - Math.cos(a), y: Number(def.centerY) - Math.sin(a) }, c, h);
+          const q1 = place({ x: Number(def.centerX) + Math.cos(a), y: Number(def.centerY) + Math.sin(a) }, c, h);
+          const deg = Math.atan2(q1.y - q0.y, q1.x - q0.x) * 180 / Math.PI;
+          if (Number.isFinite(deg)) holeSlotAngleDeg = deg;
+        }
         pads.push({
           uid: 0,
           id: `${it.cid}/${bind.padId}`,
@@ -843,7 +854,9 @@ export function docToBoard(doc, docsByUuid, opts = {}) {
           shape: shape.shape,
           shapeMm: shape.shapeMm,
           polyAbsoluteMm: polyAbs,
-          raw: { from: 'COMPONENT', component: it.cid, designator: it.designator, footprint: it.fpUuid, plated: !!def.plated, hole: def.hole ?? null, unit: 'mil' },
+          raw: { from: 'COMPONENT', component: it.cid, designator: it.designator, footprint: it.fpUuid,
+            plated: !!def.plated, hole: def.hole ?? null, relativeAngle: def.relativeAngle ?? null,
+            ...(holeSlotAngleDeg !== undefined ? { holeSlotAngleDeg } : {}), unit: 'mil' },
         });
       }
     }

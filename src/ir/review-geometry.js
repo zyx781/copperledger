@@ -27,7 +27,7 @@ export function reviewGeometry(doc, map, transform, missing) {
     for(const s of picks(fp,'FILL')){
       const b=s.body;
       if(b.layerId===12 && b.fillStyle==='SOLID')
-        add('Slot Region',id+s.hdr.id,12,b.path,'',{frame:{x:frame.x,y:frame.y,angle:frame.angle,layerId:frame.layerId,originMil:frame.originMil}});
+        add('Slot Region',id+s.hdr.id,12,b.path,'',{frame:{x:frame.x,y:frame.y,angle:frame.angle,layerId:frame.layerId,originMil:frame.originMil},owner:id});
     }
   }
   for(const r of doc.records){
