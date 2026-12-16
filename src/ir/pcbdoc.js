@@ -736,7 +736,7 @@ export function docToBoard(doc, docsByUuid, opts = {}) {
     };
   });
 
-  /** 焊盘→网络：只取第 3 段（焊盘编号）非空的行；第 3 段为空的是封装内非焊盘的网络映射行 */
+  /** 焊盘→网络：第 3 段（焊盘编号）为空时只有 padId 非空且确实存在于封装 PAD 表才作为焊盘 */
   const padNetsByComp = new Map();
   const componentVias = doc.componentVias ?? [];
   const viaRecords = new Set(componentVias.map(v=>v.record));
@@ -744,7 +744,7 @@ export function docToBoard(doc, docsByUuid, opts = {}) {
     if (viaRecords.has(r)) continue;
     const k = keyedId(r.hdr.id);
     if (!k || k.length < 4) continue;
-    if (String(k[2] ?? '') === '') continue;
+    if (String(k[2] ?? '') === '' && String(k[3] ?? '') === '') continue;
     if (!padNetsByComp.has(k[1])) padNetsByComp.set(k[1], []);
     padNetsByComp.get(k[1]).push({ padNum: String(k[2]), padId: String(k[3]), net: String(r.body.padNet ?? '') });
   }
@@ -768,8 +768,6 @@ export function docToBoard(doc, docsByUuid, opts = {}) {
     padCoverage: null,
     specialPads: 0,
   };
-  for (const list of padNetsByComp.values()) instMeta.padBindings += list.length;
-
   // 预解析器件实例：把"器件 + 它的封装文档 + 焊盘↔网络绑定"先配好，避免在假设搜索里反复做
   /** @type {{comp:any, cid:string, designator:string, fpUuid:string, fpPads:Map<string,any>, binds:any[], bottom:boolean}[]} */
   const instances = [];
@@ -781,17 +779,21 @@ export function docToBoard(doc, docsByUuid, opts = {}) {
     if (!fpUuid) {
       instMeta.componentsNoFootprintAttr++;
       // 这个器件的绑定会随着它一起消失——必须计数，否则"焊盘少了"没有任何痕迹（F61）
-      instMeta.padBindingsNoFootprint += (padNetsByComp.get(cid) ?? []).length;
+      const dropped = (padNetsByComp.get(cid) ?? []).filter(b => String(b.padNum ?? '').trim() !== '').length;
+      instMeta.padBindings += dropped;
+      instMeta.padBindingsNoFootprint += dropped;
       continue;
     }
     const fp = docsByUuid.get(String(fpUuid));
     if (!fp) {
       instMeta.missingFootprintDocs++;
+      instMeta.padBindings += (padNetsByComp.get(cid) ?? []).filter(b => String(b.padNum ?? '').trim() !== '').length;
       continue;
     }
     instMeta.componentsWithFootprint++;
     const fpPads = new Map(picks(fp, 'PAD').map((r) => [String(r.hdr.id), r.body]));
-    const binds = padNetsByComp.get(cid) ?? [];
+    const binds = (padNetsByComp.get(cid) ?? []).filter(b => String(b.padNum ?? '').trim() !== '' || fpPads.has(b.padId));
+    instMeta.padBindings += binds.length;
     let resolved = 0;
     for (const b of binds) if (fpPads.has(b.padId)) resolved++;
     instMeta.padInstanceUnresolved += binds.length - resolved;

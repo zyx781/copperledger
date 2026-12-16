@@ -622,6 +622,25 @@ export function classifyViolations(ir, drc, opts = {}) {
         + ` 空网名焊盘属于 PCB 独有器件 ${des}：不在任何原理图页的位号中、全部焊盘无网络绑定；按设计外铜处理，判为真实间距冲突（不自动豁免），请核对该封装并删除或补回原理图/网表。`;
     }
   }
+  // 同一封装里被设计为短接的 net-tie 封装（名字含 SHORT / NET_TIE）：
+  // 它的焊盘按设计就是异网相连，引擎对同封装两块焊盘的 Safe Spacing 属设计意图，不是缺陷。
+  // 只在两侧都是同一位号焊盘、且有明确封装名时才豁免（F143）。
+  const componentFootprints = ir.exportMeta?.componentFootprints ?? {};
+  for (const it of items) {
+    if (!['spacing-review', 'unexplained'].includes(it.cls) || it.errorType !== 'Safe Spacing') continue;
+    const a = it.primA, b = it.primB;
+    if (!a || !b || a.kind !== 'pad' || b.kind !== 'pad') continue;
+    if (!a.component || a.component !== b.component || a.designator !== b.designator) continue;
+    const fp = String(componentFootprints[a.designator] ?? '');
+    if (!/SHORT|NET[_-]?TIE/i.test(fp)) continue;
+    it.cls = 'engine-noise';
+    it.rootCause = 'net-tie-footprint';
+    it.netTie = { designator: a.designator, footprint: fp };
+    delete it.unresolvedReason;
+    delete it.decision;
+    it.evidence = `同一封装 ${fp}（位号 ${a.designator}）的两端按设计短接；引擎按异网 Safe Spacing 报出，属 net-tie 设计意图，按引擎噪声豁免。` +
+      (Number.isFinite(it.measuredMm) ? `本地实测净距 ${it.measuredMm} mm。` : '');
+  }
   const counts = {};
   for (const c of [...CLASSES, ...NON_GEOMETRIC]) counts[c] = 0;
   for (const it of items) counts[it.cls] = (counts[it.cls] ?? 0) + 1;

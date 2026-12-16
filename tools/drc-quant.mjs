@@ -35,6 +35,9 @@ function args(argv) {
 
 const pct = (n, d) => (d ? +((n / d) * 100).toFixed(2) : 0)
 const inc = (m, k, n = 1) => m.set(k, (m.get(k) ?? 0) + n)
+const rootCauseKey = (it) => it.rootCause === 'net-tie-footprint'
+  ? `net-tie-footprint:${String(it.netTie?.footprint ?? it.netTie?.designator ?? '').toUpperCase()}`
+  : `${it.rootCause}:${it.orphan?.designator ?? ''}`
 const sorted = (m) => [...m.entries()].sort((a, b) => b[1] - a[1] || String(a[0]).localeCompare(String(b[0])))
 const groupOf = (cls) => REAL.includes(cls) ? 'real' : WAIVABLE.includes(cls) ? 'waivable'
   : PENDING.includes(cls) ? 'pending' : 'nonGeometric'
@@ -83,9 +86,9 @@ function quantize(dir) {
       inc(byObjPair, pair)
       if (PENDING.includes(it.cls)) {
         inc(pendingReasons, `${it.cls}:${it.unresolvedReason || it.geometry?.reason || 'unknown'}`)
-        if (it.rootCause) inc(rootCauses, `${it.rootCause}:${it.orphan?.designator ?? ''}`)
+        if (it.rootCause) inc(rootCauses, rootCauseKey(it))
       }
-      if (it.rootCause) inc(rootCauses, `${it.rootCause}:${it.orphan?.designator ?? ''}`)
+      if (it.rootCause) inc(rootCauses, rootCauseKey(it))
       if (CLASSES.includes(it.cls)) {
         const m = it.measuredMm, req = it.requiredMm
         if (Number.isFinite(m) && Number.isFinite(req) && req > 0) {
@@ -162,6 +165,7 @@ function markdown(q) {
   L.push('', '## 怎么读 / 限制', '',
     '- 量化不改变判定；real/waivable/pending 是 `classifyViolations` 的逐条结果。',
     '- `orphan-footprint:U47` 的 1,723 条是**同一个根因**（PCB 独有 548 脚封装）产生的报告，不能当成 1,723 个独立缺陷计数；另有 `orphan-footprint:U2` 2 条。',
+    '- `net-tie-footprint:ISEN_SHORTNI` 的 60 条是同一类短接封装（引擎按异网 Safe Spacing 报出）的可豁免项，不计入真实缺陷。',
     '- 待复核 131 条集中在少数板与原因；它仍是“需要人/设计意图确认”的清单，不是“引擎错了”的清单。',
     '- 非几何类（connectivity / netlist-mismatch / constraint-review）单列，不与间距类混在一起计算余量。')
   return L.join('\n') + '\n'

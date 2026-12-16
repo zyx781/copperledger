@@ -16,7 +16,7 @@ import { dirname, resolve } from 'node:path';
 
 import { indexDocs, readProjectFile } from '../ir/project.js';
 import { docToBoard, inventoryBoards, listBoards, pickBoardDoc } from '../ir/pcbdoc.js';
-import { pcbOnlyComponents } from '../ir/schematic-refs.js';
+import { pcbOnlyComponents, componentFootprintNames } from '../ir/schematic-refs.js';
 import { boardStats, validateIR } from '../ir/schema.js';
 import { buildConnectivity } from '../verdict/connect.js';
 import { readArgs } from './args.js';
@@ -159,6 +159,7 @@ export function cmdImport(argv) {
       : linkedBoard(doc,proj.docs,docsByUuid,opts)).board;
   } catch(e) { console.error('关联失败：'+e.message); return 3; }
   board.exportMeta.pcbOnlyComponents = pcbOnlyComponents(board, proj.docs);
+  board.exportMeta.componentFootprints = componentFootprintNames(board, docsByUuid);
   const ms = Date.now() - t0;
 
   const errs = validateIR(board);

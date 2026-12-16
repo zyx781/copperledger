@@ -35,3 +35,23 @@ export function pcbOnlyComponents(board, docs) {
   }
   return [...out].sort();
 }
+
+/**
+ * 器件位号 → 封装名（来自 FOOTPRINT 文档的 ATTR `Footprint`）。
+ * 只作来源备注：net-tie/短接封装（名字含 SHORT / NET_TIE）的识别需要它。
+ * @param {{components?: any[]}} board
+ * @param {Map<string, import('./epru.js').Doc>} docsByUuid
+ */
+export function componentFootprintNames(board, docsByUuid) {
+  const out = {};
+  for (const c of board?.components ?? []) {
+    const designator = String(c?.designator ?? '').trim();
+    if (!designator) continue;
+    const d = docsByUuid?.get?.(String(c.footprint));
+    if (!d) continue;
+    const at = (d.records ?? []).find(r => r.hdr?.type === 'ATTR' && r.body?.key === 'Footprint');
+    const name = String(at?.body?.value ?? '').trim();
+    if (name) out[designator] = name;
+  }
+  return out;
+}

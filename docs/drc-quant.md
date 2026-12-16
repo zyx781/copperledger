@@ -9,8 +9,8 @@
 |---|---:|---:|
 | 引擎判词（35 份报告） | 3172 | 100% |
 | 本地确认真实（real-* 含 hole/board-edge） | 2969 | 93.6% |
-| 可豁免（same-net-contact / engine-noise） | 0 | 0% |
-| 待复核（spacing-review / unexplained） | 131 | 4.13% |
+| 可豁免（same-net-contact / engine-noise） | 60 | 1.89% |
+| 待复核（spacing-review / unexplained） | 71 | 2.24% |
 | 非几何（connectivity / netlist / constraint） | 72 | 2.27% |
 
 ## 分类计数（本地）
@@ -20,8 +20,9 @@
 | `real-clearance` | 间距不足 | 1778 | 56.05% |
 | `hole-spacing` | 孔间距不足 | 1157 | 36.48% |
 | `board-edge` | 板边间距不足 | 34 | 1.07% |
-| `unexplained` | 未裁定 | 43 | 1.36% |
-| `spacing-review` | 间距已复算，待复核 | 88 | 2.77% |
+| `engine-noise` | 引擎噪声（可豁免） | 60 | 1.89% |
+| `unexplained` | 未裁定 | 15 | 0.47% |
+| `spacing-review` | 间距已复算，待复核 | 56 | 1.77% |
 | `connectivity` | 连通性（非几何） | 32 | 1.01% |
 | `netlist-mismatch` | 网表不一致（非几何） | 14 | 0.44% |
 | `constraint-review` | 差分对或长度待核对 | 26 | 0.82% |
@@ -43,9 +44,9 @@
 |---|---:|---:|---:|---:|---:|---:|
 | `otherClearance` | 1164 | 1157 | 0 | 7 | 0 | 0.6% |
 | `copperThickness2oz` | 1054 | 1054 | 0 | 0 | 0 | 0% |
-| `copperThickness1oz` | 761 | 670 | 0 | 91 | 0 | 11.96% |
+| `copperThickness1oz` | 761 | 670 | 32 | 59 | 0 | 7.75% |
 | `Copper_copperRegion1` | 66 | 66 | 0 | 0 | 0 | 0% |
-| `DEFAULT` | 50 | 18 | 0 | 32 | 0 | 64% |
+| `DEFAULT` | 50 | 18 | 28 | 4 | 0 | 8% |
 | `Common` | 32 | 0 | 0 | 0 | 32 | 0% |
 | `differentialPair` | 16 | 0 | 0 | 0 | 16 | 0% |
 | `Import Changes` | 14 | 0 | 0 | 0 | 14 | 0% |
@@ -76,35 +77,35 @@
 | `? × SMD Pad` | 10 | 0.32% |
 | `Fill Region × SMD Pad` | 10 | 0.32% |
 
-## 待复核原因（131 条）
+## 待复核原因（71 条）
 
 | 原因 | 数 | 占待复核 |
 |---|---:|---:|
-| `spacing-review:multiple-nets` | 34 | 25.95% |
-| `unexplained:distance-mismatch` | 28 | 21.37% |
-| `spacing-review:net-identity` | 27 | 20.61% |
-| `spacing-review:outline-slot` | 26 | 19.85% |
-| `unexplained:unverified-drill` | 7 | 5.34% |
-| `unexplained:unsupported-geometry` | 4 | 3.05% |
-| `unexplained:missing-net-identity` | 2 | 1.53% |
-| `unexplained:no-compatible-pair` | 2 | 1.53% |
-| `spacing-review:precision` | 1 | 0.76% |
+| `spacing-review:net-identity` | 27 | 38.03% |
+| `spacing-review:outline-slot` | 26 | 36.62% |
+| `unexplained:unverified-drill` | 7 | 9.86% |
+| `unexplained:unsupported-geometry` | 4 | 5.63% |
+| `spacing-review:multiple-nets` | 2 | 2.82% |
+| `unexplained:missing-net-identity` | 2 | 2.82% |
+| `unexplained:no-compatible-pair` | 2 | 2.82% |
+| `spacing-review:precision` | 1 | 1.41% |
 
 ## 根因（rootCause）
 
 | 根因 | 判词数 |
 |---|---:|
 | `orphan-footprint:U47` | 1723 |
+| `net-tie-footprint:ISEN_SHORTNI` | 60 |
 | `orphan-footprint:U2` | 2 |
 
 ## 余量分档（实测 ÷ 要求值）
 
 | 档位 | 数 | 占比 |
 |---|---:|---:|
-| 已接触（实测 ≤ 0） | 1066 | 34.53% |
+| 已接触（实测 ≤ 0） | 1094 | 35.44% |
 | <25% 要求值 | 217 | 7.03% |
 | 25–50% | 162 | 5.25% |
-| 50–75% | 689 | 22.32% |
+| 50–75% | 661 | 21.41% |
 | 75–90%（临界） | 697 | 22.58% |
 | 90–100%（擦边） | 256 | 8.29% |
 | 无 requiredMm（不计入） | 13 | — |
@@ -114,9 +115,9 @@
 | 板 | 引擎判词 | 真实 | 可豁免 | 待复核 | 非几何 | 主要类别 |
 |---|---:|---:|---:|---:|---:|---|
 | oshwhub-sample9 | 1724 | 1723 | 0 | 0 | 1 | real-clearance:1723, netlist-mismatch:1 |
-| jlc-h610 | 1064 | 1008 | 0 | 55 | 1 | hole-spacing:991, spacing-review:48, real-clearance:17, unexplained:7 |
+| jlc-h610 | 1064 | 1008 | 32 | 23 | 1 | hole-spacing:991, engine-noise:32, real-clearance:17, spacing-review:16 |
 | oshwhub-b7 | 102 | 101 | 0 | 0 | 1 | hole-spacing:101, netlist-mismatch:1 |
-| jlc-x86 | 53 | 18 | 0 | 32 | 3 | unexplained:32, real-clearance:18, constraint-review:2, netlist-mismatch:1 |
+| jlc-x86 | 53 | 18 | 28 | 4 | 3 | engine-noise:28, real-clearance:18, unexplained:4, constraint-review:2 |
 | oshwhub-usb-card | 49 | 47 | 0 | 2 | 0 | hole-spacing:38, board-edge:9, spacing-review:2 |
 | oshwhub-sample6 | 45 | 0 | 0 | 36 | 9 | spacing-review:36, constraint-review:8, netlist-mismatch:1 |
 | oshwhub-moji2 | 27 | 21 | 0 | 0 | 6 | board-edge:17, constraint-review:6, real-clearance:3, hole-spacing:1 |
@@ -153,5 +154,6 @@
 
 - 量化不改变判定；real/waivable/pending 是 `classifyViolations` 的逐条结果。
 - `orphan-footprint:U47` 的 1,723 条是**同一个根因**（PCB 独有 548 脚封装）产生的报告，不能当成 1,723 个独立缺陷计数；另有 `orphan-footprint:U2` 2 条。
+- `net-tie-footprint:ISEN_SHORTNI` 的 60 条是同一类短接封装（引擎按异网 Safe Spacing 报出）的可豁免项，不计入真实缺陷。
 - 待复核 131 条集中在少数板与原因；它仍是“需要人/设计意图确认”的清单，不是“引擎错了”的清单。
 - 非几何类（connectivity / netlist-mismatch / constraint-review）单列，不与间距类混在一起计算余量。

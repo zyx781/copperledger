@@ -5514,3 +5514,31 @@ $15N1360/$15N1310 1 条）；sample3 另版 `4021b9e545806a0a` 有 1 条 `Netlis
   来源；`--require-labels` 通过，`--strict` 按设计失败（只有单审）。
 - 边界：这 200 条是**按固定预审规则的单审标注**，不是两名独立人工标注；池子里没有真实
   clean 负例，`bench --labels` 的 100% 只是自洽检查，不能作为 M3 准确率对外引用。
+
+## F143 · 量化后修掉两个根因：空编号焊盘建模 + net-tie 封装（待复核 131 → 71）
+
+**状态：已验证（35 份报告重建 IR + 分类器回归；`node --test` 覆盖）**
+
+量化报告 [drc-quant.md](drc-quant.md) 指出 `DEFAULT` 规则待复核率 64%（32 条全在
+`jlc-x86`）。追进去发现两层原因：
+
+1. `PR39` 等元件的封装是 `ISEN_SHORTNI`（三焊盘短接/net-tie 封装）：`PAD_NET` 里有一行
+   焊盘编号为空、但 `padId=ie6` 确实存在于封装的 `PAD` 表（中间铜盘）。旧解析器因为
+   "第 3 段为空就跳过"把它丢了，导致引擎报 `ie146132ie6 × ie146132ie5` 时 IR 没有对象、
+   退成 `unexplained:distance-mismatch` 28 条。
+2. 该封装的两个端子在网表里是不同网络、中心盘按设计把两端短接；引擎按异网报出
+   `Safe Spacing` 属于设计意图（net-tie）。
+
+修复：
+
+- `pcbdoc.js` 允许空焊盘编号的 `PAD_NET` 绑定进入 IR，条件是 `padId` 在封装 `PAD` 表中存在；
+  不存在时仍按原逻辑丢弃。`jlc-x86` 新增 27 个空编号焊盘（6494 → 6521）。
+- 导入时记录 `exportMeta.componentFootprints`（位号 → 封装名）；分类器仅在「两侧都是同一位号
+  焊盘、同一器件、且封装名匹配 `SHORT|NET_TIE`」时把 `spacing-review/unexplained` 归为
+  `engine-noise` + `rootCause:'net-tie-footprint'`，写入 `netTie` 证据（不凭邻近铜推断）。
+
+结果：全语料 `engine-noise` 0 → **60**（`jlc-x86` 28 + `jlc-h610` 32，全部同一类
+`ISEN_SHORTNI` 短接封装），待复核 131 → **71**（`spacing-review` 88 → 56、
+`unexplained` 43 → 15）；真实 2969 不变。`jlc-x86` 单板 32 → 4（只剩 MH5/MH7 的
+`Slot Region` 未建模），`jlc-h610` 55 → 23。重新生成的量化见
+[drc-quant.md](drc-quant.md)；重跑 `node tools/drc-quant.mjs --md docs/drc-quant.md` 可复算。

@@ -83,6 +83,22 @@ test('原理图位号集合只收 SCH/SCH_PAGE 的 Designator，PCB 独有器件
   const board={components:[{designator:'U1'},{designator:'U2'},{designator:'U3'}]};
   assert.deepEqual(pcbOnlyComponents(board,docs),['U2','U3']);
 });
+test('net-tie 封装（名字含 SHORT）同封装焊盘间的 Safe Spacing 归 engine-noise',()=>{
+  const p1={...pad,id:'c/p1',uid:1,net:''};
+  const p2={...p1,id:'c/p2',uid:2,net:'Y',padNumber:'A2'};
+  const v2={...v,obj1:'c/p1',obj2:'c/p2',obj1Type:'SMD Pad',obj2Type:'SMD Pad'};
+  const base={exportMeta:{channel:'epro2-offline',docUuid:'p',copperLayers:[1,2]},reviewGeometry:[],
+    layers:[{kind:'copper',id:1},{kind:'copper',id:2}],prims:[p1,p2]};
+  const ir={...base,exportMeta:{...base.exportMeta,componentFootprints:{U1:'ISEN_SHORTNI'}}};
+  const r=classifyViolations(ir,{pcb:{uuid:'p'},violations:[v2]});
+  assert.equal(r.items[0].cls,'engine-noise');
+  assert.equal(r.items[0].rootCause,'net-tie-footprint');
+  assert.deepEqual(r.items[0].netTie,{designator:'U1',footprint:'ISEN_SHORTNI'});
+  assert.equal(r.waivableCount,1);
+  assert.equal(pendingCount(r.counts),0);
+  const plain=classifyViolations(base,{pcb:{uuid:'p'},violations:[v2]});
+  assert.notEqual(plain.items[0].cls,'engine-noise','没有封装名证据时不能按 net-tie 豁免');
+});
 test('同一空焊盘接触不同网才报告跨网风险，保留对应索引',()=>{
   const b={...trace,id:'b',uid:3,net:'Y'};
   const result=evaluate([v,{...v,obj1:'b'}],[],[pad,trace,b]);
