@@ -14,6 +14,9 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { parseArgs } from 'node:util'
+import { validateIR } from '../src/ir/schema.js'
+import { checkEngineResult } from './lib/engine-results.mjs'
 import { classifyViolations } from '../src/verdict/classify.js'
 import { CLASSES, NON_GEOMETRIC, REAL, WAIVABLE, PENDING, CLASS_LABELS } from '../src/verdict/categories.js'
 import { MARGIN_BINS } from '../src/verdict/drcstats.js'
@@ -21,16 +24,20 @@ import { MARGIN_BINS } from '../src/verdict/drcstats.js'
 const HERE = path.dirname(fileURLToPath(import.meta.url))
 const ROOT = path.resolve(HERE, '..')
 
-function args(argv) {
-  const a = {}
-  for (let i = 0; i < argv.length; i++) {
-    const t = argv[i]
-    if (!t.startsWith('--')) continue
-    const k = t.slice(2), next = argv[i + 1]
-    if (next === undefined || next.startsWith('--')) a[k] = true
-    else { a[k] = next; i++ }
+function readPair(dir, id) {
+  try {
+    const read = ext => JSON.parse(fs.readFileSync(path.join(dir, id + ext), 'utf8'))
+    const ir = read('.ir.json')
+    const issues = validateIR(ir)
+    if (issues.length) throw new Error('IR 无效：' + issues.join(' / '))
+    const uuid = ir.exportMeta?.docUuid
+    if (typeof uuid !== 'string' || !uuid.trim()) throw new Error('IR 缺少 exportMeta.docUuid')
+    const drc = read('.drc.json')
+    checkEngineResult(drc, uuid)
+    return { ir, drc }
+  } catch (e) {
+    throw new Error(`${id}：${e.message}`)
   }
-  return a
 }
 
 const pct = (n, d) => (d ? +((n / d) * 100).toFixed(2) : 0)
@@ -63,34 +70,35 @@ function quantize(dir) {
   const rootCauses = new Map(), marginBins = Object.fromEntries(MARGIN_BINS.map(b => [b.id, 0]))
   let marginSamples = 0, marginNoRequirement = 0
   const boards = []
+  const pendingItems = []
   let total = 0
 
   for (const f of files) {
     const id = f.slice(0, -'.drc.json'.length)
-    const irPath = path.join(dir, `${id}.ir.json`)
-    if (!fs.existsSync(irPath)) throw new Error(`缺少 IR：${irPath}`)
-    const ir = JSON.parse(fs.readFileSync(irPath, 'utf8'))
-    const drc = JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8'))
-    const raw = drc.violations ?? []
+    const { ir, drc } = readPair(dir, id)
+    const raw = drc.violations
     const v = classifyViolations(ir, drc)
+    if (v.items.length !== raw.length) throw new Error(`${id}：分类条数与原始判词数不一致`)
     const boardCounts = {}
     for (const c of [...CLASSES, ...NON_GEOMETRIC]) if ((v.counts?.[c] ?? 0) > 0) boardCounts[c] = v.counts[c]
     let bReal = 0, bWaiv = 0, bPending = 0, bNon = 0
     for (let i = 0; i < v.items.length; i++) {
       const it = v.items[i]
-      if (!(it.cls in counts)) counts[it.cls] = 0
+      if (!Object.hasOwn(counts, it.cls)) throw new Error(`${id}：未知分类 ${it.cls}`)
       counts[it.cls]++
       total++
       const g = groupOf(it.cls)
       if (g === 'real') bReal++; else if (g === 'waivable') bWaiv++; else if (g === 'pending') bPending++; else bNon++
-      const r = raw[i] ?? {}
+      const r = raw[i]
       addRule(byRule, String(r.ruleName ?? it.rule ?? '(none)'), it.cls)
       inc(byErrorType, String(r.errorType ?? it.errorType ?? '(none)'))
       const pair = [String(r.obj1Type ?? it.primA?.kind ?? '?'), String(r.obj2Type ?? it.primB?.kind ?? '?')].sort().join(' × ')
       inc(byObjPair, pair)
       if (PENDING.includes(it.cls)) {
-        inc(pendingReasons, `${it.cls}:${it.unresolvedReason || it.geometry?.reason || 'unknown'}`)
-        if (it.rootCause) inc(rootCauses, rootCauseKey(it))
+        const reason = `${it.cls}:${it.unresolvedReason || it.geometry?.reason || 'unknown'}`
+        inc(pendingReasons, reason)
+        pendingItems.push({ board: id, violationIndex: i, reason, pair,
+          sourceIds: [r.obj1 ?? null, r.obj2 ?? null], verdict: it })
       }
       if (it.rootCause) inc(rootCauses, rootCauseKey(it))
       if (CLASSES.includes(it.cls)) {
@@ -128,6 +136,7 @@ function quantize(dir) {
     byErrorType: sorted(byErrorType).map(([errorType, n]) => ({ errorType, count: n, sharePct: pct(n, total) })),
     byObjPair: sorted(byObjPair).slice(0, 30).map(([pair, n]) => ({ pair, count: n, sharePct: pct(n, total) })),
     pendingReasons: sorted(pendingReasons).map(([reason, n]) => ({ reason, count: n, shareOfPendingPct: pct(n, groupTotals.pending) })),
+    pendingItems,
     rootCauses: sorted(rootCauses).map(([cause, n]) => ({ cause, count: n })),
     margins: {
       samples: marginSamples, noRequirement: marginNoRequirement,
@@ -136,13 +145,46 @@ function quantize(dir) {
   }
 }
 
+// 同一块板按引擎原始顺序遍历，只合并连续下标，跳号处必须断开。
+function indexRanges(indices) {
+  const spans = []
+  for (const i of indices) {
+    const last = spans.at(-1)
+    if (last && last.end + 1 === i) last.end = i
+    else spans.push({ start: i, end: i })
+  }
+  return spans.map(({ start, end }) => start === end ? start : `${start}–${end}`).join(', ')
+}
+
+function reviewTable(items) {
+  if (!items.length) return []
+  const steps = {
+    'spacing-review:outline-slot': '对照加工图确认槽与板框是否应相接',
+    'spacing-review:net-identity': '对照原理图与焊盘网表，确认网络归属',
+    'spacing-review:precision': '核对原始坐标精度、间距上界与规则限值',
+  }
+  const groups = new Map()
+  for (const { board, reason, violationIndex } of items) {
+    const key = JSON.stringify([board, reason])
+    if (!groups.has(key)) groups.set(key, { board, reason, indices: [] })
+    groups.get(key).indices.push(violationIndex)
+  }
+  const rows = ['', '### 逐板复核清单', '',
+    '下标从 0 开始，对应同名 `<板>.drc.json` 的 `violations` 数组。量化 JSON 的 `pendingItems` 保留对象 ID、位置与逐条判定依据。', '',
+    '| 板 | 原因 | 条数 | 原始下标 | 建议核查 |', '|---|---|---:|---|---|']
+  for (const { board, reason, indices } of [...groups.values()].sort((a, b) => b.indices.length - a.indices.length)) {
+    rows.push(`| ${board} | \`${reason}\` | ${indices.length} | ${indexRanges(indices)} | ${steps[reason] ?? '查看逐条判定依据，核对原始对象及规则'} |`)
+  }
+  return rows
+}
+
 function markdown(q) {
   const L = []
-  L.push('# DRC 报错量化画像（2026-12-16）', '')
-  L.push('> 由 `node tools/drc-quant.mjs --md docs/drc-quant.md` 生成；只聚合 `classifyViolations` 的逐条结果，不引入新判定。')
-  L.push('> 输入：`datasets/engine-drc` 下 35 份 `*.drc.json` + 同板 `*.ir.json`（本机完整语料；板文件不入库）。', '')
+  L.push('# DRC 报错量化画像', '')
+  L.push('> 由 `node tools/drc-quant.mjs` 汇总 `classifyViolations` 的逐条结果。')
+  L.push(`> 输入目录 \`${q.scope.dir}\`，共 ${q.scope.reports} 份 \`*.drc.json\` 与同板 \`*.ir.json\`，均已核对板 UUID 和采集完整性。`, '')
   L.push('## 总览', '', '| 项 | 数 | 占比 |', '|---|---:|---:|')
-  L.push(`| 引擎判词（35 份报告） | ${q.total} | 100% |`)
+  L.push(`| 引擎判词（${q.scope.reports} 份报告） | ${q.total} | ${q.total ? '100%' : '—'} |`)
   for (const [k, label] of [['real', '本地确认真实（real-* 含 hole/board-edge）'], ['waivable', '可豁免（same-net-contact / engine-noise）'], ['pending', '待复核（spacing-review / unexplained）'], ['nonGeometric', '非几何（connectivity / netlist / constraint）']]) {
     L.push(`| ${label} | ${q.groups[k]} | ${q.groups.sharesPct[k]}% |`)
   }
@@ -156,6 +198,7 @@ function markdown(q) {
   for (const p of q.byObjPair.slice(0, 15)) L.push(`| \`${p.pair}\` | ${p.count} | ${p.sharePct}% |`)
   L.push('', `## 待复核原因（${q.groups.pending} 条）`, '', '| 原因 | 数 | 占待复核 |', '|---|---:|---:|')
   for (const r of q.pendingReasons) L.push(`| \`${r.reason}\` | ${r.count} | ${r.shareOfPendingPct}% |`)
+  L.push(...reviewTable(q.pendingItems))
   L.push('', '## 根因（rootCause）', '', '| 根因 | 判词数 |', '|---|---:|')
   for (const r of q.rootCauses) L.push(`| \`${r.cause}\` | ${r.count} |`)
   L.push('', '## 余量分档（实测 ÷ 要求值）', '', '| 档位 | 数 | 占比 |', '|---|---:|---:|')
@@ -166,26 +209,27 @@ function markdown(q) {
     const top = Object.entries(b.counts).sort((a, c) => c[1] - a[1]).slice(0, 4).map(([c, n]) => `${c}:${n}`).join(', ')
     L.push(`| ${b.id} | ${b.engineViolations} | ${b.real} | ${b.waivable} | ${b.pending} | ${b.nonGeometric} | ${top} |`)
   }
-  const netTie = q.rootCauses.find(r => r.cause.startsWith('net-tie-footprint:'))
-  const orphanU2 = q.rootCauses.find(r => r.cause === 'orphan-footprint:U2')
   L.push('', '## 怎么读 / 限制', '',
     '- 量化不改变判定；real/waivable/pending 是 `classifyViolations` 的逐条结果。',
-    `- \`orphan-footprint:U47\` 的 1,723 条是**同一个根因**（PCB 独有 548 脚封装）产生的报告，不能当成 1,723 个独立缺陷计数；另有 \`orphan-footprint:U2\` ${orphanU2?.count ?? 0} 条。`,
-    `- \`net-tie-footprint:ISEN_SHORTNI\` 的 ${netTie?.count ?? 0} 条是同一类短接封装（引擎按异网 Safe Spacing 报出；含中间空网焊盘与其端子走线）的可豁免项，不计入真实缺陷。`,
-    `- 待复核 ${q.groups.pending} 条集中在少数板与原因；它仍是“需要人/设计意图确认”的清单，不是“引擎错了”的清单。`,
+    '- 同一封装可能触发多条判词。根因表按标签汇总，跨板同名位号可能指向不同器件，不能用判词数推算独立缺陷数。',
+    `- 待复核 ${q.groups.pending} 条，需结合设计意图或原始几何确认，不能自动豁免。`,
     '- 非几何类（connectivity / netlist-mismatch / constraint-review）单列，不与间距类混在一起计算余量。')
   return L.join('\n') + '\n'
 }
 
 function main(argv) {
-  const a = args(argv)
+  let a
+  try {
+    const options = { dir: { type: 'string' }, json: { type: 'string' }, md: { type: 'string' } }
+    a = parseArgs({ args: argv, options }).values
+    for (const [key, value] of Object.entries(a)) if (!value.trim()) throw new Error(`--${key} 缺少取值`)
+  } catch (e) { console.error('参数错误：' + e.message); return 2 }
   const dir = path.resolve(ROOT, String(a.dir ?? 'datasets/engine-drc'))
   const jsonOut = path.resolve(ROOT, String(a.json ?? 'out/drc-quant.json'))
   const mdOut = a.md ? path.resolve(ROOT, String(a.md)) : null
   let q
   try { q = quantize(dir) } catch (e) { console.error(e.message); return 2 }
   fs.mkdirSync(path.dirname(jsonOut), { recursive: true })
-  const stable = { ...q, generatedAt: undefined } // 写入文件时保留时间戳无妨
   fs.writeFileSync(jsonOut, JSON.stringify(q, null, 2) + '\n', 'utf8')
   if (mdOut) {
     fs.mkdirSync(path.dirname(mdOut), { recursive: true })

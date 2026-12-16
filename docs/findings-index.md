@@ -1,7 +1,7 @@
 # Findings 索引（自动生成，勿手改）
 
 > 由 `node tools/findings-index.mjs` 从 [`findings.md`](findings.md) 的 `## F…` 标题与 `**状态：…**` 行生成；
-> `node tools/findings-index.mjs --check` 只比对不写。共 148 条。
+> `node tools/findings-index.mjs --check` 只比对不写。共 149 条。
 
 | # | 标题 | 状态 |
 |---|---|---|
@@ -153,3 +153,4 @@
 | **F146** | 槽区必须先走同板专属复核；同封装金属化孔环、等径无环焊盘分开处理 | 已验证（35 份 IR 重建；`node --test` 覆盖；量化 3172 条复核） |
 | **F147** | 铜文字不再只是 unsupported：用工程 FONT 矢量轮廓复算 Text × 焊盘 | 已验证（`jlc-full-objects` / `jlc-viewer-fulltest` 各 1 条 Text × SMD Pad；`node --test` 覆盖） |
 | **F148** | 受控集扩容后 CI 仍按 7 条验收 | 已验证（本地评测与回归测试） |
+| **F149** | DRC 量化先核对输入，待复核项可追溯到原始判词 | 已验证（35 份报告，3172 条判词，4 项命令行回归测试） |

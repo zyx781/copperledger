@@ -29,6 +29,11 @@ node tools/batch-engine-drc.mjs --check
 有报告缺失或不合格时退出 3。两条命令均不启动 EDA。实际采集会导入工程，在线导入可能新增云端文档。
 详见[离线 DRC 执行手册](docs/runbook-offline-drc.md)和[本次修改记录](docs/findings.md#f125--离线批跑的选板范围与报告完整性)。
 
+已有采集结果时，可直接查看[逐板复核清单](docs/drc-quant.md#逐板复核清单)。在有本地语料的工作区运行
+`node tools/drc-quant.mjs --md out/drc-quant.md`，会同时生成 `out/drc-quant.json`。
+按 `pendingItems` 里的 `board` 和 `violationIndex` 可回查原始判词，`verdict` 保留复算依据。
+可用 `--dir` 选择子集。工具逐份核对报告与同名 IR，统计范围仅覆盖目录中已有的报告。
+
 ### 从源码运行
 
 ```bash
@@ -43,7 +48,7 @@ node bin/copperledger.js cases        # 全部案例与断言，全部离线
 <!-- 本块由 tools/facts.mjs 生成，请勿手改 -->
 - 版本 v0.1.0
 - 命令 23/23 已实现
-- 单元测试 **629** 项（63 个文件；通过与否由 CI 的 node --test 保证）
+- 单元测试 **633** 项（64 个文件；通过与否由 CI 的 node --test 保证）
 - 自检 **22/22** 通过
 - 案例 **10** 个、断言 **176/176** 通过
 - DRC 基准单位 0.254000365 mm（残差 0.000001437）

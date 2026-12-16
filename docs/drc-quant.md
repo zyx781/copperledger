@@ -1,7 +1,7 @@
-# DRC 报错量化画像（2026-12-16）
+# DRC 报错量化画像
 
-> 由 `node tools/drc-quant.mjs --md docs/drc-quant.md` 生成；只聚合 `classifyViolations` 的逐条结果，不引入新判定。
-> 输入：`datasets/engine-drc` 下 35 份 `*.drc.json` + 同板 `*.ir.json`（本机完整语料；板文件不入库）。
+> 由 `node tools/drc-quant.mjs` 汇总 `classifyViolations` 的逐条结果。
+> 输入目录 `engine-drc`，共 35 份 `*.drc.json` 与同板 `*.ir.json`，均已核对板 UUID 和采集完整性。
 
 ## 总览
 
@@ -84,6 +84,18 @@
 | `spacing-review:net-identity` | 5 | 15.63% |
 | `spacing-review:precision` | 1 | 3.13% |
 
+### 逐板复核清单
+
+下标从 0 开始，对应同名 `<板>.drc.json` 的 `violations` 数组。量化 JSON 的 `pendingItems` 保留对象 ID、位置与逐条判定依据。
+
+| 板 | 原因 | 条数 | 原始下标 | 建议核查 |
+|---|---|---:|---|---|
+| oshwhub-sample6 | `spacing-review:outline-slot` | 24 | 0–23 | 对照加工图确认槽与板框是否应相接 |
+| oshwhub-sample6 | `spacing-review:net-identity` | 4 | 24–27 | 对照原理图与焊盘网表，确认网络归属 |
+| oshwhub-usb-card | `spacing-review:outline-slot` | 2 | 5–6 | 对照加工图确认槽与板框是否应相接 |
+| oshwhub-b2 | `spacing-review:net-identity` | 1 | 0 | 对照原理图与焊盘网表，确认网络归属 |
+| oshwhub-liangshan-pai | `spacing-review:precision` | 1 | 0 | 核对原始坐标精度、间距上界与规则限值 |
+
 ## 根因（rootCause）
 
 | 根因 | 判词数 |
@@ -149,7 +161,6 @@
 ## 怎么读 / 限制
 
 - 量化不改变判定；real/waivable/pending 是 `classifyViolations` 的逐条结果。
-- `orphan-footprint:U47` 的 1,723 条是**同一个根因**（PCB 独有 548 脚封装）产生的报告，不能当成 1,723 个独立缺陷计数；另有 `orphan-footprint:U2` 6 条。
-- `net-tie-footprint:ISEN_SHORTNI` 的 76 条是同一类短接封装（引擎按异网 Safe Spacing 报出；含中间空网焊盘与其端子走线）的可豁免项，不计入真实缺陷。
-- 待复核 32 条集中在少数板与原因；它仍是“需要人/设计意图确认”的清单，不是“引擎错了”的清单。
+- 同一封装可能触发多条判词。根因表按标签汇总，跨板同名位号可能指向不同器件，不能用判词数推算独立缺陷数。
+- 待复核 32 条，需结合设计意图或原始几何确认，不能自动豁免。
 - 非几何类（connectivity / netlist-mismatch / constraint-review）单列，不与间距类混在一起计算余量。

@@ -1,0 +1,105 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { spawnSync } from 'node:child_process'
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+const script = fileURLToPath(new URL('../tools/drc-quant.mjs', import.meta.url))
+const ir = {
+  irVersion: 1, units: 'mm', layers: [{ id: 1, kind: 'copper' }], nets: [],
+  exportMeta: { docUuid: 'pcb', channel: 'epro2-offline', copperLayers: [1] },
+  reviewGeometry: [],
+  prims: [
+    { kind: 'track', uid: 1, id: 't', net: 'X', layerIds: [1], width: 0.1, points: [{ x: 0, y: 0 }, { x: 1, y: 0 }] },
+    { kind: 'pad', uid: 2, id: 'c/p', net: '', layerIds: [1], x: 0, y: 0, rotation: 0,
+      shapeMm: ['ELLIPSE', 0.2, 0.2, 0], padNumber: '1', raw: { component: 'c', designator: 'P1' } },
+  ],
+}
+const drc = { ok: true, pcb: { uuid: 'pcb' }, drcState: 'passed', totalCount: 0, violations: [] }
+
+function fixture(t) {
+  const dir = mkdtempSync(join(tmpdir(), 'cl-quant-'))
+  t.after(() => rmSync(dir, { recursive: true, force: true }))
+  const json = join(dir, 'result.json'), md = join(dir, 'result.md')
+  return {
+    json, md,
+    pair(id, report = drc, board = ir) {
+      writeFileSync(join(dir, id + '.ir.json'), JSON.stringify(board))
+      writeFileSync(join(dir, id + '.drc.json'), JSON.stringify(report))
+    },
+    run(...extra) {
+      return spawnSync(process.execPath, [script, '--dir', dir, '--json', json, '--md', md, ...extra], { encoding: 'utf8' })
+    },
+  }
+}
+
+test('F149：复核项可回查原始下标、对象与位置，跳过中间的非几何判词', t => {
+  const f = fixture(t)
+  const spacing = { errorType: 'Safe Spacing', obj1: 't', obj2: 'cp', obj1Type: 'Track', obj2Type: 'SMD Pad',
+    layerIds: [1], position: { x: 0, y: 0 }, clearance: 0.5, minDistance: 0 }
+  const violations = [spacing, spacing, { errorType: 'No Connection', position: { x: 0, y: 0 } }, spacing]
+  f.pair('sample', { ...drc, drcState: 'failed', totalCount: violations.length, violations })
+  const run = f.run()
+  assert.equal(run.status, 0, run.stderr)
+  const q = JSON.parse(readFileSync(f.json, 'utf8'))
+  assert.equal(q.groups.nonGeometric, 1)
+  assert.equal(q.groups.pending, 3)
+  assert.deepEqual(q.pendingItems.map(p => p.violationIndex), [0, 1, 3])
+  for (const item of q.pendingItems) {
+    assert.equal(item.board, 'sample')
+    assert.equal(item.reason, 'spacing-review:net-identity')
+    assert.deepEqual(item.sourceIds, ['t', 'cp'])
+    assert.deepEqual(item.verdict.positionMm, { x: 0, y: 0 })
+    assert.ok(item.verdict.evidence)
+  }
+  const md = readFileSync(f.md, 'utf8')
+  assert.match(md, /引擎判词（1 份报告）/)
+  assert.match(md, /0–1, 3/)
+  assert.doesNotMatch(md, /U47|ISEN_SHORTNI|35 份/)
+})
+
+test('F149：合法零判词报告保留板数，无待复核清单', t => {
+  const f = fixture(t)
+  f.pair('empty')
+  const run = f.run()
+  assert.equal(run.status, 0, run.stderr)
+  const q = JSON.parse(readFileSync(f.json, 'utf8'))
+  assert.equal(q.scope.reports, 1)
+  assert.equal(q.total, 0)
+  assert.deepEqual(q.pendingItems, [])
+  assert.doesNotMatch(readFileSync(f.md, 'utf8'), /逐板复核清单|100%/)
+})
+
+test('F149：错板、损坏 IR、未完成或截断的报告一律退出 2，保留上次输出', t => {
+  const f = fixture(t)
+  f.pair('a')
+  writeFileSync(f.json, 'before')
+  writeFileSync(f.md, 'before')
+  for (const [report, board, reason] of [
+    [{ ...drc, pcb: { uuid: 'other' } }, ir, /UUID 不一致/],
+    [drc, { ...ir, exportMeta: {} }, /缺少 exportMeta.docUuid/],
+    [drc, { ...ir, units: 'mil' }, /IR 无效/],
+    [{ ...drc, totalCount: 1 }, ir, /截断/],
+    [{ ...drc, drcState: 'running' }, ir, /采集未完成/],
+    [{}, ir, /缺少 violations/],
+  ]) {
+    f.pair('bad', report, board)
+    const run = f.run()
+    assert.equal(run.status, 2, run.stderr)
+    assert.match(run.stderr, /bad：/)
+    assert.match(run.stderr, reason)
+    for (const path of [f.json, f.md]) assert.equal(readFileSync(path, 'utf8'), 'before')
+  }
+})
+
+test('F149：量化参数拼错或缺值不会静默执行', t => {
+  const f = fixture(t)
+  f.pair('a')
+  for (const arg of ['--diir', '--md', '--json=']) {
+    const run = f.run(arg)
+    assert.equal(run.status, 2)
+    assert.match(run.stderr, /参数错误/)
+  }
+})
