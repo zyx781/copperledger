@@ -20,13 +20,14 @@
  * 退出码：0 成功；2 没有客户端 / 文件不存在 / 工程根读不到（"没检查"不是"通过"）；3 导入或 DRC 失败。
  */
 
-import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync } from 'node:fs';
 import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createHash } from 'node:crypto';
 import { openBareEditor, openProject, invoke, closeSession } from '../src/eda/session.js';
 import { judgeNetlistBinding } from '../src/eda/netlist-fingerprint.js';
-import { assertKnown, flagValue } from './lib/flags.mjs';
+import { engineOptions, inputError } from './lib/engine-options.mjs';
+import { boardUuid, saveEngineResult } from './lib/engine-results.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const IMPORT_ENTRY = resolve(HERE, '..', 'src', 'eda', 'import.entry.js');
@@ -38,30 +39,16 @@ const NETLIST_ENTRY = resolve(HERE, '..', 'src', 'eda', 'netlist.entry.js');
 const USAGE = 'node tools/engine-drc.mjs <导出包.epro2> --out drc.json [--board-of ir.json] [--pcb UUID|名字] '
   + '[--online --project <临时工程UUID> [--stage <工程根>]] [--keep] [--json] [--timeout 毫秒]';
 const argv = process.argv.slice(2);
-assertKnown(argv, {
+const a = engineOptions(argv, {
+  input: true,
   bool: ['--keep', '--json', '--online'],
   value: ['--out', '--board-of', '--pcb', '--project', '--stage', '--timeout', '--project-wait'],
   script: 'tools/engine-drc.mjs',
   usage: USAGE,
 });
 
-const a = { _: [] };
-{
-  const valueFlags = new Set(['--out', '--board-of', '--pcb', '--project', '--stage', '--timeout', '--project-wait']);
-  for (let i = 0; i < argv.length; i++) {
-    const t = argv[i];
-    if (!t.startsWith('-')) { a._.push(t); continue; }
-    if (valueFlags.has(t)) { a[t.slice(2)] = argv[i + 1]; i++; continue; }
-    a[t.replace(/^-+/, '')] = true; // 开关：--keep / --json / --online
-  }
-}
-const online = argv.includes('--online');
-
-const input = String(a._[0] ?? '');
-if (!input) {
-  console.error('用法：node tools/engine-drc.mjs <导出包.epro2> --out drc.json [--board-of ir.json] [--pcb UUID] [--keep] [--json] [--timeout 毫秒]');
-  process.exit(2);
-}
+const online = !!a.online;
+const input = a._[0];
 const inputAbs = resolve(input);
 if (!existsSync(inputAbs)) {
   console.error(`文件不存在：${inputAbs}`);
@@ -81,15 +68,25 @@ if (a['board-of']) {
     console.error(`--board-of 指向的 IR 不存在：${irPath}`);
     process.exit(2);
   }
-  const ir = JSON.parse(readFileSync(irPath, 'utf8'));
-  const docUuid = ir?.exportMeta?.docUuid ?? null;
-  if (!docUuid) {
-    console.error('--board-of 的 IR 里没有 exportMeta.docUuid，无法确定该对哪块板');
-    process.exit(2);
+  try {
+    expectedDocUuid = boardUuid(irPath);
+  } catch (e) {
+    inputError('--board-of ' + irPath + '，' + e.message);
   }
-  pcbUuid = docUuid;
-  expectedDocUuid = docUuid;
-  console.error(`按 IR 对板：${docUuid}（${ir?.exportMeta?.channel ?? '?'}）`);
+  pcbUuid = expectedDocUuid;
+  console.error('按 IR 对板：' + expectedDocUuid);
+}
+
+function persistResult(report) {
+  try {
+    mkdirSync(dirname(outPath), { recursive: true });
+    saveEngineResult(outPath, report, expectedDocUuid);
+  } catch (e) {
+    console.error('DRC 结果未保存：' + e.message);
+    if (!online && !a.keep) rmSync(work, { recursive: true, force: true });
+    if (online && expectedDocUuid) console.error('ONLINE 导入可能重分配 UUID，请人工核对板名和身份。');
+    process.exit(3);
+  }
 }
 
 /** 找一个不会被同名占用的工作目录 */
@@ -239,18 +236,8 @@ if (online) {
     if (!a.keep) rmSync(work, { recursive: true, force: true });
     process.exit(3);
   }
-  const ranUuid = value?.pcb?.uuid ?? null;
-  if (expectedDocUuid && ranUuid && ranUuid !== expectedDocUuid) {
-    // ONLINE 导入会**重新分配文档 uuid**（实测：同一块板离线导入是 f99de79…，在线导入成 ecb28bc…），
-    // 所以"按 IR 的 docUuid 对号"在这条路上不成立。这时不许静默接受，必须停下来说清楚怎么对。
-    console.error(`对号失败：IR 的板 uuid 是 ${expectedDocUuid}，引擎跑的却是 ${ranUuid}（${value?.pcb?.name ?? '?'}）。`);
-    console.error('  ONLINE 模式导入会重新分配文档 uuid，docUuid 对不上是预期行为；请改用 --pcb <板名> 选板，并人工核对板名。');
-    if (!a.keep) rmSync(work, { recursive: true, force: true });
-    process.exit(3);
-  }
   if (!a.keep) rmSync(work, { recursive: true, force: true });
-  mkdirSync(dirname(outPath), { recursive: true });
-  writeFileSync(outPath, JSON.stringify(value, null, 1), 'utf8');
+  persistResult(value);
   // 连通/网表类在"导入的板"上是否可判，不再按判词条数猜，而是看**网表本身有没有绑定**（F115/F116）：
   // 导入板实测是 0 网络 / 只有表头（那 0 条 `No Connection` 是"没查"）；
   // 同一会话里的健康板是 72 网络 / 49 KB，所以"网表空"是真空，不是 API 不工作。
@@ -348,17 +335,7 @@ if (!value || value.ok !== true) {
   process.exit(3);
 }
 
-// 对号核对：引擎实际跑的那块板必须就是 IR 说的那块
-const ranUuid = value?.pcb?.uuid ?? null;
-if (expectedDocUuid && ranUuid && ranUuid !== expectedDocUuid) {
-  console.error(`对号失败：IR 的板是 ${expectedDocUuid}，引擎跑的却是 ${ranUuid}（${value?.pcb?.name ?? '?'}）——`
-    + '这份 drc.json 与那份 ir.json 不是同一块板，不能一起用');
-  if (!a.keep) rmSync(work, { recursive: true, force: true });
-  process.exit(3);
-}
-
-mkdirSync(dirname(outPath), { recursive: true });
-writeFileSync(outPath, JSON.stringify(value, null, 1), 'utf8');
+persistResult(value);
 
 const summary = {
   input: inputAbs,

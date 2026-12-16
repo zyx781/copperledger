@@ -33,19 +33,18 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { classifyViolations } from '../src/verdict/classify.js';
+import { REAL, WAIVABLE, PENDING } from '../src/verdict/categories.js';
 import { checkLabels, LABELS } from './label-check.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = resolve(HERE, '..');
-
-const REAL = new Set(['real-short', 'real-clearance', 'board-edge']);
-const WAIVABLE = new Set(['same-net-contact', 'engine-noise']);
 
 /** 人工标签 → 期望类别（这里的映射就是"人判的后果"，写死在这里，别散落各处） */
 export const LABEL_TO_EXPECT = {
   'real-short': 'real',
   'real-clearance': 'real',
   'board-edge': 'real',
+  'hole-spacing': 'real',
   'same-net-contact': 'clean',
   'engine-noise': 'clean',
   unclear: 'unclear',
@@ -227,9 +226,9 @@ export function evaluate(opts) {
   for (const l of labels) {
     const rep = verdictOf(l.case);
     const hits = near(rep.items, l.positionMm, l.toleranceMm);
-    const reals = hits.filter((h) => REAL.has(h.cls));
-    const waivers = hits.filter((h) => WAIVABLE.has(h.cls));
-    const unresolved = hits.filter((h) => h.cls === 'unexplained');
+    const reals = hits.filter((h) => REAL.includes(h.cls));
+    const waivers = hits.filter((h) => WAIVABLE.includes(h.cls));
+    const unresolved = hits.filter((h) => PENDING.includes(h.cls));
     let outcome;
     if (l.expect === 'unclear') {
       outcome = 'unclear';

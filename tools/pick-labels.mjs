@@ -18,10 +18,11 @@ import { readFileSync, writeFileSync, existsSync, mkdirSync, readdirSync, statSy
 import { join, resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { CLASSES as GEOMETRIC } from '../src/verdict/categories.js';
 import { classifyViolations } from '../src/verdict/classify.js';
 
 const ROOT = resolve(fileURLToPath(import.meta.url), '..', '..');
-export const GEOMETRIC = ['real-short', 'real-clearance', 'board-edge', 'same-net-contact', 'engine-noise', 'unexplained'];
+export { GEOMETRIC };
 
 const readJson = (p) => JSON.parse(readFileSync(p, 'utf8'));
 

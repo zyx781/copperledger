@@ -289,10 +289,18 @@ export function polygonPadAbs(def, comp, h, opts = {}) {
  * @param {any} comp COMPONENT 载荷
  * @param {{rotSign:1|-1, mirror:'none'|'x'|'y'}} h 变换假设
  */
-function place(p, comp, h) {
+// CANVAS 原点属于封装局部坐标系，先扣除，再做底面镜像和板上旋转。
+export function footprintFrame(comp, fp) {
+  const canvas = fp && picks(fp,'CANVAS')[0]?.body;
+  const x = canvas?.originX ?? 0, y = canvas?.originY ?? 0;
+  if (!Number.isFinite(x) || !Number.isFinite(y)) throw Error('封装原点无效，坐标没进 IR，不是没有');
+  return { ...comp, originMil: {x,y} };
+}
+
+export function place(p, comp, h) {
   const bottom = comp.layerId === 2;
-  let x = p.x;
-  let y = p.y;
+  let x = p.x - (comp.originMil?.x ?? 0);
+  let y = p.y - (comp.originMil?.y ?? 0);
   if (bottom) {
     if (h.mirror === 'x') x = -x;
     else if (h.mirror === 'y') y = -y;
@@ -525,7 +533,8 @@ export function docToBoard(doc, docsByUuid, opts = {}) {
       y: Number(b.centerY) * MIL,
       diameter: d * MIL,
       hole: h > 0 ? h * MIL : d * MIL * 0.5,
-      raw: { from: 'VIA', viaType: b.viaType, ruleName: b.ruleName, unit: 'mil' },
+      raw: { from: 'VIA', viaType: b.viaType, ruleName: b.ruleName, unit: 'mil',
+        ...(h>0 ? (2*h===d?{holeExplicit:true}:{}) : {holeInferred:true}) },
     });
   }
 
@@ -729,7 +738,10 @@ export function docToBoard(doc, docsByUuid, opts = {}) {
 
   /** 焊盘→网络：只取第 3 段（焊盘编号）非空的行；第 3 段为空的是封装内非焊盘的网络映射行 */
   const padNetsByComp = new Map();
+  const componentVias = doc.componentVias ?? [];
+  const viaRecords = new Set(componentVias.map(v=>v.record));
   for (const r of picks(doc, 'PAD_NET')) {
+    if (viaRecords.has(r)) continue;
     const k = keyedId(r.hdr.id);
     if (!k || k.length < 4) continue;
     if (String(k[2] ?? '') === '') continue;
@@ -787,7 +799,7 @@ export function docToBoard(doc, docsByUuid, opts = {}) {
       const d = fpPads.get(b.padId);
       if (d && (d.specialPad ?? []).length) instMeta.specialPads++;
     }
-    instances.push({ comp: c.body, cid, designator, fpUuid: String(fpUuid), fpPads, binds, bottom: c.body.layerId === 2 });
+    instances.push({ comp: footprintFrame(c.body,fp), cid, designator, fpUuid: String(fpUuid), fpPads, binds, bottom: c.body.layerId === 2 });
   }
 
   /**
@@ -855,6 +867,17 @@ export function docToBoard(doc, docsByUuid, opts = {}) {
     }
   }
 
+  // 与同封装焊盘共用最终旋转和镜像。保留空网名，避免从邻近铜猜测连接。
+  if (componentVias.length) {
+    instMeta.viaBindings = componentVias.length;
+    for (const {id,ref,viaId,def,comp,net,footprint} of componentVias) {
+      const at = place({x:def.centerX,y:def.centerY},footprintFrame(comp,docsByUuid.get(footprint)),transform);
+      copper.push({uid:uid++,id:id+'/'+viaId,kind:'via',net,layerIds:copperLayers.slice(),
+        locked:!!def.locked,x:at.x*MIL,y:at.y*MIL,diameter:def.viaDiameter*MIL,hole:def.holeDiameter*MIL,
+        raw:{from:'COMPONENT',component:id,designator:ref,footprint,viaType:def.viaType,holeExplicit:true,unit:'mil'}});
+    }
+    warnings.push(componentVias.length+' 条 PAD_NET 对应封装过孔，已按通孔建模并从焊盘计数中分离。');
+  }
   const padPrims = padsFor(instances, transform);
   for (const p of padPrims) if (!p.net) instMeta.padInstanceNoNet++;
   instMeta.padInstances = padPrims.length;

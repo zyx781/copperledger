@@ -12,6 +12,7 @@ import assert from 'node:assert/strict';
 import { checkDocCrossReferences } from '../tools/facts.mjs';
 
 const FACTS = {
+  commands: { ready: 24 },
   tests: { total: 524, files: 54 },
   cases: { cases: 10, checks: 175, passed: 175 },
   findings: 120,
@@ -57,7 +58,13 @@ test('那一句被删掉也算漂移（不许用"删掉就对"绕过）', () => 
   const bad = { ...GOOD, 'docs/summary-2000.md': '记录成实证的坑有 **120 条**' };
   const drift = checkDocCrossReferences(FACTS, readerOf(bad));
   assert.equal(drift.length, 1);
-  assert.match(drift[0], /找不到「第 4 节的测试与文件数」/);
+  assert.match(drift[0], /找不到「第 4 节的测试、文件、案例、断言与命令数」/);
+});
+
+test('项目简述与参赛表的命令数均要跟随实际注册表', () => {
+  const drift = checkDocCrossReferences({ ...FACTS, commands: { ready: 23 } }, readerOf(GOOD));
+  assert.equal(drift.length, 2);
+  assert.ok(drift.every(line => line.includes('命令数')));
 });
 
 test('文件读不到时明确报"读不到"，不当作通过', () => {

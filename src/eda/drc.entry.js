@@ -29,7 +29,20 @@ const projectWaitMs = A.projectWaitMs ?? 30000;
 out.treeReady = await waitProjectTree(projectWaitMs);
 
 // 前置二：打开并激活目标 PCB（F9）
-const pcbs = (await eda.dmt_Pcb.getAllPcbsInfo()) ?? [];
+let pcbs = (await eda.dmt_Pcb.getAllPcbsInfo()) ?? [];
+// 工程树返回 ready 时，大工程可能仅加载了部分 PCB。等待指定 UUID 出现，禁止按名称猜板。
+if (A.pcbUuid && pcbs.length && !pcbs.some(p => p.uuid === A.pcbUuid)) {
+  const deadline = Date.now() + Math.min(projectWaitMs, 10000);
+  while (Date.now() < deadline) {
+    try {
+      const direct = await eda.dmt_Pcb.getPcbInfo(A.pcbUuid);
+      if (direct?.uuid === A.pcbUuid) { pcbs = [...pcbs, direct]; break; }
+    } catch { /* 继续用工程树枚举核对 */ }
+    await new Promise(r => setTimeout(r, 500));
+    pcbs = (await eda.dmt_Pcb.getAllPcbsInfo()) ?? [];
+    if (pcbs.some(p => p.uuid === A.pcbUuid)) break;
+  }
+}
 if (!pcbs.length) {
   // 区分两种"读不到 PCB"（F86）：工程树没就绪 vs **这个会话根本没有工程上下文**。
   // 后者是 `.epro2` 导出单文件的常态：编辑器能"打开"它，但 DMT 系列 API 一律返回空，
@@ -54,7 +67,8 @@ if (!pcbs.length) {
   };
 }
 const target = A.pcbUuid ? pcbs.find((p) => p.uuid === A.pcbUuid) : pcbs[0];
-if (!target) return { ok: false, error: '找不到指定的 PCB: ' + A.pcbUuid };
+if (!target) return { ok: false, error: '找不到指定的 PCB: ' + A.pcbUuid +
+  '，客户端列出 ' + pcbs.map(p => p.name + ' (' + p.uuid + ')').join(' / ') };
 
 const tabId = await eda.dmt_EditorControl.openDocument(target.uuid);
 if (!tabId) return { ok: false, error: 'openDocument 返回空' };
@@ -73,7 +87,10 @@ try {
 out.drcState = drc?.state ?? null;
 out.totalCount = drc?.totalCount ?? null;
 out.checkedAt = drc?.checkedAt ?? null;
-out.violations = drc?.violations ?? [];
+if (!Array.isArray(drc?.violations)) {
+  return { ok: false, error: 'DRC 未返回 violations 明细，无法确认判词数量' };
+}
+out.violations = drc.violations;
 
 // 2) 规则表
 let rules = null;

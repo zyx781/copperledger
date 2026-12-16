@@ -20,6 +20,7 @@
  * 退出码：0 全部成功（或全部跳过）；1 有板失败（逐条写明原因）；2 参数/环境问题。
  */
 
+import { CLASSES } from '../src/verdict/categories.js';
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { dirname, join, resolve } from 'node:path';
@@ -122,7 +123,7 @@ for (const name of files) {
   let verdict = null;
   try { verdict = JSON.parse(readFileSync(vPath, 'utf8')); } catch { /* 忽略 */ }
   const counts = verdict?.counts ?? {};
-  const geometric = ['real-short', 'real-clearance', 'board-edge', 'same-net-contact', 'engine-noise', 'unexplained']
+  const geometric = CLASSES
     .reduce((n, k) => n + (counts[k] ?? 0), 0);
   console.log(`  ③ 判词 几何 ${geometric} 条  ${JSON.stringify(counts)}`);
 

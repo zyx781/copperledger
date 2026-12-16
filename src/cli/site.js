@@ -1,3 +1,4 @@
+import { realCount, pendingCount } from '../verdict/categories.js';
 /**
  * `copperledger site` —— 把全部案例渲染成一个静态网页（双击即开）。
  *
@@ -158,8 +159,8 @@ export function cmdSite(argv) {
     for (const it of items) {
       const geo = GEOMETRIC.reduce((n, c) => n + (it.counts[c] ?? 0), 0);
       const non = NON_GEOMETRIC.reduce((n, c) => n + (it.counts[c] ?? 0), 0);
-      const real = (it.counts['real-short'] ?? 0) + (it.counts['real-clearance'] ?? 0);
-      console.log(`  ${it.ok ? 'ok  ' : 'FAIL'} ${it.name.padEnd(16)} 判词 ${String(geo).padStart(4)} 条（非几何 ${non}）  真实 ${real}  未裁定 ${it.counts.unexplained ?? 0}`);
+      const real = realCount(it.counts);
+      console.log(`  ${it.ok ? 'ok  ' : 'FAIL'} ${it.name.padEnd(16)} 判词 ${String(geo).padStart(4)} 条（非几何 ${non}）  真实 ${real}  待复核 ${pendingCount(it.counts)}`);
     }
     console.log('\n用浏览器打开它：');
     console.log(`  file:///${indexPath.replace(/\\/g, '/')}`);

@@ -9,7 +9,9 @@
  * 完全不知道数据是从哪条路进来的。
  */
 
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { linkedBoard, associateBoard } from '../ir/associate.js';
 import { dirname, resolve } from 'node:path';
 
 import { indexDocs, readProjectFile } from '../ir/project.js';
@@ -19,11 +21,11 @@ import { buildConnectivity } from '../verdict/connect.js';
 import { readArgs } from './args.js';
 
 const SPEC = {
-  bool: ['--json', '--list', '--all', '--no-transform-search'],
-  value: ['--doc', '--out', '--arc-sense'],
+  bool: ['--json', '--list', '--all', '--no-transform-search', '--raw-bindings'],
+  value: ['--doc', '--out', '--arc-sense', '--netlist'],
 };
 const USAGE = 'copperledger import <工程.epro2|.epru> [--list] [--all] [--doc UUID] [--out ir.json] ' +
-  '[--arc-sense 1|-1] [--no-transform-search] [--json]';
+  '[--arc-sense 1|-1] [--no-transform-search] [--netlist proof.json | --raw-bindings] [--json]';
 
 /**
  * @param {string[]} argv
@@ -39,6 +41,10 @@ export function cmdImport(argv) {
     return 2;
   }
   const asJson = !!a.json;
+  if (a.netlist && (a.all || a.list || a['raw-bindings'])) {
+    console.error('--netlist 仅支持单板关联导入');
+    return 2;
+  }
 
   let proj;
   try {
@@ -80,11 +86,13 @@ export function cmdImport(argv) {
   }
 
   if (a.all) {
-    const inv = inventoryBoards(proj.docs, docsByUuid, { project: proj.title });
+    const prepared=proj.docs.map(d=>d.docType==='PCB' && !a['raw-bindings'] ? associateBoard(d,proj.docs).doc : d);
+    const inv = inventoryBoards(prepared, docsByUuid, { project: proj.title });
+    const preparedMap=indexDocs(prepared).map;
     const t0 = Date.now();
     for (const b of inv) {
       if (b.error) continue;
-      const doc = docsByUuid.get(b.uuid);
+      const doc = preparedMap.get(b.uuid);
       const { board } = docToBoard(doc, docsByUuid, { project: proj.title });
       const c = buildConnectivity(board, {});
       b.conn = { components: c.summary.components, shorts: c.summary.shorts, openNets: c.summary.openNets, floating: c.summary.floating };
@@ -130,11 +138,25 @@ export function cmdImport(argv) {
   const outPath = a.out ? resolve(String(a.out)) : resolve('ir.json');
   const t0 = Date.now();
   const arcSense = a['arc-sense'] ? (Number(a['arc-sense']) >= 0 ? 1 : -1) : 1;
-  const { board } = docToBoard(doc, docsByUuid, {
+  if ([file,a.netlist].filter(Boolean).some(x=>resolve(x).toLowerCase()===outPath.toLowerCase())) {
+    console.error('输出不能覆盖输入文件');
+    return 2;
+  }
+  const opts = {
     project: proj.title,
     arcSense,
     searchTransform: a['no-transform-search'] ? false : true,
-  });
+  };
+  let board;
+  try {
+    if(a.netlist) {
+      opts.proof=JSON.parse(readFileSync(a.netlist,'utf8'));
+      opts.sourceSha256=createHash('sha256').update(readFileSync(file)).digest('hex');
+      if(!opts.proof) throw new Error('缺少网表凭据');
+    }
+    board=(a['raw-bindings'] ? docToBoard(doc,docsByUuid,opts)
+      : linkedBoard(doc,proj.docs,docsByUuid,opts)).board;
+  } catch(e) { console.error('关联失败：'+e.message); return 3; }
   const ms = Date.now() - t0;
 
   const errs = validateIR(board);

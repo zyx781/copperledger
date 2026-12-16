@@ -28,14 +28,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 
-/** 需要处理的真实类别 */
-const REAL = new Set(['real-short', 'real-clearance', 'board-edge']);
-/** 可豁免类别 */
-const WAIVABLE = new Set(['same-net-contact', 'engine-noise']);
-/** 非几何类别 */
-const NON_GEOMETRIC = new Set(['connectivity', 'netlist-mismatch']);
-/** 未裁定类别 */
-const UNRESOLVED = new Set(['unexplained']);
+import { REAL, WAIVABLE, NON_GEOMETRIC, PENDING } from './categories.js';
 
 const r2 = (v) => Math.round(v * 100) / 100;
 
@@ -149,21 +142,21 @@ export function regress(before, after, connBefore, connAfter, opts = {}) {
     for (const it of aList) onlyInAfter.push(it);
   }
 
-  const isReal = (it) => REAL.has(it.cls);
+  const isReal = (it) => REAL.includes(it.cls);
 
   const fixed = onlyInBefore.filter(isReal);
   const introduced = onlyInAfter.filter(isReal);
 
   // 可豁免项的变化：不影响门禁，但要看得到
-  const waivableAdded = onlyInAfter.filter((it) => WAIVABLE.has(it.cls));
-  const waivableRemoved = onlyInBefore.filter((it) => WAIVABLE.has(it.cls));
+  const waivableAdded = onlyInAfter.filter((it) => WAIVABLE.includes(it.cls));
+  const waivableRemoved = onlyInBefore.filter((it) => WAIVABLE.includes(it.cls));
 
   // 重新分类的两个方向
-  const becameWaivable = reclassified.filter((x) => REAL.has(x.from) && WAIVABLE.has(x.to));
+  const becameWaivable = reclassified.filter((x) => REAL.includes(x.from) && WAIVABLE.includes(x.to));
   // R03：只要"任何非真实类别 → 真实"，都算漏判被揭开
-  const becameReal = reclassified.filter((x) => !REAL.has(x.from) && REAL.has(x.to));
+  const becameReal = reclassified.filter((x) => !REAL.includes(x.from) && REAL.includes(x.to));
   // 严格模式：真实 → 非真实（未裁定/可豁免）是"看起来好了"，不能算修好
-  const becameUnresolved = reclassified.filter((x) => REAL.has(x.from) && !REAL.has(x.to));
+  const becameUnresolved = reclassified.filter((x) => REAL.includes(x.from) && !REAL.includes(x.to));
 
   // 分类转移矩阵（from → to → 条数），随报告输出，便于一眼看完所有转移
   /** @type {Record<string, Record<string, number>>} */
@@ -240,10 +233,10 @@ export function regress(before, after, connBefore, connAfter, opts = {}) {
       reclassified: reclassified.length,
       waivableAdded: waivableAdded.length,
       waivableRemoved: waivableRemoved.length,
-      unresolved: (before.items ?? []).filter((i) => UNRESOLVED.has(i.cls)).length +
-        (after.items ?? []).filter((i) => UNRESOLVED.has(i.cls)).length,
-      nonGeometric: (before.items ?? []).filter((i) => NON_GEOMETRIC.has(i.cls)).length +
-        (after.items ?? []).filter((i) => NON_GEOMETRIC.has(i.cls)).length,
+      unresolved: (before.items ?? []).filter((i) => PENDING.includes(i.cls)).length +
+        (after.items ?? []).filter((i) => PENDING.includes(i.cls)).length,
+      nonGeometric: (before.items ?? []).filter((i) => NON_GEOMETRIC.includes(i.cls)).length +
+        (after.items ?? []).filter((i) => NON_GEOMETRIC.includes(i.cls)).length,
       becameReal: becameReal.length,
       becameUnresolved: becameUnresolved.length,
       connRegressions: connRegressions.length,

@@ -1,0 +1,40 @@
+{
+  "note": "独立验证用途，固定提交与 SHA-256。源板不随增量包分发，使用与再分发遵循各项目许可。",
+  "sources": [
+    {
+      "id": "probe-1",
+      "url": "https://raw.githubusercontent.com/Vasanws/Boost-Converter-layout/7873c0b24d59b7eb5ce5a4fc61ff233b5f03f14c/mt3608.kicad_pcb",
+      "sha256": "570ec5a16f86f50e9bd379ed95a74663e1522bd8db23fc6c04fefe5ef068b528",
+      "name": "MT3608 升压板",
+      "format": "kicad_pcb"
+    },
+    {
+      "id": "probe-4",
+      "url": "https://raw.githubusercontent.com/enkhbold470/pd-brick/dcbbc27f110f9bcaaa89b05e5cfb9eebb3ab864e/kicad/pd_brick.kicad_pcb",
+      "sha256": "7fd18d3092e47e58632b6e17f438517a1f6eb29b52d68cf5f326c4d3df10baed",
+      "name": "PD Brick · 三种功率级",
+      "format": "kicad_pcb"
+    },
+    {
+      "id": "probe-6",
+      "url": "https://raw.githubusercontent.com/SurquinMathieu/buck-boost-converter/ff69986efa54757d2ac2a0dd7369976fd50186b9/hardware/kicad/Convertisseur%20DC-DC.kicad_pcb",
+      "sha256": "2eb646f7309e1271db96d13209de4e72846fc2e5650844790f84bcd32e09ebcc",
+      "name": "四开关升降压板",
+      "format": "kicad_pcb"
+    },
+    {
+      "id": "probe-7",
+      "url": "https://raw.githubusercontent.com/tor1kk/bms-buck-boost/a1d7e0da24c8015752a5501ac164d43b3e7c72e0/BMS_Buck-Boost.kicad_pcb",
+      "sha256": "47d51d06a3720d8e7445bfd2e7024a956e1a791bdd0f1ae637486ee62f379b5e",
+      "name": "BMS · 集成升降压",
+      "format": "kicad_pcb"
+    },
+    {
+      "id": "probe-8",
+      "url": "https://raw.githubusercontent.com/nguyenmihn/4_Switching_BuckBoost/a76b2a670291d7d9c9cd53ae4398f81a8614a813/4_Switching_BuckBoost.kicad_pcb",
+      "sha256": "63396ec3f3741459882d7c87b6675c0df2ad4f094dfb96ec09e473366951f6a7",
+      "name": "四开关样本 · 待核对",
+      "format": "kicad_pcb"
+    }
+  ]
+}

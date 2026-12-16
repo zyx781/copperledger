@@ -149,9 +149,9 @@ const DOC_CROSSREFS = [
   },
   {
     file: 'docs/summary-2000.md',
-    what: '第 4 节的测试与文件数',
-    re: /\*\*(\d+) 项测试 \/ (\d+) 个文件/,
-    want: (f) => [f.tests.total, f.tests.files],
+    what: '第 4 节的测试、文件、案例、断言与命令数',
+    re: /\*\*(\d+) 项测试 \/ (\d+) 个文件、(\d+) 个案例 \/ (\d+) 条断言、(\d+) 条命令/,
+    want: (f) => [f.tests.total, f.tests.files, f.cases.cases, f.cases.checks, f.commands.ready],
   },
   {
     file: 'docs/summary-2000.md',
@@ -161,9 +161,9 @@ const DOC_CROSSREFS = [
   },
   {
     file: 'docs/submission.md',
-    what: '第 4 栏的测试数',
-    re: /\| 四 \| 验证到什么程度 \| 测试 (\d+) \/ 案例 (\d+) \/ 断言 (\d+) \//,
-    want: (f) => [f.tests.total, f.cases.cases, f.cases.checks],
+    what: '第 4 栏的测试、案例、断言与命令数',
+    re: /\| 四 \| 验证到什么程度 \| 测试 (\d+) \/ 案例 (\d+) \/ 断言 (\d+) \/ 命令 (\d+)/,
+    want: (f) => [f.tests.total, f.cases.cases, f.cases.checks, f.commands.ready],
   },
   {
     file: 'docs/submission.md',

@@ -71,8 +71,6 @@ const child = (node, name) => node.find((x) => Array.isArray(x) && x[0] === name
 const children = (node, name) => node.filter((x) => Array.isArray(x) && x[0] === name);
 /** 取子节点的数值参数 */
 const nums = (node) => (node ?? []).slice(1).filter((x) => typeof x === 'string' && /^-?\d/.test(x)).map(Number);
-/** 取子节点的字符串参数（跳过第一个 tag） */
-const strs = (node) => (node ?? []).slice(1).filter((x) => typeof x === 'string' && !/^-?\d/.test(x));
 
 /**
  * 读图元的 `(uuid …)`。
@@ -372,7 +370,7 @@ export function customPadParts(pad, opts = {}) {
  * 读 `.kicad_pcb` 文本 → IR。
  *
  * @param {string} text
- * @param {{project?:string, sagittaMm?:number, padOnly?:boolean}} [opts]
+ * @param {{project?:string, sagittaMm?:number, padOnly?:boolean, withReferences?:boolean}} [opts]
  * @returns {{ir:any, stats:any, warnings:string[]}}
  */
 export function kicadPcbToIr(text, opts = {}) {
@@ -421,10 +419,26 @@ export function kicadPcbToIr(text, opts = {}) {
 
   // 铜层：先把 (layers ...) 里所有 *.Cu 收齐并按 F → In1.. → B 排序
   const layerNodes = child(top, 'layers') ?? [];
+  // KiCad 5 允许把铜层本名改成 Top、GND、3V3、Bottom。只在旧格式的层表中
+  // 按铜层编号解析，不改网络名，也不套用到新版编号或同名的非铜层。
+  const version = Number(child(top, 'version')?.[1]);
+  const aliases = new Map();
+  if (version > 0 && version <= 20171130) {
+    for (const ln of layerNodes) {
+      if (!Array.isArray(ln) || !['signal','power','mixed','jumper'].includes(ln[2])) continue;
+      const index = Number(ln[0]);
+      if (!Number.isInteger(index) || index < 0 || index > 31 || !ln[1]) continue;
+      const canonical = index === 0 ? 'F.Cu' : index === 31 ? 'B.Cu' : 'In' + index + '.Cu';
+      if (aliases.has(ln[1]) || (layerIdOf(ln[1]) !== null && ln[1] !== canonical))
+        throw new Error('旧版 KiCad 铜层映射冲突：' + ln[1] + '。该板没进 IR，不是没有铜。');
+      aliases.set(ln[1], canonical);
+    }
+  }
+  const canonicalLayer = name => aliases.get(name) ?? name;
   const cuNames = [];
   for (const ln of layerNodes) {
     if (!Array.isArray(ln)) continue;
-    const name = ln.find((x) => typeof x === 'string' && /\.Cu$/.test(x));
+    const name = aliases.get(ln[1]) ?? ln.find((x) => typeof x === 'string' && /\.Cu$/.test(x));
     if (name) cuNames.push(name);
   }
   const order = (nm) => (nm === 'F.Cu' ? -1 : nm === 'B.Cu' ? 1e6 : Number(/^In(\d+)\.Cu$/.exec(nm)?.[1] ?? 0));
@@ -451,11 +465,11 @@ export function kicadPcbToIr(text, opts = {}) {
       // 位图落在铜层：不是矢量铜，单独计数（不给它编几何，也不假装它不存在）
       if (tag === 'image') {
         const ln = node.find((x) => Array.isArray(x) && x[0] === 'layer');
-        if (/\.Cu$/.test(String(ln?.[1] ?? ''))) stats.copperImages++;
+        if (/\.Cu$/.test(canonicalLayer(ln?.[1] ?? ''))) stats.copperImages++;
         continue;
       }
       if (!tag.startsWith('gr_') || PROXY.has(tag)) continue;      const layerNode = node.find((x) => Array.isArray(x) && x[0] === 'layer');
-      const layerName = layerNode ? String(layerNode[1] ?? '') : '';
+      const layerName = canonicalLayer(layerNode?.[1] ?? '');
       if (!/\.Cu$/.test(layerName)) continue;
       const stroke = child(node, 'stroke');
       // 注意 `child()` 内部就是 `node.find(...)`：node 为 null 会直接抛，所以这里必须逐个判空
@@ -508,7 +522,7 @@ export function kicadPcbToIr(text, opts = {}) {
   };
   const layerNameOf = (node) => {
     const ln = child(node, 'layer');
-    return ln?.slice(1).find((x) => typeof x === 'string') ?? '';
+    return canonicalLayer(ln?.slice(1).find((x) => typeof x === 'string') ?? '');
   };
 
   /** @type {any[]} */
@@ -592,9 +606,16 @@ export function kicadPcbToIr(text, opts = {}) {
     }
   }
 
+  // 复测时单独提供无网铜线的形状，不让它们自动继承焊盘网名。
+  const reviewLines=[];
   // 器件与焊盘
-  for (const fp of children(top, 'footprint')) {
+  for (const fp of top.filter(n => Array.isArray(n) && (n[0] === 'footprint' || n[0] === 'module'))) {
     stats.footprints++;
+    const ref=children(fp,'property').find(p=>p[1]==='Reference')?.[2] ??
+      children(fp,'fp_text').find(t=>t[1]==='reference')?.[2];
+    const value=children(fp,'property').find(p=>p[1]==='Value')?.[2] ??
+      children(fp,'fp_text').find(t=>t[1]==='value')?.[2];
+    const part=opts.withReferences && ref ? {designator:ref,component:'fp'+stats.footprints,value} : {};
     // 器件位置有两种写法，必须都认（2026-12-09 由 KiCad QA 语料打出）：
     //   旧：`(at x y [rot])`
     //   新：`(transform (translate x y) (rotate deg) (scale 1 1))`   ← version 20260623+ 起
@@ -647,16 +668,36 @@ export function kicadPcbToIr(text, opts = {}) {
      * 现有公式唯一命中 **0** 次、本公式唯一命中 **24** 次（另 115 次两式重合，多为 180°）。
      */
     const rot = (x, y) => ({ x: x * fcos + y * fsin, y: -x * fsin + y * fcos });
+    if(opts.reviewLines){
+      const tie=child(fp,'net_tie_pad_groups');
+      if(tie)part.netTieGroups=tie.slice(1);
+      for(const line of children(fp,'fp_line')){
+        const layer=layerNameOf(line);
+        if(!['F.Cu','B.Cu'].includes(layer))continue;
+        const stroke=child(line,'stroke');
+        const width=Number((child(line,'width')??(stroke&&child(stroke,'width')))?.[1]);
+        const points=['start','end'].map(k=>{
+          const [x,y]=nums(child(line,k)),offset=rot(x,y);
+          return {x:fx+offset.x,y:fy+offset.y};
+        });
+        if(!(width>0)||!points.every(p=>Number.isFinite(p.x)&&Number.isFinite(p.y))){
+          warnings.push('封装铜线坐标或宽度无效，没进 IR，不是没有'); continue;
+        }
+        reviewLines.push({kind:'track',layerIds:[layer==='F.Cu'?1:2],points,width,
+          raw:{from:'kicad:fp_line',uuid:uuidOf(line),designator:ref}});
+      }
+    }
     for (const pad of children(fp, 'pad')) {
       const padName = pad[1] ?? '';
       const type = String(pad[2] ?? '');
       const shape = String(pad[3] ?? '');
       const at = nums(child(pad, 'at'));
       const [px, py] = at;
-      const pro = Number(at[2] ?? 0);
+      // 旧 module 的 pad 角度已经包含器件旋转，后续几何变换需要相对角度。
+      const pro = Number(at[2] ?? 0) - (fp[0] === 'module' ? fro : 0);
       const size = nums(child(pad, 'size'));
       const net = netOf(pad);
-      const layerNames = strs(child(pad, 'layers'));
+      const layerNames = (child(pad, 'layers') ?? []).slice(1).filter(x => typeof x === 'string').map(canonicalLayer);
       const through = layerNames.includes('*.Cu');
       const lid = through ? null : layerIdOf(layerNames[0] ?? '') ?? fpLayer;
       stats.pads++;
@@ -784,7 +825,8 @@ export function kicadPcbToIr(text, opts = {}) {
         x: wx, y: wy, rotation: pro + fro, padNumber: String(padName), padType: type,
         shape: shapeMm, shapeMm, polyAbsoluteMm: polyAbs, partsAbsMm: partsAbs,
         approxErrMm: padErr,
-        raw: { from: 'kicad:pad', shape, unit: 'mm', uuid: uuidOf(pad) },
+        raw: { from: 'kicad:pad', shape, unit: 'mm', uuid: uuidOf(pad), ...part,
+          ...(opts.withReferences ? {pinFunction:child(pad,'pinfunction')?.[1]} : {}) },
       });
     }
   }
@@ -886,5 +928,6 @@ export function kicadPcbToIr(text, opts = {}) {
       `${stats.footprintsViaTransform} 个器件的位置来自 (transform …) 新写法（KiCad version 20260623 起），已按 translate/rotate 换算`,
     );
   }
+  if(opts.reviewLines)ir.reviewLines=reviewLines;
   return { ir, stats, warnings };
 }

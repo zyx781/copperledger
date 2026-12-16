@@ -21,7 +21,8 @@ import { fileURLToPath } from 'node:url';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = resolve(HERE, '..');
-const CACHE = join(ROOT, 'datasets/cache');
+const extended = process.argv.includes('--extended');
+const CACHE = join(ROOT, extended ? 'out/wide/cache' : 'datasets/cache');
 const verbose = process.argv.includes('--verbose');
 
 if (!existsSync(CACHE)) {
@@ -35,7 +36,7 @@ const child = (n, nm) => n.find((x) => Array.isArray(x) && x[0] === nm) ?? null;
 const children = (n, nm) => n.filter((x) => Array.isArray(x) && x[0] === nm);
 const nums = (n) => (n ?? []).slice(1).filter((x) => typeof x === 'string' && /^-?\d/.test(x)).map(Number);
 
-const manifest = JSON.parse(readFileSync(join(ROOT, 'datasets/manifest.json'), 'utf8'));
+const manifest = JSON.parse(readFileSync(join(ROOT, extended ? 'datasets/extended.json' : 'datasets/manifest.json'), 'utf8'));
 const srcs = manifest.sources.filter((s) => (s.format ?? 'kicad_pcb') === 'kicad_pcb');
 
 /**
@@ -51,6 +52,7 @@ const CANDIDATES = {
 };
 const hits = Object.fromEntries(Object.keys(CANDIDATES).map((k) => [k, 0]));
 let checked = 0;
+let unique = 0;
 let boards = 0;
 
 for (const s of srcs) {
@@ -59,11 +61,14 @@ for (const s of srcs) {
   const top = parseSexpr(text).find((x) => Array.isArray(x) && x[0] === 'kicad_pcb');
   if (!top) continue;
   boards++;
+  // 旧版走线只有编号，焊盘常带编号和名字。关联前还原同一份网表。
+  const nets = new Map(children(top, 'net').filter(n=>n.length >= 3).map(n=>[n[1],n[2]]));
+  const netName = nn => nn ? (nn[2] ?? nets.get(nn[1]) ?? nn[1] ?? '') : '';
   /** net → 走线端点 */
   const ends = new Map();
   for (const seg of children(top, 'segment')) {
     const nn = child(seg, 'net');
-    const net = nn ? String(nn[nn.length - 1]) : '';
+    const net = netName(nn);
     if (!net) continue;
     for (const k of ['start', 'end']) {
       const [x, y] = nums(child(seg, k));
@@ -71,7 +76,7 @@ for (const s of srcs) {
       ends.get(net).push({ x, y });
     }
   }
-  for (const fp of children(top, 'footprint')) {
+  for (const fp of [...children(top, 'footprint'), ...children(top, 'module')]) {
     const at = nums(child(fp, 'at'));
     if (at.length < 3) continue;
     const [fx, fy, fro] = at;
@@ -83,16 +88,21 @@ for (const s of srcs) {
       const pam = nums(child(pad, 'at'));
       if (pam.length < 2) continue;
       const nn = child(pad, 'net');
-      const net = nn ? String(nn[nn.length - 1]) : '';
+      const net = netName(nn);
       const list = ends.get(net) ?? [];
       if (!list.length) continue;
       checked++;
+      const matched = [];
       for (const [name, fn] of Object.entries(CANDIDATES)) {
         const d = fn(pam[0], pam[1], c, sn);
         const wx = fx + d.x;
         const wy = fy + d.y;
-        if (list.some((e) => Math.hypot(e.x - wx, e.y - wy) < 1e-3)) hits[name]++;
+        if (list.some((e) => Math.hypot(e.x - wx, e.y - wy) < 1e-3)) {
+          hits[name]++;
+          matched.push(name);
+        }
       }
+      if (matched.length === 1 && matched[0] === 'current') unique++;
     }
   }
 }
@@ -107,14 +117,13 @@ console.log(`${boards} 块板、${checked} 个"转过角度的器件里的带网
 for (const [k, v] of rows) console.log(`  ${k.padEnd(9)} ${String(v).padStart(5)}${k === 'current' ? '   ← 当前实现' : ''}`);
 
 if (verbose) {
-  console.log('\n口径：只统计"这个焊盘所在器件的角度不是 0/180"的情况；180° 下四种公式多半重合，');
-  console.log('      所以看的是差集——当前公式的被唯一命中数不许是 0。');
+  console.log('含 180° 和候选重叠的命中。只有当前公式命中的焊盘数 ' + unique);
 }
 
 const cur = hits.current;
 const best = rows[0][1];
-if (cur === 0 || cur < best) {
-  console.error(`\n当前旋转公式的命中数 ${cur} 不是最好的（${rows[0][0]} = ${best}）：约定可疑，见 docs/findings.md F65`);
+if (!unique || cur < best) {
+  console.error(`\n当前旋转公式未胜出或无独占命中。当前 ${cur}，最高 ${best}，独占 ${unique}。见 docs/findings.md F65`);
   process.exit(1);
 }
 console.log('当前公式的命中数不劣于任何候选 → 旋转约定一致');

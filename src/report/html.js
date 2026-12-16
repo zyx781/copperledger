@@ -21,38 +21,10 @@ export const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({
   '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;',
 }[c]));
 
-/** 六类几何判词 + 两个非几何类，顺序固定，图例与站点共用 */
-export const CLASS_ORDER = [
-  'real-short',
-  'real-clearance',
-  'board-edge',
-  'same-net-contact',
-  'engine-noise',
-  'unexplained',
-  'connectivity',
-  'netlist-mismatch',
-];
-
-export const CLASS_LABEL = {
-  'real-short': '真实短路',
-  'real-clearance': '间距不足',
-  'board-edge': '板边间距不足',
-  'same-net-contact': '同网接触（可豁免）',
-  'engine-noise': '引擎噪声（可豁免）',
-  unexplained: '未裁定',
-  connectivity: '连通性（非几何）',
-  'netlist-mismatch': '网表不一致（非几何）',
-};
-
-/** 会在板图上标出位置的类别（非几何类不标点，见 boardSvg 里的理由） */
-const GEOMETRIC_ON_BOARD = new Set([
-  'real-short',
-  'real-clearance',
-  'board-edge',
-  'same-net-contact',
-  'engine-noise',
-  'unexplained',
-]);
+import { REAL, WAIVABLE, PENDING, CLASSES, NON_GEOMETRIC, CLASS_LABELS as CLASS_LABEL, CLASS_WEIGHT as weight } from '../verdict/categories.js';
+export { CLASS_LABEL };
+export const CLASS_ORDER = [...CLASSES,...NON_GEOMETRIC];
+const GEOMETRIC_ON_BOARD = new Set(CLASSES);
 
 /**
  * 把点集映射到 SVG 视口。
@@ -164,11 +136,11 @@ export function boardSvg(ir, verdict, conn, opts = {}) {
     // 400 多条蓝点会把板上真实的 4 个问题盖掉。这些条目在明细表里逐条列。
     if (!GEOMETRIC_ON_BOARD.has(it.cls)) continue;
     // 缩略图只标"要处理的"：可豁免项在几百条的规模下同样会把板子糊成噪点。
-    if (thumb && it.cls !== 'real-short' && it.cls !== 'real-clearance' && it.cls !== 'board-edge' && it.cls !== 'unexplained') continue;
+    if (thumb && !REAL.includes(it.cls) && !PENDING.includes(it.cls)) continue;
     const c = P(p);
     const color = CLASS_COLOR[it.cls] ?? '#000';
-    const r = it.cls === 'real-short' ? 6 : (it.cls === 'real-clearance' || it.cls === 'board-edge') ? 5 : 3.5;
-    const op = it.cls === 'same-net-contact' || it.cls === 'engine-noise' ? 0.45 : 0.95;
+    const r = it.cls === 'real-short' ? 6 : REAL.includes(it.cls) ? 5 : 3.5;
+    const op = WAIVABLE.includes(it.cls) ? 0.45 : 0.95;
     layers.push(`<circle cx="${c.x.toFixed(1)}" cy="${c.y.toFixed(1)}" r="${r}" fill="${color}" fill-opacity="${op}" stroke="#fff" stroke-width="0.8"><title>${esc(it.cls)} ${esc(it.errorType ?? '')} @${p.x},${p.y}\n${esc(it.evidence ?? '')}</title></circle>`);
   }
 
@@ -204,9 +176,12 @@ export function statsRow(verdict, conn) {
   return [
     stat('真实短路', n['real-short'], CLASS_COLOR['real-short']),
     stat('间距不足', n['real-clearance'], CLASS_COLOR['real-clearance']),
+    stat('孔间距不足', n['hole-spacing'], CLASS_COLOR['hole-spacing']),
     stat('板边间距不足', n['board-edge'], CLASS_COLOR['board-edge']),
     stat('同网接触（可豁免）', n['same-net-contact'], CLASS_COLOR['same-net-contact']),
     stat('引擎噪声（可豁免）', n['engine-noise'], CLASS_COLOR['engine-noise']),
+    stat('差分对或长度待核对', n['constraint-review'], CLASS_COLOR['constraint-review']),
+    stat(CLASS_LABEL['spacing-review'], n['spacing-review'], CLASS_COLOR['spacing-review']),
     stat('未裁定', n.unexplained, CLASS_COLOR.unexplained),
     stat('未连接网络', conn?.summary?.openNets ?? 0, CLASS_COLOR.connectivity),
   ].join('\n    ');
@@ -281,12 +256,11 @@ export function mechanismSummary(conn) {
 /** 违规明细表（真实违规优先，可折叠） */
 export function itemsTable(items, { limit = 200 } = {}) {
   if (!items?.length) return '<p class="muted">没有判词条目。</p>';
-  const weight = { 'real-short': 0, 'real-clearance': 1, 'board-edge': 2, unexplained: 3, 'same-net-contact': 4, 'engine-noise': 5 };
   const sorted = [...items].sort((a, b) => (weight[a.cls] ?? 9) - (weight[b.cls] ?? 9));
   const rows = sorted.slice(0, limit).map((it) => {
     const p = it.positionMm ?? {};
-    const pair = it.primA
-      ? `${esc(it.primA.kind)}#${esc(it.primA.uid)}<span class="muted">(${esc(it.primA.net || '-')})</span> × ${esc(it.primB.kind)}#${esc(it.primB.uid)}<span class="muted">(${esc(it.primB.net || '-')})</span>`
+    const pair = it.primA && it.primB
+      ? `${esc(it.primA.kind)}#${esc(it.primA.uid??it.primA.id)}<span class="muted">(${esc(it.primA.net || '-')})</span> × ${esc(it.primB.kind)}#${esc(it.primB.uid??it.primB.id)}<span class="muted">(${esc(it.primB.net || '-')})</span>`
       : '<span class="muted">—</span>';
     return `<tr>
       <td><span class="dot" style="background:${CLASS_COLOR[it.cls] ?? '#000'}"></span> ${esc(it.cls)}</td>

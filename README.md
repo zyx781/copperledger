@@ -5,7 +5,31 @@
 
 `#嘉立创EDA AI生态热身赛`
 
-**零依赖 · 零构建 · clone 即可运行 · 全流程只读**
+**零依赖 · 零构建 · 离线分析不改动原始 PCB**
+
+### 电源工作台
+
+Windows 可双击 `打开电源工作台.cmd`，或在本目录运行 `node bin/copperledger.js ui --power --open`。
+完整包可加载 3 个嘉立创样本，另可按清单下载 5 个 KiCad 样本。选择「PD Brick · 三种功率级」，点 L2 查看两侧换流路径与焊盘。
+[封装原点、空网名焊盘和 KiCad 复测](docs/recheck.md)提供最新复算方法。完整工作区可直接打开 `out/verify-v4/index.html`。上一轮见[同板对象与钻孔复核](docs/cross-check.md)。
+筛查值可在命令行配置。[使用方法与实测边界](docs/power-review.md)
+
+[跨板验证记录](docs/validation-matrix.md)包含 87 份原始样本、13 份独立存放的扩展样本和三组嘉立创引擎对照。
+
+### 离线 DRC 交接
+
+如果使用包含 `offline-drc-bundle/` 的完整包，可在项目根目录运行以下只读检查。
+
+```bash
+node tools/batch-engine-drc.mjs --board-list offline-drc-bundle/board-list.json --dry-run
+node tools/batch-engine-drc.mjs --check
+```
+
+第一条按交接清单核对工程和 IR 文件的 SHA-256，列出计划。第二条检查全库的报告与板号，
+有报告缺失或不合格时退出 3。两条命令均不启动 EDA。实际采集会导入工程，在线导入可能新增云端文档。
+详见[离线 DRC 执行手册](docs/runbook-offline-drc.md)和[本次修改记录](docs/findings.md#f125--离线批跑的选板范围与报告完整性)。
+
+### 从源码运行
 
 ```bash
 git clone https://github.com/zyx781/copperledger.git
@@ -19,9 +43,9 @@ node bin/copperledger.js cases        # 全部案例与断言，全部离线
 <!-- 本块由 tools/facts.mjs 生成，请勿手改 -->
 - 版本 v0.1.0
 - 命令 23/23 已实现
-- 单元测试 **547** 项（59 个文件；通过与否由 CI 的 node --test 保证）
+- 单元测试 **616** 项（63 个文件；通过与否由 CI 的 node --test 保证）
 - 自检 **22/22** 通过
-- 案例 **10** 个、断言 **175/175** 通过
+- 案例 **10** 个、断言 **176/176** 通过
 - DRC 基准单位 0.254000365 mm（残差 0.000001437）
 <!-- facts:end -->
 

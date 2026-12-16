@@ -32,7 +32,7 @@ node tools/bench.mjs --labels f.jsonl --json          # 机器读复核集
 | 夹具（随仓库提交） | `bench/fixtures/labels-reviewed-sample.jsonl` | 故意含一条"真实缺陷被误豁免"，用来验证门禁会红 |
 
 `label` → 期望类别的映射写在 `tools/bench.mjs` 的 `LABEL_TO_EXPECT` 里：
-`real-short / real-clearance / board-edge` → 真实；`same-net-contact / engine-noise` → 正常；
+`real-short / real-clearance / hole-spacing / board-edge` → 真实；`same-net-contact / engine-noise` → 正常；
 `unclear` → **不进任何分母**（它是有效答案，不是弃权）。
 
 复核集的报告长这样（`--labels bench/fixtures/labels-reviewed-sample.jsonl`）：
@@ -43,7 +43,7 @@ node tools/bench.mjs --labels f.jsonl --json          # 机器读复核集
   真实缺陷被豁免 1（安全关键，必须为 0）
 按 split（带 Wilson 95% 区间）: dev n=3 recall 100%[34–100%] / holdout n=1 recall 0%[0–79%]
 混淆矩阵（人标 → 工具判）: 1 real-short → same-net-contact  …
-逐条: FAIL rev-waived [holdout] real → waived same-net-contact 实测 -0.1524 mm
+逐条: FAIL rev-waived [holdout] real → waived same-net-contact 实测 -0.001 mm
 → 退出码 1
 ```
 

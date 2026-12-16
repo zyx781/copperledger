@@ -39,6 +39,18 @@ const violation = (opts) => ({
 const drc = (violations) => ({ totalCount: violations.length, drcState: 'failed', violations });
 const MIL = 1 / 0.0254;
 
+test('网络身份缺失时保留几何证据，短路或间距不足均需复核', () => {
+  for (const [name,y] of [['',0.1],['   ',0.304]]) {
+    const result = classifyViolations(ir([track('A',0,0,10,0),track(name,0,y,10,y)]),
+      drc([violation({xMil:5*MIL,yMil:0.1*MIL,clearance:0.40157})]));
+    assert.equal(result.items[0].unresolvedReason,'missing-net-identity');
+    assert.equal(result.items[0].cls,'unexplained');
+    assert.equal(result.realCount,0);
+    assert.equal(result.waivableCount,0);
+    assert.ok(Number.isFinite(result.items[0].measuredMm));
+  }
+});
+
 test('单位换算：DRC 的 clearance / minDistance 以 0.254mm 为单位', () => {
   uid = 0;
   // 两条异网走线，边缘间距 0.05mm，要求 0.102mm
@@ -191,6 +203,7 @@ test('板边类判词：走线离板框太近 → board-edge（要求值是板�
   assert.equal(it.subkind, 'edge-too-close');
   assert.equal(it.primA.kind, 'track');
   assert.equal(r.counts['board-edge'], 1);
+  assert.equal(r.realCount, 1, '板边违规必须计入真实违规与 CI 门禁');
 });
 
 test('板边类判词：图元已在板框外 → board-edge 且标注 outside-outline', () => {

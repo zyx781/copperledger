@@ -67,26 +67,34 @@ Compress-Archive -Path out\offline-drc-bundle -DestinationPath out\offline-drc-b
 > 注意 `lceda-pro --version` 不是合法开关（实测 `UNKNOWN_FLAG`）——版本看 `--help` 第一行。
 > `batch-engine-drc.mjs` 的预检就是按这个改的（F123 修）。
 
-### 2.3 放文件
+### 2.3 确认输入
+
+以下命令使用本次更新后的脚本，在项目根目录运行。完整版已包含 `datasets/cache`、
+`datasets/engine-drc` 和 `offline-drc-bundle/board-list.json`，可直接进入下一节。
+若只带走离线包，把它放到同版本仓库的 `offline-drc-bundle/`，将包内 `epro2/` 和 `ir/`
+中的文件分别复制到前两个目录。清单文件保留在包内。若目标文件已存在，请先核对哈希，避免覆盖其他版本。
+
+### 2.4 先核对清单，再决定是否运行引擎
 
 ```bash
-cp out/offline-drc-bundle/epro2/*.epro2     copperledger/datasets/cache/
-cp out/offline-drc-bundle/ir/*.ir.json      copperledger/datasets/engine-drc/
-cd copperledger
+node tools/batch-engine-drc.mjs --board-list offline-drc-bundle/board-list.json --dry-run
 ```
 
-### 2.4 跑（先看计划 → 试一块 → 全量）
+首次预期为 13 块待跑，输入异常 0 块。该命令只列计划。脚本逐板核对工程和 IR 的 SHA-256，
+发现清单外的指定板、缺失的 IR 板号或输入哈希不符时，实际批跑会在调用客户端前退出。
+不传 `--board-list` 时选择整个 manifest 中的 37 块嘉立创板，适用于完整仓库。
+
+确认客户端处于离线或半离线模式，版本与旧结果一致后，先检查一块板的输出和日志，再补其余板。
 
 ```bash
-node tools/batch-engine-drc.mjs --dry-run          # 应显示：要跑 13 块 / 已完成跳过 0 块 / 语料不在 0 块
-node tools/batch-engine-drc.mjs --only oshwhub-sample8   # 最小的一块（731 图元）先试水
-node tools/batch-engine-drc.mjs                     # 全量；幂等，可续跑
+node tools/batch-engine-drc.mjs --board-list offline-drc-bundle/board-list.json --only oshwhub-sample8
+node tools/batch-engine-drc.mjs --board-list offline-drc-bundle/board-list.json
 ```
 
-工具行为（都已实测）：
-
-- **幂等**：`datasets/engine-drc/<id>.drc.json` 已存在且能解析出判词总数 → 跳过（`--force` 重跑）；
-  半截文件（例如中断写出的 `{ not json`）**不算完成**，会重跑。
+- **续跑**时只跳过板号匹配、采集成功、状态已结束、总数与有效明细一致的报告。
+  `failed` 表示存在 DRC 问题时也可以正常验收。缺明细、错板和半截文件会重新采集。
+  `--force` 强制重采，新报告校验后才替换旧报告。
+- **选板**支持 `--only id` 和 `--only=id`，可以重复使用。批跑和打包均在跳过已验收板后应用 `--limit N`，N 为正整数。
 - **断点**：每块跑完立刻往 `datasets/engine-drc/_batch-log.jsonl` 追加一行
   （id / 时间 / 客户端版本 / 状态 / 耗时 / 判词数 / 退出码）；中断不丢已完成的结果。
 - **对板**：每块都带 `--board-of <id>.ir.json`，跑完核对引擎实际用的板与 IR 的 `exportMeta.docUuid`
@@ -104,8 +112,11 @@ datasets/engine-drc/_batch-log.jsonl     ← 记录客户端版本与每块的�
 ### 2.6 本机核对（带回之后）
 
 ```bash
-# ① 计划里应该"没有要跑的板"（说明 13 份都认作完成）
-node tools/batch-engine-drc.mjs --dry-run
+# ① 只读验收本批 13 份报告，预期 complete=13、incomplete 为空
+node tools/batch-engine-drc.mjs --board-list offline-drc-bundle/board-list.json --check --json
+
+# 在完整仓库验收所有 37 份报告
+node tools/batch-engine-drc.mjs --check
 
 # ② 抽一块做归因（以 tspi3m 为例；它离线 conn 已知：31169 图元 / 13 短路 / 79 未连接网络）
 node bin/copperledger.js verdict datasets/engine-drc/oshwhub-tspi3m.ir.json \
@@ -116,9 +127,14 @@ node tools/facts.mjs --check
 node bin/copperledger.js cases | tail -1
 ```
 
+验收命令不启动客户端，退出码 0 代表报告完整，2 代表参数或输入异常，3 代表报告缺失或不合格。
+`total` 只汇总通过校验的报告。`largest` 显示最大来源及其占比，`identicalViolations`
+列出明细完全相同的非空报告，便于核查样本独立性。提示不改变总数或退出码。
+该命令不核实历史报告与源文件版本的绑定关系，也不代替网表检查。
+
 **一致性检查清单**（不通过就别急着写进文档）：
 
-1. 每块 `drc.json` 的 `totalCount` 非空（0 也得是真 0，不是"没读到"）；
+1. 每份报告有明确的明细数组，判词数量和 PCB 标识均通过校验。
 2. 13 块的 `verdict` 都能跑通（退出码 0 或 1，不能是 2）；
 3. 引擎报的 `No Connection`/`Netlist Error` 与离线 `conn` 的短路/未连接**方向不矛盾**
    （例如 tspi3m 离线 13 短 79 断；引擎若报 0 短，先去查通道而不是写结论）；
@@ -132,7 +148,7 @@ node bin/copperledger.js cases | tail -1
 |---|---|
 | `docs/coverage-12classes.md` §1b | 判词级样本 24 → 37（如果 13 块全补上） |
 | `bench/README.md` | 语料阶梯里的"只有 24 块有引擎判词" |
-| `docs/findings.md` | 新增一条（F124？）记录 13 块判词数字与任何新发现 |
+| `docs/findings.md` | 新增一条记录 13 块判词数字与任何新发现 |
 | `docs/facts.md` / `summary-2000.md` / `submission.md` | 如果上面改了数字，`facts.mjs --write` 会带你改手写的那几处；`count-chars` ≤ 2000 |
 
 ## 3. 方案 B（不补）怎么写
@@ -148,7 +164,8 @@ node bin/copperledger.js cases | tail -1
 node tools/batch-engine-drc.mjs --online --project <云工程UUID> --stage C:/Users/<你>/Documents/LCEDA-Pro/projects
 ```
 
-能用（F109 打通），但**每块板往云工程追加 8 份 PCB 文档，CLI 删不掉**，只能 GUI 手工删。
+历史在线试验（F109）表明，导入可能重新分配 PCB 标识，现有批跑的同板校验会拒收这类结果。
+在线导入还会产生额外云端文档。本批任务请使用方案 A 或 B。
 13 块 = ~104 份。除非你接受这个清理量，否则别走。
 
 ## 5. 常见失败：错误信息 → 含义 → 处置
@@ -166,8 +183,8 @@ node tools/batch-engine-drc.mjs --online --project <云工程UUID> --stage C:/Us
 ## 6. 验收清单（做完逐条打勾）
 
 - [ ] 13 个 `datasets/engine-drc/<id>.drc.json` 都落盘，`totalCount` 非空
-- [ ] `node tools/batch-engine-drc.mjs --dry-run` 显示"没有要跑的板"
+- [ ] `node tools/batch-engine-drc.mjs --board-list offline-drc-bundle/board-list.json --check` 返回 0，完整 13/13
 - [ ] `_batch-log.jsonl` 里 13 条 `status: ok`，`clientVersion` 是 4.1.123…
-- [ ] 抽 3 块跑 `verdict` 退出码 0/1，无 2
+- [ ] 所有 13 块跑 `verdict` 退出码 0/1，无 2
 - [ ] 引擎 `No Connection` 方向与离线 `conn` 不矛盾
 - [ ] 文档口径更新（24 → 37 或"1355 + 新增 N"），`facts --check` 绿、`count-chars` ≤ 2000

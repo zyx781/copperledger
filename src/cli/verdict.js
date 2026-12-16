@@ -9,7 +9,8 @@
 
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
-import { classifyViolations, CLASSES, NON_GEOMETRIC } from '../verdict/classify.js';
+import { classifyViolations } from '../verdict/classify.js';
+import { CLASSES, NON_GEOMETRIC, pendingCount } from '../verdict/categories.js';
 import { validateIR } from '../ir/schema.js';
 import { validateDrcInput, identityWarnings, fingerprint } from '../verdict/inputs.js';
 import { readArgs } from './args.js';
@@ -103,15 +104,21 @@ export function cmdVerdict(argv) {
       if (!list.length) return;
       console.log(`\n${cls}:`);
       for (const i of list) {
-        const ab = i.primA ? `${i.primA.kind}#${i.primA.uid}(${i.primA.net || '-'}) × ${i.primB.kind}#${i.primB.uid}(${i.primB.net || '-'})` : '—';
+        const ab = [i.primA, i.primB].filter(Boolean).map(p => `${p.kind}#${p.uid??p.id}(${p.net || '-'})`).join(' × ') || '—';
         console.log(`  @${i.positionMm.x},${i.positionMm.y}  ${ab}`);
         console.log(`    ${i.evidence}`);
       }
     };
     show('real-short');
     show('real-clearance');
+    show('hole-spacing');
+    show('board-edge');
     show('engine-noise');
+    show('spacing-review');
     show('unexplained');
+    show('constraint-review');
+    if(report.bridges.length)console.log('  优先检查 '+report.bridges.length+' 个同时接触多个已命名网络的空网名焊盘，详见 bridges。');
+    for(const g of report.unboundGroups)console.log('  '+(g.ref||g.id)+' 的 '+g.pins.length+' 个空网名焊盘涉及 '+g.count+' 条待核对判词。');
     show('same-net-contact', 4);
 
     // 有未裁定判词时必须显式说出来：它不是"通过"，也不是"豁免"
@@ -125,7 +132,7 @@ export function cmdVerdict(argv) {
   }
 
   // 门禁语义：--fail-on real 只看真实违规；--fail-on any 连未裁定一起拦
-  if (a['fail-on'] === 'any') return (report.realCount > 0 || (report.counts.unexplained ?? 0) > 0) ? 1 : 0;
+  if (a['fail-on'] === 'any') return (report.realCount > 0 || pendingCount(report.counts) > 0 || report.counts['constraint-review']>0) ? 1 : 0;
   if (a['fail-on'] === 'real') return report.realCount > 0 ? 1 : 0;
   return 0;
 }

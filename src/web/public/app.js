@@ -6,30 +6,43 @@
  * 界面上任何一个数字都必须能在返回的 JSON 里找到同一份。
  */
 
+import { drawReview, mountReview } from './power-panel.js';
+let pickPower;
 const $ = (sel, root = document) => root.querySelector(sel);
 const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
 
 /** 与 CLI / 报告 / 站点同一套类别与配色（src/report/style.js） */
-const CLASSES = ['real-short', 'real-clearance', 'unexplained', 'same-net-contact', 'engine-noise', 'connectivity', 'netlist-mismatch'];
+const REAL = ['real-short', 'real-clearance', 'hole-spacing', 'board-edge'];
+const PENDING = ['spacing-review', 'unexplained'];
+const WAIVABLE = ['same-net-contact', 'engine-noise'];
+const GEOMETRIC = [...REAL, ...PENDING, ...WAIVABLE];
+const CLASSES = [...GEOMETRIC, 'connectivity', 'netlist-mismatch', 'constraint-review'];
 const COLORS = {
   'real-short': '#dc2626',
   'real-clearance': '#ea580c',
+  'hole-spacing': '#a21caf',
+  'board-edge': '#be185d',
   'same-net-contact': '#9ca3af',
   'engine-noise': '#6b7280',
   'unexplained': '#eab308',
+  'spacing-review': '#b45309',
   'connectivity': '#2563eb',
   'netlist-mismatch': '#7c3aed',
+  'constraint-review': '#854d0e',
 };
 const LABELS = {
   'real-short': '真实短路',
   'real-clearance': '间距不足',
+  'hole-spacing': '孔间距不足',
+  'board-edge': '板边间距',
   'same-net-contact': '同网接触',
   'engine-noise': '引擎噪声',
   unexplained: '未裁定',
+  'spacing-review': '间距已复算，待复核',
   connectivity: '连通性',
   'netlist-mismatch': '网表不一致',
+  'constraint-review': '差分对或长度待核对',
 };
-const GEOMETRIC = ['real-short', 'real-clearance', 'unexplained', 'same-net-contact', 'engine-noise'];
 const DECISION_TEXT = {
   contact: '实测接触（d̂ ≤ 容差）',
   violation: '已证明低于要求（d̂+ε < C）',
@@ -58,6 +71,9 @@ const state = {
   visibleClasses: new Set(GEOMETRIC),
   showOpens: true,
   showShorts: true,
+  powerActive: false,
+  powerIndex: -1,
+  heat: true,
   selected: -1,
   selectedOpen: -1,
   hover: -1,
@@ -273,6 +289,13 @@ class BoardCanvas {
     if (!drag || drag.moved) return;
     const [sx, sy] = this.screenOf(e);
     const hit = this.pick(sx, sy);
+    if (state.powerActive && state.heat) {
+      const i = this.model.power.rows.findIndex(r => {
+        const [x,y] = this.toScreen(r.x,r.y);
+        return Math.hypot(x-sx,y-sy) <= 10;
+      });
+      if (i >= 0) return pickPower(i);
+    }
     if (hit?.kind === 'item') this.onPick(hit.index);
     else if (hit?.kind === 'open') this.onPick(-1, hit.index);
     else this.onPick(-2);
@@ -431,15 +454,17 @@ class BoardCanvas {
       ctx.globalAlpha = 1;
     }
 
-    // 走线：按颜色批量描边（一块板 3k 段也只有几种颜色）
+    // Canvas 一次 stroke 只能有一种线宽，按颜色和实际宽度分桶。
     const byColor = new Map();
     for (const p of m.prims) {
       if (p.t !== 'track' || !this.primVisible(p)) continue;
       const c = this.colorOf(p);
-      if (!byColor.has(c)) byColor.set(c, []);
-      byColor.get(c).push(p);
+      const key = c + ':' + p.w;
+      if (!byColor.has(key)) byColor.set(key, []);
+      byColor.get(key).push(p);
     }
-    for (const [color, list] of byColor) {
+    for (const list of byColor.values()) {
+      const color = this.colorOf(list[0]);
       ctx.strokeStyle = color;
       ctx.lineCap = 'round';
       ctx.lineJoin = 'round';
@@ -582,6 +607,7 @@ class BoardCanvas {
       }
     }
 
+    if (state.powerActive) drawReview(this, state);
     this.drawCursorCross();
   }
 
@@ -701,11 +727,17 @@ async function loadLibrary(autoSelect = true) {
   try {
     const lib = await api('/api/library');
     state.library = lib;
+    const samples = $('#power-samples');
+    samples.hidden = !lib.powerSamples?.length;
+    samples.innerHTML = '<strong>电源工程 · 本机样本</strong>' + (lib.powerSamples ?? []).map(s =>
+      `<button data-power-sample="power-${esc(s.id)}">${esc(s.name)}<span>↗</span></button>`).join('');
+    $$('[data-power-sample]').forEach(b => b.onclick = () => selectCase(b.dataset.powerSample));
     renderCases();
     el.caseCount.textContent = `${lib.cases.length} 例 · 断言 ${lib.assertions.passed}/${lib.assertions.total}`;
     if (lib.assertions.error) toast(`案例断言没跑通：${lib.assertions.error}`, true);
     if (!autoSelect) return;
     const want = new URLSearchParams(location.search).get('case');
+    if (lib.powerSamples?.some(s => 'power-' + s.id === want)) return selectCase(want);
     const first = lib.cases.find((c) => c.slug === want)
       ?? lib.cases.find((c) => c.slug === 'case3-seeded')
       ?? lib.cases[0];
@@ -718,6 +750,7 @@ async function loadLibrary(autoSelect = true) {
 $('#refresh').addEventListener('click', async () => {
   const current = state.model?.meta?.slug;
   await loadLibrary(false);
+  if (current?.startsWith('power-')) return selectCase(current);
   const target = state.library?.cases.find((c) => c.slug === current) ?? state.library?.cases[0];
   if (target) await selectCase(target.slug);
   toast('案例库已重新读取');
@@ -783,10 +816,13 @@ async function runAnalyze(payload, id) {
 
 function setModel(model) {
   state.model = model;
+  state.powerIndex = -1;
+  state.powerStage = -1;
+  $$('[data-power-sample]').forEach(b => b.classList.toggle('on', b.dataset.powerSample === model.meta.slug));
   state.selected = -1;
   state.selectedOpen = -1;
   state.visibleLayers = new Set(model.layers.filter((l) => l.kind === 'copper').map((l) => l.id));
-  state.visibleClasses = new Set([...GEOMETRIC, 'connectivity', 'netlist-mismatch']);
+  state.visibleClasses = new Set(CLASSES);
   state.query = '';
   el.search.value = '';
 
@@ -811,7 +847,8 @@ function setModel(model) {
   renderChecks();
   renderRegress();
   renderNotes();
-  setTab('sel');
+  pickPower = mountReview({ state, board, esc, api, download, renderChips });
+  setTab(model.meta.slug.startsWith('power-') ? 'power' : 'sel');
   for (const b of ['btn-report', 'btn-verdict', 'btn-opens', 'btn-evidence', 'btn-copy']) $('#' + b).disabled = false;
   if (!model.verdict) $('#btn-evidence').disabled = true;
   updateStatusVisible();
@@ -842,7 +879,7 @@ function applyDeepLink(model) {
 
   if (q.has('tab')) {
     const tab = q.get('tab');
-    if (['sel', 'opens', 'checks', 'regress', 'notes'].includes(tab)) setTab(tab);
+    if (['sel', 'power', 'opens', 'checks', 'regress', 'notes'].includes(tab)) setTab(tab);
   }
 }
 
@@ -868,7 +905,7 @@ function renderKpis() {
     kpi('引擎判词', v ? v.engine?.violations ?? '—' : '—', { muted: true, kpi: 'all' }),
     kpi('几何判词', v ? geo : '—', { kpi: 'geo' }),
     kpi('真实违规', v ? v.realCount : '—', { tone: v && v.realCount ? 'danger' : 'ok', color: '#dc2626', kpi: 'real' }),
-    kpi('未裁定', v ? (c.unexplained ?? 0) : '—', { color: '#eab308', kpi: 'unexplained' }),
+    kpi('待复核', v ? (c.unexplained ?? 0)+(c['spacing-review']??0) : '—', { color: '#eab308', kpi: 'unexplained' }),
     kpi('可豁免', v ? v.waivableCount : '—', { color: '#9ca3af', kpi: 'waive' }),
     kpi('未连接网络', m.conn ? m.conn.summary?.openNets ?? '—' : '—', { color: '#2563eb', kpi: 'opens' }),
     kpi('断言', checks.length ? `${passed}/${checks.length}` : '—', { tone: checks.length && passed === checks.length ? 'ok' : '', kpi: 'checks' }),
@@ -877,11 +914,11 @@ function renderKpis() {
     const k = b.dataset.kpi;
     if (k === 'opens') { setTab('opens'); return; }
     if (k === 'checks') { setTab('checks'); return; }
-    if (k === 'real') toggleClassSet(['real-short', 'real-clearance']);
-    else if (k === 'unexplained') toggleClassSet(['unexplained']);
-    else if (k === 'waive') toggleClassSet(['same-net-contact', 'engine-noise']);
+    if (k === 'real') toggleClassSet(REAL);
+    else if (k === 'unexplained') toggleClassSet(PENDING);
+    else if (k === 'waive') toggleClassSet(WAIVABLE);
     else if (k === 'geo') toggleClassSet(GEOMETRIC);
-    else if (k === 'all') toggleClassSet([...GEOMETRIC, 'connectivity', 'netlist-mismatch']);
+    else if (k === 'all') toggleClassSet(CLASSES);
     renderChips();
     renderTable();
   }));
@@ -901,7 +938,7 @@ function renderChips() {
     <button class="chip ${state.visibleLayers.has(l.id) ? '' : 'off'}" data-layer="${l.id}" aria-pressed="${state.visibleLayers.has(l.id)}" title="${esc(l.name)}">
       <span class="dot" style="--c:${l.color}"></span>${esc(shortLayer(l))}
     </button>`).join('');
-  el.classChips.innerHTML = [...GEOMETRIC, 'connectivity', 'netlist-mismatch'].map((cls) => `
+  el.classChips.innerHTML = CLASSES.map((cls) => `
     <button class="chip ${state.visibleClasses.has(cls) ? '' : 'off'}" data-cls="${cls}" aria-pressed="${state.visibleClasses.has(cls)}" title="${esc(LABELS[cls])}">
       <span class="dot" style="--c:${COLORS[cls]}"></span>${esc(LABELS[cls])} <b>${c[cls] ?? 0}</b>
     </button>`).join('');
@@ -955,7 +992,7 @@ function visibleItems() {
   let list = m.verdict.items.filter((it) => state.visibleClasses.has(it.cls));
   if (q) {
     list = list.filter((it) => {
-      const hay = [it.cls, it.errorType, it.rule, it.evidence, it.primA?.net, it.primB?.net, it.primA?.uid, it.primB?.uid, it.x, it.y]
+      const hay = [it.cls, it.errorType, it.rule, it.evidence, it.primA?.net, it.primB?.net, it.primA?.uid, it.primB?.uid, it.primA?.id, it.primB?.id, it.primA?.padNumber, it.primB?.padNumber, it.x, it.y]
         .join(' ').toLowerCase();
       return hay.includes(q);
     });
@@ -976,8 +1013,8 @@ function renderTable() {
   if (!m) return;
   const list = visibleItems();
   const shown = list.slice(0, 1200);
-  const pair = (it) => it.primA
-    ? `${esc(it.primA.kind)}#${esc(it.primA.uid)}<span class="muted">(${esc(it.primA.net || '-')})</span> × ${esc(it.primB.kind)}#${esc(it.primB.uid)}<span class="muted">(${esc(it.primB.net || '-')})</span>`
+  const pair = (it) => it.primA && it.primB
+    ? `${esc(it.primA.kind)}#${esc(it.primA.uid??it.primA.id)}<span class="muted">(${esc(it.primA.net || '-')})</span> × ${esc(it.primB?.kind)}#${esc(it.primB?.uid??it.primB?.id)}<span class="muted">(${esc(it.primB?.net || '-')})</span>`
     : '<span class="muted">—</span>';
   el.rows.innerHTML = shown.map((it) => `
     <tr data-i="${it.i}" class="${state.selected === it.i ? 'sel' : ''}" tabindex="0">
@@ -1022,7 +1059,7 @@ function selectItem(i, { focus = true } = {}) {
   if (it && focus) board.focusItem(it);
   if (it) setTab('sel');
   if (it) $(`tr[data-i="${i}"]`, el.rows)?.scrollIntoView({ block: 'nearest' });
-  if (it && state.model?.meta?.slug) history.replaceState(null, '', `?sel=${i}`);
+  if (it && state.model?.meta?.slug) history.replaceState(null, '', `?case=${encodeURIComponent(state.model.meta.slug)}&sel=${i}`);
 }
 
 board.onPick = (i, openIndex) => {
@@ -1069,8 +1106,8 @@ function renderSelection() {
     const real = m.verdict?.realCount ?? 0;
     el.panelSel.innerHTML = `<div class="empty">
       <b>点板图上的标记，或下面表格里的任意一行</b>
-      <span>${real ? `这块板有 <b style="color:var(--danger)">${real}</b> 条真实违规需要处理；其余判词已归因。` : '这块板没有真实几何违规。'}
-      选中后这里会给出实测间距、要求值、误差区间和两个图元。</span>
+      <span>已归因的真实几何违规 ${real} 条，间距待复核 ${m.verdict.counts?.['spacing-review']??0} 条，未裁定 ${m.verdict.counts?.unexplained ?? 0} 条。
+      ${m.verdict.bridges?.length ? `优先核查 ${m.verdict.bridges.length} 个接触多网的空网名焊盘。` : ''}选中后这里会给出实测间距、要求值、误差区间和两个图元。</span>
     </div>`;
     return;
   }
@@ -1090,8 +1127,8 @@ function renderSelection() {
       ${dec ? `<dt>误差区间</dt><dd>[${num(dec.lower, 4)}, ${num(dec.upper, 4)}] <span class="u">ε=${esc(it.epsMm?.toExponential?.(2) ?? '—')} mm</span></dd>` : ''}
       ${dec ? `<dt>判定</dt><dd>${esc(DECISION_TEXT[dec.state] ?? dec.state)}${dec.reason ? ` <span class="u">(${esc(dec.reason)})</span>` : ''}</dd>` : ''}
       <dt>层</dt><dd>${it.layers.length ? esc(it.layers.join(' / ')) : '—'}</dd>
-      <dt>图元 A</dt><dd>${it.primA ? `${esc(it.primA.kind)}#${esc(it.primA.uid)} · ${esc(it.primA.net || '无网')}` : '—'}</dd>
-      <dt>图元 B</dt><dd>${it.primB ? `${esc(it.primB.kind)}#${esc(it.primB.uid)} · ${esc(it.primB.net || '无网')}` : '—'}</dd>
+      <dt>图元 A</dt><dd>${it.primA ? `${esc(it.primA.kind)}#${esc(it.primA.uid??it.primA.id)} · ${esc(it.primA.net || '无网')}` : '—'}</dd>
+      <dt>图元 B</dt><dd>${it.primB ? `${esc(it.primB.kind)}#${esc(it.primB.uid??it.primB.id)} · ${esc(it.primB.net || '无网')}` : '—'}</dd>
       ${assoc ? `<dt>对象关联</dt><dd>候选 ${assoc.pairs} 对 · 采用 ${assoc.accepted} 对 · ${assoc.agree ? '分类一致' : '分类冲突'}${assoc.identityAmbiguous ? ' · 身份不唯一' : ''}</dd>` : ''}
     </dl>
     <div class="evidence">${esc(it.evidence)}</div>
@@ -1159,7 +1196,7 @@ function selectOpen(id, { pan = true } = {}) {
     if (p) board.focusPoint(p.x, p.y, 30);
   }
   board.schedule();
-  if (o && state.model?.meta?.slug) history.replaceState(null, '', `?open=${id}`);
+  if (o && state.model?.meta?.slug) history.replaceState(null, '', `?case=${encodeURIComponent(state.model.meta.slug)}&open=${id}`);
 }
 
 /* ── 断言 / 说明 ──────────────────────────────────────── */
@@ -1394,6 +1431,7 @@ async function jumpToVerdict(ref, x, y) {
 function cliCommand() {
   const m = state.model;
   const slug = m?.meta?.slug;
+  if (slug?.startsWith('power-')) return 'node tools/power-review.mjs --sample ' + slug.slice(6);
   if (slug && /^case/.test(slug)) {
     return `node bin/copperledger.js verdict cases/${slug}/ir.json --drc cases/${slug}/drc.json`;
   }
@@ -1432,7 +1470,9 @@ function setTab(name) {
     t.classList.toggle('active', on);
     t.setAttribute('aria-selected', String(on));
   });
-  const map = { sel: el.panelSel, opens: el.panelOpens, checks: el.panelChecks, regress: el.panelRegress, notes: el.panelNotes };
+  state.powerActive = name === 'power';
+  board.schedule();
+  const map = { sel: el.panelSel, power: $('#panel-power'), opens: el.panelOpens, checks: el.panelChecks, regress: el.panelRegress, notes: el.panelNotes };
   for (const [k, node] of Object.entries(map)) node.hidden = k !== name;
 }
 $$('.tab').forEach((t) => t.addEventListener('click', () => setTab(t.dataset.tab)));
@@ -1444,7 +1484,7 @@ async function uploadFiles(files) {
   $$('.case').forEach((b) => { b.classList.remove('active'); b.setAttribute('aria-selected', 'false'); });
   state.busy = true;
   el.empty.hidden = false;
-  el.empty.innerHTML = `<b>正在读你的板…</b><span>${files.map((f) => f.name).join(' · ')}</span>`;
+  el.empty.innerHTML = `<b>正在读你的板…</b><span>${esc(files.map((f) => f.name).join(' · '))}</span>`;
   try {
     const session = (crypto.randomUUID?.() ?? String(Date.now())).replace(/-/g, '').slice(0, 12);
     for (const f of files) {
@@ -1452,6 +1492,7 @@ async function uploadFiles(files) {
       if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || `上传失败：${f.name}`);
     }
     const res = await runAnalyze({ upload: session }, session);
+    if (!res) return;
     if (res?.upload) {
       el.uploadNote.hidden = false;
       el.uploadNote.innerHTML = `本次上传 ${res.upload.files} 个文件 · ${bytes(res.upload.bytes)}；`
@@ -1527,7 +1568,7 @@ el.search.addEventListener('input', () => {
 });
 
 document.addEventListener('keydown', (e) => {
-  if (e.target instanceof HTMLInputElement) return;
+  if (e.target.matches('input, select, textarea, button')) return;
   if (e.key === 'f' || e.key === 'F') { board.fit(); return; }
   if (e.key === '+' || e.key === '=') { board.zoomAt(1.25, board.w / 2, board.h / 2); return; }
   if (e.key === '-') { board.zoomAt(0.8, board.w / 2, board.h / 2); return; }

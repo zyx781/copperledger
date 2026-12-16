@@ -1,0 +1,163 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {createHash} from 'node:crypto';
+import {associateBoard,linkedBoard,readBindings} from '../src/ir/associate.js';
+import {reviewPower} from '../src/verdict/power.js';
+import {clearanceFixture,clearanceOutcome} from '../src/evidence/clearanceFixture.js';
+import {kicadPcbToIr} from '../src/ir/kicadpcb.js';
+import {compareWithKiCadDrc} from '../src/evidence/drcCompare.js';
+import {parseKiCadDrcReport} from '../src/evidence/kicadDrc.js';
+
+const rec=(type,id,body)=>({hdr:{type,id},body});
+const pad=(n,net='')=>rec('PAD_NET',JSON.stringify(['PAD_NET','x',n,'p'+n]),{padNet:net});
+function sample(){
+  const doc={uuid:'board',records:[
+    rec('COMPONENT','x',{}),rec('ATTR','a',{parentId:'x',key:'Device',value:'d'}),
+    rec('ATTR','b',{parentId:'x',key:'Designator',value:'R1'}),
+    rec('NET','["NET","VIN"]',{}),rec('NET','["NET","GND"]',{}),pad('1'),pad('2','GND')
+  ]};
+  const docs=[{docType:'DEVICE',uuid:'d',records:[rec('META','meta',{attributes:{Footprint:'f'}})]},
+    {docType:'FOOTPRINT',uuid:'f',records:['1','2'].map(num=>rec('PAD','p'+num,{num,centerX:0,centerY:0,defaultPad:{padType:'RECT',width:1,height:1}}))}];
+  return {doc,docs};
+}
+const sha=text=>createHash('sha256').update(text).digest('hex');
+const sourceSha256=sha('source');
+function proof(text='PROTEL NETLIST 2.0\n[\nDESIGNATOR\nR1\n]\n(\nVIN\nR1-1 text\n)\n(\nGND\nR1-2 text\n)'){
+  return {mode:'offline',sourceSha256,pcb:{uuid:'board'},bindings:{type:'Protel2',text,sha256:sha(text)}};
+}
+test('器件库补封装和同板网表补空引脚均保留来源，不改原记录',()=>{
+  const {doc,docs}=sample();
+  const before=JSON.stringify(doc);
+  const x=associateBoard(doc,docs,{proof:proof(),sourceSha256});
+  assert.equal(x.audit.recovered[0].pads,2);
+  assert.equal(x.audit.confirmed,1);
+  assert.equal(x.audit.filled[0].net,'VIN');
+  assert.equal(x.doc.records[5].body.padNet,'VIN');
+  assert.equal(JSON.stringify(doc),before);
+});
+test('同一封装含通孔与焊盘时分别实例化，底层旋转和孔径沿用原始定义',()=>{
+  const {doc,docs}=sample();
+  doc.records[0].body={x:100,y:200,angle:90,layerId:2};
+  doc.records.push(rec('PAD_NET','["PAD_NET","x","e5","e5"]',{padNet:'GND'}));
+  const via=rec('VIA','e5',{viaType:'NORMAL',centerX:10,centerY:20,viaDiameter:24,holeDiameter:12});
+  docs[1].records.push(via);
+  const {board,meta}=linkedBoard(doc,docs,new Map([['f',docs[1]]]),{transform:{rotSign:1,mirror:'x'}});
+  assert.deepEqual([meta.instance.padBindings,meta.instance.padInstances,meta.instance.viaBindings],[2,2,1]);
+  const v=board.prims.find(p=>p.id==='x/e5');
+  assert.equal(v.kind,'via');
+  assert.equal(v.net,'GND');
+  assert.ok(Math.abs(v.x-80*0.0254)<1e-9&&Math.abs(v.y-190*0.0254)<1e-9);
+  assert.equal(v.hole,12*0.0254);
+  via.body.holeDiameter=25;
+  assert.equal(associateBoard(doc,docs).audit.recovered.length,0);
+});
+test('封装 ID 相同但焊盘号不同或同 UUID 的几何不同，不补全',()=>{
+  const {doc,docs}=sample();
+  docs[1].records[0].body.num='9';
+  assert.equal(associateBoard(doc,docs).audit.recovered.length,0);
+  docs[1].records[0].body.num='1';
+  const copy=structuredClone(docs[1]); copy.records[0].body.centerY=3;
+  assert.equal(associateBoard(doc,[...docs,copy]).audit.blocked.length,1);
+});
+test('保留 PCB 直接指定的封装，即使与器件库不同',()=>{
+  const {doc,docs}=sample();
+  doc.records.push(rec('ATTR','a2',{parentId:'x',key:'Footprint',value:'specific'}));
+  assert.equal(associateBoard(doc,docs).audit.recovered.length,0);
+  doc.records.at(-1).body.value='';
+  const fixed=associateBoard(doc,docs);
+  assert.equal(fixed.doc.records.at(-1).body.value,'f');
+  assert.equal(doc.records.at(-1).body.value,'');
+});
+test('不同版本、跨板、被改动或截断的网表均拒绝',()=>{
+  assert.throws(()=>readBindings(proof(),'other',sourceSha256));
+  assert.throws(()=>readBindings(proof(),'board',sha('another')));
+  const x=proof();x.bindings.text+='x';
+  assert.throws(()=>readBindings(x,'board',sourceSha256));
+  assert.throws(()=>readBindings(proof(proof().bindings.text.slice(0,-1)),'board',sourceSha256));
+});
+test('同一位号的其他引脚有冲突时没有补全任何网名',()=>{
+  const {doc,docs}=sample();
+  const p=proof(proof().bindings.text.replace('GND','VIN'));
+  const a=associateBoard(doc,docs,{proof:p,sourceSha256}).audit;
+  assert.equal(a.conflicts.length,1);
+  assert.equal(a.filled.length,0);
+});
+test('同一物理焊盘多次绑定则暂停关联',()=>{
+  const {doc,docs}=sample();
+  doc.records.push(pad('1','GND'));
+  const a=associateBoard(doc,docs,{proof:proof(),sourceSha256}).audit;
+  assert.deepEqual([a.duplicatePads.length,a.recovered.length,a.filled.length],[1,0,0]);
+});
+const stages=(parts,attrs={})=>reviewPower({prims:Object.entries(parts).flatMap(([ref,nets],i)=>nets.map((net,j)=>({
+  kind:'pad',uid:100*i+j,x:i,y:j,net,raw:{component:'id'+i,designator:ref,...attrs[ref]?.[j]}
+}))) }).topology;
+const caps={C1:['VIN','GND'],C2:['VOUT','GND']};
+const left={Q1:['VIN','SW1','HGATE1'],Q2:['GND','SW1','LGATE1']};
+const right={Q3:['VOUT','SW2','HGATE2'],Q4:['GND','SW2','LGATE2']};
+test('同步 Buck 识别输入换流路径，电感编号和栅极可定位',()=>{
+  const s=stages({...caps,...left,L1:['SW1','VOUT']}).stages[0];
+  assert.equal(s.type,'Buck');
+  assert.equal(s.loops[0].cap,'C1');
+  assert.deepEqual(s.gates.sort(),['HGATE1','LGATE1']);
+});
+test('Boost 换流支路包含输出电容，端点顺序无关',()=>{
+  const s=stages({...caps,...right,L1:['SW2','VIN']}).stages[0];
+  assert.equal(s.type,'Boost');
+  assert.equal(s.loops[0].cap,'C2');
+  assert.deepEqual(s.path,['VIN','SW2','VOUT']);
+});
+test('四开关 Buck-Boost 两侧桥臂、同地电容和独立器件证据',()=>{
+  const s=stages({...caps,...left,...right,L1:['SW2','SW1']}).stages[0];
+  assert.equal(s.type,'Buck-Boost');
+  assert.deepEqual(s.loops.map(l=>l.cap),['C1','C2']);
+  assert.equal(s.components.length,7);
+});
+test('同一颗分流电阻可以闭合两个桥臂，但不合并采样网与地网',()=>{
+  const graph={...caps,...left,...right,L1:['SW1','SW2'],Q2:['CS','SW1','LGATE1'],
+    Q4:['CS','SW2','LGATE2'],R25:['CS','GND']};
+  const check=value=>stages(graph,{R25:[{value}]}).stages;
+  for(const value of ['10M','1R','101mR','0m',''])assert.equal(check(value).length,0);
+  assert.deepEqual(check('10mR')[0].loops.map(l=>[l.shunt,l.returnNet,l.ground]),
+    [['R25','CS','GND'],['R25','CS','GND']]);
+});
+test('集成升降压需要芯片引脚明确，电感两端不能共用一种功能',()=>{
+  const graph={...caps,U1:['VIN','VOUT','A','B','GND'],L1:['B','A']};
+  const check=pin=>stages(graph,{U1:['VIN','VOUT','L1',pin,'GND'].map(pinFunction=>({pinFunction}))}).stages;
+  assert.equal(check('L1').length,0);
+  const s=check('L2')[0];
+  assert.equal(s.integrated,true);
+  assert.deepEqual(s.path,['VIN','A','B','VOUT']);
+});
+test('开关网名、缺桥臂、跨地电容和滤波电感不足以判型',()=>{
+  for(const graph of [{...caps,L1:['SW1','SW2']},{...caps,...left,L1:['SW1','SW2']},
+    {...caps,...left,...right,C2:['VOUT','AGND'],L1:['SW1','SW2']},{...caps,L1:['VIN','VOUT']}]){
+    assert.equal(stages(graph).stages.length,0);
+    assert.equal(stages(graph).pending.length,1);
+  }
+});
+const track={kind:'track',points:[{x:0,y:3},{x:1,y:3}],layerIds:[1],net:'A',width:0.15};
+const land={kind:'pad',x:1,y:2,shapeMm:['RECT',0.3,0.5,0],rotation:90,layerIds:[1],net:'B'};
+test('双引擎夹具保留实际铜尺寸，负对照平移 10 mm，拒绝跨层和同网',()=>{
+  const convert=ctrl=>kicadPcbToIr(clearanceFixture(track,land,0.1524,ctrl)).ir.prims;
+  const a=convert(false),b=convert(true);
+  assert.equal(b[1].x-a[1].x,10);
+  assert.deepEqual(a[1].shapeMm,land.shapeMm);
+  assert.equal(a[0].width,track.width);
+  assert.throws(()=>clearanceFixture(track,{...land,layerIds:[2]},0.1524));
+  assert.throws(()=>clearanceFixture(track,{...land,net:'A'},0.1524));
+});
+test('规则不匹配、无报告、负对照仍违规均不能算复现',()=>{
+  const report={coordinate_units:'mm',included_severities:['error'],violations:[
+    {type:'clearance',severity:'error',description:'CL-gap 0.1524 mm, actual 0.1000 mm'}]};
+  assert.equal(clearanceOutcome(report,0.1524).consistent,true);
+  assert.equal(clearanceOutcome(report,0.2).consistent,false);
+  assert.equal(clearanceOutcome(report,0.1524,true).consistent,false);
+  assert.throws(()=>clearanceOutcome({},0.1));
+});
+test('UUID 配对按多重集合一对一消耗，排除项和零 UUID 不计入匹配',()=>{
+  const v={type:'clearance',severity:'error',items:[{uuid:'a'},{uuid:'b'}]};
+  const parsed=parseKiCadDrcReport({violations:[v,v,{...v,excluded:true},{...v,items:[v.items[0],{uuid:'00000000-0000-0000-0000-000000000000'}]}]});
+  const cmp=compareWithKiCadDrc(parsed,{ir:{prims:[{uid:1,raw:{uuid:'a'}},{uid:2,raw:{uuid:'b'}}]},
+    sweep:{findings:[{aUid:1,bUid:2,state:'violation'}]}});
+  assert.deepEqual([cmp.clearance.matched,cmp.clearance.onlyKiCad.length,cmp.clearance.kicadUnpaired,cmp.excludedViolations],[1,1,1,1]);
+});

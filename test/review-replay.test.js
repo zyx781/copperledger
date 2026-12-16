@@ -1,0 +1,137 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {linkedBoard} from '../src/ir/associate.js';
+import {place,footprintFrame,polygonPadAbs} from '../src/ir/pcbdoc.js';
+import {classifyViolations} from '../src/verdict/classify.js';
+import {pendingCount} from '../src/verdict/categories.js';
+import {compareRuns,inspectDifferences} from '../src/evidence/kicadStability.js';
+import {contactFixture,contactResults} from '../src/evidence/contactFixture.js';
+
+const rec=(type,id,body)=>({hdr:{type,id},body});
+const fp={uuid:'fp',docType:'FOOTPRINT',records:[rec('CANVAS','cv',{originX:20,originY:4})]};
+const component={layerId:2,x:50,y:100,angle:90};
+const frame=footprintFrame(component,fp);
+const transform={mirror:'y',rotSign:1};
+
+test('非零封装原点先扣除，再做底层镜像与旋转',()=>{
+  assert.deepEqual(place({x:20,y:4},frame,transform),{x:50,y:100});
+  assert.deepEqual(place({x:22,y:8},frame,transform),{x:54,y:102});
+  assert.equal(component.originMil,undefined);
+});
+test('多边形焊盘也使用封装原点，不只修正中心点',()=>{
+  const pad={defaultPad:{padType:'POLYGON',path:[20,4,'L',22,4,22,8,20,4]}};
+  const ring=polygonPadAbs(pad,frame,transform);
+  assert.ok(Math.abs(ring[0].x-1.27)<1e-9);
+  assert.ok(Math.abs(ring[0].y-2.54)<1e-9);
+});
+test('原点字段损坏时不使用未经校正的坐标',()=>{
+  assert.throws(()=>footprintFrame(component,{records:[rec('CANVAS','cv',{originX:NaN})]}),/原点无效/);
+});
+
+function hole(net=''){
+  const def={...fp,records:[...fp.records,rec('VIA','e1',{viaType:'NORMAL',holeDiameter:20,viaDiameter:20,centerX:20,centerY:4})]};
+  const doc={uuid:'p',records:[rec('COMPONENT','c',component),rec('ATTR','fp',{parentId:'c',key:'Footprint',value:'fp'}),
+    rec('PAD_NET','["PAD_NET","c","e1","e1"]',{padNet:net})]};
+  return linkedBoard(doc,[def],new Map([['fp',def]]),{transform}).board;
+}
+test('等径安装孔只作为机械对象，不增加导电面积',()=>{
+  const board=hole();
+  assert.equal(board.prims.length,0);
+  const [o]=board.bindingExceptions;
+  assert.deepEqual([o.kind,o.x,o.y,o.diameter,o.conductive],['mechanical-hole',1.27,2.54,0.508,false]);
+});
+test('有网名的等径孔保持冲突，不能归为无网安装孔',()=>{
+  assert.equal(hole('GND').bindingExceptions.length,0);
+});
+
+const pad={kind:'pad',id:'c/p',uid:1,x:0,y:0,layerIds:[1],rotation:0,net:'',padNumber:'A1',
+  shapeMm:['ELLIPSE',0.2,0.2,0],raw:{component:'c',designator:'U1'}};
+const trace={kind:'track',id:'t',uid:2,points:[{x:0,y:0},{x:1,y:0}],layerIds:[1],width:0.1,net:'X'};
+const v={errorType:'Safe Spacing',layerIds:[1],position:{x:0,y:0},obj1:'t',obj2:'cp',obj1Type:'Track',
+  obj2Type:'SMD Pad',clearance:0.5,minDistance:0};
+function evaluate(violations,extra=[],prims=[pad,trace]){
+  const board={exportMeta:{channel:'epro2-offline',docUuid:'p',copperLayers:[1,2]},reviewGeometry:extra,
+    layers:[{kind:'copper',id:1},{kind:'copper',id:2}],prims};
+  return classifyViolations(board,{pcb:{uuid:'p'},violations});
+}
+test('空网名接触有几何证据，仍待人工复核且不可豁免',()=>{
+  const r=evaluate([v]);
+  assert.equal(r.items[0].cls,'spacing-review');
+  assert.equal(r.items[0].geometry.matched,true);
+  assert.deepEqual([r.realCount,r.waivableCount,pendingCount(r.counts)],[0,0,1]);
+});
+test('同一空焊盘接触不同网才报告跨网风险，保留对应索引',()=>{
+  const b={...trace,id:'b',uid:3,net:'Y'};
+  const result=evaluate([v,{...v,obj1:'b'}],[],[pad,trace,b]);
+  assert.deepEqual(result.bridges[0].nets,['X','Y']);
+  assert.deepEqual(result.bridges[0].contacts.map(c=>c.index),[0,1]);
+  assert.equal(evaluate([v,v]).bridges.length,0);
+  assert.equal(pad.net,'');
+});
+test('失配距离或异地标记不能由同名对象强行复核',()=>{
+  for(const overrides of [{minDistance:0.1},{position:{x:10000,y:0}}]){
+    const item=evaluate([{...v,...overrides}]).items[0];
+    assert.equal(item.geometry,undefined);
+    assert.equal(item.cls,'unexplained');
+  }
+});
+const slot={type:'Slot Region',id:'s',layer:12,path:['CIRCLE',0,0,2]};
+const slotRule={...v,layerIds:[1,12],obj2:'s',obj2Type:'Slot Region'};
+test('槽孔按原始圆形尺寸复算，重复编号和缺失路径不得裁定',()=>{
+  assert.equal(evaluate([slotRule],[slot]).items[0].cls,'real-clearance');
+  for(const parts of [[slot,slot],[],[{...slot,path:[]}]]){
+    assert.equal(evaluate([slotRule],parts).items[0].cls,'unexplained');
+  }
+});
+test('实际覆铜边界按填充精度计算，缺少精度不能默认补值',()=>{
+  const p={type:'Copper Region(Filled)',id:'f',layer:1,scale:10,finenessMil:4,net:'X',
+    path:[[0.5,-1,'L',2,-1,2,1,0.5,1,0.5,-1]]};
+  const rule={...v,obj1:'f',obj1Type:p.type};
+  assert.equal(evaluate([rule],[p]).items[0].geometry?.matched,true);
+  assert.equal(evaluate([rule],[{...p,finenessMil:null}]).items[0].geometry,undefined);
+});
+test('接触对照使用独立固定网，移开空网焊盘后几何不同',()=>{
+  const rows=[{pad,other:trace}];
+  const positive=contactFixture(rows),negative=contactFixture(rows,true);
+  assert.match(positive.pcb,/smd oval/);
+  assert.notEqual(positive.pcb,negative.pcb);
+  assert.deepEqual(positive.pairs,negative.pairs);
+  assert.equal(pad.net,'');
+});
+test('接触复核拒绝错对、重复项以及仅满足间距规则的对象',()=>{
+  const ids=[['a','b']],hit={severity:'error',type:'shorting_items',items:[{uuid:'a'},{uuid:'b'}]};
+  const run=violations=>contactResults({coordinate_units:'mm',included_severities:['error'],violations},ids);
+  assert.deepEqual(run([hit]),[true]);
+  assert.deepEqual(run([]),[false]);
+  for(const rows of [[hit,hit],[{...hit,type:'clearance'}],[{...hit,items:[]}]])assert.throws(()=>run(rows));
+});
+
+const object=(uuid,x=0)=>({description:'track',pos:{x,y:1},uuid});
+const item={type:'clearance',severity:'error',description:'test',items:[object('a'),object('b',1)]};
+const run=violations=>({violations,unconnected_items:[]});
+test('旧板自动分配的 UUID 和对象顺序不改变对照结果',()=>{
+  const alt={...item,items:[object('c',1),object('d')]};
+  const r=compareRuns('',[run([item]),run([alt])]);
+  assert.deepEqual([r.common,r.union,r.identical,r.positionGroups],[1,1,true,1]);
+  const pcb='(kicad_pcb (version 20171130) (layers (0 F.Cu signal) (31 B.Cu signal)) '+
+    '(module Dummy (layer F.Cu) (at 10 10 90) (fp_text reference R25) '+
+    '(fp_line (start -1 0) (end 1 0) (layer F.Cu) (width 0.5)) '+
+    '(fp_line (start -1 0) (end 1 0) (layer F.SilkS) (width 0.5))) '+
+    '(segment (start 10 10) (end 11 10) (width 0.2) (layer F.Cu) (net 0)))';
+  const refs=[JSON.stringify([10,11,'R25 [<no net>]']),JSON.stringify([10,10,'trace 1.0000 mm'])];
+  assert.equal(inspectDifferences(pcb,[{refs}])[0].status,'overlap');
+  assert.equal(inspectDifferences(pcb.replace('F.SilkS','F.Cu'),[{refs}])[0].status,'unresolved');
+});
+test('同对短路与间距互换时保留两轮类型和报告索引',()=>{
+  const r=compareRuns('',[run([item]),run([{...item,type:'shorting_items'}])]);
+  assert.equal(r.identical,false);
+  assert.deepEqual(r.differences[0].byRun.map(a=>a[0].type),['clearance','shorting_items']);
+});
+test('多重集不吞重复记录，偶发项取并集并单列',()=>{
+  const r=compareRuns('',[run([item,item]),run([item])]);
+  assert.deepEqual([r.common,r.union,r.differences.length],[1,2,1]);
+});
+test('比较拒绝单次采集和缺明细报告',()=>{
+  assert.throws(()=>compareRuns('',[run([])]));
+  assert.throws(()=>compareRuns('',[run([]),{}]));
+});

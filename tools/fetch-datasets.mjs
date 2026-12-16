@@ -20,8 +20,11 @@ import { fileURLToPath } from 'node:url';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = resolve(HERE, '..');
-const MANIFEST = join(ROOT, 'datasets/manifest.json');
-const CACHE = join(ROOT, 'datasets/cache');
+const topology = process.argv.slice(2).includes('--topology');
+if(topology && process.argv.includes('--extended')) throw Error('请选择一个样本清单');
+const extended = topology || process.argv.slice(2).includes('--extended');
+const MANIFEST = join(ROOT, topology?'datasets/topology.json':extended ? 'datasets/extended.json' : 'datasets/manifest.json');
+const CACHE = join(ROOT, topology?'out/verify-v2/topology':extended ? 'out/wide/cache' : 'datasets/cache');
 
 const sha256 = (buf) => createHash('sha256').update(buf).digest('hex');
 
@@ -53,6 +56,11 @@ async function download(url) {
 
 const args = process.argv.slice(2);
 const manifest = JSON.parse(readFileSync(MANIFEST, 'utf8'));
+if (extended && (args.includes('--update-hashes') || manifest.sources.some(s =>
+  !/^(?:ext|probe)-[a-z0-9-]+$/.test(s.id) || s.format !== 'kicad_pcb' || !/^[a-f0-9]{64}$/.test(s.sha256) ||
+  !/^https:\/\/raw\.githubusercontent\.com\/[\w.-]+\/[\w.-]+\/[\da-f]{40}\/.+\.kicad_pcb$/.test(s.url)))) {
+  throw new Error('扩展集只接受固定版本的公开 KiCad 文件，禁止自动更新哈希');
+}
 mkdirSync(CACHE, { recursive: true });
 
 let changed = false;
@@ -63,6 +71,9 @@ for (const src of manifest.sources) {
   let downloaded = false;
   if (existsSync(dest) && !args.includes('--refresh')) {
     buf = readFileSync(dest);
+  } else if (args.includes('--list')) {
+    rows.push({ id: src.id, state: '本地缺少文件', bytes: 0 });
+    continue;
   } else if (src.acquirer) {
     // 没有 HTTP 直链的语料（oshwhub 的工程文件只能经编辑器客户端 API 取，见 F59）：
     // 不假装能下载，也不当作校验失败——如实说"缺文件且需要客户端"。
@@ -71,6 +82,7 @@ for (const src of manifest.sources) {
   } else {
     try {
       buf = await download(src.url);
+      if (extended && sha256(buf) !== src.sha256) throw new Error('SHA-256 不匹配，未写入');
       writeFileSync(dest, buf);
       downloaded = true;
     } catch (e) {
@@ -93,7 +105,8 @@ for (const src of manifest.sources) {
 
 if (args.includes('--list')) {
   for (const r of rows) console.log(`${r.id.padEnd(26)} ${String(r.bytes).padStart(9)} B  ${r.state}`);
-  process.exit(0);
+  if (!rows.length || rows.some(r => r.state !== '校验通过')) process.exitCode = 2;
+  process.exit();
 }
 
 for (const r of rows) console.log(`${r.id.padEnd(26)} ${String(r.bytes).padStart(9)} B  ${r.state}`);

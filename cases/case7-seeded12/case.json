@@ -11,7 +11,8 @@
   "counts": {
    "real-short": 1,
    "real-clearance": 2,
-   "same-net-contact": 4,
+   "same-net-contact": 2,
+   "constraint-review": 2,
    "engine-noise": 0,
    "unexplained": 0,
    "netlist-mismatch": 1

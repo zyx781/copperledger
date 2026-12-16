@@ -10,6 +10,7 @@
  * 退出码：任一案例不符合期望即返回 1。
  */
 
+import { pendingCount } from '../verdict/categories.js';
 import { readFileSync, existsSync, readdirSync, statSync, rmSync } from 'node:fs';
 import { resolve, join } from 'node:path';
 import { tmpdir } from 'node:os';
@@ -255,7 +256,7 @@ export function evaluateCases(opts = {}) {
           const tolMm = want.tolMm ?? 1.0;
           const segs = seedSegments(m);
           const near = (report?.items ?? []).filter((i) => nearSeed(i, segs, tolMm));
-          const geometric = near.filter((i) => i.cls !== 'connectivity' && i.cls !== 'netlist-mismatch');
+          const geometric = near.filter((i) => i.cls !== 'connectivity' && i.cls !== 'netlist-mismatch' && i.cls !== 'constraint-review');
           if (want.cls === 'any') {
             // 只要求"邻域里有判词"，不锁定类别（用于"改动本身不产生几何缺陷、但引擎会报一条全局
             // Netlist Error"这类非几何植入：类别由 expected.counts 全局断言，位置断言无意义）。
@@ -284,7 +285,7 @@ export function evaluateCases(opts = {}) {
         }
         // 植入案例的硬要求：不许把没解释的东西算进来（除非 expect 显式允许）
         if (Number.isFinite(meta.seed.maxUnexplained)) {
-          const got = report ? (report.counts.unexplained ?? 0) : 0;
+          const got = pendingCount(report?.counts);
           checks.push({
             name: '未裁定条数上限',
             ok: got <= meta.seed.maxUnexplained,

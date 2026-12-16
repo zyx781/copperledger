@@ -21,6 +21,7 @@ export const POS_TOL_MM = 1e-3;
 export const DEFAULT_ASSUMED_CLEARANCE_MM = 0.2;
 
 const pairKey = (a, b) => (a <= b ? `${a}|${b}` : `${b}|${a}`);
+const validUuid = u => typeof u === 'string' && !!u.trim() && !/^0{8}-0{4}-0{4}-0{4}-0{12}$/.test(u);
 
 /** 图元 uid → uuid（导入时写进 raw.uuid；没有就是空串） */
 export function uuidByUidOf(ir) {
@@ -37,8 +38,9 @@ function pairsOf(violations) {
   const pairs = [];
   let unpaired = 0;
   for (const v of violations) {
-    const uuids = v.items.map((it) => it.uuid).filter(Boolean).sort();
-    if (uuids.length >= 2) pairs.push({ key: pairKey(uuids[0], uuids[1]), all: uuids, v });
+    const uuids = v.items.map((it) => it.uuid).filter(validUuid).sort();
+    if (v.items.length === 2 && uuids.length === 2 && uuids[0] !== uuids[1])
+      pairs.push({ key: pairKey(uuids[0], uuids[1]), all: uuids, v });
     else unpaired++;
   }
   return { pairs, unpaired };
@@ -66,7 +68,7 @@ export function compareWithKiCadDrc(parsed, ours) {
   const toUuidPair = (f) => {
     const a = uuidByUid.get(f.aUid) ?? '';
     const b = uuidByUid.get(f.bUid) ?? '';
-    return a && b ? pairKey(a, b) : null;
+    return validUuid(a) && validUuid(b) && a !== b ? pairKey(a, b) : null;
   };
   /**
    * 位置匹配兜底：把 KiCad 给的候选点与**我们这一对图元的几何**比。
@@ -86,8 +88,8 @@ export function compareWithKiCadDrc(parsed, ours) {
       if (p.kind === 'track' && p.points?.length >= 2) geoms.push({ seg: p.points });
       else if (typeof p.x === 'number') geoms.push({ pt: { x: p.x, y: p.y } });
     }
-    for (const c of cands) {
-      if (!c) continue;
+    for (const pos of cands) {
+      const c = { x: pos.x * parsed.unitToMm, y: pos.y * parsed.unitToMm };
       for (const g of geoms) {
         if (g.pt) {
           if (Math.hypot(c.x - g.pt.x, c.y - g.pt.y) <= POS_TOL_MM) return true;
@@ -113,19 +115,19 @@ export function compareWithKiCadDrc(parsed, ours) {
       if (k) ourKeys.set(k, (ourKeys.get(k) ?? 0) + 1);
       else ourNoUuid++;
     }
-    const kicadKeys = new Set(pairs.map((p) => p.key));
     const matched = [];
     const onlyKiCad = [];
     for (const p of pairs) {
-      if (ourKeys.has(p.key)) matched.push({ key: p.key, type: p.v.type, severity: p.v.severity });
+      if (ourKeys.get(p.key) > 0) {
+        matched.push({ key: p.key, type: p.v.type, severity: p.v.severity });
+        ourKeys.set(p.key, ourKeys.get(p.key)-1);
+      }
       else onlyKiCad.push({ key: p.key, type: p.v.type, severity: p.v.severity, description: p.v.description });
     }
     // 我方有、KiCad 没有：要么是误报，要么是 KiCad 没查（例如被排除项 / 不同网络类）
     const onlyOurs = [];
     for (const [k, n] of ourKeys) {
-      if (!kicadKeys.has(k)) {
-        for (let i = 0; i < n; i++) onlyOurs.push(k);
-      }
+      for (let i = 0; i < n; i++) onlyOurs.push(k);
     }
     // 位置兜底：只用于把"缺 uuid"的那些捞回来，单独报数，不进 matched。
     // 注意要按 **KiCad 判词**遍历，不能按 uuid 对遍历——两边都缺 uuid 时根本配不出对来。
@@ -153,11 +155,12 @@ export function compareWithKiCadDrc(parsed, ours) {
     };
   };
 
+  const active = parsed.violations.filter(v => !v.excluded && v.severity !== 'exclusion');
   const contactAxis = compareAxis(
-    parsed.violations.filter((v) => v.type === 'shorting_items' || v.type === 'tracks_crossing'),
+    active.filter((v) => v.type === 'shorting_items' || v.type === 'tracks_crossing'),
     ourContacts, 'contact（零假设）');
   const clearanceAxis = compareAxis(
-    parsed.violations.filter((v) => v.type === 'clearance'),
+    active.filter((v) => v.type === 'clearance'),
     ourViolations, `clearance（假设要求值 ${assumedRequiredMm} mm）`);
 
   // ── 未连接：KiCad 是"哪两个对象之间少一条连接"，我们是"哪个网络被拆开"
@@ -169,7 +172,8 @@ export function compareWithKiCadDrc(parsed, ours) {
   }
   const kicadUnconnNets = new Set();
   let unconnNoNet = 0;
-  for (const v of parsed.unconnected) {
+  const activeOpens = parsed.unconnected.filter(v => !v.excluded && v.severity !== 'exclusion');
+  for (const v of activeOpens) {
     let hit = false;
     for (const it of v.items) {
       const n = netOfUuid.get(it.uuid);
@@ -196,10 +200,11 @@ export function compareWithKiCadDrc(parsed, ours) {
     includedSeverities: parsed.includedSeverities,
     assumptions,
     violationTypes: Object.fromEntries([...types.entries()].sort((a, b) => b[1] - a[1])),
+    excludedViolations: parsed.violations.length - active.length,
     contact: contactAxis,
     clearance: clearanceAxis,
     unconnected: {
-      kicadItems: parsed.unconnected.length,
+      kicadItems: activeOpens.length,
       kicadNets: kicadUnconnNets.size,
       ourOpenNets: ourOpenNets.size,
       both: bothUnconn.length,

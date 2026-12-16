@@ -26,13 +26,18 @@ import { readFile, writeFile, mkdir, readdir, stat, rm } from 'node:fs/promises'
 import { readFileSync, existsSync, statSync, readdirSync } from 'node:fs';
 import { extname, join, normalize, resolve, dirname, basename, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 
 import { evaluateCases } from '../cli/cases.js';
 import { classifyViolations } from '../verdict/classify.js';
 import { buildConnectivity } from '../verdict/connect.js';
 import { validateIR } from '../ir/schema.js';
+import { validateDrcInput } from '../verdict/inputs.js';
 import { buildViewModel, compactItem } from './model.js';
+import { reviewPower } from '../verdict/power.js';
+import { powerReport } from '../report/power.js';
+import { powerSamples, loadPowerSample } from './power-samples.js';
+import { explainPower } from './power-assistant.js';
 import { buildHtmlReport } from '../report/html.js';
 import { regress } from '../verdict/regress.js';
 import { packEvidence } from '../evidence/pack.js';
@@ -113,6 +118,10 @@ export function analyzeBoard({ ir, drc = null, meta = {} }) {
   const conn = buildConnectivity(ir, { topN: 20000 });
   const tConn = Date.now();
   const model = buildViewModel({ ir, verdict, conn, meta });
+  model.power = reviewPower(ir, conn);
+  if (meta.notice) model.power.warnings.push(meta.notice);
+  if (meta.badLines) model.power.warnings.push('源工程有 ' + meta.badLines + ' 行未解析，未进入 IR，请核对原始工程。');
+  model.powerSource = { hash: meta.hash, uuid: ir.exportMeta?.docUuid };
   model.timing = { verdictMs: tVerdict - t0, connMs: tConn - tVerdict, totalMs: Date.now() - t0 };
   return { ir, drc, verdict, conn, model };
 }
@@ -130,10 +139,25 @@ async function boardFromUploadDir(dir) {
   const lower = files.map((f) => [f, f.toLowerCase()]);
   const find = (re) => lower.find(([, l]) => re.test(l))?.[0] ?? null;
 
-  const irName = find(/\.json$/) && files.includes('ir.json') ? 'ir.json' : null;
-  const drcName = files.includes('drc.json') ? 'drc.json' : null;
+  const irName = find(/(?:^|\.)ir\.json$/);
+  const drcName = find(/(?:^|\.)drc\.json$/);
+  const proofs=lower.filter(([,name])=>/(?:^|[.-])net(?:list)?\.json$/.test(name));
+  if(proofs.length>1 || (proofs.length && !find(/\.epro2$/)))
+    throw Error('网表凭据需要与一个原始 EPRO2 一同拖入，只接受一份同板网表');
+  const proof=proofs.length?readJson(join(dir,proofs[0][0])):null;
+  if(proofs.length && !proof?.pcb?.uuid)throw Error('网表凭据缺少 PCB 文档标识');
+  const boardFiles = lower.filter(([,name]) => /(?:^|\.)ir\.json$|\.(?:epro2|epru|kicad_pcb)$/.test(name));
+  if (boardFiles.length > 1 || lower.filter(([,name]) => /(?:^|\.)drc\.json$/.test(name)).length > 1)
+    throw new Error('一次请提交一份板文件和最多一份同板 DRC。两版比较请用对照页。');
+  const drc = drcName ? readJson(join(dir, drcName)) : null;
+  if (drcName) {
+    const problems = validateDrcInput(drc);
+    if (problems.length || drc.ok === false) throw new Error('DRC 输入无效，' + (problems[0] ?? '采集失败'));
+  }
   let ir = null;
+  let badLines = 0;
   let sourceNote = '';
+  let sourceSha256;
 
   if (irName) {
     ir = readJson(join(dir, irName));
@@ -142,20 +166,23 @@ async function boardFromUploadDir(dir) {
     const epro = find(/\.(epro2|epru)$/);
     if (epro) {
       const { readProjectFile, indexDocs } = await import('../ir/project.js');
-      const { docToBoard, pickBoardDoc } = await import('../ir/pcbdoc.js');
+      const { pickBoardDoc } = await import('../ir/pcbdoc.js');
+      const { linkedBoard } = await import('../ir/associate.js');
       const proj = readProjectFile(join(dir, epro));
       const { map } = indexDocs(proj.docs);
-      const doc = pickBoardDoc(proj.docs);
-      if (!doc) throw new Error(`${epro} 里没有 PCB 文档`);
-      const { board } = docToBoard(doc, map, { project: proj.title });
+      badLines = proj.badLines.length;
+      const doc = pickBoardDoc(proj.docs, drc?.pcb?.uuid ?? proof?.pcb?.uuid);
+      if (!doc) throw new Error(`${epro} 里没有匹配的 PCB 文档，请核对板号`);
+      if(proof)sourceSha256=createHash('sha256').update(await readFile(join(dir,epro))).digest('hex');
+      const { board } = linkedBoard(doc, proj.docs, map, { project: proj.title,proof,sourceSha256 });
       ir = board;
-      sourceNote = `${epro} · ${doc.uuid.slice(0, 8)}`;
+      sourceNote = `${epro} · ${doc.uuid.slice(0, 8)}` + (proof?' · 已核对同板网表':'');
     } else {
       const kicad = find(/\.kicad_pcb$/);
       if (kicad) {
         const { kicadPcbToIr } = await import('../ir/kicadpcb.js');
         const text = await readFile(join(dir, kicad), 'utf8');
-        const out = kicadPcbToIr(text, { project: basename(kicad).replace(/\.kicad_pcb$/i, '') });
+        const out = kicadPcbToIr(text, { project: basename(kicad).replace(/\.kicad_pcb$/i, ''), withReferences:true });
         ir = out.ir;
         sourceNote = kicad;
       }
@@ -166,16 +193,18 @@ async function boardFromUploadDir(dir) {
     throw new Error('这个上传里没找到可读的板：需要 ir.json、*.epro2/.epru 或 *.kicad_pcb');
   }
 
-  let drc = null;
-  if (drcName) drc = readJson(join(dir, drcName));
+  if (drc?.pcb?.uuid && ir.exportMeta?.docUuid && ir.exportMeta.docUuid !== drc.pcb.uuid)
+    throw new Error('IR 与 DRC 的 PCB UUID 不一致，停止归因');
 
   return {
     ir,
     drc,
     meta: {
       slug: basename(dir),
+      badLines,
       name: ir.project ?? basename(dir),
       title: sourceNote,
+      hash:sourceSha256,
       sourceLabel: drc ? `${sourceNote} + drc.json` : `${sourceNote}（无 DRC 通道）`,
     },
   };
@@ -253,12 +282,20 @@ export function createServer(opts = {}) {
     }
     return {
       cases: items,
+      powerSamples: powerSamples(root),
       assertions: { passed: ev.passed ?? 0, total: ev.total ?? 0, allOk: !!ev.allOk, error: ev.error ?? null },
       generatedAt: new Date().toISOString(),
     };
   }
 
   function analyzeSlug(slug) {
+    if (slug.startsWith('power-')) {
+      const { ir, drc, hash, name, badLines, version, notice } = loadPowerSample(root, slug.slice(6));
+        const title = slug.startsWith('power-probe-')?'KiCad · 公开工程离线复核':version ? '立创开源硬件 · DRC ' + version : '立创开源硬件 · 原始工程离线复核';
+      const out = analyzeBoard({ ir, drc, meta: { slug, name, title, hash, badLines, notice } });
+      analyses.set(slug, { ...out, at: Date.now() });
+      return out.model;
+    }
     const casesRoot = resolve(casesDir);
     const dir = resolve(casesRoot, slug);
     // 案例名只能落在案例目录里：`../..` 之类的 slug 直接当不存在
@@ -382,6 +419,19 @@ export function createServer(opts = {}) {
         return json(res, 200, { uploadId: id, name: safe, bytes: body.length });
       }
 
+      if (path === '/api/power/ask' && req.method === 'POST') {
+        if (!req.headers['content-type']?.startsWith('application/json') ||
+            (req.headers.origin && req.headers.origin !== 'http://' + req.headers.host)) {
+          return json(res, 403, { error: '请从本地工作台提交问题' });
+        }
+        const body = JSON.parse((await readBody(req, 8192)).toString('utf8'));
+        const a = analyses.get(body.id);
+        if (!a) return json(res, 404, { error: '请重新载入工程' });
+        if (typeof body.question !== 'string' || !body.question.trim() || body.question.length > 300)
+          return json(res, 400, { error: '请输入 1 到 300 字的问题' });
+        return json(res, 200, await explainPower(a.model.power, body.question, body.selected, { useModel: body.useModel === true }));
+      }
+
       if (path === '/api/analyze' && req.method === 'POST') {
         const body = JSON.parse((await readBody(req, 2 * 1024 * 1024)).toString('utf8') || '{}');
         if (body.slug) return json(res, 200, { model: analyzeSlug(String(body.slug)) });
@@ -455,6 +505,12 @@ export function createServer(opts = {}) {
         const base = (a.model.meta?.slug || a.model.project || 'board').replace(/[^\w.\-\u4e00-\u9fa5]/g, '_');
         if (kind === 'report.html') {
           return attachment(res, buildHtmlReport(a.ir, a.verdict, a.conn, { title: `${a.model.project} · 判词归因报告` }), `${base}-report.html`, MIME['.html']);
+        }
+        if (kind === 'power.html') {
+          return attachment(res, powerReport(a.model.meta.name, a.model.power, a.model.powerSource), base + '-power.html', MIME['.html']);
+        }
+        if (kind === 'power.json') {
+          return attachment(res, JSON.stringify({ source: a.model.powerSource, ...a.model.power }, null, 2), base + '-power.json', MIME['.json']);
         }
         if (kind === 'verdict.json') {
           return attachment(res, JSON.stringify(a.verdict ?? { note: '这次分析没有 DRC 通道，只有连通重建' }, null, 1), `${base}-verdict.json`, MIME['.json']);

@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>CopperLedger · 判词工作台</title>
 <link rel="stylesheet" href="app.css">
+<link rel="stylesheet" href="power.css">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%231d4ed8'/%3E%3Cpath d='M8 22V10h10v4h-6v4h5v4H8z' fill='white'/%3E%3C/svg%3E">
 </head>
 <body>
@@ -61,13 +62,14 @@
           </button>
         </div>
       </div>
+      <div id="power-samples" hidden></div>
       <div class="case-list" id="case-list" role="listbox" aria-label="案例库"></div>
 
       <div class="rail-foot">
         <div class="drop" id="drop" tabindex="0" role="button" aria-label="上传板文件">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4m0 0 4 4m-4-4L8 8" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M5 15v3.5c0 .8.7 1.5 1.5 1.5h11c.8 0 1.5-.7 1.5-1.5V15" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
           <b>把板文件拖到这里</b>
-          <span>ir.json + drc.json ／ *.epro2 ／ *.kicad_pcb</span>
+          <span>ir.json + drc.json ／ *.epro2 ／ *.kicad_pcb<br>EPRO2 可附同板 *-net.json</span>
           <input id="file" type="file" multiple hidden>
         </div>
         <p class="rail-note">只读：上传文件只落在本机 <code>.cl-ui/</code>，不上传任何服务器。</p>
@@ -117,12 +119,14 @@
         <aside class="inspector" id="inspector">
           <div class="tabs" role="tablist">
             <button class="tab active" data-tab="sel" role="tab" aria-selected="true">选中</button>
+            <button class="tab" data-tab="power" role="tab" aria-selected="false">电源</button>
             <button class="tab" data-tab="opens" role="tab" aria-selected="false">断口 <em id="tab-opens-count"></em></button>
             <button class="tab" data-tab="checks" role="tab" aria-selected="false">断言 <em id="tab-checks-count"></em></button>
             <button class="tab" data-tab="regress" role="tab" aria-selected="false">对照</button>
             <button class="tab" data-tab="notes" role="tab" aria-selected="false">说明</button>
           </div>
           <div class="panel" id="panel-sel"></div>
+          <div class="panel" id="panel-power" hidden></div>
           <div class="panel" id="panel-opens" hidden></div>
           <div class="panel" id="panel-checks" hidden></div>
           <div class="panel" id="panel-regress" hidden></div>

@@ -18,120 +18,129 @@
  *   node tools/batch-engine-drc.mjs --only oshwhub-tspi3m --only oshwhub-b2
  *   node tools/batch-engine-drc.mjs --online --project <uuid> --stage <工程根>   # 仅在本机 ONLINE 时用
  *
- * 幂等：目标 `datasets/engine-drc/<id>.drc.json` 已存在且能解析出判词总数就跳过（`--force` 重跑）。
+ * 幂等：仅跳过与 IR 同板且明细完整的引擎报告（`--force` 重跑）。
  * 断点：每块跑完立刻往 `<out-dir>/_batch-log.jsonl` 追加一行，中途 Ctrl-C 也不会丢已完成的结果。
  *
  * 退出码：0 全部成功（或全部已存在）；2 参数/环境问题（没有客户端、找不到语料）；3 有板失败。
  */
 
 import { spawnSync } from 'node:child_process';
-import { appendFileSync, existsSync, mkdirSync, readFileSync, statSync } from 'node:fs';
+import { appendFileSync, existsSync, mkdirSync, readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { assertKnown, flagValue } from './lib/flags.mjs';
+import { createHash } from 'node:crypto';
+import { engineOptions, inputError, selectedBoards } from './lib/engine-options.mjs';
+import { boardUuid, inspectResult, summarizeReports } from './lib/engine-results.mjs';
 import { parseLcedaVersion } from '../src/eda/version.js';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = resolve(HERE, '..');
 const ENGINE_DRC = join(HERE, 'engine-drc.mjs');
 
-const USAGE = 'node tools/batch-engine-drc.mjs [--dry-run] [--force] [--family F] [--only id]... [--limit N] '
-  + '[--out-dir D] [--cache D] [--manifest F] [--online --project UUID [--stage DIR]] [--timeout 毫秒] [--json]';
+const USAGE = 'node tools/batch-engine-drc.mjs [--dry-run | --check] [--board-list F] [--force] [--family F] [--only id]... [--limit N] '
+  + '[--out-dir D] [--cache D] [--manifest F] [--online --project UUID [--stage DIR]] [--timeout 毫秒] [--project-wait 毫秒] [--json]';
 const SCRIPT = 'tools/batch-engine-drc.mjs';
 
-const argv = process.argv.slice(2);
-assertKnown(argv, {
-  bool: ['--dry-run', '--force', '--json', '--online'],
-  value: ['--family', '--only', '--limit', '--out-dir', '--cache', '--project', '--stage', '--timeout', '--manifest'],
-  script: SCRIPT,
-  usage: USAGE,
+const opts = engineOptions(process.argv.slice(2), {
+  bool: ['--dry-run', '--check', '--force', '--json', '--online'],
+  value: ['--family', '--only', '--limit', '--out-dir', '--cache', '--project', '--stage', '--timeout', '--project-wait', '--manifest', '--board-list'],
+  script: SCRIPT, usage: USAGE,
 });
+const { force, online = false, json: asJson, limit, check } = opts;
+const dryRun = opts['dry-run'];
+if (check && (dryRun || force || limit || online)) inputError('--check 只读验收，不能搭配 --dry-run、--force、--limit 或 --online');
+const outDir = resolve(opts['out-dir'] ?? join(ROOT, 'datasets', 'engine-drc'));
+const cacheDir = resolve(opts.cache ?? join(ROOT, 'datasets', 'cache'));
+const timeoutMs = opts.timeout ?? 900_000;
 
-/** `--only` 可重复；其余取值开关只取最后一次 */
-const only = [];
-for (let i = 0; i < argv.length; i++) if (argv[i] === '--only' && argv[i + 1]) only.push(argv[i + 1]);
-const flag = (name, fallback) => flagValue(argv, name, { script: SCRIPT, usage: USAGE }) ?? fallback;
-
-const dryRun = argv.includes('--dry-run');
-const force = argv.includes('--force');
-const online = argv.includes('--online');
-const asJson = argv.includes('--json');
-const family = flag('--family', null);
-const limit = Number(flag('--limit', 0)) || 0;
-const outDir = resolve(flag('--out-dir', join(ROOT, 'datasets', 'engine-drc')));
-const cacheDir = resolve(flag('--cache', join(ROOT, 'datasets', 'cache')));
-const timeoutMs = Number(flag('--timeout', 900_000));
-
-// ---------- 计划：从 manifest 里挑板 ----------
-const manifestPath = resolve(flag('--manifest', join(ROOT, 'datasets', 'manifest.json')));
-let manifest;
-try {
-  manifest = JSON.parse(readFileSync(manifestPath, 'utf8'));
-} catch (e) {
-  console.error(`读不到 manifest.json（${e?.message ?? e}）：${manifestPath}`);
-  process.exit(2);
-}
-
-let sources = (manifest.sources ?? []).filter((s) => (s.format ?? 'kicad_pcb') === 'epro2');
-if (family) sources = sources.filter((s) => s.family === family);
-if (only.length) sources = sources.filter((s) => only.includes(s.id));
-
-/** 目标文件名沿用现有约定：`<id>.drc.json` */
-const targetOf = (id) => join(outDir, `${id}.drc.json`);
-const irOf = (id) => join(outDir, `${id}.ir.json`);
-
-/** 已存在且能解析出判词总数 → 视为已完成（空壳/半截文件不算，必须重跑） */
-function alreadyDone(path) {
-  if (!existsSync(path)) return null;
+// 指定交接清单时只处理清单内的板，文件名由 manifest 的 ID 推导。
+const manifestPath = resolve(opts.manifest ?? join(ROOT, 'datasets', 'manifest.json'));
+let sources = selectedBoards(manifestPath, opts);
+const bundle = new Map();
+if (opts['board-list']) {
   try {
-    const j = JSON.parse(readFileSync(path, 'utf8'));
-    const total = j?.totalCount ?? j?.summary?.total ?? j?.drc?.totalCount ?? null;
-    if (total === null) return null;
-    return { total, bytes: statSync(path).size };
-  } catch {
-    return null;
+    const { boards } = JSON.parse(readFileSync(opts['board-list'], 'utf8'));
+    if (!Array.isArray(boards) || !boards.length) inputError('board-list 缺少板');
+    const ids = new Set(selectedBoards(manifestPath, {}).map(s => s.id));
+    for (const b of boards) {
+      if (!ids.has(b.id) || bundle.has(b.id)) inputError('board-list 含未知或重复板 ' + b.id);
+      bundle.set(b.id, b);
+    }
+    for (const id of opts.only ?? []) {
+      if (!bundle.has(id)) inputError('--only 指定的板不在 board-list 中：' + id);
+    }
+    sources = sources.filter(s => bundle.has(s.id));
+    if (!sources.length) inputError('board-list 没有匹配的板');
+  } catch (e) {
+    inputError('无法读取 board-list，' + e.message);
   }
 }
 
-const plan = sources.map((s) => {
-  const pkg = join(cacheDir, `${s.id}.epro2`);
-  const target = targetOf(s.id);
-  const done = force ? null : alreadyDone(target);
-  const ir = irOf(s.id);
-  return {
-    id: s.id,
-    family: s.family ?? '',
-    pkg,
-    pkgExists: existsSync(pkg),
-    target,
-    ir: existsSync(ir) ? ir : null,
-    skip: !!done,
-    doneTotal: done?.total ?? null,
-  };
+const plan = sources.map(({ id, family = '' }) => {
+  const pkg = join(cacheDir, id + '.epro2');
+  const ir = join(outDir, id + '.ir.json');
+  const target = join(outDir, id + '.drc.json');
+  const p = { id, family, pkg, ir, target };
+  try {
+    if (bundle.has(id)) {
+      for (const [key, path] of [['epro2', pkg], ['ir', ir]]) {
+        const sha = createHash('sha256').update(readFileSync(path)).digest('hex');
+        if (sha !== bundle.get(id)[key + 'Sha256']) throw new Error(key + ' 的 SHA-256 与清单不符');
+      }
+    }
+    p.uuid = boardUuid(ir);
+    const done = force ? { total: null, reason: '--force' } : inspectResult(target, p.uuid, { fingerprint: check });
+    p.digest = done.digest;
+    p.skip = done.total !== null;
+    p.doneTotal = done.total;
+    p.reason = done.reason;
+    if (!p.skip && !check && !existsSync(pkg)) throw new Error('语料包不在 ' + pkg);
+  } catch (e) {
+    p.blocked = e.message;
+  }
+  return p;
 });
+
+const skipped = plan.filter(p => p.skip);
+const missing = plan.filter(p => p.blocked);
+if (check) {
+  const incomplete = plan.filter(p => !p.skip).map(p => ({ id: p.id, reason: p.blocked ?? p.reason }));
+  const stats = summarizeReports(skipped);
+  const summary = { ok: !incomplete.length, selected: plan.length, complete: skipped.length, ...stats, incomplete };
+  if (asJson) console.log(JSON.stringify(summary, null, 2));
+  else {
+    console.log(`DRC 文件验收：完整 ${skipped.length}/${plan.length} 份，共 ${stats.total} 条判词`);
+    const top = stats.largest;
+    if (top) console.log(`  最大来源 ${top.id}，${top.count} 条，占 ${(top.share * 100).toFixed(1)}%`);
+    for (const group of stats.identicalViolations) {
+      console.log(`  请复核 ${group.ids.join(' / ')} 的 ${group.count} 条明细完全相同，统计保留各来源`);
+    }
+    for (const row of incomplete) console.log('  ? ' + row.id + '  ' + row.reason);
+  }
+  process.exit(missing.length ? 2 : incomplete.length ? 3 : 0);
+}
 
 /** `--limit` 只裁"本轮要跑的那部分"：已完成的仍留在计划里用于汇总 */
 {
   let budget = limit > 0 ? limit : Infinity;
   for (const p of plan) {
-    if (p.skip || !p.pkgExists) continue;
+    if (p.skip || p.blocked) continue;
     if (budget > 0) { budget--; continue; }
     p.limitSkip = true;
   }
 }
 
-const todo = plan.filter((p) => !p.skip && p.pkgExists && !p.limitSkip);
-const skipped = plan.filter((p) => p.skip);
-const missing = plan.filter((p) => !p.skip && !p.pkgExists);
-const deferred = plan.filter((p) => p.limitSkip);
+const todo = plan.filter(p => !p.skip && !p.blocked && !p.limitSkip);
+const deferred = plan.filter(p => p.limitSkip);
 
 if (asJson && dryRun) {
   console.log(JSON.stringify({
     dryRun: true, outDir, cacheDir, online,
-    planned: todo.map((p) => ({ id: p.id, family: p.family, target: p.target, boardOf: p.ir })),
+    planned: todo.map((p) => ({ id: p.id, family: p.family, target: p.target, boardOf: p.ir, reason: p.reason })),
     skipped: skipped.map((p) => ({ id: p.id, total: p.doneTotal })),
-    missing: missing.map((p) => ({ id: p.id, pkg: p.pkg })),
+    missing: missing.map((p) => ({ id: p.id, pkg: p.pkg, reason: p.blocked })),
+    deferred: deferred.map(p => p.id),
   }, null, 2));
   process.exit(0);
 }
@@ -140,22 +149,23 @@ if (dryRun) {
   console.log(`引擎 DRC 批跑计划（dry-run，不碰客户端）`);
   console.log(`  输出目录  ${outDir}`);
   console.log(`  语料目录  ${cacheDir}`);
-  console.log(`  要跑 ${todo.length} 块 / 已完成跳过 ${skipped.length} 块 / 语料不在 ${missing.length} 块`
-    + (deferred.length ? ` / --limit 暂不跑 ${deferred.length} 块` : ''));
-  for (const p of todo) {
-    console.log(`  - ${p.id.padEnd(24)} ${p.family.padEnd(14)} ${p.ir ? '按 IR 对板' : '不指定板（多板工程会挑第一块）'}`);
-  }
-  for (const p of skipped) console.log(`  = ${p.id.padEnd(24)} 已有 drc.json（判词 ${p.doneTotal} 条）`);
-  for (const p of missing) console.log(`  ? ${p.id.padEnd(24)} 语料不在：${p.pkg}`);
+  console.log(`  要跑 ${todo.length} 块 / 已完成跳过 ${skipped.length} 块 / 输入异常 ${missing.length} 块 / 本轮暂缓 ${deferred.length} 块`);
+  for (const p of todo) console.log(`  - ${p.id.padEnd(24)} 按 IR 对板，${p.reason}`);
+  for (const p of skipped) console.log(`  = ${p.id.padEnd(24)} 已核对 ${p.doneTotal} 条判词`);
+  for (const p of missing) console.log(`  ? ${p.id}  ${p.blocked}`);
   for (const p of deferred) console.log(`  … ${p.id.padEnd(24)} 按 --limit 本轮不跑`);
-  if (missing.length) console.log('  （语料不在 ≠ 没有判词：先跑 node tools/fetch-datasets.mjs）');
   process.exit(0);
 }
 
-if (!todo.length) {
-  console.log(`没有要跑的板（已完成 ${skipped.length} 块 / 语料不在 ${missing.length} 块）`);
-  process.exit(missing.length && !skipped.length ? 2 : 0);
+if (missing.length) {
+  for (const p of missing) console.error(p.id + '：' + p.blocked);
+  inputError('输入不完整，未启动客户端。仅运行交接包时请指定 --board-list。');
 }
+if (!todo.length) {
+  console.log(`没有要跑的板（已完成 ${skipped.length} 块）`);
+  process.exit(0);
+}
+if (online && !opts.project) inputError('--online 需要指定 --project');
 
 // ---------- 环境预检：没有客户端就别跑一半才失败 ----------
 // 注意：`lceda-pro --version` 不是合法全局开关（实测返回 UNKNOWN_FLAG）；
@@ -170,7 +180,7 @@ const parsed = parseLcedaVersion(doctor.stdout);
 const clientVersion = parsed?.version ?? null;
 if (clientVersion) console.log(`客户端：JLCEDA Pro ${clientVersion}`);
 else console.log('客户端：lceda-pro 在 PATH 上（读不出版本号，继续）');
-if (clientVersion && !clientVersion.startsWith('4.1.123')) {
+if (clientVersion && !/^4\.1\.123(?:\.|$)/.test(clientVersion)) {
   console.error(`注意：实测版本 ${clientVersion} 与既有判词所用的 4.1.123 不一致——判词口径可能不同，`
     + '建议先在目标机器上核对再全量跑（units --check 不检测版本漂移）。');
 }
@@ -181,27 +191,28 @@ const logPath = join(outDir, '_batch-log.jsonl');
 const results = [];
 for (const p of todo) {
   const args = [ENGINE_DRC, p.pkg, '--out', p.target, '--json', '--timeout', String(timeoutMs)];
-  if (p.ir) args.push('--board-of', p.ir);
+  args.push('--board-of', p.ir);
+  if (opts['project-wait']) args.push('--project-wait', String(opts['project-wait']));
   if (online) {
     args.push('--online');
-    const project = flag('--project', null);
+    const project = opts.project;
     if (project) args.push('--project', project);
-    const stage = flag('--stage', null);
+    const stage = opts.stage;
     if (stage) args.push('--stage', stage);
   }
   const t0 = Date.now();
   const r = spawnSync(process.execPath, args, { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
   const ms = Date.now() - t0;
-  const done = alreadyDone(p.target);
+  const done = r.status === 0 ? inspectResult(p.target, p.uuid) : null;
   const row = {
     id: p.id,
     at: new Date().toISOString(),
     clientVersion,
-    status: r.status === 0 && done ? 'ok' : 'fail',
+    status: done && done.total !== null ? 'ok' : 'fail',
     ms,
     total: done?.total ?? null,
     exit: r.status,
-    stderrTail: r.status === 0 ? undefined : String(r.stderr ?? '').trim().split('\n').slice(-3).join(' / '),
+    stderrTail: r.status === 0 ? done.reason : String(r.error?.message ?? r.stderr ?? '').trim().split('\n').slice(-3).join(' / '),
   };
   results.push(row);
   appendFileSync(logPath, `${JSON.stringify(row)}\n`, 'utf8');
@@ -213,12 +224,11 @@ for (const p of todo) {
 const ok = results.filter((r) => r.status === 'ok');
 const bad = results.filter((r) => r.status !== 'ok');
 console.log('');
-console.log(`批跑完成：成功 ${ok.length} / 失败 ${bad.length} / 跳过（已存在）${skipped.length}`
-  + (missing.length ? ` / 语料不在 ${missing.length}` : ''));
+console.log(`批跑完成：成功 ${ok.length} / 失败 ${bad.length} / 已核对跳过 ${skipped.length}`);
 console.log(`  日志 ${logPath}`);
 if (bad.length) {
   console.log('  失败清单（先看 stderrTail，再单独跑那一块）：');
   for (const b of bad) console.log(`    ${b.id}  exit=${b.exit}  ${b.stderrTail ?? ''}`);
 }
-if (missing.length) for (const p of missing) console.log(`  语料不在：${p.id} → ${p.pkg}`);
+
 process.exit(bad.length ? 3 : 0);

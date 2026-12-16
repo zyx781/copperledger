@@ -21,6 +21,52 @@ import { fileURLToPath } from 'node:url';
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const read = (rel) => readFileSync(join(ROOT, rel), 'utf8');
 
+test('DRC 采集器对无明细与明确的空数组作出不同判断', async () => {
+  const AsyncFunction = (async () => {}).constructor;
+  const collect = new AsyncFunction('eda', read('src/eda/drc.entry.js'));
+  const run = result => collect({
+    dmt_Project: { getCurrentProjectInfo: () => ({ uuid: 'project' }), waitForReady: () => true },
+    dmt_Pcb: { getAllPcbsInfo: () => [{ uuid: 'pcb' }] },
+    dmt_EditorControl: { openDocument: () => 'tab', waitForDocumentReady: () => true },
+    pcb_Drc: { checkDetailed: () => result, getCurrentRuleConfiguration: () => ({}) },
+  });
+  const empty = { state: 'passed', totalCount: 0 };
+  assert.equal((await run(empty)).ok, false);
+  assert.equal((await run({ ...empty, violations: [] })).ok, true);
+});
+
+// 编辑器 API 替身只验证采集器的身份检查与输出结构。
+const netCollector = new ((async () => {}).constructor)('eda','__CLI__',read('src/eda/netlist.entry.js'));
+async function sampleInventory({refs=['U3'],components=['U3','R2'],pins=[{padNumber:0,net:'GND',primitiveId:'p0'}],
+  switchDuringRead=false,projectUuid='proj'}={}){
+  let board='pcb';
+  return netCollector({
+    dmt_Project:{getCurrentProjectInfo:()=>({uuid:'proj'}),waitForReady:()=>true},
+    dmt_Pcb:{getAllPcbsInfo:()=>[{uuid:'pcb'}]},
+    dmt_EditorControl:{openDocument:()=>'tab',waitForDocumentReady:()=>true},
+    dmt_SelectControl:{getCurrentDocumentInfo:()=>({uuid:board,parentProjectUuid:'proj'})},
+    pcb_PrimitiveComponent:{getAll:()=>components.map((ref,i)=>({
+      getState_Designator:()=>ref,getState_PrimitiveId:()=>'c'+i,getState_Pads:()=>pins
+    }))},
+    pcb_Net:{getAllNetName:()=>['GND'],getNetlist:()=>{if(switchDuringRead)board='other';return '(GND)';}}
+  },{args:{bindings:true,projectUuid,pcbUuid:'pcb',padRefs:refs}});
+}
+test('网表采集仅读指定器件，拒绝重复位号、缺失器件和空焊盘记录',async()=>{
+  const value=await sampleInventory();
+  assert.equal(value.ok,true);
+  assert.deepEqual(value.padInventory,[{ref:'U3',id:'c0',pads:[{num:'0',net:'GND',id:'p0'}]}]);
+  for(const opts of [{components:['U3','U3']},{refs:['U4']},{pins:[]},{pins:[{}]}]){
+    assert.equal((await sampleInventory(opts)).ok,false);
+  }
+});
+test('绑定导出拒绝错误工程和读取中切换 PCB，未请求焊盘明细也核对身份',async()=>{
+  for(const refs of [[],['U3']]){
+    assert.equal((await sampleInventory({refs,projectUuid:'different'})).ok,false);
+    assert.equal((await sampleInventory({refs,switchDuringRead:true})).ok,false);
+    assert.equal((await sampleInventory({refs})).ok,true);
+  }
+});
+
 /** 去掉注释再比对顺序：注释里提过 getAllPcbsInfo 不该算"枚举" */
 const stripComments = (src) => src
   .replace(/\/\*[\s\S]*?\*\//g, '')

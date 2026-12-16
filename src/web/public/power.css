@@ -1,0 +1,27 @@
+#power-samples {padding:8px 12px 11px;border-bottom:1px solid var(--line);background:#f0f8f6}
+#power-samples strong {display:block;font-size:11px;color:#17655f;padding:0 6px 4px;letter-spacing:.06em}
+#power-samples button {border:0;background:none;display:flex;width:100%;justify-content:space-between;align-items:center;text-align:left;padding:6px;border-radius:5px;cursor:pointer;font-size:12px}
+#power-samples span {color:#207368}
+#power-samples .on,#power-samples button:hover {background:#d4ece6;color:#06594f;font-weight:600}
+.tabs {overflow-x:auto;overflow-y:hidden;flex-shrink:0}
+.tabs .tab {white-space:nowrap;padding-inline:7px;flex-shrink:0}
+#panel-power {font-size:12px;color:var(--ink-2);overflow-wrap:anywhere}
+.pw-heading,.pw-toolbar,.pw-ask,.pw-stats {display:flex;align-items:center;gap:7px}
+.pw-heading strong {font-size:14px;margin-right:auto}
+.pw-stats {background:#eff7f6;margin:10px 0 5px;border-radius:7px;padding:10px}
+.pw-stats span {flex:1;font-size:11px;color:#446765}
+.pw-stats b {display:block;font:600 17px/1.5 var(--mono);color:#075951}
+.pw-sub,.pw-row small {font-size:11px;color:#566980}
+.pw-scope {margin:7px 0;line-height:1.6;color:#536377}
+.pw-scope summary {cursor:pointer;color:#155a72}
+.pw-ask input,.pw-toolbar select {min-width:0;flex:1;border:1px solid #d6dee5;border-radius:5px;padding:6px 8px;font-size:12px;background:#fff}
+#pw-form label {display:flex;align-items:center;margin:4px 0}
+#pw-answer {white-space:pre-wrap;padding:10px;background:#f1f5f9;line-height:1.6;border-radius:7px;max-height:215px;overflow:auto}
+#pw-answer button {margin:5px 3px 0 0}
+.pw-toolbar {padding:9px 0;background:#fff;position:sticky;top:-14px}
+.pw-row {display:block;font-size:12px;line-height:1.6;text-align:left;margin:0 0 7px;width:100%;padding:9px 11px;border-radius:6px;border:1px solid var(--line);border-left:3px solid var(--pc);background:white;cursor:pointer;scroll-margin:46px}
+.pw-row span,.pw-row small,.pw-row strong,.pw-row em {display:block}
+.pw-row span {font-size:11px;color:var(--pc);font-weight:600}
+.pw-row strong {font:600 13px/1.8 var(--mono)}
+.pw-row em {font-style:normal;color:#16524d;margin-top:6px}
+.pw-row[aria-pressed=true],.pw-row:hover {background:#f0f8f7;border-color:#228a80}

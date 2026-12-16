@@ -3,9 +3,11 @@
  *
  * 输入：IR（几何真相）+ DRC 原始判词。输出：每条判词一个分类 + 可核验的证据。
  *
- * 四分类（不允许"其他"）：
+ * 几何分类：
  *   real-short        异网图元几何接触（净间距 ≤ 0）
- *   real-clearance    异网净间距 > 0 但小于要求值
+ *   real-clearance    异网净间距或铜到槽孔的净距不足
+ *   spacing-review    间距已复算，网络身份、开槽或精度仍需核查
+ *   hole-spacing      同板普通过孔的钻孔边缘间距不足，忽略同网豁免
  *   board-edge        铜/孔离板框太近或已越出板框（要求值是**板边安全间距**，与异网间距不同规则，F94）
  *   same-net-contact  同网接触或包含（工艺允许，可豁免）
  *   engine-noise      几何上找不到能解释该判词的关系，或实测间距已满足要求
@@ -32,6 +34,8 @@
 import { drcUnitsToMm } from '../ir/units.js';
 import { realizePrim, shapeDist, primApproxErrMm, capsule, region, regionContainsPoint } from './shapes.js';
 import { decideClearance, decisionToClass, pairEpsMm, legacyApproxErrMm } from './decision.js';
+import {spacingReviewer} from './spacing-review.js';
+import {sourceIndex,verifySourcePair,describePrim,drillSpacing} from './source-pairs.js';
 import { supportMatrix } from './support.js';
 
 export { LEGACY_ARC_SAG_MM, LEGACY_IR_APPROX_MM } from './decision.js';
@@ -54,8 +58,8 @@ const TYPE_TO_KIND = {
 // 结果是一条真实短路被降级成 unexplained（jlc-full-objects 实测：real-short 2 → 1）。
 // 钻孔只在"板边"分支里按位置就近取图元（见该分支的 pool 回退）。
 
-export const CLASSES = ['real-short', 'real-clearance', 'board-edge', 'same-net-contact', 'engine-noise', 'unexplained'];
-export const NON_GEOMETRIC = ['connectivity', 'netlist-mismatch'];
+import { CLASSES, NON_GEOMETRIC, realCount } from './categories.js';
+export { CLASSES, NON_GEOMETRIC };
 
 /**
  * "引擎报的间距"与"本地实测间距"相差多少以内，才承认两者指同一对图元。
@@ -86,6 +90,7 @@ export const DEFAULT_ASSOC_TOL_MM = 0.01;
  * @param {{tolMm?:number, assocTolMm?:number, searchRadiusMm?:number}} [opts]
  */
 export function classifyViolations(ir, drc, opts = {}) {
+  const source=sourceIndex(ir,drc);
   const tol = opts.tolMm ?? 0.002;
   const assocTol = opts.assocTolMm ?? DEFAULT_ASSOC_TOL_MM;
   const copperLayers = (ir.layers ?? []).filter((l) => l.kind === 'copper').map((l) => l.id);
@@ -192,7 +197,8 @@ export function classifyViolations(ir, drc, opts = {}) {
 
   /** 分类：只看本地测量值与要求值，不看引擎结论（三段决策，见 decision.js） */
   const classOf = (d, netA, netB, epsMm = 0) => {
-    const sameNet = !!netA && netA === netB;
+    const named = Boolean(String(netA).trim() && String(netB).trim());
+    const sameNet = named && netA === netB;
     if (sameNet) {
       return {
         cls: 'same-net-contact',
@@ -202,6 +208,12 @@ export function classifyViolations(ir, drc, opts = {}) {
     }
     const dec = decideClearance({ dHatMm: d, epsMm, requiredMm: requiredMmRef });
     const cls = decisionToClass(dec);
+    // 未分配网络或导入缺失时只能证明几何关系，不能由空字符串推出异网短路。
+    if (!named && (cls === 'real-short' || cls === 'real-clearance')) {
+      return { cls:'unexplained', epsMm, decision:dec, unresolvedReason:'missing-net-identity',
+        evidence:`实测净间距 ${d.toFixed(4)} mm，至少一侧没有网络名，无法证明异网关系。请核对焊盘网络与原理图，保留复核。` };
+    }
+    if(dec.lowerMm===null||dec.upperMm===null)return {cls:'unexplained',epsMm,decision:dec,unresolvedReason:dec.reason,evidence:'缺少有效几何或误差界，保留未裁定。'};
     const interval = `真实距离区间 [${dec.lowerMm.toFixed(4)}, ${dec.upperMm.toFixed(4)}]（ε=${epsMm.toExponential(2)} mm）`;
     if (cls === 'real-short') {
       return {
@@ -244,8 +256,12 @@ export function classifyViolations(ir, drc, opts = {}) {
     const engineActualMm = typeof v.minDistance === 'number' ? +drcUnitsToMm(v.minDistance).toFixed(6) : null;
     requiredMmRef = requiredMm;
     const layers = v.layerIds ?? [];
-    const kindA = TYPE_TO_KIND[v.obj1Type ?? ''] ?? null;
-    const kindB = TYPE_TO_KIND[v.obj2Type ?? ''] ?? null;
+    const kindOf=type=>source && type==='SMD Test Point'?'pad':TYPE_TO_KIND[type??'']??null;
+    const kindA=kindOf(v.obj1Type),kindB=kindOf(v.obj2Type);
+    if(v.obj1Type==='Hole' && v.obj2Type==='Hole'){
+      items.push(drillSpacing(v,source,pos,requiredMm,engineActualMm,assocTol));
+      continue;
+    }
 
     if (v.errorType === 'No Connection') {
       items.push({
@@ -269,6 +285,20 @@ export function classifyViolations(ir, drc, opts = {}) {
         primA: null, primB: null,
         evidence: '原理图网表与 PCB 网表不一致，属非几何类判词，需人工比对',
       });
+      continue;
+    }
+
+    // 这些类型没有对应的独立铜几何。就近选一块铜会产生错误的同网豁免。
+    const unsupported=['Plane Zone','Slot Region','TearDrop'];
+    if((source && (unsupported.includes(v.obj1Type)||unsupported.includes(v.obj2Type))) ||
+        ['Differential Pair Error','Net Length Range'].includes(v.errorType)) {
+      const reason=unsupported.find(t=>t===v.obj1Type||t===v.obj2Type);
+      items.push({cls:reason?'unexplained':'constraint-review',errorType:v.errorType,rule:v.ruleName??'',layers:[...layers],
+        positionMm:{x:+pos.x.toFixed(4),y:+pos.y.toFixed(4)},requiredMm,engineActualMm,measuredMm:null,
+        primA:describePrim(source?.get(v.obj1)),primB:describePrim(source?.get(v.obj2)),
+        unresolvedReason:reason?'unsupported-geometry':'unsupported-rule',
+        evidence:reason?reason+' 的独立边界没进 IR，不是没有。保留原始判词。':
+          v.errorType+' 需要专门的长度或差分对规则，无法用铜间距裁定。'});
       continue;
     }
 
@@ -394,6 +424,7 @@ export function classifyViolations(ir, drc, opts = {}) {
     };
 
     if (!pairs.length) {
+      item.unresolvedReason='no-compatible-pair';
       item.evidence = cands.length
         ? `邻域内命中 ${cands.length} 个图元，但没有一对同时满足『类型匹配（${v.obj1Type ?? '?'} × ${v.obj2Type ?? '?'}）+ 共享铜层』——不做任何断言`
         : `判词坐标邻域内找不到可解释的图元对（可能是 IR 与判词不同版本、图元未实化，或位置语义不同）——不做任何断言`;
@@ -417,6 +448,7 @@ export function classifyViolations(ir, drc, opts = {}) {
     }
 
     if (!accepted.length) {
+      item.unresolvedReason='distance-mismatch';
       const nearest = pairs.reduce((m, p) => (!m || p.d < m.d ? p : m), null);
       item.measuredMm = +nearest.d.toFixed(6);
       item.primA = { uid: nearest.a.prim.uid, kind: nearest.a.prim.kind, net: nearest.a.prim.net ?? '' };
@@ -428,6 +460,21 @@ export function classifyViolations(ir, drc, opts = {}) {
         '无法确认它说的是哪一对，保持未裁定';
       items.push(item);
       continue;
+    }
+
+    const allGeometric=accepted;
+    const exact=verifySourcePair(v,source,accepted,pos,engineActualMm,assocTol,kindA,kindB);
+    if(exact===false){
+      item.unresolvedReason='source-geometry-mismatch';
+      item.evidence='同板对象 ID 与坐标、层或距离不符，不采用附近其他对象的结论。';
+      items.push(item);
+      continue;
+    }
+    if(exact){
+      item.association.geometricCandidates=accepted.length;
+      item.association.basis='source-id-distance';
+      item.association.sourceIds=[v.obj1,v.obj2];
+      accepted=[exact];
     }
 
     // 每个候选给出各自的分类；分类不一致就不许挑
@@ -479,6 +526,16 @@ export function classifyViolations(ir, drc, opts = {}) {
     item.primA = { uid: rep.pair.a.prim.uid, kind: rep.pair.a.prim.kind, net: rep.netA };
     item.primB = { uid: rep.pair.b.prim.uid, kind: rep.pair.b.prim.kind, net: rep.netB };
     item.evidence = rep.evidence;
+    if(exact){
+      item.primA=describePrim(rep.pair.a.prim);
+      item.primB=describePrim(rep.pair.b.prim);
+      if(['engine-noise','same-net-contact'].includes(item.cls) && allGeometric.some(p=>
+          classOf(p.d,p.a.prim.net,p.b.prim.net,pairEpsMm(p.a.prim,p.b.prim,{errOf})).cls!==item.cls)){
+        item.cls='unexplained';
+        item.unresolvedReason='ambiguous-waiver';
+        item.evidence='其他几何候选与指定对象的判定冲突，不依据对象编号自动豁免。';
+      }
+    }
     if (evaluated.length > 1) {
       item.association.identityAmbiguous = true;
       item.alternatives = evaluated.slice(0, 4).map(describe);
@@ -487,6 +544,59 @@ export function classifyViolations(ir, drc, opts = {}) {
     items.push(item);
   }
 
+  // 一处空绑定可以触发许多间距报告。按声明的对象编号汇总线索，
+  // 与上面的几何裁定分开，不能从附近走线推断焊盘应接哪个网。
+  const review=spacingReviewer(ir,source);
+  const missing=new Map();
+  if(source) for(const [i,item] of items.entries()){
+    const raw=drc.violations[i];
+    const refs=[source.get(raw.obj1),source.get(raw.obj2)].filter(Boolean);
+    if(['same-net-contact','engine-noise'].includes(item.cls) &&
+       refs.some(p=>p.uid!==item.primA?.uid && p.uid!==item.primB?.uid)){
+      item.cls='unexplained';
+      item.unresolvedReason='source-object-conflict';
+      item.evidence='代表对未包含同板报告中已知的对象，不能据此豁免。';
+      delete item.decision;
+    }
+    if(item.cls!=='unexplained')continue;
+    if(raw.position && raw.errorType==='Safe Spacing'){
+      const checked=review(raw,{x:raw.position.x*0.0254,y:raw.position.y*0.0254},item.requiredMm,item.engineActualMm);
+      if(checked){
+        Object.assign(item,checked);
+        delete item.unresolvedReason;
+        delete item.alternatives;
+        delete item.decision;
+      }
+    }
+    for(const p of new Set(refs)){
+      if(p.kind!=='pad'||!p.raw?.component||String(p.net??'').trim())continue;
+      const id=p.raw.component;
+      if(!missing.has(id))missing.set(id,{id,ref:p.raw.designator,pins:new Map(),records:new Set()});
+      const group=missing.get(id);
+      if(!group.pins.has(p.uid))group.pins.set(p.uid,{uid:p.uid,pad:p.padNumber,records:[]});
+      const pin=group.pins.get(p.uid);
+      group.records.add(i);
+      pin.records.push(i);
+      const other=item.primA?.uid===p.uid?item.primB:item.primA;
+      if(item.geometry?.matched && item.measuredMm===0 && other?.net?.trim() &&
+          ![raw.obj1Type,raw.obj2Type].includes('Hole')){
+        (pin.contacts??=[]).push({index:i,net:other.net,uid:other.uid,id:other.id});
+      }
+      (item.unboundUids??=[]).push(p.uid);
+    }
+  }
+  const unboundGroups=[...missing.values()].map(g=>({id:g.id,ref:g.ref,count:g.records.size,
+    pins:[...g.pins.values()]})).sort((a,b)=>b.count-a.count);
+  const bridges=[];
+  for(const g of unboundGroups)for(const pin of g.pins){
+    const nets=[...new Set((pin.contacts??[]).map(x=>x.net))];
+    if(nets.length<2)continue;
+    bridges.push({ref:g.ref,id:g.id,pad:pin.pad,uid:pin.uid,nets,contacts:pin.contacts});
+    for(const c of pin.contacts){
+      items[c.index].geometry.reason='multiple-nets';
+      items[c.index].evidence+=' 该空网名焊盘同时接触 '+nets.length+' 个已命名网络，优先核查。';
+    }
+  }
   const counts = {};
   for (const c of [...CLASSES, ...NON_GEOMETRIC]) counts[c] = 0;
   for (const it of items) counts[it.cls] = (counts[it.cls] ?? 0) + 1;
@@ -499,20 +609,20 @@ export function classifyViolations(ir, drc, opts = {}) {
     project: ir.project ?? '',
     engine: { total: drc.totalCount ?? null, violations: (drc.violations ?? []).length, state: drc.drcState ?? null },
     units: { drcBaseMm: 0.254, note: 'clearance / minDistance 均以 0.254mm 为单位，已换算为 mm' },
-    counts,
-    realCount: (counts['real-short'] ?? 0) + (counts['real-clearance'] ?? 0),
+    counts,unboundGroups,bridges,
+    realCount: realCount(counts),
     waivableCount: (counts['same-net-contact'] ?? 0) + (counts['engine-noise'] ?? 0),
     association: {
       assocTolMm: assocTol,
       ambiguous,
       identityAmbiguous,
-      note: '对象关联先按类型与共同铜层收窄，再用引擎 minDistance 确认；分类只由本地实测决定',
+      note: '同板离线 ID 需通过几何复核，孔间距单独量取。对象关联先按类型与共同铜层收窄，再用引擎 minDistance 确认；分类只由本地实测决定',
     },
     assumptions: [
       '分类由本地几何实测（mm）决定，引擎的 clearance/minDistance 只用来确认"它说的是哪一对"',
       '判定是三段的：d̂−ε ≥ 要求 → 满足；d̂+ε < 要求 → 违规；区间跨阈 → 未裁定（unexplained）',
       'ε = 两个图元各自的几何近似误差上界（弦高/多边形近似）+ 计算噪声 1e-9 mm；界算不出来时判未裁定，不当 0',
-      '多个对象对给出不同分类时保持 unexplained，绝不按可豁免处理',
+      '同板 ID 仅在类型、层、位置、间距均相符时收窄对象。剩余多解且结论不同时保持未裁定',
       '两个对象必须共享铜层才构成同层接触证据（异层重合不算短路）',
       '坐标邻域半径取 max(3×要求值, 1.5 mm)，超出范围的图元不参与关联',
     ],

@@ -18,7 +18,7 @@
  *     epro2/<id>.epro2    ← 直接放进目标机器克隆的 datasets/cache/
  *     ir/<id>.ir.json     ← 必须带：`--board-of` 靠它对齐"同一块板"（F87）
  *
- * 只打包"还没有 drc.json 的板"：已经有判词的跳过（`--force` 全打）。
+ * 只跳过已经通过板号与完整性校验的报告（`--force` 全打）。
  *
  * 退出码：0 成功；2 参数/输入问题（manifest 读不到、某块的包或 IR 不在）；3 写盘失败。
  */
@@ -28,7 +28,8 @@ import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from
 import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { assertKnown, flagValue } from './lib/flags.mjs';
+import { engineOptions, selectedBoards } from './lib/engine-options.mjs';
+import { boardUuid, inspectResult } from './lib/engine-results.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = resolve(HERE, '..');
@@ -41,48 +42,32 @@ function sha256(buf) {
   return createHash('sha256').update(buf).digest('hex');
 }
 
-const argv = process.argv.slice(2);
-assertKnown(argv, {
+const opts = engineOptions(process.argv.slice(2), {
   bool: ['--dry-run', '--force'],
   value: ['--out', '--manifest', '--cache', '--drc-dir', '--only', '--limit'],
-  script: SCRIPT,
-  usage: USAGE,
+  script: SCRIPT, usage: USAGE,
 });
-
-/** `--only` 可重复 */
-const only = [];
-for (let i = 0; i < argv.length; i++) if (argv[i] === '--only' && argv[i + 1]) only.push(argv[i + 1]);
-const flag = (name, fallback) => flagValue(argv, name, { script: SCRIPT, usage: USAGE }) ?? fallback;
-
-const dryRun = argv.includes('--dry-run');
-const force = argv.includes('--force');
-const outDir = resolve(flag('--out', join(ROOT, 'out', 'offline-drc-bundle')));
-const manifestPath = resolve(flag('--manifest', join(ROOT, 'datasets', 'manifest.json')));
-const cacheDir = resolve(flag('--cache', join(ROOT, 'datasets', 'cache')));
-const drcDir = resolve(flag('--drc-dir', join(ROOT, 'datasets', 'engine-drc')));
-const limit = Number(flag('--limit', 0)) || 0;
-
-let manifest;
-try {
-  manifest = JSON.parse(readFileSync(manifestPath, 'utf8'));
-} catch (e) {
-  console.error(`读不到 manifest：${manifestPath}（${e?.message ?? e}）`);
-  process.exit(2);
-}
-
-let sources = (manifest.sources ?? []).filter((s) => (s.format ?? 'kicad_pcb') === 'epro2');
-if (only.length) sources = sources.filter((s) => only.includes(s.id));
-if (limit > 0) sources = sources.slice(0, limit);
-
+const dryRun = opts['dry-run'];
+const outDir = resolve(opts.out ?? join(ROOT, 'out', 'offline-drc-bundle'));
+const cacheDir = resolve(opts.cache ?? join(ROOT, 'datasets', 'cache'));
+const drcDir = resolve(opts['drc-dir'] ?? join(ROOT, 'datasets', 'engine-drc'));
+const sources = selectedBoards(opts.manifest ?? join(ROOT, 'datasets', 'manifest.json'), opts);
 const boards = [];
 const problems = [];
 for (const s of sources) {
+  if (boards.length === opts.limit) break;
   const drc = join(drcDir, `${s.id}.drc.json`);
-  if (!force && existsSync(drc)) continue; // 已有判词的不带走
   const pkg = join(cacheDir, `${s.id}.epro2`);
   const ir = join(drcDir, `${s.id}.ir.json`);
-  if (!existsSync(pkg)) { problems.push(`${s.id}：语料包不在 ${pkg}（先跑 node tools/fetch-datasets.mjs）`); continue; }
-  if (!existsSync(ir)) { problems.push(`${s.id}：IR 不在 ${ir}（先跑离线 import；缺 IR 就没法 --board-of 对板）`); continue; }
+  if (!existsSync(ir)) { problems.push(s.id + '：IR 不在 ' + ir); continue; }
+  try {
+    const uuid = boardUuid(ir);
+    if (!opts.force && inspectResult(drc, uuid).total !== null) continue;
+  } catch (e) {
+    problems.push(s.id + '：IR 无法对板，' + e.message);
+    continue;
+  }
+  if (!existsSync(pkg)) { problems.push(s.id + '：语料包不在 ' + pkg); continue; }
   const pkgBuf = readFileSync(pkg);
   const irBuf = readFileSync(ir);
   boards.push({
@@ -98,7 +83,7 @@ for (const s of sources) {
 }
 
 if (!boards.length && !problems.length) {
-  console.log('没有要打包的板：manifest 里的 epro2 来源都已有 drc.json（要全打加 --force）');
+  console.log('没有要打包的板：选中的板均已有完整的同板报告（要全打加 --force）');
   process.exit(0);
 }
 
@@ -154,15 +139,16 @@ try {
     '## 步骤',
     '',
     '```bash',
-    '# 1) 把本目录的两组文件放到克隆好的仓库里（对应目录不存在就先建）',
-    'cp epro2/*.epro2        copperledger/datasets/cache/',
-    'cp ir/*.ir.json         copperledger/datasets/engine-drc/',
-    'cd copperledger',
+    '# 1) 在使用新版脚本的仓库根目录执行。将本包放在 offline-drc-bundle/，创建目标目录后复制输入文件。',
+    'mkdir -p datasets/cache datasets/engine-drc',
+    'cp offline-drc-bundle/epro2/*.epro2 datasets/cache/',
+    'cp offline-drc-bundle/ir/*.ir.json datasets/engine-drc/',
     '',
-    '# 2) 看计划（不碰客户端）→ 先跑 1 块试水 → 全量（幂等、可续跑）',
-    'node tools/batch-engine-drc.mjs --dry-run',
-    'node tools/batch-engine-drc.mjs --limit 1',
-    'node tools/batch-engine-drc.mjs',
+    '# 2) 核对清单及哈希 → 先试一块 → 补齐其余 → 验收报告',
+    'node tools/batch-engine-drc.mjs --board-list offline-drc-bundle/board-list.json --dry-run',
+    'node tools/batch-engine-drc.mjs --board-list offline-drc-bundle/board-list.json --limit 1',
+    'node tools/batch-engine-drc.mjs --board-list offline-drc-bundle/board-list.json',
+    'node tools/batch-engine-drc.mjs --board-list offline-drc-bundle/board-list.json --check',
     '',
     '# 3) 带回去的只有：datasets/engine-drc/*.drc.json 与 datasets/engine-drc/_batch-log.jsonl',
     '```',

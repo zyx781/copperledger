@@ -38,12 +38,11 @@ node bin/copperledger.js cases             # 九个案例 + 跨案例回归
 22/22 通过                                    ← selftest
 推断 0.254000365 mm（期望 0.254），最大相对误差 0.000001437     ← units --check
 样本 4 组 → PASS：换算口径与既有结论一致
-10/10 个案例通过；断言 175/175                  ← cases
+10/10 个案例通过；断言 176/176                  ← cases
 ```
 
 三条都是**离线**的：不装编辑器、不联网、不需要工程文件。CI 里就是这个组合（见第 8 节）。
-（干净 clone 里 `node --test` 是 **546 过 + 1 跳过**——跳过的那条要 `datasets/cache`
-才会跑，`docs/facts.md` 记的是声明数 547。实测记录见 [trial-2026-12-14.md](trial-2026-12-14.md)。）
+测试中有一项依赖 `datasets/cache`。缺少语料时该项会跳过，注册数见 [事实表](facts.md)，通过数和跳过数以本机输出为准。
 
 ---
 
@@ -763,7 +762,7 @@ node bin/copperledger.js site --out site
 ```
 站点已写出：…/copperledger/site/index.html
   页面      10 个（1 张总览 + 9 个案例），共 3045 KB
-  断言      175/175
+  断言      176/176
   ok   case1-driver     判词    0 条（非几何 428）  真实 0  未裁定 0
   ok   case2-sic        判词    0 条（非几何 0）    真实 0  未裁定 0
   ok   case3-seeded     判词    6 条（非几何 440）  真实 4  未裁定 2
@@ -800,7 +799,7 @@ file:///D:/新建文件夹/copperledger/site/index.html
 **为什么页面上的数字可信**
 
 页面不重算任何判词：判词归因、连通重建、电气、载流、对账全部复用 `copperledger cases`
-同一条代码路径（`evaluateCases`），所以网页上的"175/175"和命令行跑出来必然是同一个数——
+同一条代码路径（`evaluateCases`），所以网页上的"176/176"和命令行跑出来必然是同一个数——
 "网页另算一套"是这类交付物最常见的翻车点。CI 里还有一步会生成站点并检查
 **页数正确**且**零外部引用**（不引 CDN、不引字体、不引图表库）。
 
@@ -865,7 +864,7 @@ GET  /api/export/:id/report.html|verdict.json|model.json|opens.csv
 最小门禁（离线，无客户端）：
 
 ```yaml
-- run: node --test                                                   # 547 条单测（59 个文件）
+- run: node --test                                                   # 616 条单测（63 个文件）
 - run: node bin/copperledger.js selftest
 - run: node bin/copperledger.js cases
 - run: node bin/copperledger.js site --out site                # 静态站点能生成（页数/零外链在 CI 里另查）

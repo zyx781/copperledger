@@ -8,8 +8,8 @@
 | 状态 | 条数 | 含义 |
 |---|---|---|
 | supported | 10 | 已实现，且有测试/案例证明 |
-| partial | 9 | 实现了但有限制（限制见下表 limits 列） |
-| unsupported | 5 | 明确没做 |
+| partial | 12 | 实现了但有限制（限制见下表 limits 列） |
+| unsupported | 4 | 明确没做 |
 | unresolved | 0 | 当前输入/证据不足，无法可靠裁定 |
 
 ## 明细
@@ -17,8 +17,10 @@
 | id | 领域 | 状态 | 说明 | 限制 / 边界 | 证据 |
 |---|---|---|---|---|---|
 | `clearance.same-layer` | 同层异网铜间距 | **supported** | 全板扫描 + 三段判定（safe/violation/unresolved） | 要求值只从已有判词的对象关联里学；学不到的网络对按 unresolved 处理，不套默认间距；未覆盖跨层/孔壁/板边/丝印/阻焊规则（见下面各条） | `src/verdict/sweep.js` `src/verdict/decision.js` `test/decision.test.js` `test/repair-gates.test.js` |
-| `clearance.cross-layer` | 跨层铜间距 / 过孔孔壁到铜 | **unsupported** | 只做同层二维投影；过孔按贯通柱处理但没有孔壁间距规则 | 盲孔/埋孔未建模；孔到铜、孔到孔的内壁间距未实现 | — |
-| `clearance.board-edge` | 板边到铜 | **unsupported** | 尚未实现；板框只用于覆铜/几何裁剪 | — | — |
+| `clearance.cross-layer` | 跨层铜间距 / 过孔孔壁到铜 | **unsupported** | 只做同层二维投影；过孔按贯通柱处理但没有孔壁间距规则 | 盲孔/埋孔未建模；孔到铜及全板孔壁扫描未覆盖，仅复核已报告的普通通孔对 | — |
+| `clearance.hole-spacing` | 普通过孔钻孔间距 | **partial** | 同板离线判词按两个过孔 ID、钻孔直径、位置和报告距离交叉复核，同网不豁免 | 仅复核已有 Hole × Hole 判词，不对整板做钻孔扫描；不覆盖盲埋孔、异形钻孔或缺少实测孔径的对象 | — |
+| `clearance.spacing-review` | 带原始对象编号的间距复核 | **partial** | 按同板路径计算泪滴、覆铜结果、内电层、开槽及孔边间距。空网名保留几何与跨网接触索引 | 仅限已有报告和能唯一定位的对象，无法推断设计网名或验证加工意图；精度分歧、开槽与网络待查项不豁免 | — |
+| `clearance.board-edge` | 板边到铜 | **partial** | 按已有板边判词和板框轮廓核算，缺少板框时保留未裁定 | — | — |
 | `clearance.silkscreen-mask` | 丝印压焊盘 / 阻焊开窗 | **unsupported** | 丝印与阻焊层不参与判定 | — | — |
 | `arc.approximation` | 圆弧折线化的误差界 | **partial** | 弦高误差解析可算，已逐图元带入 approxErrMm 并参与三段判定 | 折线化仍是生产路径；解析弧距（src/geom/arc.js）目前只用于对拍与将来替换；历史 IR（无 approx 字段）按生成方式兜底：弧走线 0.4mm、路径多边形 0.01mm | `src/geom/arc.js` `test/arc.test.js` `docs/findings.md F41` |
 | `arc.analytic-geometry` | 解析弧距（点/线/圆/弧） | **supported** | 与一维极小化参考实现双向对拍通过（1200 组随机） | 尚未接入生产判定路径（性能与积分路径未评估） | `src/geom/arc.js` `test/arc.test.js` |

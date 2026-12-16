@@ -1,3 +1,4 @@
+import { realCount, pendingCount, CLASSES as GEOMETRIC, NON_GEOMETRIC } from '../verdict/categories.js';
 /**
  * 静态站点：把全部案例渲染成"能直接双击打开"的网页。
  *
@@ -12,8 +13,7 @@
 import { CLASS_ORDER, CLASS_LABEL, CLASS_COLOR, boardSvg, itemsTable, htmlShell, esc } from './html.js';
 
 /** 非几何类单独放一行，避免和几何判词混着比大小 */
-export const GEOMETRIC = ['real-short', 'real-clearance', 'board-edge', 'same-net-contact', 'engine-noise', 'unexplained'];
-export const NON_GEOMETRIC = ['connectivity', 'netlist-mismatch'];
+export { GEOMETRIC, NON_GEOMETRIC };
 
 /** @param {Record<string,number>} counts */
 function totalOf(counts) {
@@ -122,7 +122,7 @@ export function caseMatrix(rows) {
 export function buildIndex(p) {
   const { items } = p;
   const sum = (key) => items.reduce((n, it) => n + (it.counts[key] ?? 0), 0);
-  const realTotal = sum('real-short') + sum('real-clearance');
+  const realTotal = items.reduce((n,it)=>n+realCount(it.counts),0);
   const geoTotal = GEOMETRIC.reduce((n, c) => n + sum(c), 0);
   const nonGeoTotal = NON_GEOMETRIC.reduce((n, c) => n + sum(c), 0);
 
@@ -131,12 +131,12 @@ export function buildIndex(p) {
     { value: `${p.assertions.passed}/${p.assertions.total}`, label: '期望值断言通过' },
     { value: geoTotal, label: '几何判词（本工具裁定的）' },
     { value: realTotal, label: '真实违规（必须处理）' },
-    { value: sum('unexplained'), label: '未裁定（不豁免、不放行）' },
+    { value: items.reduce((n,it)=>n+pendingCount(it.counts),0), label: '待复核（不豁免、不放行）' },
     { value: nonGeoTotal, label: '非几何判词（另行裁决）' },
   ]);
 
   const cards = items.map((it) => {
-    const real = (it.counts['real-short'] ?? 0) + (it.counts['real-clearance'] ?? 0);
+    const real = realCount(it.counts);
     const geo = GEOMETRIC.reduce((n, c) => n + (it.counts[c] ?? 0), 0);
     const nonGeo = NON_GEOMETRIC.reduce((n, c) => n + (it.counts[c] ?? 0), 0);
     const passed = (it.checks ?? []).filter((c) => c.ok).length;
@@ -148,7 +148,7 @@ export function buildIndex(p) {
   <div class="rows">
     <span>几何判词</span><b>${geo}</b>
     <span>真实违规</span><b style="color:${real ? '#dc2626' : '#16a34a'}">${real}</b>
-    <span>未裁定</span><b>${it.counts.unexplained ?? 0}</b>
+    <span>待复核</span><b>${pendingCount(it.counts)}</b>
     <span>非几何判词</span><b class="muted">${nonGeo}</b>
     <span>短路 / 未连接网络</span><b>${it.conn?.summary?.shorts ?? '—'} / ${it.conn?.summary?.openNets ?? '—'}</b>
     <span>断言</span><b>${passed}/${(it.checks ?? []).length}</b>
@@ -235,8 +235,8 @@ export function buildCasePage(it) {
   <p><a href="index.html">← 返回总览</a></p>
   <section>${kpi([
       { value: totalOf(it.counts), label: '判词条数' },
-      { value: (it.counts['real-short'] ?? 0) + (it.counts['real-clearance'] ?? 0), label: '真实违规' },
-      { value: it.counts.unexplained ?? 0, label: '未裁定' },
+      { value: realCount(it.counts), label: '真实违规' },
+      { value: pendingCount(it.counts), label: '待复核' },
       { value: it.conn?.summary?.shorts ?? '—', label: '连通短路' },
       { value: it.conn?.summary?.openNets ?? '—', label: '未连接网络' },
       { value: `${(it.checks ?? []).filter((c) => c.ok).length}/${(it.checks ?? []).length}`, label: '本案例断言' },
@@ -252,7 +252,7 @@ export function buildCasePage(it) {
     <h2>板图与判词分布<span class="hint">悬停标记看坐标与证据；蓝框是未连接网络的分段位置</span></h2>
     <div class="svgbox">${boardSvg(it.ir, it.verdict, it.conn, { width: 1000, height: 700 })}</div>
     <p class="note">图上只标几何判词（${GEOMETRIC.reduce((n, c) => n + (it.counts[c] ?? 0), 0)} 条）。
-    ${NON_GEOMETRIC.reduce((n, c) => n + (it.counts[c] ?? 0), 0)} 条连通性 / 网表判词不画点——
+    ${NON_GEOMETRIC.reduce((n, c) => n + (it.counts[c] ?? 0), 0)} 条连通性、网表或长度判词不画点——
     它们是"某个焊盘没连上"这类逐点条目，画出来会把真正的几何问题盖掉，逐条见下方明细表。</p>
   </section>` : ''}
   <section>

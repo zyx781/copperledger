@@ -1,3 +1,4 @@
+import { pendingCount, realCount } from './categories.js';
 /**
  * DRC 判词的量化画像（F58）。
  *
@@ -86,7 +87,7 @@ export function quantifyDrc(verdict, opts = {}) {
   const items = verdict?.items ?? [];
   const ir = opts.ir ?? null;
 
-  const nonGeometric = new Set(['connectivity', 'netlist-mismatch']);
+  const nonGeometric = new Set(['connectivity', 'netlist-mismatch', 'constraint-review']);
   const geom = items.filter((it) => !nonGeometric.has(it.errorType) && !nonGeometric.has(it.cls));
   const nonGeom = items.filter((it) => nonGeometric.has(it.errorType) || nonGeometric.has(it.cls));
 
@@ -190,10 +191,10 @@ export function quantifyDrc(verdict, opts = {}) {
     },
     /** 几何复核对引擎判词的态度：支持 / 否定 / 未裁定 */
     crossCheck: {
-      supported: (verdict?.counts?.['real-short'] ?? 0) + (verdict?.counts?.['real-clearance'] ?? 0),
+      supported: realCount(verdict?.counts),
       contradicted: (verdict?.counts?.['engine-noise'] ?? 0) + (verdict?.counts?.['same-net-contact'] ?? 0),
-      unresolved: verdict?.counts?.unexplained ?? 0,
-      note: 'supported=本地几何确认违规；contradicted=本地几何认为没问题（引擎噪声/同网接触）；unresolved=区间跨阈或无法唯一对应',
+      unresolved: pendingCount(verdict?.counts),
+      note: 'supported=本地几何确认违规；contradicted=本地几何认为没问题（引擎噪声/同网接触）；unresolved=缺少裁定依据或几何已复算但需要人工复核',
     },
     byClass: topN(byClass, 20, 'cls').map((x) => ({ ...x, share: pct(x.count) })),
     byErrorType: topN(byErrorType, nTop, 'errorType').map((x) => ({ ...x, share: pct(x.count) })),

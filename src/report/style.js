@@ -8,12 +8,15 @@
 export const PALETTE = {
   'real-short': '#dc2626',
   'real-clearance': '#ea580c',
+  'hole-spacing': '#a21caf',
   'board-edge': '#db2777',
   'same-net-contact': '#9ca3af',
   'engine-noise': '#6b7280',
   unexplained: '#eab308',
+  'spacing-review': '#b45309',
   connectivity: '#2563eb',
   'netlist-mismatch': '#7c3aed',
+  'constraint-review': '#854d0e',
   ok: '#16a34a',
   bad: '#dc2626',
 };

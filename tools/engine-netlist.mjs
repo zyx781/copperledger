@@ -35,19 +35,19 @@ const NETLIST_ENTRY = resolve(HERE, '..', 'src', 'eda', 'netlist.entry.js');
 
 const SCRIPT = 'tools/engine-netlist.mjs';
 const USAGE = 'node tools/engine-netlist.mjs <导出包.epro2> [--out netlist.json] [--ir ir.json] [--pcb UUID|名字] '
-  + '[--online --project <工程UUID> [--stage <工程根>]] [--deep] [--sch] [--call-ms 60000] [--keep] [--json] [--timeout 毫秒]';
+  + '[--online --project <工程UUID> [--stage <工程根>]] [--bindings [--pad-refs U1,U3]] [--deep] [--sch] [--call-ms 60000] [--keep] [--json] [--timeout 毫秒]';
 
 const argv = process.argv.slice(2);
 assertKnown(argv, {
-  bool: ['--keep', '--json', '--online', '--deep', '--sch'],
-  value: ['--out', '--ir', '--pcb', '--project', '--stage', '--timeout', '--project-wait', '--call-ms'],
+  bool: ['--keep', '--json', '--online', '--deep', '--sch', '--bindings'],
+  value: ['--pad-refs', '--out', '--ir', '--pcb', '--project', '--stage', '--timeout', '--project-wait', '--call-ms'],
   script: SCRIPT,
   usage: USAGE,
 });
 
 const a = { _: [] };
 {
-  const valueFlags = new Set(['--out', '--ir', '--pcb', '--project', '--stage', '--timeout', '--project-wait', '--call-ms']);
+  const valueFlags = new Set(['--pad-refs', '--out', '--ir', '--pcb', '--project', '--stage', '--timeout', '--project-wait', '--call-ms']);
   for (let i = 0; i < argv.length; i++) {
     const t = argv[i];
     if (!t.startsWith('-')) { a._.push(t); continue; }
@@ -56,6 +56,9 @@ const a = { _: [] };
   }
 }
 const online = argv.includes('--online');
+if (a.bindings && (online || !a.pcb)) { console.error('--bindings 仅支持明确指定 PCB UUID 的离线副本'); process.exit(2); }
+const padRefs=a['pad-refs']?.split(',').map(s=>s.trim());
+if(padRefs && (!a.bindings || padRefs.some(s=>!s))){console.error('--pad-refs 需要 --bindings 和明确位号');process.exit(2);}
 const input = String(a._[0] ?? '');
 if (!input) {
   console.error(`用法：${USAGE}`);
@@ -92,7 +95,7 @@ function summarize(text) {
 
 let session = null;
 const cleanup = () => {
-  if (session) { try { closeSession(session, { destroy: true }); } catch { /* 已关闭 */ } session = null; }
+  if (session) { try { closeSession(session.sessionId, { destroy: true }); } catch { /* 已关闭 */ } session = null; }
 };
 process.on('exit', cleanup);
 
@@ -135,6 +138,7 @@ mkdirSync(work, { recursive: true });
 const stagedName = basename(inputAbs).replace(/[^\x20-\x7e]/g, '_');
 const staged = join(work, stagedName.endsWith('.epro2') ? stagedName : `${stagedName}.epro2`);
 copyFileSync(inputAbs, staged);
+const sourceSha256 = createHash('sha256').update(readFileSync(staged)).digest('hex');
 
 let pcbUuid = a.pcb ? String(a.pcb) : undefined;
 let pcbs = [];
@@ -227,6 +231,10 @@ try {
     projectWaitMs: Number(a['project-wait'] ?? 60_000),
     callMs: Number(a['call-ms'] ?? 60_000),
     deep: argv.includes('--deep'),
+    padRefs,
+    bindings: Boolean(a.bindings),
+    projectUuid: imported?.uuid,
+    maxChars: a.bindings ? 4000000 : 200000,
     sch: argv.includes('--sch'),
   }, timeoutMs);
 } catch (e) {
@@ -266,10 +274,12 @@ if (a.ir) {
 const pcbNet = value.pcbNet?.netlist ?? null;
 const schNet = value.schNet?.netlist ?? null;
 const summary = {
+  sourceSha256,
   mode: online ? 'online' : 'offline',
   input: inputAbs,
   project: { uuid: String(online ? a.project : imported?.uuid ?? ''), name: imported?.friendlyName ?? null },
   pcb: value.pcb ?? target,
+  padInventory:value.padInventory,
   pcbsInProject: pcbs ? pcbs.length : null,
   pcbSide: {
     netNames: value.pcbNet?.names?.count ?? null,
@@ -287,6 +297,14 @@ const summary = {
   warnings: value.warnings ?? [],
 };
 
+if (a.bindings) {
+  if (online || !pcbUuid || value.pcb?.uuid !== pcbUuid || (irSide && irSide.docUuid!==pcbUuid) ||
+      !pcbNet?.text || pcbNet.type !== 'Protel2' || pcbNet.chars!==pcbNet.text.length) {
+    console.error('网表不完整、格式不符或同板身份未确认，拒绝导出绑定');
+    process.exit(3);
+  }
+  summary.bindings={type:pcbNet.type,text:pcbNet.text,sha256:createHash('sha256').update(pcbNet.text).digest('hex')};
+}
 mkdirSync(dirname(outPath), { recursive: true });
 writeFileSync(outPath, JSON.stringify(summary, null, 1), 'utf8');
 

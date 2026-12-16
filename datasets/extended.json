@@ -1,0 +1,109 @@
+{
+  "note": "定向扩展集，按文件去重。同系列设计不能当成相互独立的样本。仅登记来源及哈希，使用与再分发遵循各仓库的授权。",
+  "sources": [
+    {
+      "id": "ext-poe",
+      "family": "external-kicad",
+      "format": "kicad_pcb",
+      "note": "PoE 供电与以太网",
+      "url": "https://raw.githubusercontent.com/OLIMEX/ESP32-POE/deb38a377d50eadb04ddc7118a17a5ae58b1ee53/HARDWARE/ESP32-PoE-hardware-revision-J/ESP32-PoE_Rev_J.kicad_pcb",
+      "sha256": "e238a9b8764ae675ad4fa7ec1bfa8bfe0c05e30fa09703f6ec5069461fad205f"
+    },
+    {
+      "id": "ext-evb",
+      "family": "external-kicad",
+      "format": "kicad_pcb",
+      "note": "ESP32 评估板",
+      "url": "https://raw.githubusercontent.com/OLIMEX/ESP32-EVB/a3ec2f448109cb8f35ce7cb21a027bb7c837ab61/HARDWARE/REV-K1/ESP32-EVB_Rev_K1.kicad_pcb",
+      "sha256": "88de6bef65468dd57baa8bdf4be688a56de7a84d8ec1c720a9103029f56a1946"
+    },
+    {
+      "id": "ext-corne",
+      "family": "external-kicad",
+      "format": "kicad_pcb",
+      "note": "Corne Cherry 分体键盘",
+      "url": "https://raw.githubusercontent.com/foostan/crkbd/1747b2623b018a7b5acc6d1f7e316debad96a727/pcbs/corne-cherry/hotswap/corne-cherry.kicad_pcb",
+      "sha256": "71538a202cb28882b9c9f7b6fe60bf402fb705703a29c59cd6ebb99b9edbb540"
+    },
+    {
+      "id": "ext-c1",
+      "family": "external-kicad",
+      "format": "kicad_pcb",
+      "note": "moteus C1 电机控制器",
+      "url": "https://raw.githubusercontent.com/mjbots/moteus/dfd74db65ce33b8e8a7bd9c37afc32e2ed7a1fe5/hw/c1/moteus_c1.kicad_pcb",
+      "sha256": "55009c8c05b55c7ac7426857832b37bf56279c9bd3b4f886e3262a0a83804c27"
+    },
+    {
+      "id": "ext-r5",
+      "family": "external-kicad",
+      "format": "kicad_pcb",
+      "note": "moteus R5 电机控制器",
+      "url": "https://raw.githubusercontent.com/mjbots/moteus/dfd74db65ce33b8e8a7bd9c37afc32e2ed7a1fe5/hw/r5/moteus_r5.kicad_pcb",
+      "sha256": "66dab5501bf213c892bc90f0f944e7c692735198a54c124bed4b7ff18994d728"
+    },
+    {
+      "id": "ext-x1",
+      "family": "external-kicad",
+      "format": "kicad_pcb",
+      "note": "moteus X1 电机控制器",
+      "url": "https://raw.githubusercontent.com/mjbots/moteus/dfd74db65ce33b8e8a7bd9c37afc32e2ed7a1fe5/hw/x1/moteus_x1.kicad_pcb",
+      "sha256": "a8057496b5cce8b57f831cf9bfbefd62e4eaf840334eb2237f5800a77dfe6242"
+    },
+    {
+      "id": "ext-mjuart",
+      "family": "external-kicad",
+      "format": "kicad_pcb",
+      "note": "MJ UART 接口板",
+      "url": "https://raw.githubusercontent.com/mjbots/moteus/dfd74db65ce33b8e8a7bd9c37afc32e2ed7a1fe5/hw/mjuart/mjuart.kicad_pcb",
+      "sha256": "f3a9b0c37dea37bb1db8cb2f1e58faf05f94ddd2bb8d8574934174ca7e64be8a"
+    },
+    {
+      "id": "ext-rvpc",
+      "family": "external-kicad",
+      "format": "kicad_pcb",
+      "note": "RVPC 计算机",
+      "url": "https://raw.githubusercontent.com/OLIMEX/RVPC/2b9675ba39c29370eafcc6df597609a9d5ea3297/HARDWARE/RVPC_Rev.B/RVPC_Rev_B.kicad_pcb",
+      "sha256": "953ddfa535cb852f60ebe1872d5abddec732d1570f0a359bebff82008bf2ed4e"
+    },
+    {
+      "id": "ext-s2",
+      "family": "external-kicad",
+      "format": "kicad_pcb",
+      "note": "ESP32-S2 锂电开发板",
+      "url": "https://raw.githubusercontent.com/OLIMEX/ESP32-S2-DevKit-LiPo/1960bb6baf3b7a43ebe4991b0d31c9528bb48e55/HARDWARE/ESP32-S2-DevKit-Lipo-Rev.B1/ESP32-S2-DevKit-Lipo_Rev_B1.kicad_pcb",
+      "sha256": "f3a3d063f0bf598464f886d76b7d086a0a4d50846c87318f22a4b3e64be61570"
+    },
+    {
+      "id": "ext-mppt",
+      "family": "external-kicad",
+      "format": "kicad_pcb",
+      "note": "Libre Solar 光伏充电控制器",
+      "url": "https://raw.githubusercontent.com/LibreSolar/mppt-2420-hc/b1c11fee826d40b0465eae3dd58a15a336be2d7c/kicad/mppt-2420-hc.kicad_pcb",
+      "sha256": "9cc787c4bf72e3a620f9054a10706196fd90bd5cfd4e7b544694c52b9341b28b"
+    },
+    {
+      "id": "ext-bms",
+      "family": "external-kicad",
+      "format": "kicad_pcb",
+      "note": "Libre Solar 电池管理板",
+      "url": "https://raw.githubusercontent.com/LibreSolar/bms-c1/7c2dcc1c4f266ce2a977c386ddaa4319f1ed1095/kicad/bms-c1.kicad_pcb",
+      "sha256": "e9da18c610ae379a185c97edc8ea0ab7d155d67807ca1d5dc02183acd1750aee"
+    },
+    {
+      "id": "ext-hall",
+      "family": "external-kicad",
+      "format": "kicad_pcb",
+      "note": "霍尔示例的空板文件（负对照）",
+      "url": "https://raw.githubusercontent.com/mjbots/moteus/dfd74db65ce33b8e8a7bd9c37afc32e2ed7a1fe5/docs/guides/images/aux2-hall-sample/aux2-hall-sample.kicad_pcb",
+      "sha256": "3e491cd8085eff0d6c95f0a11a135421cbcfce4c5620e6356c3896e122f1772b"
+    },
+    {
+      "id": "ext-choc",
+      "family": "external-kicad",
+      "format": "kicad_pcb",
+      "note": "Corne Chocolate 分体键盘",
+      "url": "https://raw.githubusercontent.com/foostan/crkbd/1747b2623b018a7b5acc6d1f7e316debad96a727/pcbs/corne-chocolate/hotswap/corne-chocolate.kicad_pcb",
+      "sha256": "6181ae29b5aecb56b1d99b51b5a9429d05ceff8f9ae88c52b12e8eff9039c906"
+    }
+  ]
+}

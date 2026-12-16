@@ -20,14 +20,15 @@ import { realizePrim } from '../src/verdict/shapes.js';
 import { assertKnown, flagValue } from './lib/flags.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-const USAGE = 'node tools/probe-nan.mjs [--family <family>]';
+const USAGE = 'node tools/probe-nan.mjs [--extended] [--family <family>]';
 const args = process.argv.slice(2);
-assertKnown(args, { bool: [], value: ['--family'], script: 'tools/probe-nan.mjs', usage: USAGE });
+assertKnown(args, { bool: ['--extended'], value: ['--family'], script: 'tools/probe-nan.mjs', usage: USAGE });
+const extended = args.includes('--extended');
 // 旧写法 `args.indexOf('--family')` + 下标 +1：漏值时静默变成"不过滤"，
 // `--family kicad-q` 拼错也照样打"没有发现非有限包围盒"。
 const family = flagValue(args, '--family', { script: 'tools/probe-nan.mjs', usage: USAGE }) ?? null;
 
-const manifest = JSON.parse(readFileSync(join(ROOT, 'datasets/manifest.json'), 'utf8'));
+const manifest = JSON.parse(readFileSync(join(ROOT, extended ? 'datasets/extended.json' : 'datasets/manifest.json'), 'utf8'));
 const allSources = manifest.sources;
 const srcs = allSources.filter((s) => !family || (s.family ?? 'kicad-demo') === family);
 
@@ -39,7 +40,7 @@ if (!srcs.length) {
 }
 
 const loadIr = (src) => {
-  const file = join(ROOT, 'datasets/cache', `${src.id}.${src.format ?? 'kicad_pcb'}`);
+  const file = join(ROOT, extended ? 'out/wide/cache' : 'datasets/cache', `${src.id}.${src.format ?? 'kicad_pcb'}`);
   if ((src.format ?? 'kicad_pcb') === 'kicad_pcb') {
     return kicadPcbToIr(readFileSync(file, 'utf8'), { project: src.id }).ir;
   }

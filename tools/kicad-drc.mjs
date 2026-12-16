@@ -44,6 +44,10 @@ const replayReport = argOf('--report');
 const keepReport = args.includes('--keep-report');
 const failOnMismatch = args.includes('--fail-on-mismatch');
 const severity = argOf('--severity') ?? 'all';
+if (!Number.isFinite(requiredMm) || requiredMm <= 0 || !['all','error'].includes(severity)) {
+  console.error('要求值应为正数，严重级别仅支持 all 或 error');
+  process.exit(2);
+}
 
 if (!board || !existsSync(board)) {
   console.error('用法: node tools/kicad-drc.mjs <board.kicad_pcb> [--required 0.2] [--json out.json]');
@@ -122,6 +126,10 @@ if (replayReport) {
 }
 
 const parsed = parseKiCadDrcReport(JSON.parse(readFileSync(reportPath, 'utf8')));
+if (replayReport && (!parsed.source || basename(parsed.source.replaceAll('\\','/')) !== basename(board))) {
+  console.error('回放报告的源文件名与当前板不符，不能进行同板对照');
+  process.exit(2);
+}
 
 /* ── 我方结果 ───────────────────────────────────────────────── */
 const { ir, stats } = kicadPcbToIr(readFileSync(board, 'utf8'), { project: basename(board, '.kicad_pcb') });
@@ -167,7 +175,8 @@ if (jsonOut) {
 if (tmp && !keepReport) rmSync(tmp, { recursive: true, force: true });
 else if (tmp) console.log(`  KiCad 原始报告保留在：${reportPath}`);
 
-const mismatch = cmp.contact.onlyKiCad.length + cmp.clearance.onlyKiCad.length + cmp.contact.onlyOurs.length;
+const mismatch = [cmp.contact,cmp.clearance].reduce((n,c)=>n+c.onlyKiCad.length+c.onlyOurs.length+
+  c.ourWithoutUuid+c.kicadUnpaired,0);
 if (!cliOk) process.exit(1);
 if (failOnMismatch && mismatch > 0) {
   console.error(`两边的判词有 ${mismatch} 处不一致（--fail-on-mismatch）`);

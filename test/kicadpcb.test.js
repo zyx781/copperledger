@@ -15,6 +15,30 @@ import assert from 'node:assert/strict';
 import { kicadPcbToIr, layerIdOf, arcThrough3Points, parseSexpr } from '../src/ir/kicadpcb.js';
 import { buildConnectivity } from '../src/verdict/connect.js';
 
+test('F128 旧 module、数字开头的自定义层名与同名网络分别解析', () => {
+  const { ir, stats } = kicadPcbToIr(`(kicad_pcb (version 20171130)
+    (layers (0 Top signal) (1 GND power) (2 3V3 power) (31 Bottom signal) (32 Docs user))
+    (net 1 3V3)
+    (module R (layer Bottom) (at 10 20 90)
+      (pad 1 smd rect (at 1 0 90) (size 2 1) (layers Bottom B.Mask) (net 1 3V3))
+      (pad 2 thru_hole circle (at 0 0) (size 1 1) (layers *.Cu *.Mask)))
+    (segment (start 10 19) (end 12 19) (width 0.25) (layer Bottom) (net 1))
+    (segment (start 12 19) (end 12 20) (width 0.25) (layer 3V3) (net 1))
+    (zone (net 1) (layer GND) (filled_polygon (pts (xy 0 0) (xy 1 0) (xy 0 1)))))`);
+  assert.deepEqual(ir.copperLayers, [1,101,102,2]);
+  assert.equal(stats.padsModeled, 2);
+  assert.deepEqual(ir.prims.map(p=>p.layerIds), [[2],[102],[101],[2],[12]]);
+  const pad = ir.prims.find(p=>p.kind==='pad');
+  assert.deepEqual([pad.x,pad.y,pad.rotation,pad.net],[10,19,90,'3V3']);
+  assert.equal(ir.prims[0].net, pad.net);
+});
+
+test('F128 旧层名冲突时不把两层合并，新版 B.Cu 不套用旧编号', () => {
+  assert.throws(()=>kicadPcbToIr('(kicad_pcb (version 20171130) (layers (0 L signal) (31 L signal)))'), /铜层映射冲突/);
+  const {ir} = kicadPcbToIr('(kicad_pcb (version 20241229) (layers (0 F.Cu signal) (2 B.Cu signal)))');
+  assert.deepEqual(ir.copperLayers, [1,2]);
+});
+
 const BOARD = `(kicad_pcb
   (version 20241229)
   (generator "pcbnew")

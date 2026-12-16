@@ -26,29 +26,28 @@ export const COPPER_COLORS = ['#2563eb', '#0f766e', '#7c3aed', '#a16207', '#be12
 /** 判词类别颜色：与 CLI / 报告 / 站点同一套（style.js 的 PALETTE） */
 export const CLASS_COLORS = PALETTE;
 
-/** 类别在界面里的中文名（与 html.js 的 CLASS_LABEL 一致；这里不 import，避免把报告层拖进 UI 依赖） */
-export const CLASS_LABELS = {
-  'real-short': '真实短路',
-  'real-clearance': '间距不足',
-  'board-edge': '板边间距不足',
-  'same-net-contact': '同网接触（可豁免）',
-  'engine-noise': '引擎噪声（可豁免）',
-  unexplained: '未裁定',
-  connectivity: '连通性（非几何）',
-  'netlist-mismatch': '网表不一致（非几何）',
-};
+function drawingBounds(prims) {
+  let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+  function include(x,y,r=0) {
+    if (![x,y,r].every(Number.isFinite)) return;
+    minX = Math.min(minX,x-r); minY = Math.min(minY,y-r);
+    maxX = Math.max(maxX,x+r); maxY = Math.max(maxY,y+r);
+  }
+  for (const p of prims) {
+    if (p.t === 'track') for (const [x,y] of p.pts) include(x,y,p.w/2);
+    if (p.t === 'via') include(p.x,p.y,p.d/2);
+    if (p.t === 'pad') {
+      include(p.x,p.y,Math.hypot(p.g.w ?? 0,p.g.h ?? 0)/2);
+      for (const [x,y] of p.g.ring ?? []) include(x,y);
+    }
+    if (p.t === 'pour') for (const [x,y] of p.rings[0]) include(x,y);
+  }
+  return Number.isFinite(minX) ? { minX:minX-1,minY:minY-1,maxX:maxX+1,maxY:maxY+1 }
+    : { minX:0,minY:0,maxX:1,maxY:1 };
+}
 
-/** 严重度排序权重（与报告页一致） */
-export const CLASS_WEIGHT = {
-  'real-short': 0,
-  'real-clearance': 1,
-  'board-edge': 2,
-  unexplained: 3,
-  'same-net-contact': 4,
-  'engine-noise': 5,
-  connectivity: 6,
-  'netlist-mismatch': 7,
-};
+import { CLASS_LABELS, CLASS_WEIGHT } from '../verdict/categories.js';
+export { CLASS_LABELS, CLASS_WEIGHT };
 
 const round = (v, n = 4) => (Number.isFinite(v) ? +v.toFixed(n) : null);
 const pt = (p) => [round(p.x), round(p.y)];
@@ -242,13 +241,14 @@ export function buildViewModel({ ir, verdict = null, conn = null, meta = {}, lim
   const maxOpens = limits.opens ?? 400;
 
   const stats = boardStats(ir);
-  const bbox = stats.bbox ?? { minX: 0, minY: 0, maxX: 1, maxY: 1 };
   const prims = [];
   for (const p of ir.prims ?? []) {
     const c = compactPrim(p);
     if (c) prims.push(c);
   }
   const skipped = (ir.prims ?? []).length - prims.length;
+  // 绘图视口和工程板框分开。不能拿图元范围做板边判定。
+  const bbox = stats.bbox ?? drawingBounds(prims);
 
   const items = (verdict?.items ?? []).map(compactItem);
   items.sort((a, b) => (CLASS_WEIGHT[a.cls] ?? 9) - (CLASS_WEIGHT[b.cls] ?? 9) || (a.i - b.i));
@@ -278,6 +278,7 @@ export function buildViewModel({ ir, verdict = null, conn = null, meta = {}, lim
       outlineCCW: stats.outlineCCW,
     },
     bbox,
+    bboxSource: stats.bbox ? 'outline' : 'drawing',
     outline: outlinePolysOf(ir).map((poly) => poly.map(pt)),
     layers: compactLayers(ir),
     prims,
@@ -288,6 +289,8 @@ export function buildViewModel({ ir, verdict = null, conn = null, meta = {}, lim
         counts,
         realCount: verdict.realCount ?? 0,
         waivableCount: verdict.waivableCount ?? 0,
+        bridges:verdict.bridges??[],
+        unboundGroups:(verdict.unboundGroups??[]).map(g=>({ref:g.ref,id:g.id,pins:g.pins.length,count:g.count})),
         association: verdict.association ?? null,
         assumptions: verdict.assumptions ?? [],
         units: verdict.units ?? null,

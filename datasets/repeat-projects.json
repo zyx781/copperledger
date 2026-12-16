@@ -1,0 +1,16 @@
+[
+  {
+    "id": "ext-evb",
+    "pcbSha256": "88de6bef65468dd57baa8bdf4be688a56de7a84d8ec1c720a9103029f56a1946",
+    "extension": ".pro",
+    "url": "https://raw.githubusercontent.com/OLIMEX/ESP32-EVB/a3ec2f448109cb8f35ce7cb21a027bb7c837ab61/HARDWARE/REV-K1/ESP32-EVB_Rev_K1.pro",
+    "sha256": "f8d027dcb539c15979f8c288273803d7457c0e8758078620379a38481287184d"
+  },
+  {
+    "id": "ext-r5",
+    "pcbSha256": "66dab5501bf213c892bc90f0f944e7c692735198a54c124bed4b7ff18994d728",
+    "extension": ".kicad_pro",
+    "url": "https://raw.githubusercontent.com/mjbots/moteus/dfd74db65ce33b8e8a7bd9c37afc32e2ed7a1fe5/hw/r5/moteus_r5.kicad_pro",
+    "sha256": "43de984c12ed1cb8f41ae6accc94467a37d1d8a3d13a0498198cac2b33aea172"
+  }
+]

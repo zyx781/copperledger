@@ -22,10 +22,10 @@ import { readArgs } from './args.js';
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 
 const SPEC = {
-  bool: ['--open', '--clean'],
+  bool: ['--open', '--clean', '--power'],
   value: ['--port', '--dir'],
 };
-const USAGE = 'copperledger ui [--port 4318] [--open] [--clean] [--dir cases]';
+const USAGE = 'copperledger ui [--port 4318] [--open] [--power] [--clean] [--dir cases]';
 
 /** 人类可读的体积 */
 function fmtBytes(n) {
@@ -84,11 +84,12 @@ export async function cmdUi(argv) {
   }
   const { server, url } = started;
 
-  console.log(`CopperLedger 工作台  ${url}`);
+  const landing = a.power ? url + '/?case=power-oshwhub-sw3538-pd' : url;
+  console.log(`CopperLedger 工作台  ${landing}`);
   console.log(`  案例目录  ${casesDir}`);
   console.log('  只读 · 只绑 127.0.0.1 · 上传文件落在 .cl-ui/');
   console.log('  按 Ctrl+C 停止。');
-  if (a.open) openBrowser(url);
+  if (a.open) openBrowser(landing);
 
   await new Promise((resolvePromise) => {
     const stop = () => {

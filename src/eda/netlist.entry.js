@@ -83,6 +83,35 @@ out.ready = await withTimeout('dmt_EditorControl.waitForDocumentReady',
 if (out.ready === false) return { ok: false, error: 'PCB 文档未就绪', warnings: out.warnings, calls: out.calls };
 out.pcb = { uuid: target.uuid, name: target.name, tabId };
 
+// 绑定会用于补网。读网表前后核对工程及画布，普通指纹模式不要求采集这些信息。
+const needIdentity = A.bindings || A.padRefs?.length;
+const context = () => withTimeout('核对当前 PCB 和工程',async () => {
+  const p = await eda.dmt_Project.getCurrentProjectInfo();
+  const d = await eda.dmt_SelectControl.getCurrentDocumentInfo();
+  return p?.uuid && d?.uuid===target.uuid && d.parentProjectUuid===p.uuid ? p.uuid : null;
+},callMs);
+const project = needIdentity ? await context() : null;
+if (needIdentity && (!project || !A.pcbUuid || (A.bindings && project!==A.projectUuid)))
+  return {ok:false,error:'画布与目标板或所属工程不一致'};
+if (A.padRefs?.length) {
+  const components = await withTimeout('pcb_PrimitiveComponent.getAll',()=>eda.pcb_PrimitiveComponent.getAll(),callMs);
+  if(!Array.isArray(components))return {ok:false,error:'未读取到器件清单'};
+  out.padInventory=[];
+  for(const c of components){
+    const ref=c.getState_Designator();
+    if(!A.padRefs.includes(ref))continue;
+    const pins=c.getState_Pads();
+    if(out.padInventory.some(item=>item.ref===ref))return {ok:false,error:'位号重复 '+ref};
+    if(!Array.isArray(pins)||!pins.length||pins.some(p=>p?.padNumber==null||String(p.padNumber).trim()===''))
+      return {ok:false,error:'无法读取器件焊盘 '+ref+'，没进 IR，不是没有'};
+    out.padInventory.push({ref,id:c.getState_PrimitiveId(),pads:pins.map(p=>({
+      num:String(p.padNumber??''),net:String(p.net??''),id:p.primitiveId
+    }))});
+  }
+  if(await context()!==project || A.padRefs.some(x=>!out.padInventory.some(p=>p.ref===x)))
+    return {ok:false,error:'画布变化或未匹配全部指定位号'};
+}
+
 const asText = async (v) => {
   if (v === undefined || v === null) return null;
   if (typeof v === 'string') return v;
@@ -130,6 +159,9 @@ for (const kind of [...new Set([String(A.netlistType ?? 'Protel2'), 'PADS', 'JLC
     break;
   }
 }
+
+if (needIdentity && await context()!==project)
+  return {ok:false,error:'网表读取期间画布或所属工程变化，拒绝导出绑定'};
 
 // ---------- 二、原理图侧网表（可选） ----------
 out.schNet = { docs: null, netlist: null };

@@ -38,13 +38,17 @@ import { netRoutability } from '../src/verdict/intent.js';
 import { splitRecords } from '../src/verdict/splits.js';
 import { mechGate } from '../src/verdict/gapmech.js';
 import { sweepClearance } from '../src/verdict/sweep.js';
+import { reviewPower } from '../src/verdict/power.js';
+import { createHash } from 'node:crypto';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = resolve(HERE, '..');
-const CACHE = join(ROOT, 'datasets/cache');
-const MANIFEST = join(ROOT, 'datasets/manifest.json');
-
 const args = process.argv.slice(2);
+const extended = args.includes('--extended');
+const power = args.includes('--power');
+const CACHE = join(ROOT, extended ? 'out/wide/cache' : 'datasets/cache');
+const manifestName = extended ? 'datasets/extended.json' : 'datasets/manifest.json';
+const MANIFEST = join(ROOT, manifestName);
 const argOf = (k) => {
   const i = args.indexOf(k);
   return i >= 0 ? args[i + 1] : null;
@@ -58,12 +62,18 @@ const mechCheck = args.includes('--mech-check');
 const sweepCap = Number(argOf('--sweep-cap') ?? 60000);
 
 if (!existsSync(CACHE)) {
-  console.error(`没有语料缓存：${CACHE}\n先跑 node tools/fetch-datasets.mjs`);
+  console.error(`没有语料缓存：${CACHE}\n先跑 node tools/fetch-datasets.mjs${extended ? ' --extended' : ''}`);
   process.exitCode = 2;
   process.exit();
 }
 
 const manifest = JSON.parse(readFileSync(MANIFEST, 'utf8'));
+if (extended && (!manifest.sources.length || manifest.sources.some(s =>
+    !/^ext-[a-z0-9-]+$/.test(s.id) || s.format !== 'kicad_pcb' || !/^[a-f0-9]{64}$/.test(s.sha256)) ||
+    new Set(manifest.sources.map(s=>s.id)).size !== manifest.sources.length ||
+    new Set(manifest.sources.map(s=>s.sha256)).size !== manifest.sources.length)) {
+  throw new Error('扩展清单为空、无效或存在重复文件');
+}
 const sources = manifest.sources.filter((s) => {
   if (only.length && !only.includes(s.id)) return false;
   if (familyOf && (s.family ?? 'kicad-demo') !== familyOf) return false;
@@ -82,8 +92,15 @@ function loadBoard(src) {
   if (!existsSync(file)) throw new Error(`文件不在缓存里（先跑 fetch-datasets）：${file}`);
 
   if (format === 'kicad_pcb') {
-    const text = readFileSync(file, 'utf8');
+    const bytes = readFileSync(file);
+    if (extended && createHash('sha256').update(bytes).digest('hex') !== src.sha256)
+      throw new Error('扩展板文件 SHA-256 不符');
+    const text = bytes.toString('utf8');
     const { ir, stats, warnings } = kicadPcbToIr(text, { project: src.id });
+    if (extended) {
+      const errors = validateIR(ir);
+      if (errors.length) throw new Error('IR 校验失败：' + errors[0]);
+    }
     return {
       ir,
       bytes: Buffer.byteLength(text, 'utf8'),
@@ -276,6 +293,7 @@ function scanOneInner(src) {
   const tSweep = Date.now() - t1 - tConn;
 
   const stats = boardStats(ir);
+  const review = power ? reviewPower(ir, conn) : null;
   const totalNets = netPads.size;
   // 两条通道的 IR 根字段不同名（kicad IR 给 copperLayers，epro2 IR 给 layers[].kind），
   // 这里统一算一次，表里只出现一个数。
@@ -295,6 +313,10 @@ function scanOneInner(src) {
     sweepSkip,
     copperLayers: copperLayerCount,
     prims: ir.prims.length,
+    ...(extended ? {sha256: src.sha256} : {}),
+    ...(review ? {power: { networks: review.metrics.length, reviews: review.rows.length,
+      priority: review.priority, pairs: review.measuredPairs, closestMm: review.closestMm,
+      truncated: review.truncated, warnings: review.warnings, examples: review.rows.slice(0, 3) }} : {}),
     kinds: {
       track: ir.prims.filter((p) => p.kind === 'track').length,
       via: ir.prims.filter((p) => p.kind === 'via').length,
@@ -360,11 +382,12 @@ function scanOneInner(src) {
 
 const results = sources.map(scanOne);
 const ok = results.filter((r) => !r.error && !r.notApplicable);
+if (!results.length || (extended && results.some(r=>r.error))) process.exitCode = 2;
 
 const out = {
   generatedAt: new Date().toISOString(),
   corpus: {
-    manifest: 'datasets/manifest.json',
+    manifest: manifestName,
     boards: results.length,
     scanned: ok.length,
     notApplicable: results.filter((r) => r.notApplicable).length,
@@ -436,7 +459,7 @@ for (const fam of [...new Set(ok.map((r) => r.family))]) {
     const med = covs.map((x) => x.c).sort((a, b) => a - b)[Math.floor(covs.length / 2)];
     const bad = covs.filter((x) => x.c < 1);
     lines.push(`${' '.repeat(fam.length)}  焊盘覆盖：最低 ${(worst.c * 100).toFixed(1)}%（${worst.id}）/ 中位 ${(med * 100).toFixed(1)}%`
-      + (bad.length ? `；${bad.length}/${covs.length} 块不完整 → 这些板的一致率只覆盖已进 IR 的焊盘` : '；全部 100%'));
+      + (bad.length ? `；${bad.length}/${covs.length} 块不完整 → 这些板的一致率只覆盖已进 IR 的焊盘` : `；有分母的 ${covs.length}/${rows.length} 份均为 100%`));
   }
 }
 // 断口机制（F69/F71）：族级分布 + "再拉多少就能接上"的量级
@@ -482,6 +505,6 @@ if (partial.length) {
 const mdPath = argOf('--md');
 if (mdPath) {
   mkdirSync(dirname(resolve(mdPath)), { recursive: true });
-  writeFileSync(resolve(mdPath), '```\n' + lines.join('\n') + '\n```\n', 'utf8');
+  writeFileSync(resolve(mdPath), '```\n' + lines.map(s=>s.trimEnd()).join('\n') + '\n```\n', 'utf8');
 }
 console.log(lines.join('\n'));

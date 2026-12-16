@@ -19,6 +19,12 @@ import { createHash } from 'node:crypto';
 const ROOT = resolve(import.meta.dirname, '..');
 const TOOL = join(ROOT, 'tools', 'pack-offline-drc.mjs');
 
+const irFor = id => JSON.stringify({ prims: [], exportMeta: { docUuid: id } });
+const report = (id, n) => JSON.stringify({
+  pcb: { uuid: id }, ok: true, drcState: n ? 'failed' : 'passed', totalCount: n,
+  violations: Array(n).fill({ errorType: 'Safe Spacing', position: { x: 0, y: 0 } }),
+});
+
 function fixture() {
   const base = mkdtempSync(join(tmpdir(), 'cl-pack-'));
   const cache = join(base, 'cache');
@@ -34,9 +40,9 @@ function fixture() {
   };
   writeFileSync(join(base, 'manifest.json'), JSON.stringify(manifest), 'utf8');
   writeFileSync(join(cache, 'board-a.epro2'), 'PKG-A', 'utf8');
-  writeFileSync(join(drc, 'board-a.ir.json'), '{"prims":[]}', 'utf8');
+  writeFileSync(join(drc, 'board-a.ir.json'), irFor('board-a'), 'utf8');
   writeFileSync(join(cache, 'board-b.epro2'), 'PKG-B', 'utf8');
-  writeFileSync(join(drc, 'board-b.ir.json'), '{"prims":[]}', 'utf8');
+  writeFileSync(join(drc, 'board-b.ir.json'), irFor('board-b'), 'utf8');
   return { base, cache, drc, out: join(base, 'bundle') };
 }
 
@@ -48,7 +54,7 @@ test('打包：只带走没有判词的板；包结构、board-list、SHA256SUMS
   const f = fixture();
   try {
     // board-a 已有判词 → 不该进包
-    writeFileSync(join(f.drc, 'board-a.drc.json'), '{"totalCount":3}', 'utf8');
+    writeFileSync(join(f.drc, 'board-a.drc.json'), report('board-a', 3), 'utf8');
     const p = run(['--out', f.out, '--manifest', join(f.base, 'manifest.json'), '--cache', f.cache, '--drc-dir', f.drc]);
     assert.equal(p.status, 0, p.stderr + p.stdout);
     assert.ok(existsSync(join(f.out, 'board-list.json')));
@@ -56,7 +62,7 @@ test('打包：只带走没有判词的板；包结构、board-list、SHA256SUMS
     const list = JSON.parse(readFileSync(join(f.out, 'board-list.json'), 'utf8'));
     assert.deepEqual(list.boards.map((b) => b.id), ['board-b']);
     assert.equal(list.boards[0].epro2Sha256, sha('PKG-B'));
-    assert.equal(list.boards[0].irSha256, sha('{"prims":[]}'));
+    assert.equal(list.boards[0].irSha256, sha(irFor('board-b')));
     assert.ok(existsSync(join(f.out, 'epro2', 'board-b.epro2')));
     assert.ok(existsSync(join(f.out, 'ir', 'board-b.ir.json')));
     assert.ok(!existsSync(join(f.out, 'epro2', 'board-a.epro2')), '有判词的板不该进包');
@@ -108,7 +114,7 @@ test('dry-run 不写盘，只列清单与体积', () => {
 test('--only 与 --force：过滤生效；force 连已有判词的也带走', () => {
   const f = fixture();
   try {
-    writeFileSync(join(f.drc, 'board-a.drc.json'), '{"totalCount":3}', 'utf8');
+    writeFileSync(join(f.drc, 'board-a.drc.json'), report('board-a', 3), 'utf8');
     const one = run(['--only', 'board-b', '--out', f.out, '--manifest', join(f.base, 'manifest.json'), '--cache', f.cache, '--drc-dir', f.drc]);
     assert.equal(one.status, 0, one.stderr);
     const list = JSON.parse(readFileSync(join(f.out, 'board-list.json'), 'utf8'));
@@ -128,12 +134,28 @@ test('--only 与 --force：过滤生效；force 连已有判词的也带走', ()
 test('没有要打包的板时明说，不静默成功', () => {
   const f = fixture();
   try {
-    writeFileSync(join(f.drc, 'board-a.drc.json'), '{"totalCount":3}', 'utf8');
-    writeFileSync(join(f.drc, 'board-b.drc.json'), '{"totalCount":0}', 'utf8');
+    writeFileSync(join(f.drc, 'board-a.drc.json'), report('board-a', 3), 'utf8');
+    writeFileSync(join(f.drc, 'board-b.drc.json'), report('board-b', 0), 'utf8');
     const p = run(['--out', f.out, '--manifest', join(f.base, 'manifest.json'), '--cache', f.cache, '--drc-dir', f.drc]);
     assert.equal(p.status, 0);
     assert.match(p.stdout, /没有要打包的板/);
   } finally {
     rmSync(f.base, { recursive: true, force: true });
   }
+});
+
+test('打包先跳过已验收报告再限量，损坏的报告仍需要打包', t => {
+  const f = fixture();
+  t.after(() => rmSync(f.base, { recursive: true, force: true }));
+  writeFileSync(join(f.drc, 'board-a.drc.json'), report('board-a', 0));
+  writeFileSync(join(f.drc, 'board-b.drc.json'), '{"totalCount":0}');
+  const args = ['--dry-run', '--manifest', join(f.base, 'manifest.json'), '--cache', f.cache, '--drc-dir', f.drc];
+  const p = run([...args, '--limit=1']);
+  assert.equal(p.status, 0, p.stderr);
+  assert.match(p.stdout, /board-b/);
+  assert.doesNotMatch(p.stdout, /board-a/);
+  assert.equal(run([...args, '--only=board-x']).status, 2);
+  assert.equal(run([...args, '--only']).status, 2);
+  writeFileSync(join(f.drc, 'board-b.drc.json'), report('board-a', 0));
+  assert.match(run([...args, '--only=board-b']).stdout, /board-b/);
 });

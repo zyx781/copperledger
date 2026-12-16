@@ -29,6 +29,7 @@ const ROOT = resolve(fileURLToPath(import.meta.url), '..', '..');
 export const LABEL_OPTIONS = [
   ['real-short', '真实短路（异网铜真的碰上）'],
   ['real-clearance', '间距不足（异网没碰上但不够）'],
+  ['hole-spacing', '钻孔间距不足（含孔位重合）'],
   ['board-edge', '板边间距不足（离板框太近/在板框外）'],
   ['same-net-contact', '同网接触（工艺允许，可豁免）'],
   ['engine-noise', '引擎噪声（几何上不成立）'],
