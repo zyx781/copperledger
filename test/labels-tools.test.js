@@ -133,8 +133,18 @@ test('label-check：现有受控标注集（bench 期望值格式）整份通过
   const text = readFileSync(join(ROOT, 'bench', 'labels-controlled.jsonl'), 'utf8');
   const r = checkLabels(text, { requireLabels: true });
   assert.equal(r.ok, true, r.issues.join('; '));
-  assert.equal(r.labeled, 7);
+  assert.equal(r.labeled, 15);
   assert.equal(r.unlabeled, 0);
+});
+test('label-check：200 条真实板预标注通过 schema，且明确是单审（没有双人一致性）', () => {
+  const text = readFileSync(join(ROOT, 'bench', 'labels-reviewed-preliminary.jsonl'), 'utf8');
+  const r = checkLabels(text, { requireLabels: true });
+  assert.equal(r.ok, true, r.issues.join('; '));
+  assert.equal(r.labeled, 200);
+  assert.equal(r.unlabeled, 0);
+  assert.equal(r.agreement, null, '单审预标注不能冒充双人标注');
+  const strict = checkLabels(text, { requireLabels: true, strict: true });
+  assert.equal(strict.ok, false, '单审必须过不了 --strict');
 });
 
 test('label-check CLI 的文件读不到时退出 2（不静默通过）', async () => {

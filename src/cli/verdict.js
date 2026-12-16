@@ -118,7 +118,7 @@ export function cmdVerdict(argv) {
     show('unexplained');
     show('constraint-review');
     if(report.bridges.length)console.log('  优先检查 '+report.bridges.length+' 个同时接触多个已命名网络的空网名焊盘，详见 bridges。');
-    for(const g of report.unboundGroups)console.log('  '+(g.ref||g.id)+' 的 '+g.pins.length+' 个空网名焊盘涉及 '+g.count+' 条待核对判词。');
+ for(const g of report.unboundGroups)console.log('  '+(g.ref||g.id)+' 的 '+g.pins.length+' 个空网名焊盘涉及 '+g.count+' 条判词（分类见 counts；PCB 独有封装归 orphan-footprint 根因，F141）。');
     show('same-net-contact', 4);
 
     // 有未裁定判词时必须显式说出来：它不是"通过"，也不是"豁免"

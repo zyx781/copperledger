@@ -597,6 +597,31 @@ export function classifyViolations(ir, drc, opts = {}) {
       items[c.index].evidence+=' 该空网名焊盘同时接触 '+nets.length+' 个已命名网络，优先核查。';
     }
   }
+  // PCB 上多出来、`原理图位号里没有且全部焊盘无网络` 的封装是单一根因（F141）：
+  // 它产生的几何判词不能按网络意图逐条讨论。保留为真实间距/铜冲突，不自动豁免；
+  // 只把根因挂在每条判词上，并把该封装的证据写清楚。
+  const pcbOnly = new Set(ir.exportMeta?.pcbOnlyComponents ?? []);
+  const orphanDesignators = new Set();
+  if (pcbOnly.size && Array.isArray(ir.prims)) {
+    for (const d of pcbOnly) {
+      const pads = ir.prims.filter(p => p.kind === 'pad' && String(p.raw?.designator ?? '').trim() === d);
+      if (pads.length && pads.every(p => !String(p.net ?? '').trim())) orphanDesignators.add(d);
+    }
+  }
+  if (orphanDesignators.size) {
+    for (const it of items) {
+      if (it.cls !== 'spacing-review') continue;
+      const hit = [it.primA, it.primB].find(p => p && p.kind === 'pad' &&
+        !String(p.net ?? '').trim() && orphanDesignators.has(String(p.designator ?? '').trim()));
+      if (!hit) continue;
+      const des = String(hit.designator).trim();
+      it.cls = 'real-clearance';
+      it.rootCause = 'orphan-footprint';
+      it.orphan = { designator: des };
+      it.evidence = String(it.evidence ?? '').replace('网络身份不全，不能判定电气短路或自动豁免。', '')
+        + ` 空网名焊盘属于 PCB 独有器件 ${des}：不在任何原理图页的位号中、全部焊盘无网络绑定；按设计外铜处理，判为真实间距冲突（不自动豁免），请核对该封装并删除或补回原理图/网表。`;
+    }
+  }
   const counts = {};
   for (const c of [...CLASSES, ...NON_GEOMETRIC]) counts[c] = 0;
   for (const it of items) counts[it.cls] = (counts[it.cls] ?? 0) + 1;

@@ -210,8 +210,10 @@ node tools/batch-engine-drc.mjs --online --project <云工程UUID> --stage C:/Us
 | oshwhub-mocintosh-dock | 21 | oshwhub-sample9 | 1724 |
 | oshwhub-b9 | 0 | | |
 
-重建带 `reviewGeometry` 的同板 IR 后，新 11 份的 verdict 分类：真实 37（real-clearance 7、
-hole-spacing 26、board-edge 4）、spacing-review 1760、netlist-mismatch 4、constraint-review 16，
-可豁免 0。两块原板的客户端导入没有保留 IR 的 docUuid，所以 `--board-of` 对板拒收；另建客户端另版
+重建带 `reviewGeometry` 的同板 IR 后，新 11 份的 verdict 分类为真实 **1760**（`real-clearance`
+1730，其中 1723 条是 sample9 的 PCB 独有封装 U47 这一个根因、`rootCause: orphan-footprint`；
+`hole-spacing` 26、`board-edge` 4）、`spacing-review` **37**（F141：从 1760 降下来，剩余
+sample6 36 + liangshan-pai 1）、`netlist-mismatch` 4、`constraint-review` 16，可豁免 0。
+两块原板的客户端导入没有保留 IR 的 docUuid，所以 `--board-of` 对板拒收；另建客户端另版
 （`out/alt/`）采得 tspi3m 另版 4 条（real-clearance 4）、sample3 另版 1 条（netlist-mismatch 1），
 共 5 条单列，不计入 13 块原板，也不覆盖原 IR。

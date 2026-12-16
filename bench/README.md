@@ -7,13 +7,14 @@
 
 | 文件 | 内容 | 状态 |
 |---|---|---|
-| `labels-controlled.jsonl` | **7 条**受控标注：4 条人为植入的真实缺陷 + 3 条正常样本（同网接触 / 间距满足） | ✅ 可用 |
+| `labels-controlled.jsonl` | **15 条**受控标注：case3-seeded 的 4 条植入缺陷 + 3 条正常样本，case7-seeded12 的 3 条植入缺陷 + 5 条正常样本（来源为 `seed.json` 的植入参数，与判定实现无关） | ✅ 可用 |
+| `labels-reviewed-preliminary.jsonl` | **200 条**真实板判词的单审预标注（`tools/prelabel-real.mjs`；assistant-preaudit，含 158 个 real 类标签 + 42 条 unclear，split 全是 dev，覆盖 18 块板）。**不是人工双审，不能用于宣称 M3 准确率**，只是给人工复核的起点 | ⚠️ 待人工复核 |
 | `../tools/bench.mjs` | 评测器：算 recall / precision / **真实缺陷被豁免率** / 误报率 / 未裁定率，逐条列证据 | ✅ 可用 |
 
 跑法：
 
 ```bash
-node tools/bench.mjs                                  # 受控集基线（7 条，人读）
+node tools/bench.mjs                                  # 受控集基线（15 条，人读）
 node tools/bench.mjs --json                           # 机器读（可直接 JSON.parse）
 node tools/bench.mjs --labels labels.jsonl            # 评测人工复核集（label-sheet 导出的格式）
 node tools/bench.mjs --labels f.jsonl --json          # 机器读复核集
@@ -50,7 +51,7 @@ node tools/bench.mjs --labels f.jsonl --json          # 机器读复核集
 当前结果（可复算）：
 
 ```
-受控标注集评测（7 条：4 正 / 3 负）
+受控标注集评测（15 条：7 正 / 8 负）
   recall            100.0%
   precision         100.0%
   真实缺陷被豁免     0（安全关键，必须为 0）
@@ -67,8 +68,8 @@ node tools/bench.mjs --labels f.jsonl --json          # 机器读复核集
 
 ### 这份标注集的局限（写在代码里）
 
-1. 样本量 7 条。它回答"能不能做对"，不回答"统计上多准"（报告里每个比例都带 Wilson 95% 区间，
-   dev 那 2 条正例的区间是 34%–100%——这正是"别外推"的意思）。
+1. 样本量 15 条。它回答"能不能做对"，不回答"统计上多准"（报告里每个比例都带 Wilson 95% 区间，
+   小样本区间仍很宽——这正是"别外推"的意思）。
 2. `holdout` 目前只是划分标记：没有一次真正"标签定完就不再调参"的采集流程。
 3. 只覆盖间距类与短路类；未覆盖多层、带洞覆铜跨洞、断路、Gerber 制造侧。
 
@@ -84,8 +85,14 @@ node tools/bench.mjs --labels f.jsonl --json          # 机器读复核集
 | 留出 | 抽取 40 条（20%）标完即封存，不参与任何调参 | 留出集指标单独报，与开发集分开 |
 | 复算 | `tools/bench.mjs --labels bench/labels-200.jsonl` | 误报率、豁免误放行率、未裁定率、混淆矩阵全部可复算 |
 
-在标注集建立之前，**不宣称**任何跨工程的准确率数字。README 与 2000 字简述里也只写
-受控案例的结论（"4 条植入缺陷全部命中、3 条负向断言成立"）。
+在人工复核集建立之前，**不宣称**任何跨工程的准确率数字。README 与 2000 字简述里也只写
+受控案例的结论（"15 条受控标注全部判对、真实缺陷被豁免 0"）。
+
+**2026-12-16 的进展与边界**：`tools/prelabel-real.mjs` 从 35 份真实板报告里按类别抽了 200 条，
+按固定预审规则填了 `label`/`why`/`reviewers: assistant-preaudit`，存成
+`labels-reviewed-preliminary.jsonl`。它是单审、规则派生（且没有 clean 类负例），
+`tools/bench.mjs --labels bench/labels-reviewed-preliminary.jsonl` 的 100% 只是自洽检查，
+**不是** M3 的人工准确率；要把 200 条升级为正式复核集，还需要两名独立人工标注并裁决不一致项。
 
 ## 抽样与校验工具（2026-12 新增）
 
@@ -100,7 +107,7 @@ node tools/pick-labels.mjs --target 40 --proportional   # 想看"真实分布"�
 # 2) 校验：候选文件不能当标注集；标注集必须过 schema
 node tools/label-check.mjs bench/candidates.jsonl                  # 通过（40 条未标）
 node tools/label-check.mjs bench/candidates.jsonl --require-labels  # 失败：label 为空
-node tools/label-check.mjs bench/labels-controlled.jsonl --require-labels  # 通过（7 条已标）
+node tools/label-check.mjs bench/labels-controlled.jsonl --require-labels  # 通过（15 条已标）
 ```
 
 **来源有两层**（F88）：`cases/*/{ir,drc}.json`（随仓库提交）与

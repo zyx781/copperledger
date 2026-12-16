@@ -5454,8 +5454,9 @@ SW3538 中有 4 个 L1 实例。PD Brick 同板包含三类候选，L2 两侧经
 用当前导入器重建带 `reviewGeometry` 的同板 IR 后，11 块分类为：真实 **37**（`real-clearance` 7、
 `hole-spacing` 26、`board-edge` 4）、`spacing-review` **1760**（sample9 1723、sample6 36、
 liangshan-pai 1）、`netlist-mismatch` 4、`constraint-review` 16，可豁免 0。旧 IR 没有
-`reviewGeometry` 时 1761 条落在 `unexplained`，所以复算归因要用重建的 IR；`datasets/engine-drc/*.ir.json`
-保持原样，以便通过交接清单的 SHA-256。
+`reviewGeometry` 时 1761 条落在 `unexplained`，所以复算归因要用重建的 IR（F140 当时暂时保留原 IR；
+F141 把重建的 35 份 IR 写回 `datasets/engine-drc/`，并同步更新 `offline-drc-bundle/board-list.json`
+中 11 个新板的 IR 哈希与字节数）。
 
 两块原板 UUID 未被客户端导入保留：tspi3m 的 IR 是 `5dcea860a48dc051`，导入工程只列出
 `35086b7d90787675`；sample3 的 IR 是 `21cd22d796919df2`，导入工程列出 `b697a83180b38e62` /
@@ -5464,3 +5465,52 @@ liangshan-pai 1）、`netlist-mismatch` 4、`constraint-review` 16，可豁免 0
 `35086b7d90787675` 有 4 条 `Safe Spacing`（4 条 `real-clearance`：SDMMC0_D1/$15N1360 3 条、
 $15N1360/$15N1310 1 条）；sample3 另版 `4021b9e545806a0a` 有 1 条 `Netlist Error`（`netlist-mismatch`）。
 另版 2 份 5 条单列，不改写原清单的 13 块；11 块 1817 条与 4.1.128 存档总数一致（[跨板验证](validation-matrix.md)）。
+
+## F141 · 1,760 条待复核的根因：U47 是 PCB 独有的 548 脚封装，不在原理图位号里
+
+**状态：已验证（离线导入 + 新分类器；`node --test` 覆盖）**
+
+对 F140 的新 11 份报告做逐条归因时发现：`oshwhub-sample9` 的 1,723 条 `spacing-review`
+全部指向同一个器件 **U47**（525 个空网名焊盘）。查它的来源：
+
+- epro2 的 PCB 文档里有 U47：548 个焊盘、全部 `netName:""`、`PAD_NET` 无有效网络绑定；
+  封装名是 `BGA-548_L15.0-W15.0-P0.50-TL_NXP_MIMX8ML`，而工程是 SG2000 方案（U18 为 BGA-205）。
+- 48 份 `SCH_PAGE` 文档（16 个页面标题，如 `SOC-Power`、`SOC-DSI,CSI,GPIO`）的 `Designator`
+  集合里**没有 U47**；它只在 PCB 的 `COMPONENT` 里。也就是说它是 PCB 上残留的、不属于本工程
+  原理图/网表的封装，铜却是真铜。U47 与 U18 的焊盘区域重叠（U47 x 342.2–356.2、y −44.1–−30.1；
+  U18 x 347.2–356.3、y −42.9–−33.8）。
+
+这解释了为什么 548 个焊盘都没有网络、为什么引擎在它周围报 1,723 条 `Safe Spacing`（其中
+118 条是同一焊盘接触两个已命名网络的多网接触）。这不是"空网名待人工决定归哪个网"，而是
+**一个设计外封装**这一条根因；逐条填网名不会修好它。
+
+修复：离线导入时记录 `exportMeta.pcbOnlyComponents`（PCB 有、任何 SCH/SCH_PAGE 位号都没有的
+器件）；分类器只在两个条件同时满足时把相关 `spacing-review` 归为
+`real-clearance` + `rootCause:'orphan-footprint'`：位号在 `pcbOnlyComponents` 中，且该器件
+全部焊盘无网络。不自动豁免、不伪造网名；证据里写明该封装与处理建议（删除或补回原理图/网表）。
+重建 F140 的 11 份同板 IR 后重算：待复核 **1760 → 37**（sample9 1,723 条全部归到 U47 根因；
+`realCount` 37 → 1760，其中 1,723 条是同一根因）。剩余 37 = sample6 36（24 槽/板框 + 12
+网络身份）+ liangshan-pai 1（内电层精度分歧）。
+
+复现：重新 `copperledger import` 后跑 `copperledger verdict`（带新 IR）；旧的
+`datasets/engine-drc/*.ir.json` 没有 `pcbOnlyComponents`，所以保持原行为，避免伪造结果。
+旧 F137 口径的 1,761 条同样以 sample9 的这 1,723 条为大头，根因同此条。
+
+**全语料复算（35 份报告都按当前导入器重建 IR）**：待复核（`spacing-review` + `unexplained`）
+从 1854 降到 **131**（`spacing-review` 88 + `unexplained` 43）；分类合计 `real-clearance` 1778、
+`hole-spacing` 1157、`board-edge` 34（真实 2969）、`netlist-mismatch` 14、`constraint-review` 26、
+`connectivity` 32，共 3172 条。新 11 份单看是 1760 → 37（sample6 36 + liangshan-pai 1）。
+
+## F142 · 受控标注 7 → 15 条；真实板 200 条单审预标注（不是人工双审）
+
+**状态：受控集 15 条校验通过并 100% 命中；真实板预标注 200 条待人工复核**
+
+- `bench/labels-controlled.jsonl` 增加 `case7-seeded12` 的 8 条（来源 `seed.json` 的植入参数：
+  2 条临界违规、1 条重叠、5 条正常/同网），合计 15 条（7 正 / 8 负）。`tools/bench.mjs --labels`
+  受控集评测仍 100% recall/precision、waivedReal 0；`tools/label-check.mjs --require-labels` 通过。
+- 新增 `tools/prelabel-real.mjs`：从 35 份真实板报告（当前 IR）按类抽样 200 条，写
+  `bench/labels-reviewed-preliminary.jsonl`：158 个真实类（real-clearance 72、hole-spacing 52、
+  board-edge 34）+ 42 条 unclear，覆盖 18 块板。每条带 `reviewers: assistant-preaudit`、`why`、
+  来源；`--require-labels` 通过，`--strict` 按设计失败（只有单审）。
+- 边界：这 200 条是**按固定预审规则的单审标注**，不是两名独立人工标注；池子里没有真实
+  clean 负例，`bench --labels` 的 100% 只是自洽检查，不能作为 M3 准确率对外引用。

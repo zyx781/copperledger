@@ -48,7 +48,7 @@ test('B01：node tools/bench.mjs --json 退出 0，stdout 可直接解析', () =
   assert.equal(r.code, 0, r.stderr);
   assert.ok(r.json, 'stdout 不是 JSON：' + r.stdout.slice(0, 200));
   assert.equal(r.json.kind, 'controlled-labels');
-  assert.equal(r.json.metrics.labelled, 7);
+  assert.equal(r.json.metrics.labelled, 15);
   assert.equal(r.json.metrics.waivedReal, 0);
 });
 

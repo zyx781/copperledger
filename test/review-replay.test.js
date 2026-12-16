@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {linkedBoard} from '../src/ir/associate.js';
 import {place,footprintFrame,polygonPadAbs} from '../src/ir/pcbdoc.js';
+import {pcbOnlyComponents} from '../src/ir/schematic-refs.js';
 import {classifyViolations} from '../src/verdict/classify.js';
 import {pendingCount} from '../src/verdict/categories.js';
 import {compareRuns,inspectDifferences} from '../src/evidence/kicadStability.js';
@@ -59,6 +60,28 @@ test('空网名接触有几何证据，仍待人工复核且不可豁免',()=>{
   assert.equal(r.items[0].cls,'spacing-review');
   assert.equal(r.items[0].geometry.matched,true);
   assert.deepEqual([r.realCount,r.waivableCount,pendingCount(r.counts)],[0,0,1]);
+});
+test('PCB 独有且全部焊盘无网络的封装：归到同一根因，不再逐条待复核',()=>{
+  const base={exportMeta:{channel:'epro2-offline',docUuid:'p',copperLayers:[1,2]},reviewGeometry:[],
+    layers:[{kind:'copper',id:1},{kind:'copper',id:2}],prims:[pad,trace]};
+  const withMeta={...base,exportMeta:{...base.exportMeta,pcbOnlyComponents:['U1']}};
+  const r=classifyViolations(withMeta,{pcb:{uuid:'p'},violations:[v]});
+  assert.equal(r.items[0].cls,'real-clearance');
+  assert.equal(r.items[0].rootCause,'orphan-footprint');
+  assert.deepEqual(r.items[0].orphan,{designator:'U1'});
+  assert.equal(r.realCount,1);
+  assert.equal(pendingCount(r.counts),0);
+  assert.match(r.items[0].evidence,/PCB 独有器件 U1/);
+  const bound={...base,exportMeta:{...base.exportMeta,pcbOnlyComponents:['U1']},
+    prims:[{...pad,net:'X'},trace]};
+  assert.equal(classifyViolations(bound,{pcb:{uuid:'p'},violations:[v]}).items[0].rootCause,undefined,
+    '有网络绑定的焊盘不能按 orphan-footprint 处理');
+});
+test('原理图位号集合只收 SCH/SCH_PAGE 的 Designator，PCB 独有器件可被找出',()=>{
+  const docs=[{docType:'SCH_PAGE',records:[rec('ATTR','a',{key:'Designator',value:'U1'})]},
+    {docType:'PCB',records:[rec('ATTR','b',{key:'Designator',value:'U2'})]}];
+  const board={components:[{designator:'U1'},{designator:'U2'},{designator:'U3'}]};
+  assert.deepEqual(pcbOnlyComponents(board,docs),['U2','U3']);
 });
 test('同一空焊盘接触不同网才报告跨网风险，保留对应索引',()=>{
   const b={...trace,id:'b',uid:3,net:'Y'};
