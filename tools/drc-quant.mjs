@@ -37,7 +37,11 @@ const pct = (n, d) => (d ? +((n / d) * 100).toFixed(2) : 0)
 const inc = (m, k, n = 1) => m.set(k, (m.get(k) ?? 0) + n)
 const rootCauseKey = (it) => it.rootCause === 'net-tie-footprint'
   ? `net-tie-footprint:${String(it.netTie?.footprint ?? it.netTie?.designator ?? '').toUpperCase()}`
-  : `${it.rootCause}:${it.orphan?.designator ?? ''}`
+  : it.rootCause === 'footprint-slot-contact'
+    ? `footprint-slot-contact:${String(it.footprintSlot?.footprint ?? it.footprintSlot?.designator ?? '').toUpperCase()}`
+    : it.rootCause === 'zero-annulus-pad'
+      ? 'zero-annulus-pad'
+      : `${it.rootCause}:${it.orphan?.designator ?? ''}`
 const sorted = (m) => [...m.entries()].sort((a, b) => b[1] - a[1] || String(a[0]).localeCompare(String(b[0])))
 const groupOf = (cls) => REAL.includes(cls) ? 'real' : WAIVABLE.includes(cls) ? 'waivable'
   : PENDING.includes(cls) ? 'pending' : 'nonGeometric'

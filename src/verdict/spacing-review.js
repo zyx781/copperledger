@@ -107,7 +107,7 @@ export function spacingReviewer(ir,source){
     const geo=special?extraShapes(special,meta):p&&normalShapes(p,type,layers);
     if(!geo?.shapes.length || !Number.isFinite(geo.error) || geo.error<0)return null;
     const prim=special?{kind:type,id,net:special.net}:describePrim(p);
-    const result={...geo,prim,layers:special?[special.layer]:p.layerIds};
+    const result={...geo,prim,layers:special?[special.layer]:p.layerIds,owner:special?.owner};
     cache.set(k,result);
     return result;
   }
@@ -121,7 +121,8 @@ export function spacingReviewer(ir,source){
     const match=o=>o.layers.includes(12)||o.layers.some(n=>v.layerIds.includes(n)||n===11&&v.layerIds.includes(12));
     if(!match(one)||!match(two)||(!one.layers.includes(12)&&!two.layers.includes(12)&&
        !one.layers.some(n=>two.layers.includes(n)&&v.layerIds.includes(n))))return null;
-    const gap=Math.max(0,between(one.shapes,two.shapes)-(one.radius??0)-(two.radius??0));
+    const signedGap=between(one.shapes,two.shapes)-(one.radius??0)-(two.radius??0);
+    const gap=Math.max(0,signedGap);
     const error=one.error+two.error+0.00001;
     const marker=[circle(pos,0)];
     const offsets=[one,two].map(o=>Math.max(0,between(o.shapes,marker)-(o.radius??0)));
@@ -130,21 +131,26 @@ export function spacingReviewer(ir,source){
     const delta=Math.abs(gap-reported);
     // 零间距时引擎可能标在一个对象的外缘。要求标记落在至少一方的净距范围，
     // 同时约束另一方的位置，拒绝来自远处同名对象的判词。
+    const slotIdx=[v.obj1Type,v.obj2Type].indexOf('Slot Region');
+    const markerInsideSlot=slotIdx>=0 && offsets[slotIdx]<=reported+error;
     if(![gap,error,...offsets].every(Number.isFinite)||Math.min(...offsets)>reported+error||
-       Math.max(...offsets)>gap+Math.max(limit,0.3)||(!witness&&(delta>error||gap+error>=limit)))return null;
+       (!markerInsideSlot&&Math.max(...offsets)>gap+Math.max(limit,0.3))||
+       (!witness&&(delta>error||gap+error>=limit)))return null;
     const a=one.prim,b=two.prim;
     const edge=[v.obj1Type,v.obj2Type].includes('Board Outline');
     const slot=[v.obj1Type,v.obj2Type].includes('Slot Region');
-    const uncertainNet=!slot && (!a.net?.trim() || !b.net?.trim());
+    const holePair=[v.obj1Type,v.obj2Type].includes('Hole');
+    const uncertainNet=!slot && !holePair && (!a.net?.trim() || !b.net?.trim());
     const reason=witness?'precision':edge?'outline-slot':uncertainNet?'net-identity':'rule';
-    const cls=(!edge && slot) || (!witness && !uncertainNet && a.net!==b.net)
+    const cls=(!edge && (slot||holePair)) || (!witness && !uncertainNet && a.net!==b.net)
       ? 'real-clearance':'spacing-review';
     const explanation=witness?'本地计算和原报告存在分歧，原始顶点到直线段的间距上界为 '+witness.upperMm.toFixed(9)+' mm，需核对坐标精度。':
-      edge?'槽与板框接触，请核查开槽工艺。':uncertainNet?'网络身份不全，不能判定电气短路或自动豁免。':
+      edge?'槽与板框接触，请核查开槽工艺。':holePair?'铜与钻孔边界按实际孔几何复算，净距低于要求。':uncertainNet?'网络身份不全，不能判定电气短路或自动豁免。':
       cls==='spacing-review'?'请核对该对象对适用的规则。':'已核对同板对象及要求值。';
+    const slotOwner=slotIdx===0?one.owner:slotIdx===1?two.owner:undefined;
     return {cls,primA:a,primB:b,measuredMm:gap,epsMm:error,
       geometry:{reason,deltaMm:delta,markerDistancesMm:offsets,matched:delta<=error,witness,
-        verifiedBelowLimit:gap+error<limit||!!witness},
+        verifiedBelowLimit:gap+error<limit||!!witness,signedGapMm:signedGap,...(slotOwner?{slotOwner}:{})},
       association:{pairs:1,accepted:1,agree:delta<=error,basis:witness?'straight-edge-bound':'source-path-distance',
         sourceIds:[v.obj1,v.obj2],tolMm:error},
       evidence:'按同板对象复算净距 '+gap.toFixed(7)+' mm，报告 '+reported.toFixed(7)+' mm，限值 '+limit+' mm。'+explanation};

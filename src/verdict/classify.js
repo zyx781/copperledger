@@ -35,7 +35,7 @@ import { drcUnitsToMm } from '../ir/units.js';
 import { realizePrim, shapeDist, primApproxErrMm, capsule, region, regionContainsPoint } from './shapes.js';
 import { decideClearance, decisionToClass, pairEpsMm, legacyApproxErrMm } from './decision.js';
 import {spacingReviewer} from './spacing-review.js';
-import {sourceIndex,verifySourcePair,describePrim,drillSpacing} from './source-pairs.js';
+import {sourceIndex,verifySourcePair,describePrim,drillSpacing,isZeroAnnulusPad} from './source-pairs.js';
 import { supportMatrix } from './support.js';
 
 export { LEGACY_ARC_SAG_MM, LEGACY_IR_APPROX_MM } from './decision.js';
@@ -91,6 +91,7 @@ export const DEFAULT_ASSOC_TOL_MM = 0.01;
  */
 export function classifyViolations(ir, drc, opts = {}) {
   const source=sourceIndex(ir,drc);
+  const review=spacingReviewer(ir,source);
   const tol = opts.tolMm ?? 0.002;
   const assocTol = opts.assocTolMm ?? DEFAULT_ASSOC_TOL_MM;
   const copperLayers = (ir.layers ?? []).filter((l) => l.kind === 'copper').map((l) => l.id);
@@ -288,8 +289,42 @@ export function classifyViolations(ir, drc, opts = {}) {
       continue;
     }
 
+    // Slot Region 没有独立铜图元，只能按同板 reviewGeometry 的原始边界复算。
+    // 必须在通用间距匹配与板框分支之前处理，否则会被误配到附近的覆铜/焊盘。
+    if (v.errorType === 'Safe Spacing' && (v.obj1Type === 'Slot Region' || v.obj2Type === 'Slot Region')) {
+      const checked = review(v, pos, requiredMm, engineActualMm);
+      const base = {
+        errorType: v.errorType, rule: v.ruleName ?? '',
+        positionMm: { x: +pos.x.toFixed(4), y: +pos.y.toFixed(4) },
+        layers: layers.slice().sort((a, b) => a - b),
+        requiredMm, engineActualMm, measuredMm: null,
+        primA: describePrim(source?.get(v.obj1)), primB: describePrim(source?.get(v.obj2)),
+      };
+      items.push(checked ? { ...base, ...checked } : { ...base, cls: 'unexplained',
+        unresolvedReason: 'unsupported-geometry',
+        evidence: 'Slot Region 的独立边界未能按同板原始几何复核（路径缺失、编号冲突或报告距离/位置不符），保留原始判词；没进 IR 或不能确认，不是没有。' });
+      continue;
+    }
+
+    // 铜/覆铜/平面层对钻孔边界的判词：按实际孔几何复算；Board Outline 对 Hole 留给板边分支。
+    if (v.errorType === 'Safe Spacing' && (v.obj1Type === 'Hole' || v.obj2Type === 'Hole') &&
+        v.obj1Type !== 'Board Outline' && v.obj2Type !== 'Board Outline') {
+      const checked = review(v, pos, requiredMm, engineActualMm);
+      const base = {
+        errorType: v.errorType, rule: v.ruleName ?? '',
+        positionMm: { x: +pos.x.toFixed(4), y: +pos.y.toFixed(4) },
+        layers: layers.slice().sort((a, b) => a - b),
+        requiredMm, engineActualMm, measuredMm: null,
+        primA: describePrim(source?.get(v.obj1)), primB: describePrim(source?.get(v.obj2)),
+      };
+      items.push(checked ? { ...base, ...checked } : { ...base, cls: 'unexplained',
+        unresolvedReason: 'unverified-drill',
+        evidence: '缺少同板钻孔定义或孔边界与报告距离/位置不符，保留未裁定。' });
+      continue;
+    }
+
     // 这些类型没有对应的独立铜几何。就近选一块铜会产生错误的同网豁免。
-    const unsupported=['Plane Zone','Slot Region','TearDrop'];
+    const unsupported=['Plane Zone','TearDrop','Text'];
     if((source && (unsupported.includes(v.obj1Type)||unsupported.includes(v.obj2Type))) ||
         ['Differential Pair Error','Net Length Range'].includes(v.errorType)) {
       const reason=unsupported.find(t=>t===v.obj1Type||t===v.obj2Type);
@@ -546,7 +581,6 @@ export function classifyViolations(ir, drc, opts = {}) {
 
   // 一处空绑定可以触发许多间距报告。按声明的对象编号汇总线索，
   // 与上面的几何裁定分开，不能从附近走线推断焊盘应接哪个网。
-  const review=spacingReviewer(ir,source);
   const missing=new Map();
   if(source) for(const [i,item] of items.entries()){
     const raw=drc.violations[i];
@@ -610,12 +644,12 @@ export function classifyViolations(ir, drc, opts = {}) {
   }
   if (orphanDesignators.size) {
     for (const it of items) {
-      if (it.cls !== 'spacing-review') continue;
+      if (!['spacing-review', 'real-clearance'].includes(it.cls)) continue;
       const hit = [it.primA, it.primB].find(p => p && p.kind === 'pad' &&
         !String(p.net ?? '').trim() && orphanDesignators.has(String(p.designator ?? '').trim()));
       if (!hit) continue;
       const des = String(hit.designator).trim();
-      it.cls = 'real-clearance';
+      if (it.cls === 'spacing-review') it.cls = 'real-clearance';
       it.rootCause = 'orphan-footprint';
       it.orphan = { designator: des };
       it.evidence = String(it.evidence ?? '').replace('网络身份不全，不能判定电气短路或自动豁免。', '')
@@ -656,6 +690,45 @@ export function classifyViolations(ir, drc, opts = {}) {
       ? `同一封装 ${fp}（位号 ${pad.designator}）的两端按设计短接；引擎按异网 Safe Spacing 报出，属 net-tie 设计意图，按引擎噪声豁免。`
       : `同一封装 ${fp}（位号 ${pad.designator}）为 net-tie 短接封装；${other.kind} 的网络 ${other.net} 与该封装端子的网络一致，中间焊盘按设计与之相连。引擎按空网名异网 Safe Spacing 报出，属 net-tie 设计意图，按引擎噪声豁免。`;
     it.evidence += Number.isFinite(it.measuredMm) ? `本地实测净距 ${it.measuredMm} mm。` : '';
+  }
+  // 封装内自带的 Slot Region 与同一器件的金属化焊盘相接：常见于金属化安装孔/槽环
+  // （焊盘边缘沿孔边分瓣）。只认同一封装 owner、金属化焊盘、且接界落在几何误差界内；
+  // 不能把外部槽孔接触或焊盘侵入槽区一并豁免。
+  for (const it of items) {
+    if (!['real-clearance', 'spacing-review', 'unexplained'].includes(it.cls) || it.errorType !== 'Safe Spacing') continue;
+    const geo = it.geometry;
+    if (!geo?.slotOwner || !Number.isFinite(geo.signedGapMm)) continue;
+    const pad = [it.primA, it.primB].find(p => p && p.kind === 'pad');
+    const slot = [it.primA, it.primB].find(p => p && p.kind === 'Slot Region');
+    if (!pad || !slot || !pad.component || pad.component !== geo.slotOwner) continue;
+    const srcPad = (ir.prims ?? []).find(p => p.kind === 'pad' && p.id === pad.id);
+    if (!srcPad?.raw?.plated) continue;
+    if (Math.abs(geo.signedGapMm) > Math.max(it.epsMm ?? 0, 1e-6) + 1e-9) continue;
+    const fp = String(componentFootprints[pad.designator] ?? '');
+    it.cls = 'engine-noise';
+    it.rootCause = 'footprint-slot-contact';
+    it.footprintSlot = { component: pad.component, designator: pad.designator ?? '', footprint: fp };
+    delete it.unresolvedReason;
+    delete it.decision;
+    delete it.alternatives;
+    it.evidence = `位号 ${pad.designator ?? '?'} 的封装 ${fp || '(未命名)'} 内自带 Slot Region（同一器件 ${pad.component}），金属化焊盘边缘与该槽区相接；` +
+      `有符号净距 ${geo.signedGapMm.toExponential(2)} mm 落在近似误差界内，属于同一封装金属化安装孔/槽环的设计意图，按 engine-noise 豁免（不凭邻近铜推断）。`;
+  }
+  // 外径等于自身圆孔直径且无网名的焊盘没有环形铜面积：引擎仍以 TH Pad 报出的
+  // 那一条与 Hole 对同一钻孔的判词重复，不能按铜焊盘重复计数；孔边界净距在 Hole 分支复核。
+  for (const it of items) {
+    if (!['spacing-review', 'unexplained'].includes(it.cls) || it.errorType !== 'Safe Spacing') continue;
+    const pad = [it.primA, it.primB].find(p => p && p.kind === 'pad');
+    if (!pad) continue;
+    const srcPad = (ir.prims ?? []).find(p => p.kind === 'pad' && p.id === pad.id);
+    if (!srcPad || String(srcPad.net ?? '').trim() || !isZeroAnnulusPad(srcPad)) continue;
+    it.cls = 'engine-noise';
+    it.rootCause = 'zero-annulus-pad';
+    it.zeroAnnulusPad = { designator: pad.designator ?? '', padNumber: srcPad.padNumber ?? '', holeMm: srcPad.raw.hole.width * 0.0254 };
+    delete it.unresolvedReason;
+    delete it.decision;
+    it.evidence = `位号 ${pad.designator ?? '?'} 的 ${pad.padNumber ?? '?'} 号焊盘外径与圆孔直径同为 ${(srcPad.raw.hole.width * 0.0254).toFixed(4)} mm，环形铜面积为零；` +
+      '该 TH Pad 判词是同一钻孔的重复表述，按 engine-noise 处理，钻孔边界净距由对应的 Hole 判词另行复核。';
   }
   const counts = {};
   for (const c of [...CLASSES, ...NON_GEOMETRIC]) counts[c] = 0;

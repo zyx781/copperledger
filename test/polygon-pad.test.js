@@ -56,3 +56,10 @@ test('POLYGON 焊盘：解析出来的点能让 realizePrim 实化成 1 个多�
   assert.equal(r.shapes.length, 1);
   assert.equal(r.shapes[0].type, 'poly');
 });
+
+test('POLYGON 焊盘：圆弧离散的实际弦高写入几何误差，供间距判定带上误差界', () => {
+  const info = {};
+  const pts = polygonPadAbs(pad([['CIRCLE', 0, 0, 50]]), comp, H, { info });
+  assert.ok(pts && pts.length >= 8);
+  assert.ok(info.approxErrMm > 0 && info.approxErrMm <= 0.002, `实际弦高 ${info.approxErrMm}`);
+});

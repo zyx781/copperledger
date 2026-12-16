@@ -273,6 +273,7 @@ export function polygonPadAbs(def, comp, h, opts = {}) {
   if (!Array.isArray(path) || !path.length) return null;
   const parsed = parsePath(path, { scale: MIL, arcSense: opts.arcSense ?? -1 });
   if (opts.notePath) opts.notePath(parsed, 'PAD');
+  if (opts.info) opts.info.approxErrMm = parsed.approxErrMm;
   // 取最大的那个闭合环：多边形焊盘有洞的情形语料里没有，出现了也按外环处理（写进注释，不静默）
   const ring = (parsed.rings ?? []).slice().sort((a, b) => b.length - a.length)[0];
   if (!ring || ring.length < 3) return null;
@@ -823,7 +824,8 @@ export function docToBoard(doc, docsByUuid, opts = {}) {
         // POLYGON 焊盘的真几何在 `defaultPad.path` 里，和 POURED/FILL 同一种路径格式，
         // **坐标是封装局部、单位 mil**（实测 83 个可解析样本：质心到 pad.center 的中位偏差
         // 9.15 mil，而"焊盘自身坐标"假设下是 211.97 mil）。F67 之前整类焊盘没实化。
-        const polyAbs = polygonPadAbs(def, c, h, { arcSense, notePath });
+        const polyInfo = {};
+        const polyAbs = polygonPadAbs(def, c, h, { arcSense, notePath, info: polyInfo });
         // 焊盘所在层：封装里给的是"顶放"时的层号，底层器件的 1/2 要互换
         let layerId = Number(def.layerId ?? 12);
         if (c.layerId === 2 && layerId === 1) layerId = 2;
@@ -854,6 +856,7 @@ export function docToBoard(doc, docsByUuid, opts = {}) {
           shape: shape.shape,
           shapeMm: shape.shapeMm,
           polyAbsoluteMm: polyAbs,
+          ...(polyAbs ? { approxErrMm: polyInfo.approxErrMm ?? 0 } : {}),
           raw: { from: 'COMPONENT', component: it.cid, designator: it.designator, footprint: it.fpUuid,
             plated: !!def.plated, hole: def.hole ?? null, relativeAngle: def.relativeAngle ?? null,
             ...(holeSlotAngleDeg !== undefined ? { holeSlotAngleDeg } : {}), unit: 'mil' },

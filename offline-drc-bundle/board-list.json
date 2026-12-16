@@ -19,8 +19,8 @@
       "epro2Bytes": 5217420,
       "epro2Sha256": "0da4c18c556a270222442029abf5a78ca4f43e18145c2b349ba1d033cf61633f",
       "ir": "oshwhub-liangshan-pai.ir.json",
-      "irBytes": 3398528,
-      "irSha256": "11c64d70c955e0452ad7c02f123ed10becb0772526b60452b16233f082cf2b0a"
+      "irBytes": 3398570,
+      "irSha256": "87598b1b7ce0af7c33c60012664a3c6d7d77de4f19fa06481b2aec83c253414d"
     },
     {
       "id": "oshwhub-eda-pager",
@@ -30,7 +30,7 @@
       "epro2Sha256": "9c3db67f3ca0395b907477aa854c31066889d146eca1e2bc590e0b89e3ec3df5",
       "ir": "oshwhub-eda-pager.ir.json",
       "irBytes": 1942879,
-      "irSha256": "975c1b1e0add71df67222348b40cddf72d33906c39c08493cdeb829132931fa3"
+      "irSha256": "f8cc1395c74ba91dabe4d4d5665b224f1e5b87fc6dd586e6b39b6a315e756a96"
     },
     {
       "id": "oshwhub-sw3538-pd",
@@ -39,8 +39,8 @@
       "epro2Bytes": 1639798,
       "epro2Sha256": "fd536465db415c4f71887bc698b4c492de7fa22bdd35f8517b68fe1d6fa974ba",
       "ir": "oshwhub-sw3538-pd.ir.json",
-      "irBytes": 4342389,
-      "irSha256": "25e81ae2d50335c242f2febd977c44ee87e990c4ec3059aa6d7803c0ba308b6c"
+      "irBytes": 4342557,
+      "irSha256": "918a88ae1fa51c462891f1cab6a12001ba4efdbe1b077b668fe742a22720057d"
     },
     {
       "id": "oshwhub-mocintosh-dock",
@@ -49,8 +49,8 @@
       "epro2Bytes": 3126059,
       "epro2Sha256": "423c3ae7096d86e7563655e919206bbecd392aab37ff8a43a8b125e1e6a720fc",
       "ir": "oshwhub-mocintosh-dock.ir.json",
-      "irBytes": 5037343,
-      "irSha256": "7dc718df557b4954786d76cdbdd97f56a45f136f05c0c4898a550f161237265a"
+      "irBytes": 5037385,
+      "irSha256": "8b36ec7ba4763f1ecb7c987cb79f3d76a8cadb9ddf91ea38a86a1a6869c0ba46"
     },
     {
       "id": "oshwhub-sample1",
@@ -60,7 +60,7 @@
       "epro2Sha256": "6f617c00616dec21157b4a8117b0c77dcc10dace1a2e6651a687cb89fadf4ece",
       "ir": "oshwhub-sample1.ir.json",
       "irBytes": 2150896,
-      "irSha256": "7d40dfbba6523df169634c28c961189078bdf9e47e16441330368d6f7eda5733"
+      "irSha256": "f1c901d6cd5cada50f9500ef0271b7aa5999e73be511f6fb0177f0a1e8f33aed"
     },
     {
       "id": "oshwhub-sample2",
@@ -70,7 +70,7 @@
       "epro2Sha256": "56c4eed6d4795428bd56ac69e9a17047f2b66420872bd318ba8ffaf0cc9998f1",
       "ir": "oshwhub-sample2.ir.json",
       "irBytes": 2780582,
-      "irSha256": "e58dab27c67c83e7b3c2e376d9fed089188d22084a4aee6f8c1307bbf0648f26"
+      "irSha256": "5b3b6b24f88e635134a01f7cd354829f1972f6e542c378a2903c3238e540fd94"
     },
     {
       "id": "oshwhub-sample3",
@@ -90,7 +90,7 @@
       "epro2Sha256": "a51a053cfe71f6bdec0ab07e5aaaa3b06c829ea2941c1474165817be4b15894f",
       "ir": "oshwhub-sample4.ir.json",
       "irBytes": 1918897,
-      "irSha256": "2e72f4e444055e030efcb3c68543d08d80761f2809af956071a7dc12c73e52cc"
+      "irSha256": "578a8323bda53a771c964ce1b21c5ce5d58021581478e3ea5fa1fbdcd5f78715"
     },
     {
       "id": "oshwhub-sample6",
@@ -100,7 +100,7 @@
       "epro2Sha256": "317d7fc92f19b5441d690302f87a0e9a9b2dcedcc637f2f680ede650d29631a3",
       "ir": "oshwhub-sample6.ir.json",
       "irBytes": 4261252,
-      "irSha256": "757e2395cc72a9846621b44b492e8145d1853b70dfe3adeb95905e4a1d0ee5e5"
+      "irSha256": "9d8d644e2e204645183dbce8d6459bf22553c3e261cc50e409217c5f11e8c3f9"
     },
     {
       "id": "oshwhub-sample8",
@@ -110,7 +110,7 @@
       "epro2Sha256": "3aa54d3c36de373b3ed33bbedf9424a1a5c4ec5f7891527dae17e67e4c15bb88",
       "ir": "oshwhub-sample8.ir.json",
       "irBytes": 1239610,
-      "irSha256": "2f43e1ecc4f8fbfac1cef99c76571d33c601476739f266162a9ba0a3b133509d"
+      "irSha256": "f62d763b4213e74529cff9871c93c31b9b2f797191cf3308a24fdc35b8e14a12"
     },
     {
       "id": "oshwhub-sample9",
@@ -119,8 +119,8 @@
       "epro2Bytes": 6824260,
       "epro2Sha256": "59e7999aec637adcc3d711cda76ed8a904109ffedb9ab2dcd90585c7aff96356",
       "ir": "oshwhub-sample9.ir.json",
-      "irBytes": 9253543,
-      "irSha256": "d21843777bdd6cd94995180cc5551a21ddc59d14176aaec01a4f77a789a34aa3"
+      "irBytes": 9254236,
+      "irSha256": "197e1f67fee26eed80b19b9d0d2415ac20c9a6148db5208051b1190dc1ca1d36"
     },
     {
       "id": "oshwhub-b9",
@@ -130,7 +130,7 @@
       "epro2Sha256": "1c0b31a41de2b11b478804b56a879cd9b61e7ab61fb1883a3ffa264a847deddb",
       "ir": "oshwhub-b9.ir.json",
       "irBytes": 1727894,
-      "irSha256": "71b709d7fbda65fbe8bc73a51e6940f3e3336f3073125425bdd94c04bcdb73e8"
+      "irSha256": "6c431e16afed9aaa5f0ba0cc044afaeb289b45efdb7d864cf77847dca8b77029"
     }
   ]
 }

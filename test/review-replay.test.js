@@ -139,6 +139,62 @@ test('槽孔按原始圆形尺寸复算，重复编号和缺失路径不得裁�
     assert.equal(evaluate([slotRule],parts).items[0].cls,'unexplained');
   }
 });
+test('同一封装内金属化焊盘与 Slot Region 相接属封装孔环设计，按 footprint-slot-contact 豁免',()=>{
+  const s={type:'Slot Region',id:'c/s',layer:12,path:['CIRCLE',0,0,39.37007874],net:'',owner:'c'};
+  const p={kind:'pad',id:'c/p',uid:1,x:2,y:0,net:'GND',layerIds:[1],rotation:0,padNumber:'1',
+    shapeMm:['ELLIPSE',2,2,0],raw:{component:'c',designator:'MH1',plated:true}};
+  const sv={...v,obj1:'c/p',obj1Type:'SMD Pad',obj2:'c/s',obj2Type:'Slot Region',
+    position:{x:39.37007874,y:0},layerIds:[1,12],clearance:0.5,minDistance:0};
+  const r=evaluate([sv],[s],[p]);
+  assert.equal(r.items[0].cls,'engine-noise');
+  assert.equal(r.items[0].rootCause,'footprint-slot-contact');
+  assert.deepEqual(r.items[0].footprintSlot,{component:'c',designator:'MH1',footprint:''});
+  assert.equal(evaluate([sv],[s],[{...p,raw:{...p.raw,plated:false}}]).items[0].cls,'real-clearance',
+    '非金属化焊盘不能按孔环设计豁免');
+  assert.equal(evaluate([sv],[{...s,owner:'other'}],[p]).items[0].cls,'real-clearance',
+    '槽区不属于同一封装时不能豁免');
+  const overlap=evaluate([sv],[s],[{...p,x:1.5}]);
+  assert.equal(overlap.items[0].cls,'real-clearance','焊盘侵入槽区的深度超出误差界时保持真实');
+});
+test('Board Outline × Slot Region 走槽区复核，不被板边分支误配到附近覆铜',()=>{
+  const s={type:'Slot Region',id:'s',layer:12,path:['CIRCLE',0,0,78.740157],net:''};
+  const o={type:'Board Outline',id:'o',layer:11,path:[78.740157,-196.850394,'L',78.740157,196.850394],net:''};
+  const ov={...v,obj1:'o',obj1Type:'Board Outline',obj2:'s',obj2Type:'Slot Region',
+    position:{x:78.740157,y:0},layerIds:[12],clearance:0.5,minDistance:0};
+  const r=evaluate([ov],[o,s],[]);
+  assert.equal(r.items[0].cls,'spacing-review');
+  assert.equal(r.items[0].geometry?.reason,'outline-slot');
+});
+test('Fill Region × Hole 按真实槽孔边界复算，铜覆盖钻孔判真实间距不足',()=>{
+  const pour={kind:'pour',id:'p1',uid:1,net:'GND',layerIds:[1],
+    poly:[{x:-1,y:-1},{x:3,y:-1},{x:3,y:3},{x:-1,y:3}],approxErrMm:0,raw:{from:'FILL'}};
+  const p={kind:'pad',id:'c/p4',uid:2,x:1,y:1,net:'',layerIds:[12],rotation:0,padNumber:'4',
+    shapeMm:['OVAL',3,3,0],raw:{component:'c',designator:'U1',plated:true,relativeAngle:0,holeSlotAngleDeg:0,
+      hole:{holeType:'SLOT',width:80,height:40},unit:'mil'}};
+  const hv={errorType:'Safe Spacing',ruleName:'copperThickness1oz',layerIds:[1,12],
+    position:{x:1/0.0254,y:1/0.0254},obj1:'p1',obj1Type:'Fill Region',obj2:'c/p4',obj2Type:'Hole',
+    clearance:0.8,minDistance:0};
+  const r=evaluate([hv],[],[pour,p]);
+  assert.equal(r.items[0].cls,'real-clearance');
+  assert.equal(r.items[0].geometry?.matched,true);
+  assert.equal(r.items[0].primB.kind,'pad');
+});
+test('无网名且外径等于圆孔的焊盘没有环形铜，TH Pad 的重复判词归 zero-annulus-pad',()=>{
+  const zp={...pad,id:'c/zp',uid:1,net:'',shapeMm:['ELLIPSE',3.2004,3.2004,0],
+    raw:{component:'c',designator:'SCREW1',plated:true,hole:{holeType:'ROUND',width:126,height:126},unit:'mil'}};
+  const r=evaluate([{...v,obj1:'t',obj2:'c/zp'}],[],[zp,trace]);
+  assert.equal(r.items[0].cls,'engine-noise');
+  assert.equal(r.items[0].rootCause,'zero-annulus-pad');
+  assert.equal(r.items[0].zeroAnnulusPad.designator,'SCREW1');
+  const named=evaluate([{...v,obj1:'t',obj2:'c/zp'}],[],[{...zp,net:'GND'},trace]);
+  assert.equal(named.items[0].rootCause,undefined,'有网名的等径孔不能按无环形铜的重复报告处理');
+});
+test('Text 在 IR 中没有独立几何：保留 unsupported-geometry，不用邻近焊盘替代',()=>{
+  const tv={...v,obj1:'txt1',obj1Type:'Text',obj2:'c/p',obj2Type:'SMD Pad'};
+  const r=evaluate([tv],[],[pad,trace]);
+  assert.equal(r.items[0].cls,'unexplained');
+  assert.equal(r.items[0].unresolvedReason,'unsupported-geometry');
+});
 test('Hole × Hole 支持封装焊盘的圆孔/槽孔，与普通过孔按真实孔边净距比较',()=>{
   const slotPad={kind:'pad',id:'c/ps',uid:1,x:0,y:0,net:'X',layerIds:[12],rotation:0,padNumber:'1',
     shapeMm:['OVAL',2.5,1,0],raw:{component:'c',designator:'P1',plated:true,relativeAngle:0,holeSlotAngleDeg:0,

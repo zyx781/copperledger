@@ -5584,3 +5584,39 @@ F144 后 `jlc-h610` 只剩 7 条 `Hole × Hole` 的 `unverified-drill`。旧 `dr
 `jlc-viewer-fulltest` 各 2 → **1**：剩下的 `Fill Region × Hole` 现在按槽孔净距算清，且因
 该孔属于 PCB 独有的 U2 封装，按 F141 的 orphan 根因归到 `orphan-footprint:U2`（2 → **4**）；
 各板只剩 `Text × SMD Pad` 的铜文字未建模。重跑 `node tools/drc-quant.mjs --md docs/drc-quant.md`。
+
+## F146 · 槽区必须先走同板专属复核；同封装金属化孔环、等径无环焊盘分开处理
+
+**状态：已验证（35 份 IR 重建；`node --test` 覆盖；量化 3172 条复核）**
+
+F143 遗留的 4 条 `jlc-x86` `SMD Pad × Slot Region` 的 `unsupported-geometry`，根因不是槽区
+边界没有进 IR（`reviewGeometry` 里有），而是通用分支在 `spacingReviewer` 之前把它截走了；
+只要把 `Slot Region` 从 unsupported 移走，通用匹配又会被附近铜/板边分支误配，实测会把
+`oshwhub-sample6` 的 16 条槽-板框判词错误归成 `engine-noise`（板边分支拿最近的覆铜去量）、
+把两条 `usb-card` 槽-板框判词错误归成 `board-edge`。因此不是简单删名单，而是：
+
+- `classify.js` 对 `Slot Region` 的 `Safe Spacing` 一律先调用同板 `spacingReviewer`；
+  `review` 返回 null 就保留 `slot-region-review` 未裁定，绝不回退到通用邻域匹配。
+  铜/覆铜/平面层对 `Hole` 的判词同样先走孔几何复核（`Board Outline × Hole` 仍走板边分支）。
+- `spacingReviewer` 允许引擎把零距离标记放在槽区中心（`markerInsideSlot`），并输出
+  `signedGapMm`、`slotOwner`；`uncertainNet` 对 Hole 不再适用，铜到钻孔边界低于要求
+  直接判真实间距不足（`oshwhub-sample6` 的 4 条 `Plane Zone × Hole` 由待复核转为真实）。
+- 同一封装内的 `Slot Region`（`review-geometry.js` 写入 `owner`）与同一器件金属化焊盘相接，
+  且 `|signedGapMm|` 落在几何误差界内时，归为 `engine-noise` + `rootCause:'footprint-slot-contact'`。
+  `jlc-x86` 的 `MTH_156A`（MH5/MH7 四瓣金属环 + `Slot Region`）8 条全部按同一根因豁免；
+  旧版只报出的 4 条曾是 `unsupported-geometry`，另 4 条曾被通用分支当成真实间距，合计
+  `real-clearance` -4、`engine-noise` +8。不是凭邻近铜推断。
+- 外径等于圆孔直径、且无网名的焊盘（`oshwhub-sample6` 的 SCREW1–4 M3 安装孔，3.2004 mm）
+  没有环形铜面积；引擎同时报的 `TH Pad` 与 `Hole` 对同一钻孔重复，`TH Pad` 那条归
+  `engine-noise` + `rootCause:'zero-annulus-pad'`（4 条），孔边界那条已按真实间距复核。
+- 铜文字 `Text` 仍未建模；把其 `unexplained` 理由从容易误导的 `no-compatible-pair`
+  改为 `unsupported-geometry`（`jlc-full-objects` / `jlc-viewer-fulltest` 各 1 条），明确是
+  “Text 的独立边界没进 IR，不是没有”。
+- `pcbdoc.js` 把 `polygonPadAbs` 解析出的**实际弦高**写入焊盘 `approxErrMm`（x86 的四瓣环
+  弧线误差约 0.0016 mm），并重建全部 35 份 IR 与 `offline-drc-bundle/board-list.json` 哈希。
+
+结果：真实 **2978 不变**（`oshwhub-sample6` +4 铜到孔，`jlc-x86` −4 同封装槽环），
+可豁免 **76 → 88**，待复核 **46 → 34**。剩余 34 条为：板框×槽区 26（sample6 24、usb-card 2，
+需确认开槽工艺）、无网名/无网表焊盘 5（sample6 的 P1 四个槽脚 + b2 的 3V3 测试点）、
+铜文字 2（两个 fulltest 板各 1）、内层平面精度分歧 1（liangshan-pai）。
+复算：`node tools/drc-quant.mjs --md docs/drc-quant.md`。
