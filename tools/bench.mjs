@@ -5,7 +5,7 @@
  * 这个工具回答两个不同的问题，绝不合成一个漂亮分数：
  *
  *   ① 受控集（`bench/labels-controlled.jsonl`）：**缺陷是人为植入、标签在工具写出来之前就存在**。
- *      它守的是"工具判对了吗"这一层回归，样本小（7 条），不构成准确率。
+ *      用于检验受控案例的判定回归，样本不足以推断跨工程准确率。
  *   ② 复核集（`bench/label-sheet.html` 导出的 `labels.jsonl`，新格式：`label` + `positionMm`）：
  *      人逐条看图定类。它才是 M3（噪声识别准确率）的数字来源。
  *
@@ -97,7 +97,7 @@ export function parseBenchArgs(argv) {
  * 复核集（新）：`{id, case, cls, positionMm:{x,y}, label:'real-short'|…, reviewers, split}`
  *
  * 归一化只做**读**：不替人补标签。缺 label 的候选在 `requireLabels` 下直接拒绝
- * （评审 B02：不能拿"候选文件"冒充"标注集"，更不能悄悄退回默认 7 条）。
+ * （评审 B02：不能拿"候选文件"冒充"标注集"，更不能悄悄退回默认受控集）。
  *
  * @param {any[]} rows
  * @param {{requireLabels?:boolean}} [opts]
@@ -321,7 +321,7 @@ export function evaluate(opts) {
         '人标「看不清」的条目不进任何分母（它是有效答案，不是弃权）',
       ]
       : [
-        '样本量很小（7 条），指标是"能不能做对"，不是"统计显著性"',
+        `受控样本量 ${rows.length} 条，结果仅用于回归验证，不能推断跨工程准确率`,
         'holdout 只是划分标记，没有真正"不参与调参"的独立采集过程',
         '真实工程的标注集要用 `bench/label-sheet.html` 人工复核后导出，再 `--labels` 评测',
       ],
@@ -350,7 +350,7 @@ function main(argv) {
     ? resolve(ROOT, args.labels)
     : join(benchDir, 'labels-controlled.jsonl');
 
-  // 明确失败，绝不"退回默认 7 条"（评审 B02）
+  // 明确失败，绝不退回默认受控集（评审 B02）
   if (!existsSync(labelsPath)) {
     console.error(`找不到标注集：${labelsPath}`);
     if (args.labels) console.error('（--labels 指定的文件不存在；不会自动改用受控集）');

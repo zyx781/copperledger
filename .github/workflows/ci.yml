@@ -41,7 +41,15 @@ jobs:
         run: |
           # B01：--json 单独使用必须退出 0，且 stdout 能直接 JSON.parse
           node tools/bench.mjs --json > .ci-bench.json
-          node -e "const j=JSON.parse(require('fs').readFileSync('.ci-bench.json','utf8'));if(j.metrics.labelled!==7)throw new Error('受控集应为 7 条，实际 '+j.metrics.labelled)"
+          node <<'NODE'
+          const fs = require('node:fs')
+          const assert = require('node:assert/strict')
+          const report = JSON.parse(fs.readFileSync('.ci-bench.json', 'utf8'))
+          const ids = fs.readFileSync('bench/labels-controlled.jsonl', 'utf8')
+            .split(/\r?\n/).filter(line => line.trim()).map(line => JSON.parse(line).id)
+          assert.equal(report.metrics.labelled, ids.length)
+          assert.deepEqual(report.rows.map(row => row.id).sort(), ids.sort())
+          NODE
           # B02：--labels 不存在的文件 → 退出 2（不许退回受控集）
           set +e
           node tools/bench.mjs --labels bench/__ci_missing__.jsonl >/dev/null 2>&1

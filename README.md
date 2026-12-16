@@ -151,7 +151,7 @@ PCB 设计完成后，"这块板对不对"完全依赖 DRC。但 DRC 的输出**
 
 ```
 node tools/facts.mjs --check   文档里的数字是否与实测一致（docs/facts.md 由它生成）
-node tools/bench.mjs           受控标注集评测（7 条：真实缺陷被豁免必须为 0）
+node tools/bench.mjs           受控标注集评测（15 条，真实缺陷被豁免必须为 0）
 node tools/count-chars.mjs docs/summary-2000.md   提交简述字数（上限 2000）
 ```
 

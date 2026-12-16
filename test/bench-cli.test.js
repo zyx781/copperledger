@@ -49,6 +49,9 @@ test('B01：node tools/bench.mjs --json 退出 0，stdout 可直接解析', () =
   assert.ok(r.json, 'stdout 不是 JSON：' + r.stdout.slice(0, 200));
   assert.equal(r.json.kind, 'controlled-labels');
   assert.equal(r.json.metrics.labelled, 15);
+  assert.equal(r.json.metrics.positives, 7);
+  assert.equal(r.json.metrics.negatives, 8);
+  assert.ok(r.json.caveats.some(s => s.includes(`受控样本量 ${r.json.metrics.labelled} 条`)));
   assert.equal(r.json.metrics.waivedReal, 0);
 });
 
@@ -57,7 +60,7 @@ test('B02：--labels 指向不存在的文件 → 退出 2，且不静默改用�
   assert.equal(r.code, 2);
   assert.match(r.stderr, /找不到标注集/);
   assert.match(r.stderr, /不会自动改用受控集/);
-  assert.doesNotMatch(r.stdout, /受控标注集评测/, '不该退回默认 7 条还打印报告');
+  assert.doesNotMatch(r.stdout, /受控标注集评测/, '不该退回默认受控集还打印报告');
 });
 
 test('B02：未标注的候选文件不能被当标注集用（退出 2）', () => {

@@ -189,7 +189,7 @@ node bin/copperledger.js import 工程.epro2 --doc <某块板>
 node bin/copperledger.js selftest   # 22/22
 node --test                         # 全部单元测试（含外部评审 15 项的反向回归）
 node bin/copperledger.js cases      # 全部案例与断言
-node tools/bench.mjs                # 7 条受控标注：真实缺陷被豁免 0、误报 0
+node tools/bench.mjs                # 15 条受控标注，真实缺陷被豁免 0、误报 0
 ```
 
 **旁白**：

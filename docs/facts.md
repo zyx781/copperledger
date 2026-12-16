@@ -14,7 +14,7 @@
 | 案例断言（通过 / 总数） | **176 / 176** | `node bin/copperledger.js cases -v` |
 | DRC 基准单位（推断 / 期望） | **0.254000365 / 0.254 mm** | `node bin/copperledger.js units --check` |
 | 单位自检最大相对误差 | **0.000001437** | 同上 |
-| 实证条目数（findings.md） | **147** | `grep -c "^## F" docs/findings.md` |
+| 实证条目数（findings.md） | **148** | `grep -c "^## F" docs/findings.md` |
 
 ## 重新生成 / 校验
 
