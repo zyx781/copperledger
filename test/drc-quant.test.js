@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { runInNewContext } from 'node:vm'
-import { reviewQuestions, reviewSheet } from '../tools/lib/review-questions.mjs'
+import { readResponses, reviewQuestions, reviewSheet } from '../tools/lib/review-questions.mjs'
 import { reviewFigure } from '../tools/lib/review-figure.mjs'
 
 const script = fileURLToPath(new URL('../tools/drc-quant.mjs', import.meta.url))
@@ -189,6 +189,68 @@ test('F153：命令行输出复核单，拒绝多个输出覆盖同一路径', t
   const before = readFileSync(f.json, 'utf8')
   assert.equal(f.run('--review', f.json).status, 2)
   assert.equal(readFileSync(f.json, 'utf8'), before)
+})
+
+const groups = ['a','b'].map(board => ({board, indices:[0], source:{sha256:board},
+  records:[{violationIndex:0, sourceIds:['id','pad'], verdict:{measuredMm:0}}]}))
+const responses = () => ({ kind:'copperledger-design-review-v1',
+  questions:structuredClone(groups).map((g,i) => ({...g,response:i ? null : ' OK '})) })
+
+test('F157：按板名与下标回导，跨板同下标、问题重排和空意见都保留', () => {
+  const data = responses()
+  data.questions.reverse()
+  assert.deepEqual(readResponses('\uFEFF'+JSON.stringify(data),groups),['OK',''])
+})
+
+test('F157：错板、重复、遗漏、过期证据或无效意见整份拒绝', () => {
+  for (const change of [
+    d => d.kind = 'other', d => d.questions.pop(), d => d.questions[1] = d.questions[0],
+    d => d.questions[1].board = 'other', d => d.questions[1].indices[0] = 5,
+    d => d.questions[1].source.sha256 = 'different', d => d.questions[1].records[0].sourceIds.reverse(),
+    d => d.questions[1].records[0].verdict.measuredMm = 1, d => d.questions[1].response = {},
+    d => delete d.questions[1].response,
+  ]) {
+    const data = responses()
+    change(data)
+    assert.throws(() => readResponses(JSON.stringify(data),groups))
+  }
+})
+
+test('F157：回填特殊字符不会插入脚本，也不会修改原始判词或问题', () => {
+  const items = [{ board:'a', violationIndex:0, sourceIds:['id','pad'], pair:'A × B', verdict:{cls:'unexplained'} }]
+  const q = { boards:[{id:'a'}], pendingItems:items, reviewQuestions:reviewQuestions(items) }
+  const before = structuredClone(q)
+  const data = reviewSheet(q).match(/id="data">([\s\S]*?)<\/script>/)[1]
+  const questions = JSON.parse(data)
+  questions[0].response = '</textarea><script>throw 1</script>'
+  const filled = reviewSheet(q,new Map(),JSON.stringify({kind:'copperledger-design-review-v1',questions}))
+  assert.doesNotMatch(filled,/<script>throw 1/)
+  assert.match(filled,/&lt;\/textarea&gt;&lt;script&gt;/)
+  assert.equal(filled.match(/id="data">([\s\S]*?)<\/script>/)[1],data)
+  assert.deepEqual(q,before)
+})
+
+test('F157：CLI 在写出前校验复核记录，拒绝覆盖输入或污染量化输出', t => {
+  const f = fixture(t)
+  const violation = { errorType:'Safe Spacing', obj1:'t', obj2:'cp', obj1Type:'Track', obj2Type:'SMD Pad',
+    layerIds:[1], position:{x:0,y:0}, clearance:0.5, minDistance:0 }
+  f.pair('sample',{...drc,drcState:'failed',totalCount:1,violations:[violation]})
+  const sheet = f.json+'.html', file = f.json+'.answers'
+  assert.equal(f.run('--review',sheet).status,0)
+  const questions = JSON.parse(readFileSync(sheet,'utf8').match(/id="data">([\s\S]*?)<\/script>/)[1])
+  questions[0].response = 'test-private-text'
+  const data = JSON.stringify({kind:'copperledger-design-review-v1',questions})
+  writeFileSync(file,data)
+  assert.equal(f.run('--responses',file).status,2)
+  assert.equal(f.run('--responses',file,'--review',file).status,2)
+  assert.equal(readFileSync(file,'utf8'),data)
+  assert.equal(f.run('--responses',file,'--review',sheet).status,0)
+  assert.match(readFileSync(sheet,'utf8'),/>test-private-text<\/textarea>/)
+  for (const path of [f.json,f.md]) assert.doesNotMatch(readFileSync(path,'utf8'),/test-private-text/)
+  for (const path of [f.json,f.md,sheet]) writeFileSync(path,'keep')
+  writeFileSync(file,'{}')
+  assert.equal(f.run('--responses',file,'--review',sheet).status,2)
+  for (const path of [f.json,f.md,sheet]) assert.equal(readFileSync(path,'utf8'),'keep')
 })
 
 test('F154：离线图来自本次复算的铜盘和走线，标记与净距保留原始下标', t => {

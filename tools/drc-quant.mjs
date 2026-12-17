@@ -3,7 +3,7 @@
  * DRC 报错的语料级量化（只聚合 classifyViolations 的逐条结果，不引入新判定）。
  *
  * 用法：
- *   node tools/drc-quant.mjs [--dir datasets/engine-drc] [--projects datasets/cache] [--json out/drc-quant.json] [--md docs/drc-quant.md] [--review out/design-review.html]
+ *   node tools/drc-quant.mjs [--dir datasets/engine-drc] [--projects datasets/cache] [--json out/drc-quant.json] [--md docs/drc-quant.md] [--review out/design-review.html [--responses answers.json]]
  *
  * 口径：
  *   - 引擎原始判词数来自每份 <id>.drc.json 的 violations（与 totalCount 对齐）；
@@ -269,7 +269,7 @@ function markdown(q) {
 function main(argv) {
   let a
   try {
-    const options = Object.fromEntries(['dir', 'projects', 'json', 'md', 'review'].map(k => [k, { type: 'string' }]))
+    const options = Object.fromEntries(['dir', 'projects', 'json', 'md', 'review', 'responses'].map(k => [k, { type: 'string' }]))
     a = parseArgs({ args: argv, options }).values
     for (const [key, value] of Object.entries(a)) if (!value.trim()) throw new Error(`--${key} 缺少取值`)
   } catch (e) { console.error('参数错误：' + e.message); return 2 }
@@ -277,16 +277,21 @@ function main(argv) {
   const jsonOut = path.resolve(ROOT, String(a.json ?? 'out/drc-quant.json'))
   const mdOut = a.md ? path.resolve(ROOT, String(a.md)) : null
   const reviewOut = a.review ? path.resolve(ROOT, a.review) : null
-  const outputs = [jsonOut, mdOut, reviewOut].filter(Boolean)
-  if (new Set(outputs.map(p => process.platform === 'win32' ? p.toLowerCase() : p)).size !== outputs.length) {
-    console.error('JSON、Markdown 和复核单需要不同的输出路径')
-    return 2
-  }
+  const responseFile = a.responses ? path.resolve(ROOT, a.responses) : null
   const reviewBoards = reviewOut ? new Map() : null
   let q, sheet
   try {
+    if (responseFile && !reviewOut) throw new Error('--responses 需要 --review 指定复核单输出路径')
+    const paths = [jsonOut, mdOut, reviewOut, responseFile].filter(Boolean)
+    const identities = paths.map(file => {
+      if (!fs.existsSync(file)) return process.platform === 'win32' ? file.toLowerCase() : file
+      const stat = fs.statSync(file,{bigint:true})
+      return [stat.dev,stat.ino].join(':')
+    })
+    if (new Set(identities).size !== paths.length) throw new Error('复核记录、JSON、Markdown 和复核单需要不同的路径')
+    const answers = responseFile ? fs.readFileSync(responseFile,'utf8') : undefined
     q = quantize(dir, a.projects && path.resolve(ROOT, a.projects), reviewBoards)
-    if (reviewOut) sheet = reviewSheet(q, reviewBoards)
+    if (reviewOut) sheet = reviewSheet(q, reviewBoards, answers)
   } catch (e) { console.error(e.message); return 2 }
   fs.mkdirSync(path.dirname(jsonOut), { recursive: true })
   fs.writeFileSync(jsonOut, JSON.stringify(q, null, 2) + '\n', 'utf8')

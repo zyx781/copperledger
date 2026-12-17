@@ -66,10 +66,46 @@ export function reviewMarkdown(questions) {
 const esc = s => String(s ?? '—').replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')
 const mm = x => Number.isFinite(x) ? x.toFixed(6) : '—'
 
-export function reviewSheet(q, reviewBoards = new Map()) {
+// 同一校验函数同时用于 CLI 和单文件 HTML。只接受对应本次证据的文本意见。
+export function readResponses(text, groups) {
+  let data
+  try { data = JSON.parse(text.replace(/^\uFEFF/, '')) }
+  catch { throw new Error('复核记录不是有效的 JSON') }
+  if (data?.kind !== 'copperledger-design-review-v1' || !Array.isArray(data.questions))
+    throw new Error('请选择铜账导出的设计复核记录 v1')
+  if (data.questions.length !== groups.length) throw new Error('问题数量不一致，请核对复核单版本')
+  function same(a,b) {
+    if (a === b) return true
+    if (!a || !b || typeof a !== 'object' || typeof b !== 'object' || Array.isArray(a) !== Array.isArray(b)) return false
+    const keys = Object.keys(a)
+    return keys.length === Object.keys(b).length && keys.every(k => Object.hasOwn(b,k) && same(a[k],b[k]))
+  }
+  const key = g => JSON.stringify([g.board,g.indices])
+  const expected = new Map(groups.map((g,i) => [key(g),i]))
+  const answers = []
+  for (const entry of data.questions) {
+    if (!entry || typeof entry !== 'object') throw new Error('复核问题格式错误')
+    const {response,...evidence} = entry
+    const id = key(evidence)
+    const index = expected.get(id)
+    if (index === undefined) throw new Error('板名或判词下标不匹配，或同一问题重复出现')
+    if (!same(groups[index],evidence))
+      throw new Error('第 ' + (index+1) + ' 项工程来源或证据已变化，请使用配套复核单')
+    if (response !== null && typeof response !== 'string') throw new Error('意见必须是文本或 null')
+    answers[index] = response?.trim() || ''
+    expected.delete(id)
+  }
+  return answers
+}
+
+export function reviewSheet(q, reviewBoards = new Map(), responses) {
   const { pendingItems: items, reviewQuestions: questions } = q
   const lookup = new Map(items.map(i => [JSON.stringify([i.board, i.violationIndex]), i]))
   const proofs = new Map(q.boards.map(b => [b.id, b.projectProof]))
+  const payload = questions.map(g => ({ ...g, source: proofs.get(g.board) ?? null,
+    records: g.indices.map(n => lookup.get(JSON.stringify([g.board, n]))) }))
+  const serialized = JSON.stringify(payload).replaceAll('<', '\\u003c')
+  const initial = responses === undefined ? [] : readResponses(responses, JSON.parse(serialized))
   function row(i) {
     const { verdict: v, sourceIds, violationIndex, pinTrace } = i
     const object = v.geometry?.outlineSlot?.slotId ?? (pinTrace ? pinTrace.designator + '.' + pinTrace.padNumber : i.pair)
@@ -85,10 +121,8 @@ export function reviewSheet(q, reviewBoards = new Map()) {
       <details><summary>查看原始下标、对象与测量值</summary><div class="scroll"><table>
       <thead><tr><th>下标</th><th>核对对象</th><th>原始 ID</th><th>层</th><th>坐标 (mm)</th><th>实测 (mm)</th><th>要求 (mm)</th></tr></thead>
       <tbody>${entries.map(row).join('')}</tbody></table></div></details>
-      <label>设计意见与依据<textarea rows="2" placeholder="填写接法、加工要求或图号。不同对象可分行注明。"></textarea></label></article>`
+      <label>设计意见与依据 <small class="revision"></small><textarea rows="2" placeholder="填写接法、加工要求或图号。不同对象可分行注明。">${esc(initial[i] ?? '')}</textarea></label></article>`
   })
-  const payload = questions.map(g => ({ ...g, source: proofs.get(g.board) ?? null,
-    records: g.indices.map(n => lookup.get(JSON.stringify([g.board, n]))) }))
   return `<!doctype html><html lang="zh-CN"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
@@ -100,7 +134,8 @@ h2{font-size:21px;line-height:1.45;margin:12px 0 4px}p{margin:0 0 12px;color:#45
 article,nav{background:white;border:1px solid #cddbd6;border-radius:12px;padding:22px 26px;margin-top:16px}
 nav{display:flex;align-items:center;gap:12px;flex-wrap:wrap;position:sticky;top:4px;box-shadow:0 5px 14px #1636320b}
 nav strong{margin-right:auto}button{background:#12645b;color:white;border:none;border-radius:7px;padding:8px 16px;font:inherit;cursor:pointer}
-nav{z-index:1}
+nav{z-index:1}#open{background:#e4f2ee;color:#105e54}#notice{flex-basis:100%;font-size:14px}
+#notice:empty{display:none}#notice.error{color:#a42e16}.revision{float:right}
 ${figureStyle}
 header,small,summary{color:#07655a;font-weight:650}header span{float:right}b{color:#944417;font:600 15px monospace}
 details{margin:14px 0}summary{cursor:pointer}label{font-size:14px;font-weight:bold}
@@ -112,15 +147,23 @@ td,th{border-bottom:1px solid #dae5e1;padding:6px}th{background:#eef4f2}.scroll{
 <main><small>COPPERLEDGER　/　铜账</small><h1>设计复核单</h1>
 <p>${questions.length} 个问题 · ${items.length} 条原始判词 · ${new Set(items.map(i => i.board)).size} 块板</p>
 <p>仅记录设计意见，不改动板文件和判定。下标从 0 开始。页面离线运行，离开前请导出，空白项将保留为未填写。</p>
-<nav><strong id="progress" aria-live="polite"></strong><button id="save">导出复核记录 JSON</button></nav>
+<nav><strong id="progress" aria-live="polite"></strong>
+<input id="file" type="file" accept=".json,application/json" hidden>
+<button id="open">导入复核记录 JSON</button><button id="save">导出复核记录 JSON</button>
+<div id="notice" role="status">${responses === undefined ? '' : '已核对并载入本地意见。填写进度仅表示有记录，不代表问题已解决。'}</div></nav>
 ${cards.join('')}</main>
-<script type="application/json" id="data">${JSON.stringify(payload).replaceAll('<', '\\u003c')}</script>
+<script type="application/json" id="data">${serialized}</script>
 <script>
 const groups = JSON.parse(document.getElementById('data').textContent)
 const inputs = Array.from(document.querySelectorAll('textarea'))
+let baseline = inputs.map(el => el.value.trim())
 function update() {
   const n = inputs.filter(el => el.value.trim()).length
   document.getElementById('progress').textContent = '已填写 ' + n + ' / ' + groups.length
+  inputs.forEach((el,i) => {
+    const tag = el.previousElementSibling
+    if (tag) tag.textContent = el.value.trim() !== baseline[i] ? '已修改' : baseline[i] ? '已载入' : '未填写'
+  })
 }
 inputs.forEach(el => el.addEventListener('input', update))
 update()
@@ -132,6 +175,37 @@ document.getElementById('save').addEventListener('click', () => {
   a.download = 'copperledger-design-review.json'
   a.click()
   setTimeout(() => URL.revokeObjectURL(a.href), 1000)
+})
+</script><script>
+${readResponses.toString()}
+const picker = document.getElementById('file')
+const openButton = document.getElementById('open')
+const notice = document.getElementById('notice')
+openButton.addEventListener('click', () => picker.click())
+picker.addEventListener('change', async () => {
+  const file = picker.files[0]
+  if (!file) return
+  openButton.disabled = true
+  notice.className = ''
+  try {
+    const answers = readResponses(await file.text(), groups)
+    const conflicts = inputs.filter((el,i) => el.value.trim() && el.value.trim() !== answers[i]).length
+    if (conflicts && !window.confirm('导入会替换当前 ' + conflicts + ' 项不同的意见，包括清空对应的空白项。继续吗？')) {
+      notice.textContent = '已取消，保留当前意见。'
+      return
+    }
+    inputs.forEach((el,i) => el.value = answers[i])
+    baseline = answers
+    update()
+    notice.textContent = '已核对 ' + groups.length + ' 个问题、' + groups.reduce((n,g)=>n+g.records.length,0) +
+      ' 条判词。已载入 ' + answers.filter(Boolean).length + ' 条意见，未改动判定。'
+  } catch (e) {
+    notice.className = 'error'
+    notice.textContent = '未导入，原意见已保留。' + e.message
+  } finally {
+    picker.value = ''
+    openButton.disabled = false
+  }
 })
 </script><script>${figureScript}</script></html>\n`
 }

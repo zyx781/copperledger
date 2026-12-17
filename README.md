@@ -45,7 +45,17 @@ node tools/drc-quant.mjs --projects datasets/cache --md out/drc-quant.md --revie
 打开 `out/design-review.html`，点击定位图编号或对象名查看局部图，再点图中感兴趣的位置放大，复点还原。
 用图层开关分开查看板框与槽，或焊盘与相邻铜面、走线。粉色圆圈标出引擎报告位置，重合的标记只画一次。
 展开表格可查看每条原始下标、板上坐标与间距。关闭前点击“导出复核记录 JSON”，
-意见只保存在导出文件里。工具不会把填写内容自动转成豁免，也不会改写原板。
+页面不自动保存。下次可点击“导入复核记录 JSON”继续填写。输入意见与现有内容冲突时会先询问，取消可保留草稿。
+“已填写”只表示该项有文字。工具不会把意见自动转成豁免，也不会改写原板。
+
+也可以从同一组报告和工程重新生成带意见的复核单：
+
+```bash
+node tools/drc-quant.mjs --projects datasets/cache --review out/design-review-resumed.html --responses out/copperledger-design-review.json
+```
+
+两种方式都按板名和报告下标匹配，再逐项比对原始对象、问题和来源证据。若原单使用了 `--projects`，重建时也要提供相同工程。
+旧版 v1 记录可以回导。证据变动、重复或遗漏会整份拒绝。带意见的 HTML 和导出的 JSON 都含本地复核内容，请妥善保管。
 
 ### 从源码运行
 
@@ -61,7 +71,7 @@ node bin/copperledger.js cases        # 全部案例与断言，全部离线
 <!-- 本块由 tools/facts.mjs 生成，请勿手改 -->
 - 版本 v0.1.0
 - 命令 23/23 已实现
-- 单元测试 **659** 项（67 个文件；通过与否由 CI 的 node --test 保证）
+- 单元测试 **663** 项（67 个文件；通过与否由 CI 的 node --test 保证）
 - 自检 **22/22** 通过
 - 案例 **10** 个、断言 **176/176** 通过
 - DRC 基准单位 0.254000365 mm（残差 0.000001437）
