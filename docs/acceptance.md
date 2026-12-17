@@ -10,7 +10,7 @@
 |---|---|---|---|---|
 | F1 | 导出规范化 IR，图元零丢失 | `copperledger ir --session ID --out ir.json` | 各图元类计数与引擎 `getAll()` 逐类相等 | 已达成 |
 | F2 | 从铜几何独立重建连通性 | `copperledger conn ir.json` | 连通分量 + 与声明网表比对 | 已达成 |
-| F3 | DRC 违规逐条归因 | `copperledger verdict ir.json --drc drc.json` | 六分类（含 `board-edge` / `unexplained`）+ 每条带几何证据 | 已达成（有边界：见 E2） |
+| F3 | DRC 违规逐条归因 | `copperledger verdict ir.json --drc drc.json` | 8 类几何判词与 3 类非几何判词，保留证据 | 已达成（有边界：见 E2） |
 | F4 | 输入契约（IR / DRC 校验） | `verdict` 传 `{}` 或 `null` 坐标 | 退出码 2，指出字段路径 | 已达成（F32/F33） |
 | F5 | 回归对照 | `copperledger regress --before A --after B [--conn-before/--conn-after]` | 修好 / 新增 / 分类转移矩阵 / 稳定摘要 | 已达成（F31） |
 | F6 | CI 门禁 | `verdict --fail-on real`（或 `--fail-on any`） | 真实违规 1；参数非法或输入错误 2 | 已达成 |
@@ -74,7 +74,7 @@
    过孔只报环宽截面积，不是孔壁镀铜的载流截面。
 6. Gerber 支持子集：`FS/MO/AD(C,R,O,P)/G01/G03/G36/G37/LPD/M02`。`%LPC`、光圈宏、
    步进重复(SR)、增量坐标**不支持**；出现即进入门禁（`incomplete` 或 mismatch），不静默放过。
-7. 内层 `.G<n> → 14+n` 的映射依据编辑器约定（第 1 个内层 = 15），**没有内层板样本实测**。
+7. 内层 `.G<n> → 14+n` 的映射依据编辑器约定（第 1 个内层 = 15），已用 X86-PC 四层板实测，见 [实测命令第 13 节](evidence.md)（F108）。
 8. 覆盖率是下界估计（0.2 mm 采样 + 0.02 mm 容差），不是解析证明。
 9. `schematic` 的网表比对分两层：**按名字**（885 脚，H610 零不一致）与**按划分**（1098 脚，
    原理图 432 ↔ PCB 432，双向零分裂）。网标按**项目级**合并（F79 验证：495 个网名 495/495 只指

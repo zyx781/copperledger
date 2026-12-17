@@ -12,6 +12,8 @@ import assert from 'node:assert/strict';
 import { checkDocCrossReferences } from '../tools/facts.mjs';
 
 const FACTS = {
+  case5: [29,15],
+  classes: [8,3],
   commands: { ready: 24 },
   tests: { total: 524, files: 54 },
   cases: { cases: 10, checks: 175, passed: 175 },
@@ -19,13 +21,15 @@ const FACTS = {
 };
 
 const GOOD = {
+  'README.md': '**Case 5** 机制夹具 | 29 图元 / 15 网络',
+  'docs/acceptance.md': '8 类几何判词与 3 类非几何判词\nCase 5 · 机制夹具 | 29 图元 / 15 网络',
   'docs/usage.md': [
     '- run: node --test                                                   # 524 条单测（54 个文件）',
     '10/10 个案例通过；断言 175/175',
   ].join('\n'),
   'docs/summary-2000.md': [
     '**524 项测试 / 54 个文件、10 个案例 / 175 条断言、24 条命令**',
-    '记录成实证的坑有 **120 条**',
+    '仓库收录 **120 条**技术实证',
   ].join('\n'),
   'docs/submission.md': [
     '| 四 | 验证到什么程度 | 测试 524 / 案例 10 / 断言 175 / 命令 24 |',
@@ -55,7 +59,7 @@ test('案例/断言那一句过期也会红（这是当初真实发生过的那�
 });
 
 test('那一句被删掉也算漂移（不许用"删掉就对"绕过）', () => {
-  const bad = { ...GOOD, 'docs/summary-2000.md': '记录成实证的坑有 **120 条**' };
+  const bad = { ...GOOD, 'docs/summary-2000.md': '仓库收录 **120 条**技术实证' };
   const drift = checkDocCrossReferences(FACTS, readerOf(bad));
   assert.equal(drift.length, 1);
   assert.match(drift[0], /找不到「第 4 节的测试、文件、案例、断言与命令数」/);
@@ -69,6 +73,15 @@ test('项目简述与参赛表的命令数均要跟随实际注册表', () => {
 
 test('文件读不到时明确报"读不到"，不当作通过', () => {
   const drift = checkDocCrossReferences(FACTS, readerOf({}));
-  assert.equal(drift.length, 6, '六条交叉引用逐条报缺');
+  assert.equal(drift.length, 9, '九条交叉引用逐条报缺');
   assert.ok(drift.every((d) => /读不到（不当作通过）/.test(d)));
+});
+
+test('F156：Case 5 数量与分类数分别从图元和判词定义核对', () => {
+  const bad = { ...GOOD, 'README.md': '**Case 5** 机制夹具 | 27 图元 / 14 网络',
+    'docs/acceptance.md': GOOD['docs/acceptance.md'].replace('8 类','6 类') };
+  const drift = checkDocCrossReferences(FACTS, readerOf(bad));
+  assert.equal(drift.length, 2);
+  assert.match(drift[0], /27 \/ 14，实测是 29 \/ 15/);
+  assert.match(drift[1], /6 \/ 3，实测是 8 \/ 3/);
 });

@@ -16,7 +16,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { existsSync } from 'node:fs';
+import { existsSync, mkdtempSync, writeFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -28,6 +29,21 @@ const runTool = (tool, args) =>
   spawnSync(process.execPath, [join(ROOT, 'tools', tool), ...args], { encoding: 'utf8', cwd: ROOT });
 
 const HAS_CORPUS = existsSync(join(ROOT, 'datasets', 'cache'));
+
+test('F156：空格、标题和换行均计入限额，超限时不输出可粘贴内容', t => {
+  const dir = mkdtempSync(join(tmpdir(), 'cl-summary-'));
+  t.after(() => rmSync(dir, {recursive:true,force:true}));
+  const path = join(dir,'input.md');
+  for (const newline of ['\n','\r\n']) {
+    writeFileSync(path,'# A'+newline+'**B C**');
+    const ok = runTool('count-chars.mjs',['--limit','12',path,'--text']);
+    assert.equal(ok.status,0,ok.stderr);
+    assert.equal(ok.stdout,'A\nB C');
+    const over = runTool('count-chars.mjs',[path,'--limit=11','--text']);
+    assert.equal(over.status,1);
+    assert.equal(over.stdout,'');
+  }
+});
 
 test('path-tokens：`--file` 漏值退出 2（旧行为：静默扫全语料并打"全部通过"）', () => {
   const p = runTool('path-tokens.mjs', ['--file']);

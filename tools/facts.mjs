@@ -18,6 +18,7 @@ import { spawnSync } from 'node:child_process';
 import { readFileSync, writeFileSync, existsSync, readdirSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { CLASSES, NON_GEOMETRIC } from '../src/verdict/categories.js';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = resolve(HERE, '..');
@@ -114,7 +115,10 @@ function findingsFacts() {
  */
 export function collectFacts() {
   const p = pkg();
+  const fixture = JSON.parse(readFileSync(join(ROOT, 'cases/case5-mech/ir.json'), 'utf8'));
   return {
+    case5: [fixture.prims.length, fixture.nets.length],
+    classes: [CLASSES.length, NON_GEOMETRIC.length],
     version: p.version,
     commands: commandFacts(),
     tests: testFacts(),
@@ -135,6 +139,18 @@ export function collectFacts() {
  * 全文扫描必然误伤，而"只在它该出现的那一句里对账"既能抓漂移，又不会逼人删历史。
  */
 const DOC_CROSSREFS = [
+  ...['README.md','docs/acceptance.md'].map(file => ({
+    file,
+    what: 'Case 5 图元及网络数',
+    re: /Case 5[^|\n]+\| (\d+) 图元 \/ (\d+) 网络/,
+    want: f => f.case5,
+  })),
+  {
+    file: 'docs/acceptance.md',
+    what: '几何与非几何分类数',
+    re: /(\d+) 类几何判词与 (\d+) 类非几何判词/,
+    want: f => f.classes,
+  },
   {
     file: 'docs/usage.md',
     what: 'CI 片段里的单测条数',
@@ -156,7 +172,7 @@ const DOC_CROSSREFS = [
   {
     file: 'docs/summary-2000.md',
     what: '实证条目数（应与 findings.md 的 `## F…` 条数一致）',
-    re: /记录成实证的坑有 \*\*(\d+) 条\*\*/,
+    re: /仓库收录 \*\*(\d+) 条\*\*技术实证/,
     want: (f) => [f.findings],
   },
   {

@@ -1,50 +1,32 @@
 #!/usr/bin/env node
-/**
- * 数字数：表单第 5 栏限制 2000 字，这里按"去空白字符数"复核。
- *
- * 用法：
- *   node tools/count-chars.mjs docs/summary-2000.md
- *   node tools/count-chars.mjs docs/summary-2000.md --limit 2000
- *
- * 退出码：超限返回 1（可以直接接进 CI）。
- */
+// 表单第 5 栏。按 UTF-16 长度保留空白，兼顾 Windows 的 CRLF 换行。
 import { readFileSync } from 'node:fs';
 import { assertKnown, flagValue } from './lib/flags.mjs';
 
-const USAGE = 'node tools/count-chars.mjs <markdown 文件> [--limit 2000]';
+const usage = 'node tools/count-chars.mjs <markdown 文件> [--limit 2000] [--text]';
 const args = process.argv.slice(2);
-assertKnown(args, { bool: [], value: ['--limit'], script: 'tools/count-chars.mjs', usage: USAGE });
-const file = args.find((a) => !a.startsWith('-'));
-// 旧写法 `Number(args[idx + 1])`：漏值得到 NaN，`total <= NaN` 恒为 false，
-// 于是"没给的限值"变成了"任何字数都超限"——方向反了但同样不报参数错。
-const limitRaw = flagValue(args, '--limit', { script: 'tools/count-chars.mjs', usage: USAGE });
-const limit = limitRaw === undefined ? 2000 : Number(limitRaw);
-if (!Number.isFinite(limit) || limit <= 0) {
-  console.error(`--limit 需要一个正数，收到 "${limitRaw}"`);
+const spec = { script:'tools/count-chars.mjs', usage };
+assertKnown(args, { bool:['--text'], value:['--limit'], ...spec });
+const limit = Number(flagValue(args, '--limit', spec) ?? 2000);
+const files = args.filter((a,i) => !a.startsWith('-') && args[i-1] !== '--limit');
+if (!Number.isSafeInteger(limit) || limit < 1 || files.length !== 1 ||
+    args.filter(a=>a==='--limit'||a.startsWith('--limit=')).length > 1 || args.some(a=>a.startsWith('--text='))) {
+  console.error('需要一个文件和正整数限值。' + usage);
   process.exit(2);
 }
-
-if (!file) {
-  console.error(`用法: ${USAGE}`);
-  process.exit(2);
+let raw;
+try { raw = readFileSync(files[0], 'utf8').replaceAll('\r\n','\n'); }
+catch (error) { console.error(error.message); process.exit(2); }
+// 提交稿只用标题、加粗和行内代码。纯文本保留标题文字与所有段落。
+const body = raw.replace(/^#{1,6} /gm,'').replaceAll('**','').replaceAll('`','').trim();
+if (!body) { console.error('正文为空'); process.exit(2); }
+const size = raw.replaceAll('\n','\r\n').length;
+const ok = size <= limit;
+if (args.includes('--text')) {
+  if (ok) process.stdout.write(body);
+  else console.error(`原稿含空白与 CRLF 为 ${size}，超过 ${limit}，未导出`);
+} else {
+  console.log(`粘贴纯文本（含空白与 LF） ${body.length}`);
+  console.log(`原稿（含标记、空白与 CRLF） ${size} / ${limit}，${ok ? '余量' : '超出'} ${Math.abs(limit-size)}`);
 }
-
-const text = readFileSync(file, 'utf8');
-// 标题、引用、分隔线不算正文（表单里只粘正文）
-const body = text
-  .split('\n')
-  .filter((l) => !l.startsWith('#') && !l.startsWith('>') && !l.trim().startsWith('---'))
-  .join('\n');
-
-const cjk = (body.match(/[\u4e00-\u9fff]/g) || []).length;
-const ascii = (body.match(/[A-Za-z0-9]/g) || []).length;
-const punct = (body.match(/[\u3000-\u303f\uff00-\uffef，。；：、（）"'"''？！——《》「」…·%×+/-]/g) || []).length;
-const total = body.replace(/\s/g, '').length;
-
-console.log(`文件      ${file}`);
-console.log(`CJK 汉字  ${cjk}`);
-console.log(`ASCII     ${ascii}`);
-console.log(`标点      ${punct}`);
-console.log(`去空白总计 ${total} / ${limit}  ${total <= limit ? `✅ 余量 ${limit - total}` : `❌ 超 ${total - limit}`}`);
-
-process.exit(total <= limit ? 0 : 1);
+process.exitCode = ok ? 0 : 1;
