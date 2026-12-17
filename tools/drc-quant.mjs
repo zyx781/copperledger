@@ -3,7 +3,7 @@
  * DRC 报错的语料级量化（只聚合 classifyViolations 的逐条结果，不引入新判定）。
  *
  * 用法：
- *   node tools/drc-quant.mjs [--dir datasets/engine-drc] [--projects datasets/cache] [--json out/drc-quant.json] [--md docs/drc-quant.md]
+ *   node tools/drc-quant.mjs [--dir datasets/engine-drc] [--projects datasets/cache] [--json out/drc-quant.json] [--md docs/drc-quant.md] [--review out/design-review.html]
  *
  * 口径：
  *   - 引擎原始判词数来自每份 <id>.drc.json 的 violations（与 totalCount 对齐）；
@@ -18,6 +18,7 @@ import { parseArgs } from 'node:util'
 import { validateIR } from '../src/ir/schema.js'
 import { checkEngineResult } from './lib/engine-results.mjs'
 import { verifyPendingProject } from './lib/pending-pins.mjs'
+import { reviewMarkdown, reviewQuestions, reviewSheet } from './lib/review-questions.mjs'
 import { classifyViolations } from '../src/verdict/classify.js'
 import { CLASSES, NON_GEOMETRIC, REAL, WAIVABLE, PENDING, CLASS_LABELS } from '../src/verdict/categories.js'
 import { MARGIN_BINS } from '../src/verdict/drcstats.js'
@@ -146,6 +147,7 @@ function quantize(dir, projects) {
     byObjPair: sorted(byObjPair).slice(0, 30).map(([pair, n]) => ({ pair, count: n, sharePct: pct(n, total) })),
     pendingReasons: sorted(pendingReasons).map(([reason, n]) => ({ reason, count: n, shareOfPendingPct: pct(n, groupTotals.pending) })),
     pendingItems,
+    reviewQuestions: reviewQuestions(pendingItems),
     projectionBounds,
     rootCauses: sorted(rootCauses).map(([cause, n]) => ({ cause, count: n })),
     margins: {
@@ -234,6 +236,7 @@ function markdown(q) {
   for (const p of q.byObjPair.slice(0, 15)) L.push(`| \`${p.pair}\` | ${p.count} | ${p.sharePct}% |`)
   L.push('', `## 待复核原因（${q.groups.pending} 条）`, '', '| 原因 | 数 | 占待复核 |', '|---|---:|---:|')
   for (const r of q.pendingReasons) L.push(`| \`${r.reason}\` | ${r.count} | ${r.shareOfPendingPct}% |`)
+  L.push(...reviewMarkdown(q.reviewQuestions))
   L.push(...reviewTable(q.pendingItems))
   L.push(...pinTable(q))
   if (q.projectionBounds.length) {
@@ -265,13 +268,19 @@ function markdown(q) {
 function main(argv) {
   let a
   try {
-    const options = { dir: { type: 'string' }, projects: { type: 'string' }, json: { type: 'string' }, md: { type: 'string' } }
+    const options = Object.fromEntries(['dir', 'projects', 'json', 'md', 'review'].map(k => [k, { type: 'string' }]))
     a = parseArgs({ args: argv, options }).values
     for (const [key, value] of Object.entries(a)) if (!value.trim()) throw new Error(`--${key} 缺少取值`)
   } catch (e) { console.error('参数错误：' + e.message); return 2 }
   const dir = path.resolve(ROOT, String(a.dir ?? 'datasets/engine-drc'))
   const jsonOut = path.resolve(ROOT, String(a.json ?? 'out/drc-quant.json'))
   const mdOut = a.md ? path.resolve(ROOT, String(a.md)) : null
+  const reviewOut = a.review ? path.resolve(ROOT, a.review) : null
+  const outputs = [jsonOut, mdOut, reviewOut].filter(Boolean)
+  if (new Set(outputs.map(p => process.platform === 'win32' ? p.toLowerCase() : p)).size !== outputs.length) {
+    console.error('JSON、Markdown 和复核单需要不同的输出路径')
+    return 2
+  }
   let q
   try { q = quantize(dir, a.projects && path.resolve(ROOT, a.projects)) } catch (e) { console.error(e.message); return 2 }
   fs.mkdirSync(path.dirname(jsonOut), { recursive: true })
@@ -279,6 +288,11 @@ function main(argv) {
   if (mdOut) {
     fs.mkdirSync(path.dirname(mdOut), { recursive: true })
     fs.writeFileSync(mdOut, markdown(q), 'utf8')
+  }
+  if (reviewOut) {
+    fs.mkdirSync(path.dirname(reviewOut), { recursive: true })
+    fs.writeFileSync(reviewOut, reviewSheet(q), 'utf8')
+    console.log(`设计复核单（${q.reviewQuestions.length} 个问题） → ${reviewOut}`)
   }
   console.log(`DRC 量化：${q.scope.reports} 份报告 / ${q.total} 条判词；真实 ${q.groups.real}、可豁免 ${q.groups.waivable}、待复核 ${q.groups.pending}、非几何 ${q.groups.nonGeometric}`)
   console.log(`JSON → ${jsonOut}${mdOut ? `\nMD → ${mdOut}` : ''}`)

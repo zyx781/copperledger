@@ -5728,3 +5728,16 @@ Markdown 按板和原因列出复核清单，连续下标合并显示。根因�
 
 复算命令为 `node --test test/plane-bound.test.js test/polygon-clearance.test.js`、
 `node bin/copperledger.js cases` 与 `node tools/drc-quant.mjs --projects datasets/cache --md docs/drc-quant.md`。
+
+## F153 · 31 条待复核判词归为 4 个设计问题，支持离线记录意见
+
+**状态：已验证（3 块板、6 个槽、5 个引脚，设计意图待确认）**
+
+同一块板、同层、同规则和同一种槽区几何关系可在一张清单内核对。屏蔽脚还需同一器件、
+同页、同一对侧图元与网络，且没有身份冲突。无法取得引脚证据时分开列出。
+同组内允许逐个槽、逐个引脚说明差异，所有原始报告下标和判定保持不变。
+
+复算 `node tools/drc-quant.mjs --projects datasets/cache --md docs/drc-quant.md --review out/design-review.html`。
+离线复核单可导出意见和原始证据，未填写的意见导出为 `null`。本地原工程和填写内容不随仓库提交。
+现有加工文件对应 PFC、x86，无法为 sample6 和 usb-card 的切割意图作证。
+需要设计者提供这两块板的加工图或刀路说明，并确认 sample6 屏蔽脚与 b2 测试点的网络安排。

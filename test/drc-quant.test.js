@@ -5,6 +5,8 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { runInNewContext } from 'node:vm'
+import { reviewQuestions, reviewSheet } from '../tools/lib/review-questions.mjs'
 
 const script = fileURLToPath(new URL('../tools/drc-quant.mjs', import.meta.url))
 const ir = {
@@ -124,4 +126,66 @@ test('F149：量化参数拼错或缺值不会静默执行', t => {
     assert.equal(run.status, 2)
     assert.match(run.stderr, /参数错误/)
   }
+})
+
+test('F153：同一工艺问题保留多个槽，板、层或规则不同不可并单', () => {
+  const entry = (board, violationIndex, slotId, layer = 12, rule = 'A') => ({
+    board, violationIndex, reason: 'spacing-review:outline-slot-diameter',
+    verdict: { layers: [layer], rule, geometry: { outlineSlot: { slotId } } },
+  })
+  const groups = reviewQuestions([
+    entry('one', 1, 'right'), entry('one', 4, 'left'), entry('two', 1, 'right'),
+    entry('one', 5, 'other', 13), entry('one', 6, 'same', 12, 'B'),
+  ])
+  assert.equal(groups.length, 4)
+  assert.deepEqual(groups[0].indices, [1,4])
+  assert.deepEqual(groups[0].objects, ['left','right'])
+})
+
+test('F153：屏蔽脚仅在具备同页、同器件与同一对侧证据时合并', () => {
+  const make = (n, component, id, pinTrace = true) => ({
+    board:'board', violationIndex:n, reason:'spacing-review:net-identity',
+    pinTrace: pinTrace ? { pinName:'Shield'+n, page:'P', designator:'J1', padNumber:String(n), status:'unattached' } : null,
+    verdict:{ primA:{kind:'pad', component, net:''}, primB:{kind:'Plane Zone', id, net:'GND'} },
+  })
+  const groups = reviewQuestions([make(1,'a','z'), make(2,'a','z'), make(3,'b','z'), make(4,'a','x'),
+    make(5,'a','z',false), make(6,'a','z',false)])
+  assert.equal(groups.length, 5)
+  assert.deepEqual(groups[0].objects,['J1.1','J1.2'])
+  assert.deepEqual(groups.flatMap(g => g.indices), [1,2,3,4,5,6])
+})
+
+test('F153：离线记录导出保留原始证据，空白项不冒充确认，特殊文本不插入脚本', async () => {
+  const board = '</script><script>throw 1</script>'
+  const items = [3,7].map(violationIndex => ({ board, violationIndex, pair:'A × B', sourceIds:['a','b'],
+    verdict:{ cls:'unexplained', evidence:'<img src=x>' } }))
+  const html = reviewSheet({ boards:[{ id:board, projectProof:{ sha256:'abc' } }],
+    pendingItems:items, reviewQuestions:reviewQuestions(items) })
+  assert.doesNotMatch(html, /<img|throw 1<\/script>/)
+  const data = html.match(/id="data">([\s\S]*?)<\/script>/)[1]
+  const scriptBody = html.match(/<script>([\s\S]*?)<\/script>/)[1]
+  const inputs = [' 对照图纸 A ', '  '].map(value => ({ value, addEventListener() {} }))
+  let save, download
+  const refs = { data:{textContent:data}, progress:{}, save:{ addEventListener(_, cb) { save = cb } } }
+  runInNewContext(scriptBody, {
+    document: { getElementById: id => refs[id], querySelectorAll: () => inputs, createElement: () => ({click(){}}) },
+    URL:{createObjectURL(blob) { download = blob }}, Blob, setTimeout() {},
+  })
+  assert.equal(refs.progress.textContent, '已填写 1 / 2')
+  save()
+  const { questions } = JSON.parse(await download.text())
+  assert.deepEqual(questions.map(g => g.response), ['对照图纸 A', null])
+  assert.deepEqual(questions.flatMap(g => g.records), items)
+  assert.equal(questions[0].source.sha256, 'abc')
+})
+
+test('F153：命令行输出复核单，拒绝多个输出覆盖同一路径', t => {
+  const f = fixture(t)
+  f.pair('sample')
+  const sheet = f.json + '.html'
+  assert.equal(f.run('--review', sheet).status, 0)
+  assert.match(readFileSync(sheet, 'utf8'), /0 个问题 · 0 条原始判词/)
+  const before = readFileSync(f.json, 'utf8')
+  assert.equal(f.run('--review', f.json).status, 2)
+  assert.equal(readFileSync(f.json, 'utf8'), before)
 })

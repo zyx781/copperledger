@@ -36,6 +36,15 @@ node tools/batch-engine-drc.mjs --check
 如已备齐待复核板的原始工程，运行 `node tools/drc-quant.mjs --projects datasets/cache --md out/drc-quant.md`。
 工具会按语料清单校验哈希，重建同板几何，并给空网焊盘附上[原理图引脚证据](docs/drc-quant.md#同板工程复核)。
 
+查看[设计者复核问题](docs/drc-quant.md#需要设计者确认的-4-个问题)。在有完整语料的机器上生成可填写的离线复核单：
+
+```bash
+node tools/drc-quant.mjs --projects datasets/cache --md out/drc-quant.md --review out/design-review.html
+```
+
+打开 `out/design-review.html`，展开问题可查看每条原始下标、板上坐标与间距。关闭前点击“导出复核记录 JSON”，
+意见只保存在导出文件里。工具不会把填写内容自动转成豁免，也不会改写原板。
+
 ### 从源码运行
 
 ```bash
@@ -50,7 +59,7 @@ node bin/copperledger.js cases        # 全部案例与断言，全部离线
 <!-- 本块由 tools/facts.mjs 生成，请勿手改 -->
 - 版本 v0.1.0
 - 命令 23/23 已实现
-- 单元测试 **650** 项（67 个文件；通过与否由 CI 的 node --test 保证）
+- 单元测试 **654** 项（67 个文件；通过与否由 CI 的 node --test 保证）
 - 自检 **22/22** 通过
 - 案例 **10** 个、断言 **176/176** 通过
 - DRC 基准单位 0.254000365 mm（残差 0.000001437）
