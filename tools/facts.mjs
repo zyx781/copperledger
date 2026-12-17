@@ -115,8 +115,13 @@ function findingsFacts() {
  */
 export function collectFacts() {
   const p = pkg();
+  const pfc = run(['bin/copperledger.js', 'reconcile', 'cases/case4-pfc/ir.json', '--gerber', 'cases/case4-pfc/gerber.zip', '--json']);
+  if (pfc.status !== 0) throw new Error('PFC 制造对账失败：' + pfc.err);
+  const { irPrimsChecked, samples, coverage } = JSON.parse(pfc.out).crossCheck.coverage;
+  if (coverage !== 1) throw new Error('PFC 采样覆盖率已不是 100%，请复核制造对账证据');
   const fixture = JSON.parse(readFileSync(join(ROOT, 'cases/case5-mech/ir.json'), 'utf8'));
   return {
+    pfc: [irPrimsChecked, samples],
     case5: [fixture.prims.length, fixture.nets.length],
     classes: [CLASSES.length, NON_GEOMETRIC.length],
     version: p.version,
@@ -187,6 +192,12 @@ const DOC_CROSSREFS = [
     re: /F1–F(\d+) 实证清单（(\d+) 条/,
     want: (f) => [f.findings, f.findings],
   },
+  ...['README.md', 'docs/usage.md', 'cases/README.md', 'docs/evidence.md', 'docs/summary-2000.md'].map(file => ({
+    file,
+    what: 'PFC 对账图元和采样点数',
+    re: /(\d+) (?:个有网络的|个)?图元 \/ (\d+) (?:个)?采样点/,
+    want: f => f.pfc,
+  })),
 ];
 
 /**

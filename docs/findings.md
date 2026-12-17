@@ -5789,3 +5789,9 @@ Case 5 仍有文档写作 27 图元、14 网络。当前 IR 有 29 图元、15 �
 浏览器模拟导出与合并验证了分歧不会被填为一致意见。模拟结果不用于估算真实准确率。
 
 见 [双人试标步骤](../bench/README.md)。自动预标注评测明确标记来源，缺正常样本时提示误报率不可估计。
+
+## F159 · PFC 制造对账的采样点数随实测结果核对
+
+**状态：已验证。** 五处材料仍写 53946 个采样点。用当前代码复算，2393 个图元共 54083 个采样点，覆盖率仍为 100%。这项指标仅描述采样点的覆盖情况。
+
+运行 `node bin/copperledger.js reconcile cases/case4-pfc/ir.json --gerber cases/case4-pfc/gerber.zip --json`，查看 crossCheck.coverage。facts --check 现将结果与项目首页、案例说明、用法、实证及参赛简述逐一核对。

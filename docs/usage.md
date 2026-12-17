@@ -705,7 +705,7 @@ ok   层 1：焊盘+过孔 ↔ Gerber flash          IR 1915（焊盘 329 + 过�
 ok   层 2：焊盘+过孔 ↔ Gerber flash          IR 1718（焊盘 132 + 过孔 1586）vs Gerber 1718，差 0
 ok   对账：版图铜都能在 Gerber 里找到对应      2393 / 2393（100%）
 ok   对账：制造输出里没有多余的跨网连接        Gerber 156 个连通体，没有一个同时含两个网络
-ok   对账：版图铜被 Gerber 铜完整覆盖          2393 图元 / 53946 采样点，覆盖率 100%
+ok   对账：版图铜被 Gerber 铜完整覆盖          2393 图元 / 54083 采样点，覆盖率 100%
 结论：对账通过
 ```
 
@@ -864,7 +864,7 @@ GET  /api/export/:id/report.html|verdict.json|model.json|opens.csv
 最小门禁（离线，无客户端）：
 
 ```yaml
-- run: node --test                                                   # 667 条单测（67 个文件）
+- run: node --test                                                   # 668 条单测（67 个文件）
 - run: node bin/copperledger.js selftest
 - run: node bin/copperledger.js cases
 - run: node bin/copperledger.js site --out site                # 静态站点能生成（页数/零外链在 CI 里另查）

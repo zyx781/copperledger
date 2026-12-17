@@ -74,7 +74,7 @@ node bin/copperledger.js cases        # 全部案例与断言，全部离线
 <!-- 本块由 tools/facts.mjs 生成，请勿手改 -->
 - 版本 v0.1.0
 - 命令 23/23 已实现
-- 单元测试 **667** 项（67 个文件；通过与否由 CI 的 node --test 保证）
+- 单元测试 **668** 项（67 个文件；通过与否由 CI 的 node --test 保证）
 - 自检 **22/22** 通过
 - 案例 **10** 个、断言 **176/176** 通过
 - DRC 基准单位 0.254000365 mm（残差 0.000001437）
@@ -214,7 +214,7 @@ node bin/copperledger.js reconcile cases/case4-pfc/ir.json --gerber cases/case4-
 #   ok   层 2：焊盘+过孔 ↔ Gerber flash          IR 1718（焊盘 132 + 过孔 1586）vs Gerber 1718，差 0
 #   ok   对账：版图铜都能在 Gerber 里找到对应      2393 / 2393（100%）
 #   ok   对账：制造输出里没有多余的跨网连接        Gerber 156 个连通体，没有一个同时含两个网络
-#   ok   对账：版图铜被 Gerber 铜完整覆盖          2393 图元 / 53946 采样点，覆盖率 100%
+#   ok   对账：版图铜被 Gerber 铜完整覆盖          2393 图元 / 54083 采样点，覆盖率 100%
 #   结论：对账通过（另有 incomplete 状态：不支持的制造语义 / 缺板框时不报通过）
 ```
 

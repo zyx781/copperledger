@@ -12,6 +12,7 @@ import assert from 'node:assert/strict';
 import { checkDocCrossReferences } from '../tools/facts.mjs';
 
 const FACTS = {
+  pfc: [2393, 54083],
   case5: [29,15],
   classes: [8,3],
   commands: { ready: 24 },
@@ -20,14 +21,19 @@ const FACTS = {
   findings: 120,
 };
 
+const pfc = '2393 个图元 / 54083 个采样点';
 const GOOD = {
-  'README.md': '**Case 5** 机制夹具 | 29 图元 / 15 网络',
+  'cases/README.md': pfc,
+  'docs/evidence.md': '2393 个有网络的图元 / 54083 个采样点',
+  'README.md': '**Case 5** 机制夹具 | 29 图元 / 15 网络\n2393 图元 / 54083 采样点',
   'docs/acceptance.md': '8 类几何判词与 3 类非几何判词\nCase 5 · 机制夹具 | 29 图元 / 15 网络',
   'docs/usage.md': [
+    pfc,
     '- run: node --test                                                   # 524 条单测（54 个文件）',
     '10/10 个案例通过；断言 175/175',
   ].join('\n'),
   'docs/summary-2000.md': [
+    pfc,
     '**524 项测试 / 54 个文件、10 个案例 / 175 条断言、24 条命令**',
     '仓库收录 **120 条**技术实证',
   ].join('\n'),
@@ -59,7 +65,7 @@ test('案例/断言那一句过期也会红（这是当初真实发生过的那�
 });
 
 test('那一句被删掉也算漂移（不许用"删掉就对"绕过）', () => {
-  const bad = { ...GOOD, 'docs/summary-2000.md': '仓库收录 **120 条**技术实证' };
+  const bad = { ...GOOD, 'docs/summary-2000.md': GOOD['docs/summary-2000.md'].replace(/^\*\*524 .+$/m, '') };
   const drift = checkDocCrossReferences(FACTS, readerOf(bad));
   assert.equal(drift.length, 1);
   assert.match(drift[0], /找不到「第 4 节的测试、文件、案例、断言与命令数」/);
@@ -73,15 +79,25 @@ test('项目简述与参赛表的命令数均要跟随实际注册表', () => {
 
 test('文件读不到时明确报"读不到"，不当作通过', () => {
   const drift = checkDocCrossReferences(FACTS, readerOf({}));
-  assert.equal(drift.length, 9, '九条交叉引用逐条报缺');
+  assert.equal(drift.length, 14, '十四条交叉引用逐条报缺');
   assert.ok(drift.every((d) => /读不到（不当作通过）/.test(d)));
 });
 
 test('F156：Case 5 数量与分类数分别从图元和判词定义核对', () => {
-  const bad = { ...GOOD, 'README.md': '**Case 5** 机制夹具 | 27 图元 / 14 网络',
+  const bad = { ...GOOD, 'README.md': GOOD['README.md'].replace('29 图元 / 15 网络', '27 图元 / 14 网络'),
     'docs/acceptance.md': GOOD['docs/acceptance.md'].replace('8 类','6 类') };
   const drift = checkDocCrossReferences(FACTS, readerOf(bad));
   assert.equal(drift.length, 2);
   assert.match(drift[0], /27 \/ 14，实测是 29 \/ 15/);
   assert.match(drift[1], /6 \/ 3，实测是 8 \/ 3/);
+});
+
+test('F159：PFC 图元和采样点以同一次对账为准，五处材料逐一核验', () => {
+  for (const file of ['README.md', 'docs/usage.md', 'cases/README.md', 'docs/evidence.md', 'docs/summary-2000.md']) {
+    const bad = { ...GOOD, [file]: GOOD[file].replace('54083', '53946') };
+    const drift = checkDocCrossReferences(FACTS, readerOf(bad));
+    assert.equal(drift.length, 1);
+    assert.ok(drift[0].startsWith(file));
+    assert.match(drift[0], /2393 \/ 53946，实测是 2393 \/ 54083/);
+  }
 });
