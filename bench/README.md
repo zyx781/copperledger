@@ -73,7 +73,29 @@ node tools/bench.mjs --labels f.jsonl --json          # 机器读复核集
 2. `holdout` 目前只是划分标记：没有一次真正"标签定完就不再调参"的采集流程。
 3. 只覆盖间距类与短路类；未覆盖多层、带洞覆铜跨洞、断路、Gerber 制造侧。
 
-## 要做但还没做：真实工程标注集（200 条）
+## 双人独立试标（F158）
+
+原来的 40 条示例表展示了工具分类，适合练习。真实试标采用两个独立的离线页面。
+需要本机已有 `datasets/engine-drc` 的同板 IR 和 DRC 文件，原始报告不随 Git 仓库分发。
+
+```bash
+node tools/label-pilot.mjs
+node tools/label-pilot.mjs --compare labels-A.jsonl labels-B.jsonl
+```
+
+第一条命令在 `out/pilot-<批次>/` 生成 A、B 两页。两人各用一页，独立填写代号、判断和理由，完成后导出各自的 JSONL。
+页面隐藏工具分类和归因，展示引擎读数、规则、两侧图元及孔。看不清网络意图或需要周边工程信息时选“看不清”并写明原因。
+进度保存在本机浏览器，批次和评审页分别存储。评审代号只用来检查重复，不能证明人员身份。
+
+第二条命令重新核对同批次记录，按 ID 配对，统计原始一致数和 Cohen κ（将“看不清”当作一个类别）。
+输出 `comparison-*.jsonl`，意见不一致时 `label` 留空。第三人复制文件后对这些行填写最终 `label` 和 `adjudicated`，
+例如 `{"by":"C","label":"unclear"}`。保留两人的原始判断和理由。完成后执行
+`node tools/label-check.mjs resolved.jsonl --require-labels --strict`，再用 `node tools/bench.mjs --labels resolved.jsonl`。
+
+试标按工具类别和板分层，限定于能绘制两个对象、0.05 mm 邻域内只有一条判词的样本。
+当前从 11 块板取 50 条，覆盖间距、孔间距和疑似引擎噪声。全部标为 dev，不能当作独立留出集或跨板准确率。
+
+## 正式真实工程标注集（200 条，仍需人工复核）
 
 评审给的排期是 12/15–12/28 完成。计划（与 `docs/roadmap.md` 对齐）：
 

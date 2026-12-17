@@ -20,7 +20,7 @@ function bounds(shapes) {
   return { x:(left+right)/2, y:(bottom+top)/2, w:right-left, h:top-bottom }
 }
 
-function project(box, width, height, margin) {
+export function project(box, width, height, margin) {
   const scale = Math.min((width-2*margin)/box.w, (height-2*margin)/box.h)
   const x = p => round(width/2 + (p.x-box.x)*scale)
   const y = p => round(height/2 - (p.y-box.y)*scale)

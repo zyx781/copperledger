@@ -214,7 +214,9 @@ node tools/bench.mjs                # 15 条受控标注，真实缺陷被豁免
 
 ```
 github.com/zyx781/copperledger
-git clone && node bin/copperledger.js cases
+git clone https://github.com/zyx781/copperledger.git
+cd copperledger
+node bin/copperledger.js cases
 #嘉立创EDA AI生态热身赛
 ```
 
@@ -230,7 +232,7 @@ git clone && node bin/copperledger.js cases
 
 - [ ] 终端字号 20pt 以上，深色主题，窗口宽度 ≥ 1400px（表格不折行）
 - [ ] 仓库处于干净状态（`git status` 无改动），避免录制时出现半成品
-- [ ] `out/` 目录先删掉，让 `--out` 写文件的过程出现在画面里
+- [ ] 使用独立录屏目录存放演示输出，保留已有复核单和标注文件，避免画面出现私人意见
 - [ ] 第 02:15 段的 `import` 用**你自己那份 `.epro2`**；如不便展示，用 `cases/case2-sic/ir.json` 跑 `conn` 代替，并在字幕注明
 - [ ] 第 03:50 段第 ② 条需要一块板框不完整的板；可用 `--doc` 指定盘点表里尺寸栏为 `-` 的那块
 - [ ] 全片字幕，中英混排时英文保留原文（命令、文件名不改）

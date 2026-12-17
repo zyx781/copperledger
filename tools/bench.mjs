@@ -301,13 +301,17 @@ export function evaluate(opts) {
   }
 
   const reviewed = rows.filter((r) => r.format === 'reviewed').length > 0;
+  const preliminary = reviewed && raw.some(r => r.reviewers?.some?.(v => v?.name === 'assistant-preaudit') ||
+    String(r.provenance?.generatedBy).includes('prelabel-real.mjs'));
+  const sourceLabel = preliminary ? '含自动预标注的复核集' : reviewed ? '复核集' : '受控标注集';
   return {
+    preliminary, sourceLabel,
     kind: reviewed ? 'reviewed-labels' : 'controlled-labels',
     labelsPath: opts.labelsPath,
     format,
     labelsCheck: { ok: checked.ok, labeled: checked.labeled, unlabeled: checked.unlabeled, issues: checked.issues },
     scope: reviewed
-      ? '人工复核集：每条形如「人判这类 / 工具判那类」，指标只在这个样本内成立'
+      ? preliminary ? '含自动预标注，仅检查自洽性，不能据此宣称 M3 准确率' : '复核集只反映样本内结果，标签格式不证明双人独立评审'
       : '人为植入缺陷 + 同网/满足间距的正常样本；不代表未知真实工程',
     metrics,
     byClass: reviewed ? byClass : null,
@@ -316,6 +320,8 @@ export function evaluate(opts) {
     rows,
     caveats: reviewed
       ? [
+        ...(preliminary ? ['自动预标注只用于自洽检查，不能代替独立人工评审'] : []),
+        ...(metrics.negatives === 0 ? ['没有正常样本，无法估计误报率'] : []),
         `样本量 ${rows.length} 条：给的是逐条证据 + 比例 + Wilson 区间，不是跨工程准确率`,
         'holdout 只是划分标记，没有真正"不参与调参"的独立采集过程',
         '人标「看不清」的条目不进任何分母（它是有效答案，不是弃权）',
@@ -382,7 +388,8 @@ function main(argv) {
   } else {
     const m = rep.metrics;
     const pct = (v) => (v === null || v === undefined ? 'n/a' : (v * 100).toFixed(1) + '%');
-    console.log(`${rep.kind === 'reviewed-labels' ? '人工复核集' : '受控标注集'}评测（${m.labelled} 条：${m.positives} 正 / ${m.negatives} 负${m.unclear ? ` / ${m.unclear} 看不清` : ''}）`);
+    console.log(`${rep.sourceLabel}评测（${m.labelled} 条：${m.positives} 正 / ${m.negatives} 负${m.unclear ? ` / ${m.unclear} 看不清` : ''}）`);
+    if (rep.preliminary) console.log('  ' + rep.scope);
     console.log(`  文件              ${rep.labelsPath}`);
     console.log(`  recall            ${pct(m.recall)}`);
     console.log(`  precision         ${pct(m.precision)}`);
@@ -401,7 +408,7 @@ function main(argv) {
       }
     }
     if (rep.byClass) {
-      console.log('\n混淆矩阵（人标 → 工具判）:');
+      console.log('\n混淆矩阵（标签 → 工具判）:');
       for (const [k, n] of Object.entries(rep.byClass).sort((a, b) => b[1] - a[1])) console.log(`  ${String(n).padStart(3)}  ${k}`);
     }
 

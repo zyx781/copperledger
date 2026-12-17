@@ -1081,7 +1081,7 @@ document.getElementById('export').addEventListener('click', () => {
       ...r,
       label: s.label || null,
       why: s.why || null,
-      reviewers: s.reviewer ? [s.reviewer] : [],
+      reviewers: s.reviewer?.trim() && s.label ? [{name:s.reviewer.trim(),label:s.label}] : [],
       split: 'dev'
     });
   });

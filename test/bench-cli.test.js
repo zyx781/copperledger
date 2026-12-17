@@ -20,6 +20,15 @@ const ROOT = resolve(import.meta.dirname, '..');
 const BENCH = join(ROOT, 'tools', 'bench.mjs');
 const FIXTURE = join(ROOT, 'bench', 'fixtures', 'labels-reviewed-sample.jsonl');
 
+test('F158：规则预标注不展示成人工正确率，缺正常样本时误报率不可估计', () => {
+  const rep = evaluate({labelsPath:join(ROOT,'bench','labels-reviewed-preliminary.jsonl'),
+    verdictOf:()=>({items:[]})});
+  assert.equal(rep.preliminary,true);
+  assert.match(rep.scope,/不能据此宣称 M3/);
+  assert.equal(rep.metrics.falseAlarmRate,null);
+  assert.ok(rep.caveats.some(c=>c.includes('没有正常样本')));
+});
+
 /** 跑真 CLI：返回 {code, stdout, stderr, json} */
 function run(args) {
   const r = spawnSync(process.execPath, [BENCH, ...args], { cwd: ROOT, encoding: 'utf8', timeout: 300_000 });

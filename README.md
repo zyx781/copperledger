@@ -57,6 +57,9 @@ node tools/drc-quant.mjs --projects datasets/cache --review out/design-review-re
 两种方式都按板名和报告下标匹配，再逐项比对原始对象、问题和来源证据。若原单使用了 `--projects`，重建时也要提供相同工程。
 旧版 v1 记录可以回导。证据变动、重复或遗漏会整份拒绝。带意见的 HTML 和导出的 JSON 都含本地复核内容，请妥善保管。
 
+真实工程的噪声识别评测另有[双人独立试标流程](bench/README.md)。在备有同板报告的机器上运行
+`node tools/label-pilot.mjs` 生成两份试标页，收回后按原始判词配对，并把分歧留给第三位评审。
+
 ### 从源码运行
 
 ```bash
@@ -71,7 +74,7 @@ node bin/copperledger.js cases        # 全部案例与断言，全部离线
 <!-- 本块由 tools/facts.mjs 生成，请勿手改 -->
 - 版本 v0.1.0
 - 命令 23/23 已实现
-- 单元测试 **663** 项（67 个文件；通过与否由 CI 的 node --test 保证）
+- 单元测试 **667** 项（67 个文件；通过与否由 CI 的 node --test 保证）
 - 自检 **22/22** 通过
 - 案例 **10** 个、断言 **176/176** 通过
 - DRC 基准单位 0.254000365 mm（残差 0.000001437）

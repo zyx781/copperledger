@@ -64,13 +64,21 @@ export function checkLabels(text, opts = {}) {
 
     const reviewers = Array.isArray(row.reviewers) ? row.reviewers : [];
     for (const [k, r] of reviewers.entries()) {
-      if (typeof r?.name !== 'string' || !r.name) issues.push(`${at}：reviewers[${k}] 缺 name`);
+      if (typeof r?.name !== 'string' || !r.name.trim()) issues.push(`${at}：reviewers[${k}] 缺 name`);
       if (!LABELS.includes(r?.label)) issues.push(`${at}：reviewers[${k}] 的 label「${r?.label}」不合法`);
     }
     if (opts.strict && !benchFormat) {
-      if (reviewers.length < 2) issues.push(`${at}：strict 要求至少 2 位评审`);
-      const disagree = reviewers.length >= 2 && new Set(reviewers.map((r) => r.label)).size > 1;
-      if (disagree && !row.adjudicated) issues.push(`${at}：两位评审不一致但没有 adjudicated（谁裁决、裁成什么）`);
+      const names = new Set(reviewers.map(r => String(r?.name ?? '').trim().toLowerCase()));
+      if (!LABELS.includes(label)) issues.push(`${at}：strict 需要最终标签`);
+      if (reviewers.length < 2 || names.size !== reviewers.length || names.has('') || names.has('assistant-preaudit'))
+        issues.push(`${at}：strict 要求至少 2 位评审，代号须不同且不能用预标注代替`);
+      const disagree = reviewers.length >= 2 && new Set(reviewers.map((r) => r?.label)).size > 1;
+      if (disagree) {
+        const by = row.adjudicated?.by;
+        if (typeof by !== 'string' || !by.trim() || names.has(by.trim().toLowerCase()) ||
+            by.trim().toLowerCase() === 'assistant-preaudit' || row.adjudicated?.label !== label)
+          issues.push(`${at}：adjudicated 需要独立裁决人和与最终结论一致的标签`);
+      } else if (reviewers.length && reviewers[0]?.label !== label) issues.push(`${at}：最终标签与一致意见不符`);
     }
     rows.push(row);
   }
@@ -80,10 +88,10 @@ export function checkLabels(text, opts = {}) {
     : LABELS.includes(r.label)));
   const agreement = { pairs: 0, same: 0 };
   for (const r of rows) {
-    const rv = r.reviewers ?? [];
+    const rv = Array.isArray(r.reviewers) ? r.reviewers : [];
     if (rv.length < 2) continue;
     agreement.pairs += 1;
-    if (new Set(rv.map((x) => x.label)).size === 1) agreement.same += 1;
+    if (new Set(rv.map((x) => x?.label)).size === 1) agreement.same += 1;
   }
   return {
     ok: issues.length === 0,

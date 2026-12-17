@@ -26,7 +26,7 @@ import { MARGIN_BINS } from '../src/verdict/drcstats.js'
 const HERE = path.dirname(fileURLToPath(import.meta.url))
 const ROOT = path.resolve(HERE, '..')
 
-function readPair(dir, id) {
+export function readPair(dir, id) {
   try {
     const read = ext => JSON.parse(fs.readFileSync(path.join(dir, id + ext), 'utf8'))
     const ir = read('.ir.json')

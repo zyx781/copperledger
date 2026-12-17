@@ -17,6 +17,19 @@ import { LABELS } from '../tools/label-check.mjs';
 const ROOT = resolve(import.meta.dirname, '..');
 const CAND = join(ROOT, 'bench', 'candidates.jsonl');
 
+test('F158：试标页隔离评审存储，不展示或导出预设判定与理由', () => {
+  const candidate = {id:'corpus/test#0',case:'corpus/test',positionMm:{x:0,y:0},layers:[1],
+    cls:'hidden-class',evidence:'hidden-answer',context:'测试对象'};
+  const render = slot => buildLabelSheet([candidate],{irCache:new Map([[irPathOf(candidate.case),{}]]),
+    pilot:{key:'batch-'+slot,slot,draw:()=>'<svg></svg>'}});
+  for (const slot of ['A','B']) {
+    const html = render(slot);
+    assert.ok(html.includes('data-storage="cl-pilot-batch-'+slot+'"'));
+    assert.doesNotMatch(html,/hidden-class|hidden-answer/);
+    assert.match(html,/测试对象/);
+  }
+});
+
 const candidates = existsSync(CAND)
   ? readFileSync(CAND, 'utf8').trim().split('\n').filter(Boolean).map((l) => JSON.parse(l))
   : [];

@@ -9,7 +9,7 @@
  * 这张表做什么：
  *   · 每条候选画一张 20×20 mm 的局部图（走线/焊盘/过孔/覆铜/板框，按网络着色）；
  *   · 标出判词位置、关联的 A/B 图元、实测值 vs 要求值、引擎原话；
- *   · 提供 5 类标签 + "看不清"的下拉框，选择存在 localStorage 里（刷新不丢）；
+ *   · 提供 6 类标签 + "看不清"的下拉框，选择存在 localStorage 里（刷新不丢）；
  *   · 一键导出 `labels.jsonl`（字段口径与 `tools/label-check.mjs` 一致，导完就能校验）。
  *
  * **它不参与判定**：这里只负责"把证据摆到人眼前"，标签只由人填。
@@ -249,12 +249,24 @@ figcaption { font-size:12px; color:var(--muted); margin-top:4px; }
 .meta label { display:block; margin-top:8px; font-size:12px; color:var(--muted); }
 .meta select, .meta input { width:100%; font:inherit; padding:5px 7px; border:1px solid var(--line); border-radius:6px; }
 .tag { display:inline-block; padding:1px 7px; border-radius:999px; font-size:11px; color:#fff; }
+.meta { min-width:0; overflow-wrap:anywhere }
+body[data-storage] .meta label:last-child { display:none }
+#author {width:110px;padding:6px;border:1px solid #b9c4cf;border-radius:6px}
+@media(max-width:650px){header{position:static}main{grid-template-columns:minmax(0,1fr);padding:10px}section.cand{grid-template-columns:minmax(0,1fr)}figure svg{max-width:100%;height:auto}}
 `;
 
 const JS = `
-const KEY = 'copperledger-labels-v1';
+const KEY = document.body.dataset.storage || 'copperledger-labels-v1';
 const state = JSON.parse(localStorage.getItem(KEY) || '{}');
 const rows = JSON.parse(document.getElementById('cand-data').textContent);
+const author = document.getElementById('author');
+if (author) {
+  author.value = state.author || '';
+  author.addEventListener('input', () => {
+    state.author = author.value;
+    localStorage.setItem(KEY, JSON.stringify(state));
+  });
+}
 
 function refreshCount() {
   const done = rows.filter(r => state[r.id] && state[r.id].label).length;
@@ -279,28 +291,38 @@ for (const r of rows) {
     refreshCount();
   };
   sel.addEventListener('change', mark);
-  why.addEventListener('change', mark);
-  rev.addEventListener('change', mark);
+  why.addEventListener('input', mark);
+  rev.addEventListener('input', mark);
   if (sel.value) sel.closest('section').classList.add('done');
 }
 
 document.getElementById('export').addEventListener('click', () => {
+  if (author) {
+    if (!author.value.trim()) { author.focus(); alert('请先填写评审代号。'); return; }
+    const missing = rows.findIndex(r => !state[r.id]?.label || !state[r.id]?.why?.trim());
+    if (missing >= 0) {
+      document.querySelectorAll('section.cand')[missing].scrollIntoView({block:'center'});
+      alert('第 '+(missing+1)+' 项还缺判断或理由。证据不足可选“看不清”并说明原因。');
+      return;
+    }
+  }
   const lines = rows.map(r => {
     const s = state[r.id] || {};
+    const name = (author?.value || s.reviewer || '').trim();
     return JSON.stringify({
       ...r,
       label: s.label || null,
       why: s.why || null,
-      reviewers: s.reviewer ? [s.reviewer] : [],
+      reviewers: name && s.label ? [{name,label:s.label}] : [],
       split: 'dev'
     });
   });
   const blob = new Blob([lines.join('\\n') + '\\n'], { type: 'application/x-ndjson' });
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
-  a.download = 'labels.jsonl';
+  a.download = document.body.dataset.download || 'labels.jsonl';
   a.click();
-  URL.revokeObjectURL(a.href);
+  setTimeout(() => URL.revokeObjectURL(a.href),1000);
 });
 
 document.getElementById('clear').addEventListener('click', () => {
@@ -312,12 +334,21 @@ document.getElementById('clear').addEventListener('click', () => {
 refreshCount();
 `;
 
+export function sheetRecords(candidates) {
+  return candidates.map(c => ({
+    id: c.id, case: c.case, cls: c.cls, errorType: c.errorType, rule: c.rule,
+    positionMm: c.positionMm, measuredMm: c.measuredMm, requiredMm: c.requiredMm, epsMm: c.epsMm,
+    primA: c.primA, primB: c.primB, evidence: c.evidence, provenance: c.provenance,
+  }));
+}
+
 /**
  * 生成整张网页。
  * @param {any[]} candidates
  * @param {{half?:number, size?:number, irCache?:Map<string,any>, maxPrims?:number}} [opts]
  */
 export function buildLabelSheet(candidates, opts = {}) {
+  const pilot = opts.pilot;
   const half = opts.half ?? 10;
   const size = opts.size ?? 300;
   const cache = opts.irCache ?? new Map();
@@ -332,7 +363,7 @@ export function buildLabelSheet(candidates, opts = {}) {
       cache.set(p, ir);
     }
     if (!ir) missingIr += 1;
-    const svg = ir
+    const svg = pilot ? pilot.draw(c,ir) : ir
       ? candidateSvg(c, ir, { half, size, maxPrims: opts.maxPrims })
       : '<div class="ev">这张候选的板级 IR 不在本机（语料未下载？），只能看数字。</div>';
     const pa = c.primA ? `${esc(c.primA.kind)}#${esc(c.primA.uid)}（${esc(c.primA.net || '无网')}）` : '—';
@@ -345,15 +376,15 @@ export function buildLabelSheet(candidates, opts = {}) {
   </figure>
   <div class="meta">
     <div class="id">${esc(c.id)}</div>
-    <div><span class="tag" style="background:#111827">${esc(c.cls)}</span>
+    <div>${pilot ? '' : `<span class="tag" style="background:#111827">${esc(c.cls)}</span>`}
       <span class="muted">引擎：${esc(c.errorType ?? '')} / ${esc(c.rule ?? '')}</span></div>
     <dl>
       <dt>关联图元</dt><dd>${pa} × ${pb}</dd>
-      <dt>本地实测</dt><dd>${c.measuredMm === null || c.measuredMm === undefined ? '—（跨层/无线可量）' : `${c.measuredMm} mm`}</dd>
-      <dt>规则要求</dt><dd>${c.requiredMm ?? '引擎未给'}</dd>
-      <dt>误差界 ε</dt><dd>${c.epsMm ?? '—'}</dd>
+      <dt>${pilot ? '引擎报告' : '本地实测'}</dt><dd>${c.measuredMm === null || c.measuredMm === undefined ? '—（跨层/无线可量）' : `${c.measuredMm} mm`}</dd>
+      <dt>规则要求</dt><dd>${Number.isFinite(c.requiredMm) ? c.requiredMm+' mm' : '引擎未给'}</dd>
+      <dt>${pilot ? '图层' : '误差界 ε'}</dt><dd>${pilot ? esc(c.layers.join(', ')) : c.epsMm ?? '—'}</dd>
     </dl>
-    <div class="ev">${esc(c.evidence ?? '')}</div>
+    <div class="ev">${pilot ? esc(c.context) : esc(c.evidence ?? '')}</div>
     <label>我的判断
       <select data-id="${esc(c.id)}" data-k="label">
         <option value="">（未标）</option>${opts2}
@@ -365,29 +396,28 @@ export function buildLabelSheet(candidates, opts = {}) {
 </section>`);
   }
 
-  const data = JSON.stringify(candidates.map((c) => ({
-    id: c.id, case: c.case, cls: c.cls, errorType: c.errorType, rule: c.rule,
-    positionMm: c.positionMm, measuredMm: c.measuredMm, requiredMm: c.requiredMm, epsMm: c.epsMm,
-    primA: c.primA, primB: c.primB, evidence: c.evidence, provenance: c.provenance,
-  }))).replace(/</g, '\\u003c');
+  const rows = sheetRecords(candidates);
+  if (pilot) for (const row of rows) { delete row.cls; delete row.evidence; }
+  const data = JSON.stringify(rows).replace(/</g, '\\u003c');
 
   const miss = missingIr ? `<div class="row"><b>有 ${missingIr} 条候选的板级 IR 不在本机</b>，那几条只能看数字（跑 tools/fetch-datasets.mjs 补齐语料）。</div>` : '';
 
   return `<!DOCTYPE html>
 <html lang="zh-CN"><head><meta charset="utf-8"><title>CopperLedger · 标注表</title>
 <style>${CSS}</style></head>
-<body>
+<body${pilot ? ` data-storage="cl-pilot-${esc(pilot.key)}" data-download="labels-${esc(pilot.slot)}.jsonl"` : ''}>
 <header>
-  <h1>标注表：${candidates.length} 条候选，逐条看图定类</h1>
+  <h1>${pilot ? '独立试标 '+esc(pilot.slot) : '标注表'} · ${candidates.length} 条候选，逐条看图定类</h1>
   <div class="row">
     <span>已标 <b id="done">0</b> / <span id="total">0</span></span>
-    <button id="export">导出 labels.jsonl</button>
+    ${pilot ? '<label>评审代号 <input id="author" placeholder="仅填一次"></label>' : ''}
+    <button id="export">导出 ${pilot ? 'labels-'+esc(pilot.slot)+'.jsonl' : 'labels.jsonl'}</button>
     <button id="clear" class="ghost">清空本机标签</button>
-    <span>标完导出，再跑 <code>node tools/label-check.mjs labels.jsonl --require-labels</code> 校验；两人各导一份再算一致率。</span>
+    <span>${pilot ? '进度保存在本机浏览器。完成后导出文件，交给复核负责人。' : '标完导出后，请用 label-check.mjs 校验。'}</span>
   </div>
   ${miss}
   <div class="row">
-    <span>口径：你只判「这条引擎判词在几何上成立吗」，不要猜工具想让你选什么。看不清就选「看不清」——那是有效答案，不是弃权。</span>
+    <span>${pilot ? '橙色为对象 A，青色为对象 B。只显示本条涉及的对象与孔。请用同一代号独立填写判断和理由。' : ''}请判断引擎判词是否成立。证据不足时选“看不清”。</span>
   </div>
 </header>
 <main>

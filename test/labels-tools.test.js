@@ -15,8 +15,47 @@ import { tmpdir } from 'node:os';
 
 import { pickCandidates, loadVerdicts, GEOMETRIC } from '../tools/pick-labels.mjs';
 import { checkLabels, LABELS } from '../tools/label-check.mjs';
+import { compareReviews } from '../tools/label-pilot.mjs';
 
 const ROOT = resolve(import.meta.dirname, '..');
+
+const pilot = ['a','b','c','d'].map((id,x)=>({id,case:'corpus/board',positionMm:{x,y:1}}));
+const answer = (name,tags) => pilot.map((item,i)=>JSON.stringify({...item,split:'dev',why:'已对照几何',
+  label:tags[i],reviewers:[{name,label:tags[i]}]})).join('\n');
+const pilotTags = ['real-clearance','real-clearance','engine-noise','engine-noise'];
+
+test('F158：双人按 ID 配对，保留分歧，计算 Cohen κ，第三人裁决后严格校验', () => {
+  const a = answer('A',pilotTags);
+  const b = answer('B',['engine-noise',...pilotTags.slice(1)]).split('\n').reverse().join('\n');
+  const {merged,agreed,kappa} = compareReviews(pilot,a,b);
+  assert.equal(agreed,3);
+  assert.equal(kappa,0.5);
+  assert.equal(merged[0].label,null);
+  const strict = () => checkLabels(JSON.stringify(merged[0]),{strict:true}).ok;
+  assert.equal(strict(),false);
+  merged[0].label='engine-noise';
+  merged[0].adjudicated={by:'a',label:'engine-noise'};
+  assert.equal(strict(),false);
+  merged[0].adjudicated={by:'C',label:'unclear'};
+  assert.equal(strict(),false);
+  merged[0].adjudicated.label='engine-noise';
+  assert.equal(strict(),true);
+});
+
+test('F158：代号重复、漏题、错板、无理由和单审冒充双审均拒绝', () => {
+  const a = answer('A',pilotTags), b = answer('B',pilotTags);
+  for (const s of [answer(' a ',pilotTags),b.split('\n').slice(1).join('\n'),
+    b.replace('corpus/board','corpus/other'),b.replace('已对照几何',' '),answer('assistant-preaudit',pilotTags)]) {
+    assert.throws(()=>compareReviews(pilot,a,s));
+  }
+  const r=compareReviews(pilot,a,b).merged[0];
+  for (const name of [' A ','assistant-preaudit']) {
+    r.reviewers[1].name=name;
+    assert.equal(checkLabels(JSON.stringify(r),{strict:true}).ok,false);
+  }
+  const same = Array(4).fill('unclear');
+  assert.equal(compareReviews(pilot,answer('A',same),answer('B',same)).kappa,null);
+});
 
 test('loadVerdicts：只收带 drc.json 的案例（case5 合成夹具没有 DRC）', () => {
   // 关掉语料层：`datasets/engine-drc/` 是本机跑量产物（gitignore），带上它测试就会随机器而变
