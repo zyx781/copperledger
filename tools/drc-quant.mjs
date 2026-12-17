@@ -63,7 +63,7 @@ function addRule(m, key, cls) {
   r[groupOf(cls)]++
 }
 
-function quantize(dir, projects) {
+function quantize(dir, projects, reviewBoards) {
   const files = fs.existsSync(dir) ? fs.readdirSync(dir).filter(f => f.endsWith('.drc.json')).sort() : []
   if (!files.length) throw new Error(`没有找到 <id>.drc.json：${dir}`)
 
@@ -118,6 +118,7 @@ function quantize(dir, projects) {
         } else marginNoRequirement++
       }
     }
+    if (bPending) reviewBoards?.set(id, ir)
     const projectProof = projects && (bPending || projectionBounds.some(b => b.board === id))
       ? verifyPendingProject(projects, id, ir, bPending ? pendingItems.slice(-bPending) : []) : undefined
     boards.push({
@@ -281,8 +282,12 @@ function main(argv) {
     console.error('JSON、Markdown 和复核单需要不同的输出路径')
     return 2
   }
-  let q
-  try { q = quantize(dir, a.projects && path.resolve(ROOT, a.projects)) } catch (e) { console.error(e.message); return 2 }
+  const reviewBoards = reviewOut ? new Map() : null
+  let q, sheet
+  try {
+    q = quantize(dir, a.projects && path.resolve(ROOT, a.projects), reviewBoards)
+    if (reviewOut) sheet = reviewSheet(q, reviewBoards)
+  } catch (e) { console.error(e.message); return 2 }
   fs.mkdirSync(path.dirname(jsonOut), { recursive: true })
   fs.writeFileSync(jsonOut, JSON.stringify(q, null, 2) + '\n', 'utf8')
   if (mdOut) {
@@ -291,7 +296,7 @@ function main(argv) {
   }
   if (reviewOut) {
     fs.mkdirSync(path.dirname(reviewOut), { recursive: true })
-    fs.writeFileSync(reviewOut, reviewSheet(q), 'utf8')
+    fs.writeFileSync(reviewOut, sheet, 'utf8')
     console.log(`设计复核单（${q.reviewQuestions.length} 个问题） → ${reviewOut}`)
   }
   console.log(`DRC 量化：${q.scope.reports} 份报告 / ${q.total} 条判词；真实 ${q.groups.real}、可豁免 ${q.groups.waivable}、待复核 ${q.groups.pending}、非几何 ${q.groups.nonGeometric}`)

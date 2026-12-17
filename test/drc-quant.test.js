@@ -7,6 +7,7 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { runInNewContext } from 'node:vm'
 import { reviewQuestions, reviewSheet } from '../tools/lib/review-questions.mjs'
+import { reviewFigure } from '../tools/lib/review-figure.mjs'
 
 const script = fileURLToPath(new URL('../tools/drc-quant.mjs', import.meta.url))
 const ir = {
@@ -188,4 +189,54 @@ test('F153：命令行输出复核单，拒绝多个输出覆盖同一路径', t
   const before = readFileSync(f.json, 'utf8')
   assert.equal(f.run('--review', f.json).status, 2)
   assert.equal(readFileSync(f.json, 'utf8'), before)
+})
+
+test('F154：离线图来自本次复算的铜盘和走线，标记与净距保留原始下标', t => {
+  const f = fixture(t)
+  const violation = { errorType:'Safe Spacing', obj1:'t', obj2:'cp', obj1Type:'Track', obj2Type:'SMD Pad',
+    layerIds:[1], position:{ x:0, y:0 }, clearance:0.5, minDistance:0 }
+  f.pair('sample', { ...drc, drcState:'failed', totalCount:1, violations:[violation] })
+  const sheet = f.json+'.html'
+  const run = f.run('--review',sheet)
+  assert.equal(run.status,0,run.stderr)
+  const html = readFileSync(sheet,'utf8')
+  assert.match(html,/P1\.1 局部图/)
+  assert.match(html,/X 走线/)
+  // 报告按 10 mil 计，图中统一为 mm。
+  assert.match(html,/净距 <strong>0 mm<\/strong>　要求 ≥ 0\.127 mm　<span>#0/)
+  assert.match(html,/class="markers"><g transform="translate\(/)
+  assert.doesNotMatch(html,/NaN|Infinity|<image|<script src=/)
+  assert.doesNotMatch(readFileSync(f.json,'utf8'),/<svg|reviewGeometry/)
+})
+
+test('F154：同槽重叠标记合并，分层显示实际板框与圆槽，重复 ID 不猜图', () => {
+  const edge = {type:'Board Outline', id:'a', path:[0,-100,'L',0,100]}
+  const slot = {type:'Slot Region', id:'b', path:['CIRCLE',0,0,20]}
+  const board = { ...ir, reviewGeometry:[edge,slot], outline:{poly:[{x:0,y:-2},{x:2,y:-2},{x:2,y:2},{x:0,y:2}]} }
+  const entries = [3,6].map(violationIndex => ({violationIndex, verdict:{
+    geometry:{ outlineSlot:{ slotId:'b', outlineIds:['a'] } }, positionMm:{x:0,y:0}, measuredMm:0, requiredMm:0.3,
+  }}))
+  const fig = reviewFigure(board,entries)
+  assert.match(fig,/槽径 1\.016 mm/)
+  assert.match(fig,/板内/)
+  assert.match(fig,/class="opposite".*M260,.*L260,/)
+  assert.match(fig,/class="subject" stroke-dasharray="7 5".*<circle cx="260" cy="132" r="104"/)
+  assert.equal(fig.match(/translate\(260 132\)/g).length,1)
+  assert.match(fig,/#3 · #6/)
+  assert.match(reviewFigure({...board,reviewGeometry:[edge,slot,slot]},entries),/无法绘制/)
+})
+
+test('F154：内电层反焊盘保留内环与钻槽，网络文字转义', () => {
+  const pad = { ...ir.prims[1], layerIds:[12], shapeMm:['OVAL',2,1,0],
+    raw:{...ir.prims[1].raw,unit:'mil',hole:{holeType:'SLOT',width:50,height:20},holeSlotAngleDeg:0} }
+  const plane = {type:'Plane Zone', id:'plane', path:[[-200,-200,'L',200,-200,200,200,-200,200,-200,-200],
+    [-50,-30,'L',-50,30,50,30,50,-30,-50,-30]]}
+  const board = { ...ir, prims:[pad], reviewGeometry:[plane] }
+  const verdict = { primA:{id:'plane',kind:'Plane Zone',net:'<svg onload=bad>'},primB:pad,
+    measuredMm:0.262,requiredMm:0.3,layers:[15] }
+  const fig = reviewFigure(board,[{verdict,violationIndex:1}])
+  assert.match(fig,/class="opposite"><path d="M[^"]+ZM[^"]+Z"[^>]+fill-rule="evenodd"/)
+  assert.match(fig,/class="subject"[^>]*><path [^>]+\/><path [^>]+\/>/)
+  assert.match(fig,/&lt;svg onload=bad&gt;/)
+  assert.doesNotMatch(fig,/<svg onload/)
 })

@@ -14,7 +14,7 @@ function convertAngles(part) {
   return convert(part.path);
 }
 
-function extraShapes(part,meta) {
+export function extraShapes(part,meta) {
   const path=convertAngles(part);
   const one=path.length===1 && Array.isArray(path[0]) ? path[0] : path;
   const position=p=>{
@@ -53,7 +53,7 @@ function extraShapes(part,meta) {
   return {shapes,error:parsed.approxErrMm,radius};
 }
 
-function normalShapes(p,type,layers) {
+export function normalShapes(p,type,layers) {
   if(type==='Hole'){
     const hg=holeGeometry(p);
     return hg ? {shapes:[hg.shape],error:0} : null;

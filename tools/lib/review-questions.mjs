@@ -1,3 +1,5 @@
+import { reviewFigure, figureStyle, figureScript } from './review-figure.mjs'
+
 // 分组只决定向设计者提哪些问题。原下标、每个槽与引脚的证据全部保留。
 function topic(item) {
   const { verdict: v, pinTrace: pin, reason, violationIndex } = item
@@ -64,7 +66,7 @@ export function reviewMarkdown(questions) {
 const esc = s => String(s ?? '—').replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')
 const mm = x => Number.isFinite(x) ? x.toFixed(6) : '—'
 
-export function reviewSheet(q) {
+export function reviewSheet(q, reviewBoards = new Map()) {
   const { pendingItems: items, reviewQuestions: questions } = q
   const lookup = new Map(items.map(i => [JSON.stringify([i.board, i.violationIndex]), i]))
   const proofs = new Map(q.boards.map(b => [b.id, b.projectProof]))
@@ -78,7 +80,8 @@ export function reviewSheet(q) {
   const cards = questions.map((g, i) => {
     const entries = g.indices.map(n => lookup.get(JSON.stringify([g.board, n])))
     return `<article><header>${String(i+1).padStart(2,'0')}　${esc(g.board)} <span>${entries.length} 条</span></header>
-      <h2>${esc(g.title)}</h2><p>${esc(g.proof)}</p><b>${esc(g.objects.join('　'))}</b>
+      <h2>${esc(g.title)}</h2><p>${esc(g.proof)}</p>
+      ${reviewFigure(reviewBoards.get(g.board),entries)}
       <details><summary>查看原始下标、对象与测量值</summary><div class="scroll"><table>
       <thead><tr><th>下标</th><th>核对对象</th><th>原始 ID</th><th>层</th><th>坐标 (mm)</th><th>实测 (mm)</th><th>要求 (mm)</th></tr></thead>
       <tbody>${entries.map(row).join('')}</tbody></table></div></details>
@@ -97,6 +100,8 @@ h2{font-size:21px;line-height:1.45;margin:12px 0 4px}p{margin:0 0 12px;color:#45
 article,nav{background:white;border:1px solid #cddbd6;border-radius:12px;padding:22px 26px;margin-top:16px}
 nav{display:flex;align-items:center;gap:12px;flex-wrap:wrap;position:sticky;top:4px;box-shadow:0 5px 14px #1636320b}
 nav strong{margin-right:auto}button{background:#12645b;color:white;border:none;border-radius:7px;padding:8px 16px;font:inherit;cursor:pointer}
+nav{z-index:1}
+${figureStyle}
 header,small,summary{color:#07655a;font-weight:650}header span{float:right}b{color:#944417;font:600 15px monospace}
 details{margin:14px 0}summary{cursor:pointer}label{font-size:14px;font-weight:bold}
 textarea{display:block;width:100%;margin-top:6px;border:1px solid #a5bdb6;border-radius:7px;background:#fafcfb;padding:10px;resize:vertical;font:inherit;font-size:16px;font-weight:400}
@@ -128,5 +133,5 @@ document.getElementById('save').addEventListener('click', () => {
   a.click()
   setTimeout(() => URL.revokeObjectURL(a.href), 1000)
 })
-</script></html>\n`
+</script><script>${figureScript}</script></html>\n`
 }
