@@ -4,6 +4,7 @@ import { MIL, classifyRings, place } from '../ir/pcbdoc.js';
 import { circle, capsule, region, poly, realizePrim, shapeDist } from './shapes.js';
 import { describePrim, holeGeometry } from './source-pairs.js';
 import { outlineSlotReviewer } from './outline-slot.js';
+import { certifyPlaneWitness } from './plane-bound.js';
 
 // LAYER_FILL 圆弧角用 0.1 度，POURED 的坐标用 10 mil。只处理实际结果路径。
 function convertAngles(part) {
@@ -87,16 +88,18 @@ function straightWitness(parts,pos,limit){
       if(arc)i+=2;
       else if(first[i]==='L')i++;
       if(![first[i],first[i+1]].every(Number.isFinite))return [];
-      pts.push({x:first[i++]*MIL,y:first[i++]*MIL,arc});
+      const mil={x:first[i++],y:first[i++]};
+      pts.push({x:mil.x*MIL,y:mil.y*MIL,arc,mil});
     }
     return pts;
   });
-  for(const [a,b] of [vertices,vertices.slice().reverse()]){
+  for(const pointSide of [0,1]){
+    const a=vertices[pointSide],b=vertices[1-pointSide];
     for(const p of a){
       if(Math.hypot(p.x-pos.x,p.y-pos.y)>limit)continue;
       for(let i=1;i<b.length;i++)if(!b[i].arc){
         const d=ptSegDist(p,b[i-1],b[i]);
-        if(d+1e-10<limit)return {p,start:b[i-1],end:b[i],upperMm:d};
+        if(d+1e-10<limit)return {p,start:b[i-1],end:b[i],upperMm:d,pointSide};
       }
     }
   }
@@ -139,7 +142,8 @@ export function spacingReviewer(ir,source){
     const marker=[circle(pos,0)];
     const offsets=[one,two].map(o=>Math.max(0,between(o.shapes,marker)-(o.radius??0)));
     const planes=v.obj1Type==='Plane Zone'&&v.obj2Type==='Plane Zone';
-    const witness=planes && gap+error>=limit ? straightWitness([extra.get('Plane Zone|'+v.obj1),extra.get('Plane Zone|'+v.obj2)],pos,limit):null;
+    const parts=planes && gap+error>=limit ? [extra.get('Plane Zone|'+v.obj1),extra.get('Plane Zone|'+v.obj2)]:null;
+    const witness=parts ? straightWitness(parts,pos,limit):null;
     const delta=Math.abs(gap-reported);
     // 零间距时引擎可能标在一个对象的外缘。要求标记落在至少一方的净距范围，
     // 同时约束另一方的位置，拒绝来自远处同名对象的判词。
@@ -159,19 +163,24 @@ export function spacingReviewer(ir,source){
       reviewOutlineSlot ??= outlineSlotReviewer(extra);
       contact=reviewOutlineSlot(slotIdx===0?v.obj1:v.obj2,slotIdx===0?v.obj2:v.obj1);
     }
-    const reason=contact?.reason ?? (witness?'precision':edge?'outline-slot':uncertainNet?'net-identity':'rule');
+    // 独立内电层在导出层表中标为 PLANE，不在正片走线层 copperLayers 中。
+    const proof=witness && ir.layers?.some(l=>l.id===parts[0]?.layer && l.type==='PLANE') &&
+      certifyPlaneWitness(v,parts,[one,two],witness);
+    const reason=proof?'plane-projection-bound':contact?.reason ?? (witness?'precision':edge?'outline-slot':uncertainNet?'net-identity':'rule');
     // 板框与槽区的工艺意图不能由网名或零净距推出。
     const confirmed=slot ? !edge : (!edge && holePair) || (!witness && !uncertainNet && a.net!==b.net);
-    const cls=confirmed?'real-clearance':'spacing-review';
-    const explanation=witness?'本地计算和原报告存在分歧，原始顶点到直线段的间距上界为 '+witness.upperMm.toFixed(9)+' mm，需核对坐标精度。':
+    const cls=confirmed||proof?'real-clearance':'spacing-review';
+    const explanation=proof?'原始异网平面顶点至直线段的距离上界 '+proof.upperMm.toFixed(12)+' mm，整数平方比较严格低于规则值。仅确认导出几何间距不足，保留引擎与本地测距差异。':
+      witness?'本地计算和原报告存在分歧，原始顶点到直线段的间距上界为 '+witness.upperMm.toFixed(9)+' mm，需核对坐标精度。':
       edge?(contact?.explanation ?? '板框净距低于要求，请核查加工图与间距规则。'):holePair?'铜与钻孔边界按实际孔几何复算，净距低于要求。':textPair?'铜文字按工程 FONT 矢量轮廓复算，与实际铜对象净距低于要求。':uncertainNet?'网络身份不全，不能判定电气短路或自动豁免。':
       cls==='spacing-review'?'请核对该对象对适用的规则。':'已核对同板对象及要求值。';
     const slotOwner=slotIdx===0?one.owner:slotIdx===1?two.owner:undefined;
     return {cls,primA:a,primB:b,measuredMm:gap,epsMm:error,
       geometry:{reason,deltaMm:delta,markerDistancesMm:offsets,matched:delta<=error,witness,
         ...(contact?{outlineSlot:contact.detail}:{}),
+        ...(proof?{projectionBound:proof}:{}),
         verifiedBelowLimit:gap+error<limit||!!witness,signedGapMm:signedGap,...(slotOwner?{slotOwner}:{})},
-      association:{pairs:1,accepted:1,agree:delta<=error,basis:witness?'straight-edge-bound':'source-path-distance',
+      association:{pairs:1,accepted:1,agree:delta<=error,basis:proof?'exact-projection-bound':witness?'straight-edge-bound':'source-path-distance',
         sourceIds:[v.obj1,v.obj2],tolMm:error},
       evidence:'按同板对象复算净距 '+gap.toFixed(7)+' mm，报告 '+reported.toFixed(7)+' mm，限值 '+limit+' mm。'+explanation};
   };

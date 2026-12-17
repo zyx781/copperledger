@@ -87,7 +87,7 @@ export function verifyPendingProject(dir, id, ir, pending) {
   const pcb = map.get(ir.exportMeta.docUuid)
   if (pcb?.docType !== 'PCB') throw new Error(`${id}：原工程缺少 IR 对应的 PCB`)
   const { board } = linkedBoard(pcb, project.docs, map, { project: project.title, sourceSha256: sha256 })
-  for (const key of ['prims', 'reviewGeometry']) {
+  for (const key of ['prims', 'reviewGeometry', 'layers']) {
     if (!isDeepStrictEqual(board[key], ir[key])) throw new Error(`${id}：原工程重建的 ${key} 与 IR 不一致`)
   }
   for (const key of ['copperLayers', 'arcSense', 'transform']) {

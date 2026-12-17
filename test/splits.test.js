@@ -71,8 +71,16 @@ test('网络拆分：覆铜依赖的网络单独计，不进一致率分母', ()
   const mk = (filled) => board().replace(
     '(segment (start 0.5 0) (end 1.5 0) (width 0.2) (layer "F.Cu") (net 1))', zone(filled));
 
-  // 有填充：网里有覆铜图元 → 判为依赖覆铜，不进一致率
-  const r = analyze(mk(true));
+  // 原 10 mm 填充的底边穿过两块焊盘，第二块焊盘没有顶点落在填充的角上，
+  // 仍有严格边交叉（F152）。依赖覆铜且已连通，不应出现在任何拆分表中。
+  const connected = analyze(mk(true));
+  assert.equal(connected.pourDependentNets, 1);
+  assert.equal(connected.pourFreeNets, 0);
+  assert.equal(connected.splits.length, 0);
+  assert.equal(connected.splitsPourDependent.length, 0);
+
+  // 收窄至 2 mm，保留左侧接触并与中心在 x=4 的右焊盘分离，独立验证拆分。
+  const r = analyze(mk(true).replaceAll('(xy 10 ', '(xy 2 '));
   assert.equal(r.splits.length, 0, '靠覆铜的网络不参与一致率');
   assert.equal(r.pourDependentNets, 1);
   assert.equal(r.pourFreeNets, 0);

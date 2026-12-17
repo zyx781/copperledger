@@ -8,20 +8,20 @@
 | 项 | 数 | 占比 |
 |---|---:|---:|
 | 引擎判词（35 份报告） | 3172 | 100% |
-| 本地确认真实（real-* 含 hole/board-edge） | 2980 | 93.95% |
+| 本地确认真实（real-* 含 hole/board-edge） | 2981 | 93.98% |
 | 可豁免（same-net-contact / engine-noise） | 88 | 2.77% |
-| 待复核（spacing-review / unexplained） | 32 | 1.01% |
+| 待复核（spacing-review / unexplained） | 31 | 0.98% |
 | 非几何（connectivity / netlist / constraint） | 72 | 2.27% |
 
 ## 分类计数（本地）
 
 | 类别 | 中文 | 数 | 占比 |
 |---|---|---:|---:|
-| `real-clearance` | 间距不足 | 1782 | 56.18% |
+| `real-clearance` | 间距不足 | 1783 | 56.21% |
 | `hole-spacing` | 孔间距不足 | 1164 | 36.7% |
 | `board-edge` | 板边间距不足 | 34 | 1.07% |
 | `engine-noise` | 引擎噪声（可豁免） | 88 | 2.77% |
-| `spacing-review` | 间距已复算，待复核 | 32 | 1.01% |
+| `spacing-review` | 间距已复算，待复核 | 31 | 0.98% |
 | `connectivity` | 连通性（非几何） | 32 | 1.01% |
 | `netlist-mismatch` | 网表不一致（非几何） | 14 | 0.44% |
 | `constraint-review` | 差分对或长度待核对 | 26 | 0.82% |
@@ -54,7 +54,7 @@
 | `DVP` | 2 | 0 | 0 | 0 | 2 | 0% |
 | `62OHM` | 1 | 0 | 0 | 0 | 1 | 0% |
 | `70OHM` | 1 | 0 | 0 | 0 | 1 | 0% |
-| `Plane_innerPlane` | 1 | 0 | 0 | 1 | 0 | 100% |
+| `Plane_innerPlane` | 1 | 1 | 0 | 0 | 0 | 0% |
 
 ## 按对象类型对（Top 15）
 
@@ -76,14 +76,13 @@
 | `? × SMD Pad` | 10 | 0.32% |
 | `Fill Region × SMD Pad` | 10 | 0.32% |
 
-## 待复核原因（32 条）
+## 待复核原因（31 条）
 
 | 原因 | 数 | 占待复核 |
 |---|---:|---:|
-| `spacing-review:outline-slot-coincident` | 24 | 75% |
-| `spacing-review:net-identity` | 5 | 15.63% |
-| `spacing-review:outline-slot-diameter` | 2 | 6.25% |
-| `spacing-review:precision` | 1 | 3.13% |
+| `spacing-review:outline-slot-coincident` | 24 | 77.42% |
+| `spacing-review:net-identity` | 5 | 16.13% |
+| `spacing-review:outline-slot-diameter` | 2 | 6.45% |
 
 ### 逐板复核清单
 
@@ -97,13 +96,12 @@
 | oshwhub-sample6 | e25006 | `spacing-review:outline-slot-coincident` | 6 | 3, 7, 9, 15–16, 20 | 轮廓逐段重合，核对是否重复定义切割路径 |
 | oshwhub-sample6 | — | `spacing-review:net-identity` | 4 | 24–27 | 对照原理图与焊盘网表，确认网络归属 |
 | oshwhub-b2 | — | `spacing-review:net-identity` | 1 | 0 | 对照原理图与焊盘网表，确认网络归属 |
-| oshwhub-liangshan-pai | — | `spacing-review:precision` | 1 | 0 | 核对原始坐标精度、间距上界与规则限值 |
 | oshwhub-usb-card | e6 | `spacing-review:outline-slot-diameter` | 1 | 5 | 板边穿过圆心，核对是否设计为半圆缺口 |
 | oshwhub-usb-card | e5 | `spacing-review:outline-slot-diameter` | 1 | 6 | 板边穿过圆心，核对是否设计为半圆缺口 |
 
 ### 同板工程复核
 
-已按清单核对 4 份待复核工程的 SHA-256、板 UUID、图元和复核几何。可用 `--projects datasets/cache` 指定本地工程目录。
+已按清单核对 4 份涉及待复核项或平面距离上界的工程的 SHA-256、板 UUID、图元和复核几何。可用 `--projects datasets/cache` 指定本地工程目录。
 记录流中跳过的行数见各板 JSON 的 `projectProof.skippedLines`。证据仅覆盖成功解析的对象。
 
 按 PCB 所属板查找原理图页，用器件、位号、焊盘号和引脚号交叉核对。页内未找到接线不能证明设计者要求悬空。
@@ -115,6 +113,14 @@
 | oshwhub-sample6 / 25 | 02-USB/POWER / P1.2 (Shield2) | COMPONENT | 显式空串 | 未见导线连接 | GND | 0.104489 / 0.202999 |
 | oshwhub-sample6 / 26 | 02-USB/POWER / P1.4 (Shield4) | COMPONENT | 显式空串 | 未见导线连接 | GND | 0.104489 / 0.202999 |
 | oshwhub-sample6 / 27 | 02-USB/POWER / P1.1 (Shield1) | COMPONENT | 显式空串 | 未见导线连接 | GND | 0.104489 / 0.202999 |
+
+### 异网平面间距上界
+
+对导出坐标用整数比较，顶点到对侧直线段上任一点的距离都是最小间距的上界。仅确认导出几何违规，不能据此推断加工精度。JSON 的 `projectionBounds` 保留原始点、垂足和平方比较两侧的整数。
+
+| 板 / 下标 | 顶点 → 线段 | 引擎 mm | 本地近似 mm | 上界 mm | 限值 mm | 测距一致 |
+|---|---|---:|---:|---:|---:|---|
+| oshwhub-liangshan-pai / 0 | e5041 → e5040 | 0.252599326351 | 0.253998545334 | 0.253999461186 | 0.254 | 否 |
 
 ## 根因（rootCause）
 
@@ -152,7 +158,7 @@
 | jlc-full-objects | 21 | 4 | 0 | 0 | 17 | connectivity:16, real-clearance:4, netlist-mismatch:1 |
 | jlc-viewer-fulltest | 21 | 4 | 0 | 0 | 17 | connectivity:16, real-clearance:4, netlist-mismatch:1 |
 | oshwhub-mocintosh-dock | 21 | 12 | 0 | 0 | 9 | hole-spacing:12, constraint-review:8, netlist-mismatch:1 |
-| oshwhub-liangshan-pai | 16 | 14 | 0 | 1 | 1 | hole-spacing:14, spacing-review:1, netlist-mismatch:1 |
+| oshwhub-liangshan-pai | 16 | 15 | 0 | 0 | 1 | hole-spacing:14, real-clearance:1, netlist-mismatch:1 |
 | oshwhub-sample1 | 6 | 6 | 0 | 0 | 0 | real-clearance:6 |
 | oshwhub-b4 | 5 | 4 | 0 | 0 | 1 | board-edge:4, netlist-mismatch:1 |
 | oshwhub-b12 | 4 | 4 | 0 | 0 | 0 | real-clearance:4 |
@@ -182,5 +188,5 @@
 
 - 量化不改变判定；real/waivable/pending 是 `classifyViolations` 的逐条结果。
 - 同一封装可能触发多条判词。根因表按标签汇总，跨板同名位号可能指向不同器件，不能用判词数推算独立缺陷数。
-- 待复核 32 条，需结合设计意图或原始几何确认，不能自动豁免。
+- 待复核 31 条，需结合设计意图或原始几何确认，不能自动豁免。
 - 非几何类（connectivity / netlist-mismatch / constraint-review）单列，不与间距类混在一起计算余量。

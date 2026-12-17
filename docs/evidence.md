@@ -81,7 +81,7 @@ cl regress --before out/v-before.json --after out/v-after.json --require-conn # 
 # ④ 连通短路 0→1 → FAIL
 ```
 
-## 4. 「PFC 板 76 连通体 / 0 短路 / 4 未连接」「碳化硅模块 180 / 1 / 16 / 0」
+## 4. 「PFC 板 73 连通体 / 0 短路 / 2 未连接」「碳化硅模块 177 / 1 / 15 / 0」
 
 ```bash
 node bin/copperledger.js conn cases/case4-pfc/ir.json
@@ -110,15 +110,15 @@ node bin/copperledger.js reconcile cases/case4-pfc/ir.json --gerber cases/case4-
 ```
 制造输出侧连通重建（Gerber 里没有网络名，网络是从版图贴上去的）:
   Gerber   图元 16042，铜层 1/2，贯通连接 1718，连通体 156
-  版图     连通体 76，短路 0
+  版图     连通体 73，短路 0
   贴合     有网络的图元 2393，配上 2393，配不上 0（按 F15 排除覆铜轮廓 31 个）
   制造输出里同时含多个网络的连通体：0
 ```
 
-> ⚠️ 别把「版图 76 vs Gerber 156 个连通体」当成差异：版图覆铜按"只与同网合并"处理，
+> ⚠️ 别把「版图 73 vs Gerber 156 个连通体」当成差异：版图覆铜按"只与同网合并"处理，
 > 会把大片同网铜并成一体（findings F26）。这一项只比"有没有跨网连接"，不比条数。
 
-## 6. 「200V 一次侧 0.3513 / 0.3082 mm，覆铜之间 0.0399 mm」
+## 6. 「200V 一次侧 0.3513 / 0.3082 mm，PGND 与 CTRL 之间 0.3492 mm」
 
 ```bash
 node bin/copperledger.js elec cases/case2-sic/ir.json --config cases/case2-sic/elec.json

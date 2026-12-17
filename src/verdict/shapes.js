@@ -11,7 +11,7 @@
  */
 
 import { ptSegDist, segSegDist } from '../geom/dist.js';
-import { polyBBox, pointInPolygon, ptPolyEdgeDist, ptPolySignedDist, polyPolyDist } from '../geom/poly.js';
+import { polyBBox, pointInPolygon, ptPolyEdgeDist, ptPolySignedDist, polygonClearance } from '../geom/poly.js';
 import { segDistViaIndex } from '../geom/polyindex.js';
 
 /** 接触判定的数值容差（mm）。小于它即视为已接触。 */
@@ -196,7 +196,7 @@ export function shapeDist(s1, s2) {
     // 该口径写进 assumptions，不静默当成精确值。
     let best = Infinity;
     for (const a of s1.shells) for (const b of s2.shells) {
-      const d = polyPolyDist(a, b);
+      const d = polygonClearance(a, b);
       if (d < best) best = d;
     }
     return best;
@@ -216,7 +216,7 @@ export function shapeDist(s1, s2) {
     return Math.hypot(s1.c.x - s2.c.x, s1.c.y - s2.c.y) - s1.r - s2.r;
   }
   if (s1.type === 'poly' && s2.type === 'poly') {
-    return polyPolyDist(s1.pts, s2.pts);
+    return polygonClearance(s1.pts, s2.pts);
   }
   // poly ↔ capsule / circle
   const p = s1.type === 'poly' ? s1 : s2;

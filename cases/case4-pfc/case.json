@@ -19,11 +19,11 @@
   },
   "conn": {
     "expect": {
-      "components": 76,
+      "components": 73,
       "shorts": 0,
-      "openNets": 4,
+      "openNets": 2,
       "floating": 0,
-      "contactPairs": 4293
+      "contactPairs": 4297
     },
     "why": "覆铜按反焊盘处理后的结果；301 处异网对象整体落在覆铜内（正常反焊盘），37 处跨越轮廓（需 Gerber 复核）"
   },

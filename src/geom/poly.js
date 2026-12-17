@@ -3,8 +3,7 @@
  * 覆铜、板框、异形焊盘都走这套。
  */
 
-import { EPS } from './dist.js';
-import { ptSegDist } from './dist.js';
+import { EPS, ptSegDist, segSegDist } from './dist.js';
 import { pointDistViaIndex, segDistViaIndex, segDistViaIndexNoCross, edgeIndexFor, INDEX_MIN_VERTICES } from './polyindex.js';
 
 /**
@@ -187,8 +186,8 @@ export function polyEdges(poly) {
 }
 
 /**
- * 两个多边形的净间距：相交或包含返回负数，否则返回边界最短距离。
- * 目前只做保守实现（顶点/边最近距离），足够 DRC 归因使用。
+ * 旧版快速估计，保留包围盒分离时返回轴向间距的行为，供历史对照。
+ * 需要量距的调用方用 polygonClearance。
  * @returns {number}
  */
 export function polyPolyDist(a, b) {
@@ -199,13 +198,21 @@ export function polyPolyDist(a, b) {
     ba.minX - bb.maxX, bb.minX - ba.maxX, ba.minY - bb.maxY, bb.minY - ba.maxY,
   );
   if (gap > 0) return gap;
+  return measurePolygons(a, b, false);
+}
 
+/** 实际边界净距。包围盒只能给下界，分离时也要精算；边相交记 0。 */
+export function polygonClearance(a, b) {
+  return measurePolygons(a, b, true);
+}
+
+function measurePolygons(a, b, checkCrossings) {
   if (pointInPolygon(a, b[0]) || pointInPolygon(b, a[0])) return -1e-3;
 
   // 一边是大多边形（覆铜填充）时，用它的边索引 + 另一边的每条边去查：
   // min over b 的边 of segToPolyIndexed(a, 边) 就是全体边对的最小值，与下面的双重循环等价，
   // 但不再做 O(|a|·|b|) 次线段距离（KiCad 填充可以到 3 万点，那会变成 50 ms 一次）。
-  const fast = polyPolyDistIndexed(a, b);
+  const fast = polyPolyDistIndexed(a, b, checkCrossings);
   if (fast !== null) return fast;
 
   let best = Infinity;
@@ -213,7 +220,7 @@ export function polyPolyDist(a, b) {
   const eb = polyEdges(b);
   for (const [a0, a1] of ea) {
     for (const [b0, b1] of eb) {
-      const d = Math.min(
+      const d = checkCrossings ? segSegDist(a0, a1, b0, b1) : Math.min(
         ptSegDist(a0, b0, b1), ptSegDist(a1, b0, b1),
         ptSegDist(b0, a0, a1), ptSegDist(b1, a0, a1),
       );
@@ -228,20 +235,20 @@ export function polyPolyDist(a, b) {
  * 索引加速版：把"小多边形"的每条边拿去查"大多边形"的边索引，取最小值。
  * 两边都大时不走这条路（否则查询次数 × 每次的候选边数又会变回乘法）。
  *
- * 用 `segDistViaIndexNoCross` 而不是带相交判定的版本：`polyPolyDist` 的内层表达式
- * 本来就是 4 次 `ptSegDist` 取最小（不含相交判定），换实现不许改变结论。
+ * 精算使用带相交判定的索引查询，历史对照保留四次点到线段距离。
  *
  * @param {{x:number,y:number}[]} a
  * @param {{x:number,y:number}[]} b
  * @returns {number|null} null = 不适用，调用方走原路径
  */
-function polyPolyDistIndexed(a, b) {
+function polyPolyDistIndexed(a, b, checkCrossings) {
   const [big, small] = a.length >= b.length ? [a, b] : [b, a];
   if (edgeIndexFor(big) === null) return null;
   if (small.length > INDEX_MIN_VERTICES) return null;
   let best = Infinity;
+  const query = checkCrossings ? segDistViaIndex : segDistViaIndexNoCross;
   for (let i = 0; i < small.length; i++) {
-    const d = segDistViaIndexNoCross(big, small[i], small[(i + 1) % small.length]);
+    const d = query(big, small[i], small[(i + 1) % small.length]);
     if (d === null) return null;
     if (d < best) best = d;
     if (best <= EPS) return 0;

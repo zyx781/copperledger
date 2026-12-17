@@ -28,12 +28,12 @@
   },
   "conn": {
     "expect": {
-      "components": 180,
+      "components": 177,
       "shorts": 1,
-      "openNets": 16,
+      "openNets": 15,
       "floating": 0
     },
-    "why": "1 处短路 A0 × A3 @(-119.74,22.07)，163 个图元连成一体。16 条『未连接』里有 13 条是单个图元的孤立段——它们属于这块文档里另外 4 个板框轮廓上的附板焊盘，同一个文档里放多块板，铜没有互相连接是正常的（findings F27）。3.3MCU 与 SGND 存在真正的大块分裂（197/186、331/15），需要在编辑器里复核——本工具只报事实，不替设计者下结论。"
+    "why": "1 处短路 A0 × A3 @(-119.74,22.07)，163 个图元连成一体。F152 补计同网交叉边接触后剩 15 条未连接。3.3MCU 与 SGND 存在真正的大块分裂（197/186、326/13），需要在编辑器里复核——本工具只报事实，不替设计者下结论。"
   },
   "elec": {
     "config": "elec.json",
@@ -42,9 +42,9 @@
         { "domains": ["HV", "SGND"], "verdict": "breach", "minDistanceMm": 0.3513, "toleranceMm": 0.002 },
         { "domains": ["HV", "CTRL"], "verdict": "breach", "minDistanceMm": 0.3082, "toleranceMm": 0.002 },
         { "domains": ["PGND", "SGND"], "verdict": "pass", "minDistanceMm": 0.1927, "toleranceMm": 0.002 },
-        { "domains": ["PGND", "CTRL"], "verdict": "breach", "minDistanceMm": 0.0399, "toleranceMm": 0.002 }
+        { "domains": ["PGND", "CTRL"], "verdict": "pass", "minDistanceMm": 0.3492, "toleranceMm": 0.002 }
       ],
-      "why": "DRC 的间距规则是全局一个数，判不了『一次侧对控制侧该多远』。这里要求值由 elec.json 显式声明（1.0 mm 是本案声明的工程取值，0.152 mm 来自本板自己的规则矩阵 5.9843 mil），工具只负责量铜与比对。PGND↔CTRL 那一对是两块覆铜之间 0.0399 mm，两者都是无洞多边形，不是建模近似。"
+      "why": "DRC 的间距规则是全局一个数，判不了『一次侧对控制侧该多远』。这里要求值由 elec.json 显式声明（1.0 mm 是本案声明的工程取值，0.152 mm 来自本板自己的规则矩阵 5.9843 mil），工具只负责量铜与比对。PGND↔CTRL 最近对象为覆铜 3634 与焊盘 4108，按实际边界量距 0.3492 mm（F152）。"
     }
   }
 }

@@ -72,6 +72,7 @@ function quantize(dir, projects) {
   let marginSamples = 0, marginNoRequirement = 0
   const boards = []
   const pendingItems = []
+  const projectionBounds = []
   let total = 0
 
   for (const f of files) {
@@ -91,6 +92,10 @@ function quantize(dir, projects) {
       const g = groupOf(it.cls)
       if (g === 'real') bReal++; else if (g === 'waivable') bWaiv++; else if (g === 'pending') bPending++; else bNon++
       const r = raw[i]
+      if (it.geometry?.projectionBound) projectionBounds.push({
+        board: id, violationIndex: i, measuredMm: it.measuredMm, agree: it.association.agree,
+        ...it.geometry.projectionBound,
+      })
       addRule(byRule, String(r.ruleName ?? it.rule ?? '(none)'), it.cls)
       inc(byErrorType, String(r.errorType ?? it.errorType ?? '(none)'))
       const pair = [String(r.obj1Type ?? it.primA?.kind ?? '?'), String(r.obj2Type ?? it.primB?.kind ?? '?')].sort().join(' × ')
@@ -112,8 +117,8 @@ function quantize(dir, projects) {
         } else marginNoRequirement++
       }
     }
-    const projectProof = projects && bPending
-      ? verifyPendingProject(projects, id, ir, pendingItems.slice(-bPending)) : undefined
+    const projectProof = projects && (bPending || projectionBounds.some(b => b.board === id))
+      ? verifyPendingProject(projects, id, ir, bPending ? pendingItems.slice(-bPending) : []) : undefined
     boards.push({
       projectProof,
       id, engineViolations: raw.length, totalCount: drc.totalCount ?? null,
@@ -141,6 +146,7 @@ function quantize(dir, projects) {
     byObjPair: sorted(byObjPair).slice(0, 30).map(([pair, n]) => ({ pair, count: n, sharePct: pct(n, total) })),
     pendingReasons: sorted(pendingReasons).map(([reason, n]) => ({ reason, count: n, shareOfPendingPct: pct(n, groupTotals.pending) })),
     pendingItems,
+    projectionBounds,
     rootCauses: sorted(rootCauses).map(([cause, n]) => ({ cause, count: n })),
     margins: {
       samples: marginSamples, noRequirement: marginNoRequirement,
@@ -189,7 +195,7 @@ function pinTable(q) {
   const proofs = q.boards.filter(b => b.projectProof)
   if (!proofs.length) return []
   const rows = ['', '### 同板工程复核', '',
-    `已按清单核对 ${proofs.length} 份待复核工程的 SHA-256、板 UUID、图元和复核几何。可用 \`--projects datasets/cache\` 指定本地工程目录。`,
+    `已按清单核对 ${proofs.length} 份涉及待复核项或平面距离上界的工程的 SHA-256、板 UUID、图元和复核几何。可用 \`--projects datasets/cache\` 指定本地工程目录。`,
     '记录流中跳过的行数见各板 JSON 的 `projectProof.skippedLines`。证据仅覆盖成功解析的对象。']
   const pins = q.pendingItems.filter(p => p.reason === 'spacing-review:net-identity')
   if (!pins.length) return rows
@@ -230,6 +236,14 @@ function markdown(q) {
   for (const r of q.pendingReasons) L.push(`| \`${r.reason}\` | ${r.count} | ${r.shareOfPendingPct}% |`)
   L.push(...reviewTable(q.pendingItems))
   L.push(...pinTable(q))
+  if (q.projectionBounds.length) {
+    L.push('', '### 异网平面间距上界', '',
+      '对导出坐标用整数比较，顶点到对侧直线段上任一点的距离都是最小间距的上界。仅确认导出几何违规，不能据此推断加工精度。JSON 的 `projectionBounds` 保留原始点、垂足和平方比较两侧的整数。', '',
+      '| 板 / 下标 | 顶点 → 线段 | 引擎 mm | 本地近似 mm | 上界 mm | 限值 mm | 测距一致 |', '|---|---|---:|---:|---:|---:|---|')
+    for (const b of q.projectionBounds) {
+      L.push(`| ${b.board} / ${b.violationIndex} | ${b.pointId} → ${b.segmentId} | ${b.reportedMm.toFixed(12)} | ${b.measuredMm.toFixed(12)} | ${b.upperMm.toFixed(12)} | ${b.limitMm} | ${b.agree ? '是' : '否'} |`)
+    }
+  }
   L.push('', '## 根因（rootCause）', '', '| 根因 | 判词数 |', '|---|---:|')
   for (const r of q.rootCauses) L.push(`| \`${r.cause}\` | ${r.count} |`)
   L.push('', '## 余量分档（实测 ÷ 要求值）', '', '| 档位 | 数 | 占比 |', '|---|---:|---:|')
