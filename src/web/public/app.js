@@ -1568,7 +1568,8 @@ el.search.addEventListener('input', () => {
 });
 
 document.addEventListener('keydown', (e) => {
-  if (e.target.matches('input, select, textarea, button')) return;
+  if (e.defaultPrevented || e.isComposing || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (e.target instanceof Element && (e.target.closest('input, select, textarea, button') || e.target.isContentEditable)) return;
   if (e.key === 'f' || e.key === 'F') { board.fit(); return; }
   if (e.key === '+' || e.key === '=') { board.zoomAt(1.25, board.w / 2, board.h / 2); return; }
   if (e.key === '-') { board.zoomAt(0.8, board.w / 2, board.h / 2); return; }

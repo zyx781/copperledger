@@ -1,7 +1,7 @@
 /**
  * `tools/ui-probe.mjs` 的可测部分：浏览器探测。
  *
- * 真正的 20 项断言需要浏览器，不在 `node --test` 里跑（见 docs/evidence.md 9c）；
+ * 界面断言需要浏览器，不在 `node --test` 里跑（见 docs/evidence.md 9c）；
  * 这里只守住一条规则：**指定了不存在的浏览器时必须报错，不许静默换一个**。
  */
 

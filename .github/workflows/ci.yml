@@ -25,6 +25,9 @@ jobs:
         run: node --test
       - name: 核心自检
         run: node bin/copperledger.js selftest
+      - name: Chrome 工作台交互与控制台检查
+        if: matrix.os == 'ubuntu-latest' && matrix.node == '24'
+        run: node tools/ui-probe.mjs
       - name: 换算回归自检
         run: node bin/copperledger.js units --check
       - name: 版本

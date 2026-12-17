@@ -135,7 +135,7 @@ ir.json + drc.json
 而矩形/椭圆焊盘的 `w/h` 是**相对焊盘中心**的。第一版把两者塞进同一个 `translate(x,y) + rotate()`
 分支里画，结果绝对坐标被平移了两遍——实测表现为"8 个连接器跟着缩放漂移"。
 现在路径分两条分支（`padPath`），并在浏览器冒烟里加了一条像素级断言：16 个自定义焊盘
-在适配视图 / 放大 2× / 回到适配三种状态下，包围盒中心必须落在铜色像素上（`tools/ui-probe.mjs`，20 项里的 3 项）。
+在适配视图 / 放大 2× / 回到适配三种状态下，包围盒中心必须落在铜色像素上（`tools/ui-probe.mjs`，24 项里的 3 项）。
 这类 bug 在静态截图里几乎看不出来，只有"缩放时位置变了"才会暴露。
 
 ---
@@ -145,7 +145,7 @@ ir.json + drc.json
 ```bash
 node --test test/web.test.js      # 视图模型 + 服务端接口（含上传与导出）
 node --test test/uploads.test.js  # .cl-ui 清理边界（不删散落文件 / 外来目录）
-node tools/ui-probe.mjs           # 浏览器真跑 23 项（需要 Chrome/Edge；没有则退出 2）
+node tools/ui-probe.mjs           # 浏览器真跑 24 项（需要 Chrome/Edge；没有则退出 2）
 node tools/ui-bench.mjs           # 性能基线（写 docs/perf.md；没有浏览器退出 2）
 node --test                       # 全量
 ```

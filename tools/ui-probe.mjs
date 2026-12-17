@@ -8,7 +8,7 @@
  * 真实打开页面、点表格、切筛选、量像素。
  *
  * 规则（与 tools/kicad-drc.mjs 一致）：
- *   · 找到浏览器 → 跑 18 项断言，全过退出 0，有失败退出 1；
+ *   · 找到浏览器 → 检查界面行为与控制台异常，全过退出 0，有失败退出 1；
  *   · 找不到浏览器 → **退出 2**，并明确打印"未检查"——不是"通过"。
  *
  * 用法：
@@ -20,7 +20,7 @@
  * 环境变量：CL_CHROME 指定浏览器路径（优先于自动探测）。
  */
 
-import { rmSync, readFileSync } from 'node:fs';
+import { rmSync, readFileSync, readdirSync, existsSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { startServer } from '../src/web/server.js';
@@ -59,7 +59,10 @@ export async function probe({ url, browser, timeoutMs = 60000 }) {
     const ready = await waitFor(`document.querySelectorAll('#rows tr').length > 0`);
     check('首屏表格有行（案例自动载入）', ready);
     check('KPI 真实违规 = 4', (await cdp.eval(`document.querySelector('#kpis .kpi:nth-child(3) .v').textContent.trim()`)) === '4');
-    check('案例库 4 例', (await cdp.eval(`document.querySelectorAll('.case').length`)) === 4);
+    const expected = readdirSync(join(ROOT, 'cases')).filter(n => existsSync(join(ROOT, 'cases', n, 'case.json'))).sort();
+    const shown = await cdp.eval(`[...document.querySelectorAll('.case')].map(el=>el.dataset.slug).sort()`);
+    check('案例库逐项匹配仓库清单', expected.length > 0 && JSON.stringify(shown) === JSON.stringify(expected),
+      `期望 ${expected.length}，实际 ${shown.join(', ')}`);
 
     // 表格行 → 检查器
     await cdp.eval(`document.querySelector('#rows tr').click()`);
@@ -110,12 +113,26 @@ export async function probe({ url, browser, timeoutMs = 60000 }) {
 
     check('导出按钮已启用', await cdp.eval(`!document.querySelector('#btn-report').disabled && !document.querySelector('#btn-verdict').disabled`));
 
-    // 键盘缩放
-    const z1 = await cdp.eval(`document.querySelector('#zoom-level').textContent`);
-    await cdp.eval(`document.dispatchEvent(new KeyboardEvent('keydown',{key:'f'}))`);
-    await sleep(250);
-    const z2 = await cdp.eval(`document.querySelector('#zoom-level').textContent`);
-    check('按键 F 改变缩放', z1 !== z2, `${z1} → ${z2}`);
+    // 先确定适配倍率，再通过浏览器按键放大、还原。保留 Document 事件的回归检查。
+    const zoom = () => cdp.eval(`parseFloat(document.querySelector('#zoom-level').textContent)`);
+    async function press(key, code) {
+      for (const type of ['keyDown','keyUp']) await cdp.send('Input.dispatchKeyEvent', { type, key, code });
+      await sleep(150);
+    }
+    await cdp.eval(`document.activeElement.blur(); window.__cl.board.fit()`);
+    const fit = await zoom();
+    await press('=', 'Equal');
+    const enlarged = await zoom();
+    await press('f', 'KeyF');
+    const restored = await zoom();
+    await cdp.eval(`document.querySelector('#search').dispatchEvent(new KeyboardEvent('keydown',{key:'=',bubbles:true}))`);
+    const typing = await zoom();
+    await cdp.eval(`document.dispatchEvent(new KeyboardEvent('keydown',{key:'='}))`);
+    const docZoom = await zoom();
+    await press('f', 'KeyF');
+    check('快捷键放大和适配，输入框不触发缩放',
+      enlarged > fit && restored === fit && typing === fit && docZoom > fit && (await zoom()) === fit,
+      `${fit} → ${enlarged} → ${restored}，输入框 ${typing}，Document ${docZoom}`);
 
     // 自定义焊盘必须钉在原位（曾经跟随缩放漂移的回归）
     const padProbe = `(()=>{
@@ -189,6 +206,7 @@ export async function probe({ url, browser, timeoutMs = 60000 }) {
     })()`);
     check('上传对照结果可跳转并选中', uploadJump === true, String(uploadJump));
 
+    check('控制台无异常', cdp.consoleErrors.length === 0);
     return { checks, consoleErrors: cdp.consoleErrors };
   } finally {
     await session?.close();
