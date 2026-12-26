@@ -130,6 +130,9 @@ node bin/copperledger.js drc --session <id> --out 报错.json
 大板的 `ir` 导出结果自动无损压缩传输，磁盘上仍为普通 JSON。若客户端缺少压缩功能或压缩后仍超过
 单次返回上限，请导出 `.epro2` 再用 `import` 读取。离线结果需另配同板、同版的 DRC 才能做判词归因。
 
+编辑器导出按板框层的闭环和可拼合端点重建轮廓，保留弧线的离散误差和原始路径。
+若旧报告出现跨过整块 PCB 的异常斜边，请从原工程重新导出 IR。旧 IR 可能只保留了错位的坐标。
+
 **工程文件必须是 `.eprj` / `.eprj2` / `.eprj3`**（F86 实测）：`.epro2` 导出包编辑器"能打开"，
 但 `dmt_*` 系列 API 一律返回空、工程树等 60 s 也不就绪——它不是慢，是**没有工程上下文**。
 `.epro2` 请走离线通道 `copperledger import`（下一节）。同一块设计要跑 DRC 又要离线 IR 时，
@@ -892,7 +895,7 @@ GET  /api/export/:id/report.html|verdict.json|model.json|opens.csv
 最小门禁（离线，无客户端）：
 
 ```yaml
-- run: node --test                                                   # 705 条单测（68 个文件）
+- run: node --test                                                   # 708 条单测（68 个文件）
 - run: node bin/copperledger.js selftest
 - run: node bin/copperledger.js cases
 - run: node bin/copperledger.js site --out site                # 静态站点能生成（页数/零外链在 CI 里另查）

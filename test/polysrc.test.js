@@ -1,8 +1,54 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { parsePolySrc } from '../src/ir/polysrc.js';
+import { editorOutline, parsePolySrc } from '../src/ir/polysrc.js';
 import { area, polyBBox } from '../src/geom/poly.js';
+
+test('编辑器 X86 板框：四个圆角的角度不进入坐标，尺寸和圆角面积符合原图', () => {
+  const path = [
+    6964.75, -8833.25, 'L', 120, -8833.25, 'ARC', -90, 0, -8713.25,
+    'L', 0, -100, 'ARC', -90, 120, 20, 'L', 6964.75, 20,
+    'ARC', -90, 7084.75, -100, 'L', 7084.75, -8713.25, 'ARC', -90, 6964.75, -8833.25,
+  ];
+  const {outline, warnings, unparsed} = editorOutline([
+    {id:'frame', uid:1, kind:'polyline', layerIds:[11], src:path},
+    {id:'legend', uid:2, kind:'polyline', layerIds:[3], src:['unknown']},
+  ], 0.0254);
+  assert.equal(unparsed, 0);
+  assert.deepEqual(warnings, []);
+  const box = polyBBox(outline.poly);
+  const w = 7084.75 * 0.0254, h = 8853.25 * 0.0254, r = 120 * 0.0254;
+  assert.ok(Math.abs(box.maxX - box.minX - w) < 1e-8 && Math.abs(box.maxY - box.minY - h) < 1e-8);
+  assert.ok(Math.abs(area(outline.poly) - (w*h - (4-Math.PI)*r*r)) < 0.04);
+  assert.ok(outline.approxErrMm > 0 && outline.approxErrMm <= 0.002);
+  assert.deepEqual(outline.raw.sources, [{id:'frame',path}]);
+});
+
+test('编辑器板框：按端点缝合开口段，缺边时禁止自行闭合，未解路径给出提示', () => {
+  const segments = [[0,0,10,0], [10,0,10,8], [10,8,0,8], [0,0,0,8]]
+    .map((src, i) => ({uid:i+1, id:String(i), kind:'polyline', layerIds:[11], src}));
+  const joined = editorOutline(segments, 1);
+  assert.equal(joined.outline.raw.complete, true);
+  assert.equal(area(joined.outline.poly), 80);
+  const gap = editorOutline(segments.slice(0,3), 1);
+  assert.equal(gap.outline, null);
+  assert.match(gap.warnings[0], /没进 IR，不是没有/);
+  const partial = editorOutline([...segments, {...segments[0], src:[1,2,'BAD',3,4,5,6]}], 1);
+  assert.equal(partial.unparsed, 1);
+  assert.equal(partial.outline.raw.complete, false);
+  assert.match(partial.warnings[0], /1 条未解析/);
+});
+
+test('编辑器路径：单弧端点与缩放正确，残缺指令和不明参数不能伪装成多边形', () => {
+  const arc = parsePolySrc([0,0,'ARC',90,10,10], {scale:0.1, outline:true});
+  assert.equal(arc.closed, false);
+  assert.deepEqual(arc.points[0], {x:0,y:0});
+  assert.deepEqual(arc.points.at(-1), {x:1,y:1});
+  assert.ok(arc.points.length > 3);
+  for (const src of [[0,0,'ARC',90,1], [0,0,'X',1,2,3,4], [0,0,1,2,3,Infinity], ['R',0,0,12,8,'?']]) {
+    assert.equal(parsePolySrc(src), null);
+  }
+});
 
 test('矩形简写：高度沿 −y 延伸（板框实测形态）', () => {
   const r = parsePolySrc(['R', 0, 0, 10, 20, 0, 0]);

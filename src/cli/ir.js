@@ -16,7 +16,8 @@ import { fileURLToPath } from 'node:url';
 import { gunzipSync } from 'node:zlib';
 
 import { listSessions, pickSession, openProject, invoke } from '../eda/session.js';
-import { parsePolySrc } from '../ir/polysrc.js';
+import { editorOutline, parsePolySrc } from '../ir/polysrc.js';
+import { outlineBBox } from '../ir/outline.js';
 import { createBoard, validateIR, boardStats } from '../ir/schema.js';
 import { readArgs } from './args.js';
 import { canWriteOutputs } from './output.js';
@@ -170,34 +171,34 @@ export async function cmdIr(argv) {
   const pads = raw.prims.filter((p) => p.kind === 'pad');
   const padBox = padsBBox(pads);
 
-  const polylinePrims = raw.prims.filter((p) => p.kind === 'polyline');
-  const boardLine = polylinePrims.find((p) => p.layerIds[0] === 11) ?? polylinePrims[0] ?? null;
+  const boardLine = raw.prims.find(p => p.kind === 'polyline' && p.layerIds[0] === 11);
   let polyScale = { scale: MIL, decided: 'n/a', ratio: null, tried: [] };
   if (boardLine?.src) polyScale = inferPolyScale(boardLine.src, padBox);
 
-  const unparsed = { outline: 0, pour: 0 };
+  const bounds = editorOutline(raw.prims, polyScale.scale);
+  const outline = bounds.outline;
+  warnings.push(...bounds.warnings);
+  const unparsed = { outline: bounds.unparsed, pour: 0 };
 
   const prims = raw.prims.map((p) => {
-    if (p.kind === 'polyline') {
-      const parsed = parsePolySrc(p.src, { scale: polyScale.scale });
-      if (!parsed) unparsed.outline++;
-      return { ...p, poly: parsed?.points ?? null, polyForm: parsed?.form ?? null };
-    }
     if (p.kind === 'pour') {
       const parsed = parsePolySrc(p.src, { scale: polyScale.scale });
-      if (!parsed) unparsed.pour++;
-      return { ...p, poly: parsed?.points ?? null, polyForm: parsed?.form ?? null };
+      if (!parsed?.closed) unparsed.pour++;
+      return { ...p, poly: parsed?.points ?? null, polyForm: parsed?.form ?? null, approxErrMm: parsed?.approxErrMm };
     }
     return p;
   });
 
-  const outlinePrim = prims.find((p) => p.kind === 'polyline' && p.layerIds[0] === 11) ?? null;
+  if (unparsed.pour) {
+    console.error(`${unparsed.pour} 个覆铜轮廓未解析或未闭合，停止导出。没进 IR，不是没有。`);
+    return 4;
+  }
 
   // 位置一致性校验：焊盘包围盒必须落在板框包围盒内。
   // 只比尺寸是不够的（曾经踩过：板框 y 方向翻转后尺寸一样但对不上位置）。
   let outlineCheck = null;
-  if (outlinePrim?.poly?.length && padBox) {
-    const ob = ptsBBox(outlinePrim.poly);
+  if (outline && padBox) {
+    const ob = outlineBBox(outline);
     if (ob) {
       const tol = 2.0; // mm
       const inside =
@@ -229,7 +230,7 @@ export async function cmdIr(argv) {
     source: raw.source,
     layers: (raw.layers ?? []).map((l) => ({ id: l.id, name: l.name, kind: LAYER_KIND[l.type] ?? 'other' })),
     nets: (raw.nets ?? []).map((n) => ({ name: n.name, role: 'unknown', padCount: n.padCount ?? 0, pins: [] })),
-    outline: outlinePrim ? { uid: outlinePrim.uid, id: outlinePrim.id, kind: 'outline', net: '', layerIds: [11], locked: !!outlinePrim.locked, poly: outlinePrim.poly ?? [], raw: outlinePrim.raw } : null,
+    outline,
     prims: prims.filter((p) => ['track', 'via', 'pad', 'pour'].includes(p.kind)),
     rules: [],
   });
@@ -284,9 +285,6 @@ export async function cmdIr(argv) {
       console.log('  其他图元（仅计数）: ' + otherKinds.map(([k, v]) => `${k}=${v}`).join('  '));
     }
     console.log(`  多边形缩放推断: ${polyScale.decided}（bbox 比 ${polyScale.ratio}，尝试 ${polyScale.tried.map((t) => t.label).join('/')}）`);
-    if (unparsed.outline || unparsed.pour) {
-      console.log(`  未能解析的多边形: 板框 ${unparsed.outline} / 覆铜 ${unparsed.pour}（原始源码已保留在 IR.raw）`);
-    }
     for (const w of warnings) console.log('  warn: ' + w);
     // --open 会留下一个编辑器窗口；用完自己关，别让窗口堆着
     if (openedHere) {
