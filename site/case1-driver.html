@@ -72,7 +72,7 @@ code { background:#f3f4f6; padding:1px 5px; border-radius:4px; font-family:ui-mo
 </div>
 <div class="card">
   <div class="n">0</div>
-  <div class="l">未裁定</div>
+  <div class="l">待复核</div>
 </div>
 <div class="card">
   <div class="n">0</div>
@@ -95,7 +95,7 @@ code { background:#f3f4f6; padding:1px 5px; border-radius:4px; font-family:ui-mo
   <text x="138" y="16.5" font-size="11.5" fill="#9ca3af">没有几何判词（另有 428 条非几何）</text>
   <text x="778.0" y="17" font-size="11.5" fill="#6b7280"></text>
 </svg>
-      <div style="margin-top:10px"><div class="legend"><span class="item"><span class="dot" style="background:#dc2626"></span>真实短路</span><span class="item"><span class="dot" style="background:#ea580c"></span>间距不足</span><span class="item"><span class="dot" style="background:#db2777"></span>板边间距不足</span><span class="item"><span class="dot" style="background:#9ca3af"></span>同网接触（可豁免）</span><span class="item"><span class="dot" style="background:#6b7280"></span>引擎噪声（可豁免）</span><span class="item"><span class="dot" style="background:#eab308"></span>未裁定</span><span class="item"><span class="dot" style="background:#2563eb"></span>连通性（非几何）</span><span class="item"><span class="dot" style="background:#7c3aed"></span>网表不一致（非几何）</span></div></div>
+      <div style="margin-top:10px"><div class="legend"><span class="item"><span class="dot" style="background:#dc2626"></span>真实短路</span><span class="item"><span class="dot" style="background:#ea580c"></span>间距不足</span><span class="item"><span class="dot" style="background:#a21caf"></span>孔间距不足</span><span class="item"><span class="dot" style="background:#db2777"></span>板边间距不足</span><span class="item"><span class="dot" style="background:#9ca3af"></span>同网接触（可豁免）</span><span class="item"><span class="dot" style="background:#6b7280"></span>引擎噪声（可豁免）</span><span class="item"><span class="dot" style="background:#eab308"></span>未裁定</span><span class="item"><span class="dot" style="background:#b45309"></span>间距已复算，待复核</span><span class="item"><span class="dot" style="background:#2563eb"></span>连通性（非几何）</span><span class="item"><span class="dot" style="background:#7c3aed"></span>网表不一致（非几何）</span><span class="item"><span class="dot" style="background:#854d0e"></span>差分对或长度待核对</span></div></div>
     </div>
   </section>
   <section>
@@ -339,7 +339,7 @@ code { background:#f3f4f6; padding:1px 5px; border-radius:4px; font-family:ui-mo
   <rect x="729.1" y="357.5" width="8" height="8" fill="none" stroke="#2563eb" stroke-width="1.6"><title>未连接 PERMIT_FILTER（该网络被拆成 3 段）</title></rect>
 </svg></div>
     <p class="note">图上只标几何判词（0 条）。
-    428 条连通性 / 网表判词不画点——
+    428 条连通性、网表或长度判词不画点——
     它们是"某个焊盘没连上"这类逐点条目，画出来会把真正的几何问题盖掉，逐条见下方明细表。</p>
   </section>
   <section>

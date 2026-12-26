@@ -231,7 +231,9 @@ test('cases：文档里写的 `-v` 真的生效了（旧版把它当位置参数
   const linesBrief = brief.stdout.trimEnd().split('\n').length;
   const linesVerbose = verbose.stdout.trimEnd().split('\n').length;
   assert.ok(linesVerbose > linesBrief * 3, `-v 应当打印逐项明细：${linesBrief} 行 → ${linesVerbose} 行`);
-  assert.match(verbose.stdout, /断言 176\/176/);
+  assert.match(verbose.stdout, /回归 连通 shorts.*实际 2 → 0/);
+  assert.match(verbose.stdout, /回归 连通 openNets.*实际 91 → 91/);
+  assert.match(verbose.stdout, /断言 178\/178/);
 });
 
 test('conn：`--topn`（拼错）退出 2 并建议 `--top`；合法 `--top` 照旧能跑', () => {

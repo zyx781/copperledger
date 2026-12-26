@@ -144,6 +144,12 @@ export function collectFacts() {
  * 全文扫描必然误伤，而"只在它该出现的那一句里对账"既能抓漂移，又不会逼人删历史。
  */
 const DOC_CROSSREFS = [
+  {
+    file: 'site/index.html',
+    what: '离线案例总览断言数（运行 node bin/copperledger.js site 刷新）',
+    re: /<div class="n">(\d+)\/(\d+)<\/div>\s*<div class="l">期望值断言通过<\/div>/,
+    want: f => [f.cases.passed, f.cases.checks],
+  },
   ...['README.md','docs/acceptance.md'].map(file => ({
     file,
     what: 'Case 5 图元及网络数',

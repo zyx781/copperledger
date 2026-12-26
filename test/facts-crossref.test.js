@@ -23,6 +23,7 @@ const FACTS = {
 
 const pfc = '2393 个图元 / 54083 个采样点';
 const GOOD = {
+  'site/index.html': '<div class="n">175/175</div>\n<div class="l">期望值断言通过</div>',
   'cases/README.md': pfc,
   'docs/evidence.md': '2393 个有网络的图元 / 54083 个采样点',
   'README.md': '**Case 5** 机制夹具 | 29 图元 / 15 网络\n2393 图元 / 54083 采样点',
@@ -47,6 +48,13 @@ const readerOf = (docs) => (file) => (file in docs ? docs[file] : null);
 
 test('一致时返回空清单', () => {
   assert.deepEqual(checkDocCrossReferences(FACTS, readerOf(GOOD)), []);
+});
+
+test('已提交的离线总览也必须与 cases 的断言总数和通过数一致', () => {
+  const bad = { ...GOOD, 'site/index.html': GOOD['site/index.html'].replace('175/175', '173/174') };
+  const drift = checkDocCrossReferences(FACTS, readerOf(bad));
+  assert.equal(drift.length, 1);
+  assert.match(drift[0], /site\/index.html.*173 \/ 174.*175 \/ 175/);
 });
 
 test('过期的测试数会被点名，且说清"写的是多少、实测是多少"', () => {
@@ -79,7 +87,7 @@ test('项目简述与参赛表的命令数均要跟随实际注册表', () => {
 
 test('文件读不到时明确报"读不到"，不当作通过', () => {
   const drift = checkDocCrossReferences(FACTS, readerOf({}));
-  assert.equal(drift.length, 14, '十四条交叉引用逐条报缺');
+  assert.equal(drift.length, 15, '包括离线总览在内的十五条交叉引用逐条报缺');
   assert.ok(drift.every((d) => /读不到（不当作通过）/.test(d)));
 });
 

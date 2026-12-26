@@ -72,14 +72,14 @@ code { background:#f3f4f6; padding:1px 5px; border-radius:4px; font-family:ui-mo
 </div>
 <div class="card">
   <div class="n">0</div>
-  <div class="l">未裁定</div>
+  <div class="l">待复核</div>
 </div>
 <div class="card">
   <div class="n">2</div>
   <div class="l">连通短路</div>
 </div>
 <div class="card">
-  <div class="n">19</div>
+  <div class="n">14</div>
   <div class="l">未连接网络</div>
 </div>
 <div class="card">
@@ -95,7 +95,7 @@ code { background:#f3f4f6; padding:1px 5px; border-radius:4px; font-family:ui-mo
   <text x="138" y="16.5" font-size="11.5" fill="#9ca3af">没有几何判词</text>
   <text x="778.0" y="17" font-size="11.5" fill="#6b7280"></text>
 </svg>
-      <div style="margin-top:10px"><div class="legend"><span class="item"><span class="dot" style="background:#dc2626"></span>真实短路</span><span class="item"><span class="dot" style="background:#ea580c"></span>间距不足</span><span class="item"><span class="dot" style="background:#db2777"></span>板边间距不足</span><span class="item"><span class="dot" style="background:#9ca3af"></span>同网接触（可豁免）</span><span class="item"><span class="dot" style="background:#6b7280"></span>引擎噪声（可豁免）</span><span class="item"><span class="dot" style="background:#eab308"></span>未裁定</span><span class="item"><span class="dot" style="background:#2563eb"></span>连通性（非几何）</span><span class="item"><span class="dot" style="background:#7c3aed"></span>网表不一致（非几何）</span></div></div>
+      <div style="margin-top:10px"><div class="legend"><span class="item"><span class="dot" style="background:#dc2626"></span>真实短路</span><span class="item"><span class="dot" style="background:#ea580c"></span>间距不足</span><span class="item"><span class="dot" style="background:#a21caf"></span>孔间距不足</span><span class="item"><span class="dot" style="background:#db2777"></span>板边间距不足</span><span class="item"><span class="dot" style="background:#9ca3af"></span>同网接触（可豁免）</span><span class="item"><span class="dot" style="background:#6b7280"></span>引擎噪声（可豁免）</span><span class="item"><span class="dot" style="background:#eab308"></span>未裁定</span><span class="item"><span class="dot" style="background:#b45309"></span>间距已复算，待复核</span><span class="item"><span class="dot" style="background:#2563eb"></span>连通性（非几何）</span><span class="item"><span class="dot" style="background:#7c3aed"></span>网表不一致（非几何）</span><span class="item"><span class="dot" style="background:#854d0e"></span>差分对或长度待核对</span></div></div>
     </div>
   </section>
   <section>
@@ -1672,6 +1672,8 @@ code { background:#f3f4f6; padding:1px 5px; border-radius:4px; font-family:ui-mo
   <rect x="496.0" y="346.4" width="8" height="8" fill="none" stroke="#2563eb" stroke-width="1.6"><title>未连接 VCC_3V3（该网络被拆成 3 段）</title></rect>
   <rect x="460.6" y="467.7" width="8" height="8" fill="none" stroke="#2563eb" stroke-width="1.6"><title>未连接 VCC_3V3（该网络被拆成 3 段）</title></rect>
   <rect x="350.3" y="504.0" width="8" height="8" fill="none" stroke="#2563eb" stroke-width="1.6"><title>未连接 VCC_3V3（该网络被拆成 3 段）</title></rect>
+  <rect x="496.0" y="346.4" width="8" height="8" fill="none" stroke="#2563eb" stroke-width="1.6"><title>未连接 MIPI_DSI_1P（该网络被拆成 2 段）</title></rect>
+  <rect x="446.1" y="484.4" width="8" height="8" fill="none" stroke="#2563eb" stroke-width="1.6"><title>未连接 MIPI_DSI_1P（该网络被拆成 2 段）</title></rect>
   <rect x="496.0" y="346.4" width="8" height="8" fill="none" stroke="#2563eb" stroke-width="1.6"><title>未连接 +12V（该网络被拆成 2 段）</title></rect>
   <rect x="685.4" y="533.4" width="8" height="8" fill="none" stroke="#2563eb" stroke-width="1.6"><title>未连接 +12V（该网络被拆成 2 段）</title></rect>
   <rect x="496.0" y="346.4" width="8" height="8" fill="none" stroke="#2563eb" stroke-width="1.6"><title>未连接 VBUS（该网络被拆成 2 段）</title></rect>
@@ -1686,29 +1688,17 @@ code { background:#f3f4f6; padding:1px 5px; border-radius:4px; font-family:ui-mo
   <rect x="449.9" y="505.0" width="8" height="8" fill="none" stroke="#2563eb" stroke-width="1.6"><title>未连接 MIPI_DSI_RESET（该网络被拆成 2 段）</title></rect>
   <rect x="496.0" y="346.4" width="8" height="8" fill="none" stroke="#2563eb" stroke-width="1.6"><title>未连接 MIPI_DSI_CLKP（该网络被拆成 2 段）</title></rect>
   <rect x="452.8" y="482.2" width="8" height="8" fill="none" stroke="#2563eb" stroke-width="1.6"><title>未连接 MIPI_DSI_CLKP（该网络被拆成 2 段）</title></rect>
-  <rect x="473.7" y="354.9" width="8" height="8" fill="none" stroke="#2563eb" stroke-width="1.6"><title>未连接 VCC3V3_SYS（该网络被拆成 2 段）</title></rect>
-  <rect x="590.5" y="514.7" width="8" height="8" fill="none" stroke="#2563eb" stroke-width="1.6"><title>未连接 VCC3V3_SYS（该网络被拆成 2 段）</title></rect>
   <rect x="446.1" y="484.4" width="8" height="8" fill="none" stroke="#2563eb" stroke-width="1.6"><title>未连接 MIPI_DSI_LED+（该网络被拆成 3 段）</title></rect>
   <rect x="434.7" y="490.0" width="8" height="8" fill="none" stroke="#2563eb" stroke-width="1.6"><title>未连接 MIPI_DSI_LED+（该网络被拆成 3 段）</title></rect>
   <rect x="375.4" y="504.0" width="8" height="8" fill="none" stroke="#2563eb" stroke-width="1.6"><title>未连接 MIPI_DSI_LED+（该网络被拆成 3 段）</title></rect>
-  <rect x="446.1" y="484.4" width="8" height="8" fill="none" stroke="#2563eb" stroke-width="1.6"><title>未连接 MIPI_DSI_1P（该网络被拆成 2 段）</title></rect>
-  <rect x="375.4" y="473.3" width="8" height="8" fill="none" stroke="#2563eb" stroke-width="1.6"><title>未连接 MIPI_DSI_1P（该网络被拆成 2 段）</title></rect>
   <rect x="440.5" y="486.9" width="8" height="8" fill="none" stroke="#2563eb" stroke-width="1.6"><title>未连接 MIPI_DSI_LED-（该网络被拆成 3 段）</title></rect>
   <rect x="375.4" y="500.9" width="8" height="8" fill="none" stroke="#2563eb" stroke-width="1.6"><title>未连接 MIPI_DSI_LED-（该网络被拆成 3 段）</title></rect>
   <rect x="375.4" y="497.9" width="8" height="8" fill="none" stroke="#2563eb" stroke-width="1.6"><title>未连接 MIPI_DSI_LED-（该网络被拆成 3 段）</title></rect>
-  <rect x="268.8" y="585.8" width="8" height="8" fill="none" stroke="#2563eb" stroke-width="1.6"><title>未连接 UIM_PWR（该网络被拆成 2 段）</title></rect>
-  <rect x="437.5" y="571.3" width="8" height="8" fill="none" stroke="#2563eb" stroke-width="1.6"><title>未连接 UIM_PWR（该网络被拆成 2 段）</title></rect>
   <rect x="721.6" y="526.2" width="8" height="8" fill="none" stroke="#2563eb" stroke-width="1.6"><title>未连接 I2C3_SDA_M1（该网络被拆成 2 段）</title></rect>
   <rect x="939.8" y="408.4" width="8" height="8" fill="none" stroke="#2563eb" stroke-width="1.6"><title>未连接 I2C3_SDA_M1（该网络被拆成 2 段）</title></rect>
-  <rect x="401.3" y="656.4" width="8" height="8" fill="none" stroke="#2563eb" stroke-width="1.6"><title>未连接 $12N1551（该网络被拆成 2 段）</title></rect>
-  <rect x="425.9" y="658.9" width="8" height="8" fill="none" stroke="#2563eb" stroke-width="1.6"><title>未连接 $12N1551（该网络被拆成 2 段）</title></rect>
-  <rect x="211.1" y="601.9" width="8" height="8" fill="none" stroke="#2563eb" stroke-width="1.6"><title>未连接 $12N1571（该网络被拆成 2 段）</title></rect>
-  <rect x="226.7" y="595.5" width="8" height="8" fill="none" stroke="#2563eb" stroke-width="1.6"><title>未连接 $12N1571（该网络被拆成 2 段）</title></rect>
-  <rect x="574.4" y="652.1" width="8" height="8" fill="none" stroke="#2563eb" stroke-width="1.6"><title>未连接 $1N8550（该网络被拆成 2 段）</title></rect>
-  <rect x="564.7" y="646.0" width="8" height="8" fill="none" stroke="#2563eb" stroke-width="1.6"><title>未连接 $1N8550（该网络被拆成 2 段）</title></rect>
 </svg></div>
     <p class="note">图上只标几何判词（0 条）。
-    0 条连通性 / 网表判词不画点——
+    0 条连通性、网表或长度判词不画点——
     它们是"某个焊盘没连上"这类逐点条目，画出来会把真正的几何问题盖掉，逐条见下方明细表。</p>
   </section>
   <section>

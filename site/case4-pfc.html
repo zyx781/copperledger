@@ -72,14 +72,14 @@ code { background:#f3f4f6; padding:1px 5px; border-radius:4px; font-family:ui-mo
 </div>
 <div class="card">
   <div class="n">0</div>
-  <div class="l">未裁定</div>
+  <div class="l">待复核</div>
 </div>
 <div class="card">
   <div class="n">0</div>
   <div class="l">连通短路</div>
 </div>
 <div class="card">
-  <div class="n">4</div>
+  <div class="n">2</div>
   <div class="l">未连接网络</div>
 </div>
 <div class="card">
@@ -95,7 +95,7 @@ code { background:#f3f4f6; padding:1px 5px; border-radius:4px; font-family:ui-mo
   <text x="138" y="16.5" font-size="11.5" fill="#9ca3af">没有几何判词（另有 67 条非几何）</text>
   <text x="778.0" y="17" font-size="11.5" fill="#6b7280"></text>
 </svg>
-      <div style="margin-top:10px"><div class="legend"><span class="item"><span class="dot" style="background:#dc2626"></span>真实短路</span><span class="item"><span class="dot" style="background:#ea580c"></span>间距不足</span><span class="item"><span class="dot" style="background:#db2777"></span>板边间距不足</span><span class="item"><span class="dot" style="background:#9ca3af"></span>同网接触（可豁免）</span><span class="item"><span class="dot" style="background:#6b7280"></span>引擎噪声（可豁免）</span><span class="item"><span class="dot" style="background:#eab308"></span>未裁定</span><span class="item"><span class="dot" style="background:#2563eb"></span>连通性（非几何）</span><span class="item"><span class="dot" style="background:#7c3aed"></span>网表不一致（非几何）</span></div></div>
+      <div style="margin-top:10px"><div class="legend"><span class="item"><span class="dot" style="background:#dc2626"></span>真实短路</span><span class="item"><span class="dot" style="background:#ea580c"></span>间距不足</span><span class="item"><span class="dot" style="background:#a21caf"></span>孔间距不足</span><span class="item"><span class="dot" style="background:#db2777"></span>板边间距不足</span><span class="item"><span class="dot" style="background:#9ca3af"></span>同网接触（可豁免）</span><span class="item"><span class="dot" style="background:#6b7280"></span>引擎噪声（可豁免）</span><span class="item"><span class="dot" style="background:#eab308"></span>未裁定</span><span class="item"><span class="dot" style="background:#b45309"></span>间距已复算，待复核</span><span class="item"><span class="dot" style="background:#2563eb"></span>连通性（非几何）</span><span class="item"><span class="dot" style="background:#7c3aed"></span>网表不一致（非几何）</span><span class="item"><span class="dot" style="background:#854d0e"></span>差分对或长度待核对</span></div></div>
     </div>
   </section>
   <section>
@@ -638,16 +638,11 @@ code { background:#f3f4f6; padding:1px 5px; border-radius:4px; font-family:ui-mo
   <path d="M230.2,676.0 L769.8,676.0 L769.8,24.0 L230.2,24.0 Z" fill="none" stroke="#111827" stroke-width="1.6" />
   <rect x="496.2" y="438.5" width="8" height="8" fill="none" stroke="#2563eb" stroke-width="1.6"><title>未连接 PGND（该网络被拆成 2 段）</title></rect>
   <rect x="593.7" y="270.8" width="8" height="8" fill="none" stroke="#2563eb" stroke-width="1.6"><title>未连接 PGND（该网络被拆成 2 段）</title></rect>
-  <rect x="502.9" y="416.3" width="8" height="8" fill="none" stroke="#2563eb" stroke-width="1.6"><title>未连接 P12V（该网络被拆成 3 段）</title></rect>
-  <rect x="613.4" y="525.5" width="8" height="8" fill="none" stroke="#2563eb" stroke-width="1.6"><title>未连接 P12V（该网络被拆成 3 段）</title></rect>
-  <rect x="624.8" y="525.5" width="8" height="8" fill="none" stroke="#2563eb" stroke-width="1.6"><title>未连接 P12V（该网络被拆成 3 段）</title></rect>
   <rect x="563.5" y="123.1" width="8" height="8" fill="none" stroke="#2563eb" stroke-width="1.6"><title>未连接 D_PFC（该网络被拆成 2 段）</title></rect>
   <rect x="505.3" y="160.9" width="8" height="8" fill="none" stroke="#2563eb" stroke-width="1.6"><title>未连接 D_PFC（该网络被拆成 2 段）</title></rect>
-  <rect x="583.5" y="180.4" width="8" height="8" fill="none" stroke="#2563eb" stroke-width="1.6"><title>未连接 IS（该网络被拆成 2 段）</title></rect>
-  <rect x="573.4" y="188.3" width="8" height="8" fill="none" stroke="#2563eb" stroke-width="1.6"><title>未连接 IS（该网络被拆成 2 段）</title></rect>
 </svg></div>
     <p class="note">图上只标几何判词（0 条）。
-    67 条连通性 / 网表判词不画点——
+    67 条连通性、网表或长度判词不画点——
     它们是"某个焊盘没连上"这类逐点条目，画出来会把真正的几何问题盖掉，逐条见下方明细表。</p>
   </section>
   <section>
@@ -1129,7 +1124,7 @@ code { background:#f3f4f6; padding:1px 5px; border-radius:4px; font-family:ui-mo
 <tr>
     <td><span class="pill ok">ok</span></td>
     <td>连通 components</td>
-    <td class="mono">期望 76，实际 76</td>
+    <td class="mono">期望 73，实际 73</td>
   </tr>
 <tr>
     <td><span class="pill ok">ok</span></td>
@@ -1139,7 +1134,7 @@ code { background:#f3f4f6; padding:1px 5px; border-radius:4px; font-family:ui-mo
 <tr>
     <td><span class="pill ok">ok</span></td>
     <td>连通 openNets</td>
-    <td class="mono">期望 4，实际 4</td>
+    <td class="mono">期望 2，实际 2</td>
   </tr>
 <tr>
     <td><span class="pill ok">ok</span></td>
@@ -1149,7 +1144,7 @@ code { background:#f3f4f6; padding:1px 5px; border-radius:4px; font-family:ui-mo
 <tr>
     <td><span class="pill ok">ok</span></td>
     <td>连通 contactPairs</td>
-    <td class="mono">期望 4293，实际 4293</td>
+    <td class="mono">期望 4297，实际 4297</td>
   </tr>
 <tr>
     <td><span class="pill ok">ok</span></td>

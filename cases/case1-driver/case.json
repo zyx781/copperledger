@@ -46,6 +46,10 @@
     "fixed": 4,
     "introduced": 0,
     "unchanged": 428,
+    "connectivity": {
+      "shorts": [2, 0],
+      "openNets": [91, 91]
+    },
     "verdict": "pass"
   }
 }

@@ -38,7 +38,7 @@ node bin/copperledger.js cases             # 九个案例 + 跨案例回归
 22/22 通过                                    ← selftest
 推断 0.254000365 mm（期望 0.254），最大相对误差 0.000001437     ← units --check
 样本 4 组 → PASS：换算口径与既有结论一致
-10/10 个案例通过；断言 176/176                  ← cases
+10/10 个案例通过；断言 178/178                  ← cases
 ```
 
 三条都是**离线**的：不装编辑器、不联网、不需要工程文件。CI 里就是这个组合（见第 8 节）。
@@ -762,16 +762,16 @@ node bin/copperledger.js site --out site
 ```
 站点已写出：…/copperledger/site/index.html
   页面      10 个（1 张总览 + 9 个案例），共 3045 KB
-  断言      176/176
-  ok   case1-driver     判词    0 条（非几何 428）  真实 0  未裁定 0
-  ok   case2-sic        判词    0 条（非几何 0）    真实 0  未裁定 0
-  ok   case3-seeded     判词    6 条（非几何 440）  真实 4  未裁定 2
-  ok   case4-pfc        判词    0 条（非几何 67）   真实 0  未裁定 0
-  ok   case5-mech       判词    0 条（非几何 0）    真实 0  未裁定 0
-  ok   case6-sch        判词    0 条（非几何 0）    真实 0  未裁定 0
-  ok   case7-seeded12   判词    7 条（非几何 24）   真实 3  未裁定 0
-  ok   case8-analyzer   判词    0 条（非几何 0）    真实 0  未裁定 0
-  ok   case9-multilayer 判词    0 条（非几何 0）    真实 0  未裁定 0
+  断言      178/178
+  ok   case1-driver     判词    0 条（非几何 428）  真实 0  待复核 0
+  ok   case2-sic        判词    0 条（非几何 0）    真实 0  待复核 0
+  ok   case3-seeded     判词    6 条（非几何 440）  真实 4  待复核 2
+  ok   case4-pfc        判词    0 条（非几何 67）   真实 0  待复核 0
+  ok   case5-mech       判词    0 条（非几何 0）    真实 0  待复核 0
+  ok   case6-sch        判词    0 条（非几何 0）    真实 0  待复核 0
+  ok   case7-seeded12   判词    5 条（非几何 26）   真实 3  待复核 0
+  ok   case8-analyzer   判词    0 条（非几何 0）    真实 0  待复核 0
+  ok   case9-multilayer 判词    0 条（非几何 0）    真实 0  待复核 0
 ```
 
 打开：
@@ -786,7 +786,7 @@ file:///D:/新建文件夹/copperledger/site/index.html
 
 1. 一行 KPI：案例数、期望值断言通过率、几何判词、真实违规、未裁定、非几何判词；
 2. **判词构成堆叠条**：每行一个案例，每一段一个类别（红=真实短路，橙=间距不足，品红=板边间距不足，黄=未裁定）。
-   这里只画几何六类——把 400 多条"未连接"混进同一条里，真实违规那几段会被压成 1 像素，图就白画了；
+   堆叠条只画八类几何判词，方便看清少量真实违规。
    非几何判词单独用一行小字交代；
 3. **案例 × 类别矩阵**：数字 + 热力底色，一眼看出哪个案例的哪一类最多；
 4. 案例卡片：板图缩略图（板框 + 覆铜 + 焊盘点）+ 关键数字 + 断言通过数。
@@ -799,7 +799,7 @@ file:///D:/新建文件夹/copperledger/site/index.html
 **为什么页面上的数字可信**
 
 页面不重算任何判词：判词归因、连通重建、电气、载流、对账全部复用 `copperledger cases`
-同一条代码路径（`evaluateCases`），所以网页上的"176/176"和命令行跑出来必然是同一个数——
+同一条代码路径（`evaluateCases`），所以网页上的"178/178"和命令行跑出来必然是同一个数——
 "网页另算一套"是这类交付物最常见的翻车点。CI 里还有一步会生成站点并检查
 **页数正确**且**零外部引用**（不引 CDN、不引字体、不引图表库）。
 
@@ -864,7 +864,7 @@ GET  /api/export/:id/report.html|verdict.json|model.json|opens.csv
 最小门禁（离线，无客户端）：
 
 ```yaml
-- run: node --test                                                   # 673 条单测（67 个文件）
+- run: node --test                                                   # 674 条单测（67 个文件）
 - run: node bin/copperledger.js selftest
 - run: node bin/copperledger.js cases
 - run: node bin/copperledger.js site --out site                # 静态站点能生成（页数/零外链在 CI 里另查）

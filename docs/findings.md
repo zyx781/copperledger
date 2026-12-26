@@ -5801,3 +5801,11 @@ Case 5 仍有文档写作 27 图元、14 网络。当前 IR 有 29 图元、15 �
 **状态：已验证。** 曾把 `drc.json` 传给 `conn` 得到零短路且退出 0。只给 `regress` 一份修后连通报告会静默跳过连通检查，两份都错填为判词报告甚至会显示双通道通过。
 
 现在 `conn` 先校验 IR，`report` 和 `regress` 共用报告校验。显式传入无效报告时退出 2，不写结果。两份都没传时仍可只比较判词，要求连通时不判通过。运行 `node --test test/cli-exit-codes.test.js test/regress.test.js` 可复现错误输入和有效双通道对照。
+
+## F161 · 内置跨案例回归同时核对判词和连通变化
+
+**状态：已验证。** 原来的案例说明列出了连通变化，`cases` 实际只比较判词。现在按 `regressExpect.connectivity` 重建两版连通性，并把实测变化纳入断言。
+
+运行 `node bin/copperledger.js cases -v`。从 case3-seeded 回到 case1-driver，真实违规减少 4 条，新增 0 条，短路从 2 处减至 0 处，未连接网络仍有 91 个。回归通过只说明这些指标没有恶化，该板仍未布通。
+
+离线总览曾停留在 175 条断言。现将 `site/index.html` 的总数和通过数纳入 `node tools/facts.mjs --check`，并用 `node bin/copperledger.js site` 刷新全部案例页。

@@ -2,7 +2,7 @@
  * `copperledger cases` —— 跑仓库内的全部案例，并对照 case.json 里的期望值。
  *
  * 这是给评委的"一条命令看全部"：不需要任何 EDA 会话、不需要自备工程，
- * 因为每个案例目录里都放着导出好的 ir.json + drc.json。
+ * 仓库自带板级 IR、可用的 DRC 报告和合成工程。
  *
  * 用法：
  *   copperledger cases [--dir cases] [--json] [-v]
@@ -181,7 +181,7 @@ function nearSeed(item, segs, tolMm) {
 /**
  * 跑全部案例，返回结构化结果（不打印）。
  *
- * 抽出来是为了让 `site` 命令复用同一份判定——网页上的"断言 88/88"
+ * 抽出来是为了让 `site` 命令复用同一份判定——网页上的断言通过数
  * 必须和命令行跑出来的是同一个数，不能在网页里另算一套。
  *
  * @param {{dir?:string}} [opts]
@@ -205,8 +205,17 @@ export function evaluateCases(opts = {}) {
   /** @type {Record<string, any>} */
   const reports = {};
 
-  for (const dir of dirs) {
-    const meta = readJson(join(dir, 'case.json'));
+  const cases = dirs.map(dir => ({ dir, meta: readJson(join(dir, 'case.json')) }));
+  // 指定连通预期的跨案例对照需要两块板的报告，独立于各案例自身的断言。
+  const connForRegress = new Set();
+  for (const { meta } of cases) {
+    if (meta.regressBefore && meta.regressExpect?.connectivity) {
+      connForRegress.add(meta.regressBefore);
+      connForRegress.add(meta.name);
+    }
+  }
+
+  for (const { dir, meta } of cases) {
     const checks = [];
 
     // 原理图 ↔ PCB 案例：输入是工程文件（`.epro2`），不经过 IR/DRC 那两条通道
@@ -457,9 +466,9 @@ export function evaluateCases(opts = {}) {
     }
 
     // 5d) 连通重建摘要（可选）
-    if (meta.conn?.expect || meta.conn?.expectMechanisms) {
+    if (meta.conn?.expect || meta.conn?.expectMechanisms || connForRegress.has(meta.name)) {
       const c = buildConnectivity(ir, {});
-      for (const [k, want] of Object.entries(meta.conn.expect ?? {})) {
+      for (const [k, want] of Object.entries(meta.conn?.expect ?? {})) {
         const got = c.summary[k];
         checks.push({
           name: `连通 ${k}`, ok: got === want,
@@ -470,7 +479,7 @@ export function evaluateCases(opts = {}) {
       // 断言用 ≥ 而不是 ==：同一块板上本来就可能存在别的同机制断口，== 会把案例变成脆皮。
       // 期望里写**家族名**即可（`pour-unreached` 会把 `pour-unreached:pad` 一起算上）：
       // 子类是把分母切碎，门禁要看的是"这一类还认不认得出来"。
-      for (const [k, want] of Object.entries(meta.conn.expectMechanisms ?? {})) {
+      for (const [k, want] of Object.entries(meta.conn?.expectMechanisms ?? {})) {
         const mech = c.summary.openMechanisms ?? {};
         const got = Object.entries(mech)
           .filter(([name]) => name === k || mechanismFamily(name) === k)
@@ -537,8 +546,7 @@ export function evaluateCases(opts = {}) {
   }
 
   // 6) 跨案例回归：本案例作为 after，regressBefore 指名的案例作为 before
-  for (const dir of dirs) {
-    const meta = readJson(join(dir, 'case.json'));
+  for (const { meta } of cases) {
     if (!meta.regressBefore) continue;
     const before = reports[meta.regressBefore];
     const after = reports[meta.name];
@@ -551,8 +559,10 @@ export function evaluateCases(opts = {}) {
       });
       continue;
     }
-    const r = regress(before, after);
     const exp = meta.regressExpect ?? {};
+    const r = exp.connectivity
+      ? regress(before, after, reports[`${meta.regressBefore}::conn`], reports[`${meta.name}::conn`], { requireConn: true })
+      : regress(before, after);
     const checks = [];
     if (typeof exp.fixed === 'number') {
       checks.push({ name: '回归 修好', ok: r.diff.fixed === exp.fixed, detail: `期望 ${exp.fixed}，实际 ${r.diff.fixed}` });
@@ -566,9 +576,17 @@ export function evaluateCases(opts = {}) {
     if (exp.verdict) {
       checks.push({ name: '回归 结论', ok: r.verdict === exp.verdict, detail: `期望 ${exp.verdict}，实际 ${r.verdict}` });
     }
+    for (const [field, [from, to]] of Object.entries(exp.connectivity ?? {})) {
+      const change = r.connDiff?.[field];
+      checks.push({
+        name: `回归 连通 ${field}`,
+        ok: !!change && change.before === from && change.after === to,
+        detail: change ? `期望 ${from} → ${to}，实际 ${change.before} → ${change.after}` : '缺少连通对照',
+      });
+    }
     results.push({
       name: `${meta.name} ⇐ regress ⇐ ${meta.regressBefore}`,
-      title: '跨案例回归对照（证明修复没引入新问题）',
+      title: `跨案例回归对照（${r.scope.connectivity ? '判词 + 连通' : '仅判词'}）`,
       ok: checks.every((c) => c.ok),
       checks,
     });

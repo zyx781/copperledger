@@ -4,14 +4,15 @@
 
 ```bash
 node bin/copperledger.js cases
-# => case1-driver / case2-sic / case3-seeded / case4-pfc / case5-mech / case6-sch / 跨案例回归 全部对照期望值
-# => 精确计数见 docs/facts.md（由 tools/facts.mjs 生成，不手写）
+node bin/copperledger.js cases -v     # 展开每项断言
 ```
 
-每个案例目录都自带导出好的 `ir.json`（带 DRC 通道的还有 `drc.json`），所以
-`verdict` 与 `regress` 可以完全离线复算。想自己核验判定过程，直接读那两个 JSON 即可。
-`case6-sch` 是唯一走**工程文件**（`project.epro2`）的案例：它守 `schematic` 那条链，
-不经过 IR/DRC 通道。
+9 个案例目录对应 9 组输入。第 10 项是复用 Case 3 与 Case 1 的跨案例回归。
+通过数和断言总数见[事实表](../docs/facts.md)。
+
+`case6-sch` 直接用合成的 `project.epro2` 检查原理图与 PCB。
+其余目录提供 `ir.json`，其中 Case 1、3、4、7 还提供 `drc.json`。
+可在各目录的 `case.json` 中逐项查看输入和预期结果。
 
 ---
 
@@ -103,8 +104,8 @@ node bin/copperledger.js cases
 
 ## case5-mech · 机制夹具（合成，只验机制）
 
-**这块板不是真实工程**：`tools/make-fixture-mech.mjs` 用设计值合成 27 个图元 / 14 个网络，
-每个网络故意造成**一种**断口，用来把 F69/F71/F73 的机制分类逐格钉住。
+`tools/make-fixture-mech.mjs` 合成 29 个图元 / 15 个网络。
+下表列出故意设置的断口，另有短路、孤立过孔和正常连接对照。
 
 | 网络 | 设计断口 | 期望类别 | 期望机制 | 净间距 |
 |---|---|---|---|---|
@@ -118,8 +119,9 @@ node bin/copperledger.js cases
 | `N_POURGAP` | 铜皮边界没盖到同网焊盘（4.5） | `not-routed` | `pour-unreached:pad` | 4.5 |
 | `N_MICRO` | 同网走线差 0.005（低于 0.01 微缝阈值） | `microgap` | `route-break` | 0.005 |
 | `N_MISSVIA` | 两段同网走线分处上下层、端点重合 | `missing-via` | `missing-via`（F75） | 跨层，无同层值 |
+| `N_ANTIPAD` | 同网覆铜在焊盘周围避让，辐条未接通 | `not-routed` | `pour-antipad`（F96） | 0.8 |
 
-另有一个真短路（`N_SHORT_A × N_SHORT_B` 交叉）与一个孤立过孔（悬空 1）。
+另有一个真短路（`N_SHORT_A × N_SHORT_B` 交叉）和一个孤立过孔。
 `N_OK` 是负向对照：焊盘 + 走线连上了，不该出现在断口里。
 
 **它不能用来算检出率或准确率**——几何是设计值，不是真实板。那类数字必须来自
@@ -148,21 +150,49 @@ node bin/copperledger.js cases
 
 **反向门禁已实测**：把 `classifySplit` 改成"一律 multi-label"，`cases` 立刻
 `FAIL 分裂归因 multiLabel 期望 1，实际 2` / `FAIL 分裂归因 mixedAnonymous 期望 1，实际 0`，
-从 7/7 掉到 6/7。
+当时的 7 项检查中有 1 项失败。
 
 它同样**不能用来算准确率**（合成工程），只守机制。改夹具的方式：改生成器 →
 `node tools/make-case6-sch.mjs` → 先想清楚期望值再改 `case.json`。
 
+## case7-seeded12 · 前板受控植入
+
+在真实工程的前板上设置 12 项检查，覆盖间距临界值、异网重叠、同网接触、断口、微缝、过孔未连和网表不一致等情形。
+[植入清单](case7-seeded12/seed.json)与[期望值](case7-seeded12/case.json)可按项目名核对。
+
+- 判词中应有 1 条 `real-short`、2 条 `real-clearance`。连通分析另识别出 1 处 `track-via-gap`。
+- 网表不一致使用全局计数。引擎给出的坐标为 (0, 0)，不能用它指认具体焊盘。
+- 板内没有足够的空白区域，部分植入位于板框外。这组检查只验证处理机制。
+
+## case8-analyzer · 跨域直连与载流检查
+
+以 `oshwhub-b10` 的真实板几何为基础，直接在 IR 中植入两类问题。
+[隔离配置](case8-analyzer/elec.json)下，HV 与 SGND 应判为 `shorted`。
+[载流配置](case8-analyzer/current.json)下，CL_PWR 应判为 `over`。
+新增的跨域连接并入已有短路体，仅比较短路体总数会漏掉这处变化。
+
+## case9-multilayer · 四层板跨层连通（合成）
+
+[期望值](case9-multilayer/case.json)覆盖 4 层、10 段走线和 2 个过孔。
+通孔跨四层、正常内层走线都应连通。内层 0.05 mm 断口产生 1 处 `route-break`。
+盲孔未到目标层、不同层端点重合但缺过孔，合计产生 2 处 `missing-via`。
+
 ## 跨案例回归（case1 ⇐ regress ⇐ case3）
 
-把 case1 当作 after、case3 当作 before，语义是"把植入的缺陷都修掉之后，没有引入新问题"：
+Case 3 对应植入缺陷后的状态，Case 1 对应移除这些缺陷后的状态。下列命令在仓库根目录独立复算两个通道，输出文件写入 `out/case-regression/`。
+两次 `conn` 都会因未连接网络退出 1，并写出连通报告。检查文件已生成后继续对照。若退出 2，先排查输入。
 
+```bash
+node bin/copperledger.js verdict cases/case3-seeded/ir.json --drc cases/case3-seeded/drc.json --out out/case-regression/v3.json
+node bin/copperledger.js verdict cases/case1-driver/ir.json --drc cases/case1-driver/drc.json --out out/case-regression/v1.json
+node bin/copperledger.js conn cases/case3-seeded/ir.json --out out/case-regression/c3.json
+node bin/copperledger.js conn cases/case1-driver/ir.json --out out/case-regression/c1.json
+node bin/copperledger.js regress --before out/case-regression/v3.json --after out/case-regression/v1.json --conn-before out/case-regression/c3.json --conn-after out/case-regression/c1.json --require-conn --fail-on introduced
 ```
-修好 4 / 新增 0 / 判词未变 428 / 分类改变 0
-连通性变化: 短路 2 → 0、未连接网络 91 → 91、悬空图元 8 → 0
-通道范围：判词 + 连通
-结论：PASS；稳定摘要 8d7656487beff375
-```
+
+判词对照应显示修好 4、新增 0、未变 428、分类改变 0。连通对照应显示短路 2 → 0、
+未连接网络 91 → 91、悬空图元 8 → 0。`PASS` 表示这次对照没有发现新增违规或连通退化。
+板上仍有 91 个未连接网络。
 
 ---
 
