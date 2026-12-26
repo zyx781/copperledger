@@ -9,6 +9,8 @@ import { kicadPcbToIr } from '../src/ir/kicadpcb.js';
 import { kicadGerberLayers } from '../src/gerber/kicad.js';
 import { irCopperCoverage } from '../src/gerber/coverage.js';
 import { gerberConnectivity, joinNetsOntoGerber } from '../src/gerber/connectivity.js';
+import { gerberToPrims } from '../src/gerber/toPrims.js';
+import { realizePrim, shapeDist } from '../src/verdict/shapes.js';
 import { parseGerber } from '../src/gerber/parse.js';
 import { drawArea, flashArea, polyArea, summarizeGerber } from '../src/gerber/measure.js';
 import { layerOfFile, reconcile, summarizeIr } from '../src/gerber/reconcile.js';
@@ -366,4 +368,136 @@ test('F191 千个有网名图元即使只缺一个也不能把 KiCad 贴合项�
   assert.equal(check.ok,false);
   assert.equal(report.crossCheck.join.matched,999);
   assert.equal(report.crossCheck.join.unmatchedItems[0].uid,1000);
+});
+
+// 模板按 KiCad 铜层文件的宏原语构造，坐标用小的合成数据。
+const rr192=[
+  '0 Rectangle with rounded corners',
+  '4,1,4,$2,$3,$4,$5,$6,$7,$8,$9,$2,$3,0',
+  '1,1,$1+$1,$2,$3','1,1,$1+$1,$4,$5','1,1,$1+$1,$6,$7','1,1,$1+$1,$8,$9',
+  '20,1,$1+$1,$2,$3,$4,$5,0','20,1,$1+$1,$4,$5,$6,$7,0',
+  '20,1,$1+$1,$6,$7,$8,$9,0','20,1,$1+$1,$8,$9,$2,$3,0',
+].join('*\n');
+const mods192='0.5X-1X-0.5X1X-0.5X1X0.5X-1X0.5X0';
+const oval192='20,1,$1,$2,$3,$4,$5,0*1,1,$1,$2,$3*1,1,$1,$4,$5';
+const rot192='21,1,$1,$2,0,0,$3';
+const free192='4,1,7,0,0,2,0,2,1,1,1,1,2,0,2,0,0,0,0,$1';
+const am192=(name,body,params,cmd='X0Y0D03*')=>`%AM${name}*\n${body}*%\n%ADD20${name},${params}*%D20*${cmd}`;
+const g192=(...args)=>parseGerber('%FSLAX46Y46*%%MOMM*%'+am192(...args)+'M02*');
+const near192=(a,b)=>assert.ok(Math.abs(a-b)<1e-8,`${a} vs ${b}`);
+function probe192(parsed,layer=1) {
+  const {prims,meta}=gerberToPrims(parsed,layer);
+  assert.equal(meta.skipped,0);
+  const shapes=prims.flatMap(p=>realizePrim(p,[layer]).shapes);
+  assert.ok(shapes.length);
+  return (x,y)=>Math.min(...shapes.map(s=>shapeDist(s,{type:'circle',c:{x,y},r:0})));
+}
+
+test('F192 圆角为中心框与圆头边的并集，角外不补铜，面积只计一次',()=>{
+  const g=g192('RoundRect',rr192,mods192,'X4000000Y1000000D03*');
+  assert.deepEqual(g.unsupported,[]);
+  assert.equal(g.stats.macroFlashes,1);
+  assert.equal(g.stats.supportedMacroApertures,1);
+  const d=probe192(g);
+  assert.ok(d(4,1)<0);
+  near192(d(5.5,1),0);
+  near192(d(5.5,2),Math.SQRT1_2-0.5);
+  near192(d(5.3,1.9),0);
+  near192(flashArea(g.apertures.get(20)).area,5+Math.PI/4);
+  assert.equal(summarizeGerber(g).approximated.flashes,0);
+});
+
+test('F192 旋转矩形与倾斜长圆按角度、两端圆心还原，英寸不改变角度和边数',()=>{
+  const rect=g192('RotRect',rot192,'4X1X45');
+  const d=probe192(rect);
+  near192(d(Math.SQRT2,Math.SQRT2),0);
+  assert.ok(d(1,-1)>0.9);
+  near192(flashArea(rect.apertures.get(20)).area,4);
+  const ov=g192('HorizOval',oval192,'0.5X-1X-1X1X1X0');
+  near192(probe192(ov)(1.25,1),0);
+  near192(probe192(ov)(1,-1),Math.SQRT2-0.25);
+  near192(flashArea(ov.apertures.get(20)).area,Math.SQRT2+Math.PI/16);
+  const inch=parseGerber('%FSLAX46Y46*%%MOIN*%'+am192('RotRect',rot192,'1X0.5X90')+'%ADD21P,1X6X30*%M02*');
+  near192(probe192(inch)(0,12.7),0);
+  assert.deepEqual(inch.apertures.get(21).params,[25.4,6,30]);
+});
+
+test('F192 异形焊盘保留凹口和重复闭合点语义，旋转在板坐标反射之前',()=>{
+  const f=b191(()=>am192('FreePoly7',free192.replace('1,2,0,2','1,2,\n0,2'),'90','X8000000Y-3000000D03*'));
+  const [prepared]=kicadGerberLayers(ir191(),[f],[]);
+  const g=prepared.parsed, d=probe192(g,2);
+  near192(flashArea(g.apertures.get(20)).area,3);
+  assert.equal(g.apertures.get(20).points.length,6);
+  assert.ok(d(6.5,1.5)>0.49,'凹口');
+  assert.ok(d(6.5,2.5)<0 && d(7.5,1.5)<0);
+  assert.ok(probe192(f.parsed)(6.5,-2.5)<0);
+  const both=gerberConnectivity([{layer:1,name:'a.gtl',parsed:g},{layer:2,name:'b.gbl',parsed:g}]);
+  assert.equal(both.meta.throughConnections,0,'单凭同坐标不得把异形焊盘推成贯通孔');
+  assert.equal(both.meta.components,2);
+});
+
+test('F192 名称相同的非模板、负片、表达式、空参数、自交和重定义均须明确拒绝',()=>{
+  for (const [name,body,params] of [
+    ['RoundRect',rr192.replace('1,1,$1+$1','1,0,$1+$1'),mods192],
+    ['RoundRect',rr192+'*1,1,1,0,0',mods192],
+    ['RoundRect',rr192,mods192.replace('0.5X','-0.5X')],
+    ['RoundRect',rr192,mods192.replace('X-1X','XX-1X')],
+    ['RoundRect',rr192,mods192.slice(0,-1)+'45'],
+    ['RoundRect',rr192,'0.4X0X0X1X1X0X1X1X0X0'],
+    ['RoundRect',rr192,'0.4X0X0X1X0X0.1X0.1X0X1X0'],
+    ['HorizOval',oval192,'1X1X1X1X1X0'],
+    ['RotRect',rot192,'0X1X0'],
+    ['RotRect',rot192,'2X1X1+1'],
+    ['FreePoly0',free192.replace('4,1,','4,0,'),'0'],
+    ['FreePoly0',free192.replace('1,7','1,6'),'0'],
+    ['FreePoly0',free192.replace('0,0,$1','1,0,$1'),'0'],
+    ['FreePoly0','4,1,4,0,0,2,2,2,0,0,2,0,0,$1','0'],
+    ['FreePoly0',free192,'Infinity'],
+    ['Alien',rot192,'1X1X90'],
+  ]){
+    const g=g192(name,body,params);
+    assert.equal(g.stats.macroFlashes,0,name+' '+params);
+    assert.equal(gerberToPrims(g,1).meta.skipped,1);
+    assert.ok(g.unsupported.some(s=>s.includes('没进 IR，不是没有')));
+  }
+  const duplicate=parseGerber('%FSLAX46Y46*%%MOMM*%%AMRotRect*'+rot192+'*%'+am192('RotRect',rot192,'1X1X90')+'M02*');
+  assert.ok(duplicate.unsupported.some(s=>s.includes('重复')));
+  assert.equal(gerberToPrims(duplicate,1).meta.skipped,1);
+  const draw=g192('RoundRect',rr192,mods192,'X0Y0D02*X1000000Y0D01*');
+  assert.ok(draw.unsupported.some(x=>x.includes('扫掠')));
+  assert.equal(gerberToPrims(draw,1).meta.skipped,1);
+  assert.ok(parseGerber('%FSLAX46Y46*%%MOMM*%D99*X0Y0D03*M02*').unsupported.some(x=>x.includes('D99')));
+});
+
+test('F192 两块圆角铜相切、相隔或重叠 1 µm 时分别保留真实的连通关系',()=>{
+  for (const [delta,components] of [[0,1],[1000,2],[-1000,1]]){
+    const g=g192('RoundRect',rr192,mods192,`X0Y0D03*X${3000000+delta}Y0D03*`);
+    const result=gerberConnectivity([{name:'test.gtl',parsed:g}]);
+    assert.equal(result.meta.components,components);
+    const [a,b]=result.board.prims.map(p=>realizePrim(p,[1]).shapes);
+    near192(Math.min(...a.flatMap(x=>b.map(y=>shapeDist(x,y)))),delta/1e6);
+  }
+});
+
+test('F192 凹口和避让孔内的平均值换成铜内采样点，不减少样本，不遗漏中心缺铜',()=>{
+  const points=coords=>coords.map(([x,y])=>({x,y}));
+  const L=points([[0,0],[4,0],[4,1],[1,1],[1,4],[0,4]]);
+  const rect=points([[0,0],[4,0],[4,4],[0,4]]);
+  const hole=points([[1,1],[3,1],[3,3],[1,3]]);
+  const pour=(poly,holes=[])=>({kind:'pour',uid:1,layerIds:[1],poly,holes,net:'GND',geometrySource:'filled'});
+  const cov=(irItem,plotted)=>irCopperCoverage({layers:[{id:1,kind:'copper'}],prims:[irItem]},
+    {board:{prims:[plotted]},meta:{copperLayerIds:[1]}});
+  for (const [item,total] of [[pour(L),13],[pour(rect,[hole]),9]]){
+    const c=cov(item,item);
+    assert.equal(c.samples,total);
+    assert.equal(c.covered,total);
+    assert.deepEqual(c.interiorSamples,{relocated:1,missing:0});
+  }
+  const real=cov(pour(rect),pour(rect,[hole]));
+  assert.equal(real.covered,8);
+  assert.equal(real.samples,9);
+  assert.equal(real.lowCoveragePrims,1);
+  const degenerate=cov(pour(points([[0,0],[1,0],[2,0]])),pour(rect));
+  assert.equal(degenerate.interiorSamples.missing,1);
+  assert.ok(degenerate.skipped.some(s=>s.includes('只核对边界')));
 });

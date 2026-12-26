@@ -122,6 +122,8 @@ export function cmdReconcile(argv) {
       `   ${g.approximated.flashes + g.approximated.draws}`);
   }
 
+  const macros=report.layers.reduce((n,l)=>n+(l.gerber.stats?.macroFlashes ?? 0),0);
+  if (macros) console.log(`  含 ${macros} 次已识别的 KiCad 模板宏闪绘`);
   console.log('\n对账项:');
   for (const c of report.checks) {
     console.log(`  ${c.ok === false ? 'FAIL' : c.ok === null ? ' n/a' : '  ok'}  ${c.name}`);
@@ -184,6 +186,10 @@ export function cmdReconcile(argv) {
   if (cv && cv.coverage !== null) {
     console.log('\n覆盖率（版图铜 → Gerber 铜，采样点命中率）:');
     console.log(`  检查 ${cv.irPrimsChecked} 个图元 / ${cv.samples} 个采样点，总覆盖 ${(cv.coverage * 100).toFixed(3)}%`);
+    const interior=cv.interiorSamples;
+    if (interior?.relocated || interior?.missing) {
+      console.log(`  原图元内重新定位 ${interior.relocated} 个采样点，缺少有效内部点 ${interior.missing} 个`);
+    }
     for (const [id, row] of Object.entries(cv.perLayer)) {
       console.log(`  层 ${id}: ${row.prims} 图元，覆盖 ${row.coverage === null ? 'n/a' : (row.coverage * 100).toFixed(3) + '%'}，覆盖不足 ${row.lowCoverage}`);
     }

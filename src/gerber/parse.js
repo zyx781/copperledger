@@ -11,20 +11,21 @@
  *    `G70/G71` 单位、`G75` 多象限、`D01/D02/D03`、`Dnn` 选光圈、`M02`
  *  - TF、TO.P、TO.N、TD 属性含 KiCad 的 G04 #@! 写法。只记录闪绘焊盘标注。
  *  - `%LPD*%` / `%LPC*%` 极性：**LPC（擦除）不支持**，记录未建模项，由上层降级。
- *  - `%AM…%` 光圈宏：**不支持**，遇到就记账（用它的 D 码会缺少形状，如实报出）
+ *  - `%AM…%` 光圈宏：识别四种 KiCad 模板的闪绘，其余宏明确列出。
  *
  * ## 为什么只做子集
  *
  * 本项目不是要做通用 Gerber 工具，是要回答一个问题：
  * "制造输出里的铜，和版图里的铜、和网表声明的意图，是不是同一块铜"。
  * 对这个用途来说，面积、包围盒、图元数量、连通性就够；
- * 光圈宏这类东西会在报告里被点名，而不是被当成"没有"。
+ * 未解析的光圈宏会在报告中单列。
  */
 
 import { gerberAttributes } from './attributes.js';
+import { readMacro, macroAperture } from './macros.js';
 
 /**
- * @typedef {{type:'C'|'R'|'O'|'P', params:number[], } } Aperture
+ * @typedef {{shape:string, params:number[], diameter?:number, name?:string, points?:Pt[], radius?:number} } Aperture
  * @typedef {{x:number,y:number}} Pt
  * @typedef {{kind:'flash', x:number,y:number, ap:number, pad?:{ref:string,pin:string,net:string|null}}} Flash
  * @typedef {{kind:'draw', a:Pt, b:Pt, ap:number}} Draw
@@ -38,7 +39,7 @@ import { gerberAttributes } from './attributes.js';
  * @param {string} text
  * @returns {{
  *   unit:'mm', format:{intDigits:number, decDigits:number, absolute:boolean},
- *   apertures:Map<number,{shape:string, params:number[], diameter?:number}>,
+ *   apertures:Map<number,Aperture>,
  *   flashes:Flash[], draws:Draw[], regions:Region[],
  *   bbox:null|{minX:number,minY:number,maxX:number,maxY:number},
  *   stats:Record<string,number>, unsupported:string[], comments:string[], fileAttributes:Record<string,string[]>,
@@ -49,13 +50,13 @@ export function parseGerber(text) {
   const attributes = gerberAttributes();
   const stats = {
     flashes: 0, draws: 0, arcDraws: 0, regions: 0, regionContours: 0,
-    apertureDefs: 0, lpcPolarityBlocks: 0, macroApertures: 0, unknownCommands: 0, lines: 0,
+    apertureDefs: 0, lpcPolarityBlocks: 0, macroApertures: 0, supportedMacroApertures: 0, macroFlashes: 0, unknownCommands: 0, lines: 0,
   };
   /** @type {string[]} */
   const unsupported = [];
   /** @type {string[]} */
   const comments = [];
-  /** @type {Map<number,{shape:string, params:number[], diameter?:number}>} */
+  /** @type {Map<number,Aperture>} */
   const apertures = new Map();
   /** @type {Flash[]} */
   const flashes = [];
@@ -78,8 +79,7 @@ export function parseGerber(text) {
   let regionMode = false;
   /** @type {Pt[]} */
   let contour = [];
-  let polarityDark = true;
-  let sawMacro = false;
+  const macros = new Map();
 
   const num = (s) => {
     const v = Number(s);
@@ -98,6 +98,13 @@ export function parseGerber(text) {
   for (const block of blocks) {
     if (block.startsWith('%')) {
       const body = block.slice(1, -1).trim();
+      if (body.startsWith('AM')) {
+        const name = body.split('*',1)[0].slice(2).trim();
+        const m = macros.has(name) ? null : readMacro(body);
+        macros.set(name,m);
+        if (!m) unsupported.push(`光圈宏定义 ${name} 重复或不支持。没进 IR，不是没有。`);
+        continue;
+      }
       for (const cmd of body.split('*').filter((s) => s.trim())) {
         const c = cmd.trim();
         if (/^(?:LM|LR|LS|OF|MI|SF|IR|AS|SR|LPC|IPNEG)/.test(c)) standardFrame = false;
@@ -126,25 +133,29 @@ export function parseGerber(text) {
           const shape = m[2];
           const params = (m[3] ?? '').split('X').filter((s) => s !== '').map(Number);
           if (/^[CRPO]$/.test(shape)) {
-            const scaled = params.map((v) => (Number.isFinite(v) ? v * scale : 0));
+            // 正多边形的边数和旋转角没有长度单位。
+            const scaled = params.map((v,i) => !Number.isFinite(v) ? 0 : shape==='P' && (i===1 || i===2) ? v : v * scale);
             const ap = { shape, params: scaled };
             if (shape === 'C') ap.diameter = scaled[0] ?? 0;
             apertures.set(code, ap);
             stats.apertureDefs++;
           } else {
-            // 自定义光圈名 → 由 %AM 宏定义，本版不支持
-            apertures.set(code, { shape: 'MACRO', params: [], name: shape });
+            const ap = macroAperture(macros.get(shape),m[3],scale);
             stats.macroApertures++;
-            unsupported.push(`光圈宏 ${shape}（D${code}）不支持`);
+            if (ap) {
+              apertures.set(code,ap);
+              stats.supportedMacroApertures++;
+            } else {
+              apertures.set(code, { shape: 'MACRO', params: [], name: shape });
+              unsupported.push(`光圈宏 ${shape}（D${code}）或参数不支持。没进 IR，不是没有。`);
+            }
           }
         } else if (c.startsWith('AM')) {
-          sawMacro = true;
-          stats.macroApertures++;
-          unsupported.push(`光圈宏定义 ${c.split(',')[0]} 不支持`);
+          unsupported.push('光圈宏未独立成块。没进 IR，不是没有。');
         } else if (c === 'LPD') {
-          polarityDark = true;
+          continue;
         } else if (c === 'LPC') {
-          polarityDark = false;
+          unsupported.push('LPC 擦除极性不支持。没进 IR，不是没有。');
           stats.lpcPolarityBlocks++;
         } else if (c.startsWith('TF') || c.startsWith('TA') || c.startsWith('TO') || c.startsWith('TD')) {
           attributes.read(c);
@@ -270,7 +281,17 @@ export function parseGerber(text) {
   for (const r of regions) for (const p of r.pts) extend(p.x, p.y);
 
   if (!unitSeen) unsupported.push('文件里没有 %MO 单位声明，按 mm 处理');
-  if (sawMacro) stats.macroApertures = Math.max(stats.macroApertures, 1);
+  for (const f of flashes) {
+    const ap=apertures.get(f.ap);
+    if (!ap) unsupported.push(`闪绘缺少光圈 D${f.ap}。没进 IR，不是没有。`);
+    else if (ap.shape==='KICAD_MACRO') stats.macroFlashes++;
+  }
+  for (const d of draws) {
+    const ap=apertures.get(d.ap);
+    if (!ap || ap.shape==='KICAD_MACRO') {
+      unsupported.push(`走线 D${d.ap} 缺少可扫掠的标准光圈。没进 IR，不是没有。`);
+    }
+  }
 
   return {
     unit: 'mm',

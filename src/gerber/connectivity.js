@@ -56,7 +56,8 @@ export function gerberConnectivity(layers) {
   /** @type {Map<string, any[]>} */
   const byPosition = new Map();
   for (const p of prims) {
-    if (p.kind !== 'pad') continue;
+    // 光圈宏没有可比较的孔径。同坐标的异形焊盘不能因此贯通整板。
+    if (p.kind !== 'pad' || p.raw?.macro) continue;
     const k = key(p);
     const arr = byPosition.get(k);
     if (arr) arr.push(p); else byPosition.set(k, [p]);

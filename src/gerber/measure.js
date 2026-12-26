@@ -10,12 +10,22 @@
 
 /**
  * 光圈在**闪一次**时的面积（mm²）。
- * @param {{shape:string, params:number[], diameter?:number}|undefined} ap
+ * @param {{shape:string, params:number[], diameter?:number, points?:{x:number,y:number}[], radius?:number}|undefined} ap
  */
 export function flashArea(ap) {
   if (!ap) return { area: 0, approximated: false };
   const p = ap.params ?? [];
   switch (ap.shape) {
+    case 'KICAD_MACRO': {
+      // 圆角宏是凸轮廓沿边外扩再加整圆。长圆用往返两段的周长。
+      const {points, radius} = ap;
+      let perimeter=0;
+      for (const [i,a] of points.entries()) {
+        const b=points[(i+1)%points.length];
+        perimeter+=Math.hypot(a.x-b.x,a.y-b.y);
+      }
+      return {area:polyArea(points)+radius*perimeter+Math.PI*radius*radius,approximated:false};
+    }
     case 'C': {
       const d = p[0] ?? 0;
       return { area: Math.PI * (d / 2) ** 2, approximated: false };

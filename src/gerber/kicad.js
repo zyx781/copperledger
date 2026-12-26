@@ -7,6 +7,10 @@ function boardFrame(g) {
   const flip = p => ({ ...p, y:-p.y });
   const apertures = new Map(g.apertures);
   for (const [key,ap] of apertures) {
+    if (ap.shape === 'KICAD_MACRO') {
+      apertures.set(key,{ ...ap, points:ap.points.map(flip) });
+      continue;
+    }
     if (ap.shape !== 'P' || !ap.params[2]) continue;
     const params = ap.params.slice();
     params[2] = -params[2];

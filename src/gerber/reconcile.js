@@ -420,7 +420,7 @@ export function reconcile(ir, gerberLayers, opts = {}) {
     crossCheck.coverage = cov;
     checks.push({
       name: '对账：版图铜被 Gerber 铜完整覆盖（按图元采样检查）',
-      ok: cov.coverage === null ? null : cov.lowCoveragePrims === 0,
+      ok: cov.coverage === null ? null : cov.lowCoveragePrims ? false : cov.interiorSamples.missing ? null : true,
       detail: cov.coverage === null
         ? `无法计算（${cov.skipped.join('；')}）`
         : `${cov.irPrimsChecked} 个有网络的版图图元、${cov.samples} 个采样点，覆盖率 ${(cov.coverage * 100).toFixed(3)}%（阈值 ${(coverageMin * 100).toFixed(1)}%），` +
@@ -430,7 +430,7 @@ export function reconcile(ir, gerberLayers, opts = {}) {
             : ''),
     });
     if (cov.skipped.length) {
-      for (const s of cov.skipped) checks.push({ name: '对账：覆盖率范围', ok: true, detail: s });
+      for (const s of cov.skipped) checks.push({ name: '对账：覆盖率范围', ok: cov.interiorSamples?.missing ? null : true, detail: s });
     }
   }
 
@@ -455,7 +455,7 @@ export function reconcile(ir, gerberLayers, opts = {}) {
       '三源指：PCB 网络声明（PAD_NET/net 字段）／版图铜几何／制造输出。原理图网表与 PCB 的完整一致性是独立能力，不在本对账里',
       '面积按"图元面积之和"统计，未做重叠扣除；两边口径一致，所以比值有意义，但绝对值不是真实铜面积',
       '矩形/长圆光圈沿线段扫过的面积是近似（见 approximated.draws）',
-      'Gerber 的 %LPC 擦除极性、光圈宏、步进重复本版不支持：出现即进入门禁（默认降级为 incomplete，policy=fail 则 mismatch）',
+      '仅还原四种已核对的 KiCad 宏闪绘。其他光圈宏、LPC 擦除极性、步进重复均列为未支持（默认 incomplete，policy=fail 则 mismatch）',
       '面积只报数不判定：Gerber 把覆铜导出成"区域 + 细光圈描边"，描边在 IR 里没有对应物',
       '仅 epro2-offline 比较覆铜面积。KiCad 实填区域按图元参与贴合，未确认的填充另列。',
       kicad ? '按 KiCad 文件用途和板层顺序对齐，Gerber 的 Y 取反到板坐标。未拟合平移或旋转。焊盘标注按位号、脚号、层和中心点核对，位置容差 0.001 mm。'
@@ -465,9 +465,9 @@ export function reconcile(ir, gerberLayers, opts = {}) {
       kicad ? '若使用镜像或自定义导出原点，请重新按原点导出。相同网名或相同坐标不能证明工程版本相同。'
         : 'Gerber 按导出原点落坐标、IR 用板内坐标：两者常差一个常数平移；「铜落在范围内」在"同尺寸 + 平移"时判通过并报出平移量，'
         + 'IR 侧只用与板框相交的铜（板外图元编辑器不画，F89/F108）',
-      '覆盖率是下界估计：只在采样点上判"是否压在 Gerber 铜上"，采样步长 0.2 mm',
-      'Gerber 侧的贯通连接按"同坐标同孔径出现在 ≥2 个铜层"推断，未读图纸标注',
-      '连通体数量的两边差异不作判据（版图覆铜按只与同网合并处理），只比"有没有跨网连接"',
+      '覆盖率为采样点命中率，走线步长不超过 0.2 mm，容差 0.02 mm，不保证整段连续',
+      'Gerber 侧对标准光圈按同坐标、同尺寸、至少两个铜层推断贯通，宏闪绘不推断贯通',
+      '连通体数量的两边差异不作判据，只比较跨网连接',
     ],
   };
 }

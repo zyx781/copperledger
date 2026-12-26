@@ -744,10 +744,12 @@ ok   对账：版图铜被 Gerber 铜完整覆盖          2393 图元 / 54083 �
 
 | 参数 | 作用 |
 |---|---|
-| `--coverage-min 0.99` | 覆盖率下限（默认严格 1.0 太脆，见下） |
-| `--unsupported unknown\|fail\|ignore` | 遇到 `%LPC`/`%AM`/`SR`/`IP` 这类不支持的制造语义怎么办（默认 `unknown` → 结论 `incomplete`） |
+| `--coverage-min 0.99` | 每个图元逐层采样的命中率下限，默认 0.98 |
+| `--unsupported unknown\|fail\|ignore` | 遇到擦除、模板外光圈宏、步进重复或负像时的处理策略（默认 `unknown` → 结论 `incomplete`） |
 | `--tol N` | 尺寸容差 mm |
 | `--json` / `--out F` | 同上 |
+
+KiCad 使用 `kicad` 命令生成的 IR，先按文件属性、层序和原始坐标对齐，逐一核对制造输出焊盘网名，再比较实际铜形。见 [单板操作](kicad-native.md#f191-第-37-对的制造文件对照) 与 [支持的光圈宏](kicad-native.md#f192-用制造铜形回查-51-对)。
 
 > 覆盖率要留 **0.02 mm 容差**：导出器光圈舍入最大 0.0009 mm，零容差在这块真实板上造了 179 个假报警。
 > "碰上了"和"覆盖全"是两件事：一条 10 mm 走线只导出 1 mm，前者 100%、后者 11.8%。所以两者分开算（这是外部评审 R14 的产物）。
@@ -899,7 +901,7 @@ GET  /api/export/:id/report.html|verdict.json|model.json|opens.csv
 最小门禁（离线，无客户端）：
 
 ```yaml
-- run: node --test                                                   # 822 条单测（71 个文件）
+- run: node --test                                                   # 828 条单测（71 个文件）
 - run: node bin/copperledger.js selftest
 - run: node bin/copperledger.js cases
 - run: node bin/copperledger.js site --out site                # 静态站点能生成（页数/零外链在 CI 里另查）
@@ -959,7 +961,7 @@ console.log(r.realCount, r.counts.unexplained);
 3. 电气判词只覆盖同层二维净间距、跨域连通、载流三类；域与要求距离由配置声明。
 4. 对象关联有边界：同一邻域多对图元都能解释且分类不一致时，结论是 `unexplained`——不裁定、不豁免。
 5. `units --check` 是固定样本回归，不做实时测量，所以**不能**替代版本漂移报警。
-6. 内层 Gerber 的 `.G<n> → 14+n` 映射没有内层板样本实测。
-7. 覆盖率是下界估计（0.2 mm 采样 + 0.02 mm 容差），不是解析证明。
+6. 编辑器内层 `.G<n> → 14+n` 已用 X86-PC 四层板复核。KiCad 按物理层顺序和文件属性核对，见 [制造对账](kicad-native.md#f192-用制造铜形回查-51-对)。
+7. Gerber 覆盖率为采样点命中率，走线步长不超过 0.2 mm，采样容差 0.02 mm。该比例不能证明线段连续或面积完全一致。
 
 完整清单与每条的证据强度见 [acceptance.md](acceptance.md)。

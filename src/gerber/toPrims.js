@@ -14,6 +14,7 @@
  * | flash，矩形光圈 `R,w×h` | pad，`RECT` | 精确 |
  * | flash，长圆光圈 `O,w×h` | pad，`OVAL`（判定层按椭圆近似） | 两端略欠 |
  * | flash，正多边形 `P,d,n` | pad，`polyAbsoluteMm`（真正的 n 边形） | 精确 |
+ * | flash，KiCad 四种模板 | pad，多边形或多边形与胶囊并集 | 逐元还原 |
  * | draw，圆光圈 | track，宽 = 直径 | 精确 |
  * | draw，矩形/长圆光圈 | track，宽 = max(w,h) | **近似**，会计数上报 |
  * | region（G36/G37） | pour，多边形 | 精确（面积按 shoelace） |
@@ -65,7 +66,19 @@ export function gerberToPrims(g, layerId) {
       uid: uid++, id: `f${f.ap}@${f.x},${f.y}`, kind: 'pad', net: '',
       layerIds: [layerId], locked: false, x: f.x, y: f.y, rotation: 0,
     };
-    if (ap.shape === 'C') {
+    if (ap.shape === 'KICAD_MACRO') {
+      const pts=ap.points.map(q=>({x:f.x+q.x,y:f.y+q.y}));
+      const r=ap.radius;
+      prim.raw={macro:ap.name};
+      if (r===0) prim.polyAbsoluteMm=pts;
+      else if (pts.length===2) prim.partsAbsMm=[{type:'capsule',a:pts[0],b:pts[1],r}];
+      else {
+        // 中心多边形 + 四条带圆头的边，等价于四条矩形边和四个圆角。
+        prim.partsAbsMm=[{type:'poly',pts},...pts.map((a,i)=>({
+          type:'capsule',a,b:pts[(i+1)%pts.length],r,
+        }))];
+      }
+    } else if (ap.shape === 'C') {
       const d = p[0] ?? 0;
       prim.shapeMm = ['ELLIPSE', d, d, 0];
     } else if (ap.shape === 'R') {
@@ -86,7 +99,7 @@ export function gerberToPrims(g, layerId) {
 
   for (const d of g.draws) {
     const ap = g.apertures.get(d.ap);
-    if (!ap || ap.shape === 'MACRO') { meta.skipped++; continue; }
+    if (!ap || ap.shape === 'MACRO' || ap.shape === 'KICAD_MACRO') { meta.skipped++; continue; }
     const p = ap.params ?? [];
     let width;
     if (ap.shape === 'C') width = p[0] ?? 0;

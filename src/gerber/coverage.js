@@ -11,7 +11,7 @@
  *
  * 覆盖率的语义（写进报告，不含糊）：
  *   - 采样：走线沿线按 ≤0.2 mm 步长取点（含两端），圆取圆心与 8 个环上点，
- *     多边形取顶点、边中点与形心。仅描述采样点，不能推断整块铜的面积或连续性。
+ *     多边形取顶点、边中点和经验证的内部点。仅描述采样点，不能推断整块铜的面积或连续性。
  *   - 判据：采样点到 Gerber 铜的净间距 ≤ 0.02 mm，容差只用于采样。
  *   - 覆铜轮廓（编辑器通道）不参与：它不是真实铜的形状，覆盖率没有意义。
  *
@@ -20,6 +20,7 @@
  */
 
 import { realizePrim, shapeDist, pourGeometrySource, boardPourSource } from '../verdict/shapes.js';
+import { pointInPolygon, ptPolyEdgeDist } from '../geom/poly.js';
 import { UniformGrid, suggestCellSize } from '../geom/grid.js';
 
 /** 走线采样步长（mm）。0.2 mm 与常见线宽同量级，足以发现"整段缺失"与"截断"。 */
@@ -35,12 +36,47 @@ const SAMPLE_STEP_MM = 0.2;
  */
 const COVER_TOL_MM = 0.02;
 
+// 顶点平均值可能落在凹口或避让孔里。备选点取在水平线穿过铜的最长一段中间。
+// 扫描高度避开所有顶点，重复边（如往返的接缝）按奇偶规则处理。
+function insideSample(shell,holes,average,stats) {
+  const inside=p=>pointInPolygon(shell,p) && ptPolyEdgeDist(shell,p)>0 &&
+    !holes.some(h=>pointInPolygon(h,p));
+  if (inside(average)) return average;
+  const rings=[shell,...holes];
+  const ys=[...new Set(rings.flatMap(r=>r.map(p=>p.y)))].sort((a,b)=>a-b);
+  let width=0,y;
+  for (let i=1;i<ys.length;i++) {
+    const span=ys[i]-ys[i-1];
+    if (span>width) { width=span; y=ys[i-1]+span/2; }
+  }
+  const xs=[];
+  for (const ring of rings) {
+    for (let i=0;i<ring.length;i++) {
+      const a=ring[i], b=ring[(i+1)%ring.length];
+      if ((a.y>y)!==(b.y>y)) xs.push(a.x+(b.x-a.x)*(y-a.y)/(b.y-a.y));
+    }
+  }
+  xs.sort((a,b)=>a-b);
+  let longest=0,mid;
+  for (let i=1;i<xs.length;i+=2) {
+    const len=xs[i]-xs[i-1];
+    if (len>longest) { longest=len; mid={x:xs[i-1]+len/2,y}; }
+  }
+  if (mid && inside(mid)) {
+    stats.relocated++;
+    return mid;
+  }
+  // 退化轮廓仍保留边界采样，但不伪造内部命中。
+  stats.missing++;
+  return null;
+}
+
 /**
  * 形状 → 采样点。
  * @param {any} s
  * @returns {{x:number,y:number}[]}
  */
-function sampleShape(s) {
+function sampleShape(s,stats,holes=[]) {
   if (s.type === 'capsule') {
     const dx = s.b.x - s.a.x;
     const dy = s.b.y - s.a.y;
@@ -73,12 +109,13 @@ function sampleShape(s) {
       cx += a.x;
       cy += a.y;
     }
-    out.push({ x: cx / pts.length, y: cy / pts.length });
+    const mid=insideSample(pts,holes,{x:cx/pts.length,y:cy/pts.length},stats);
+    if (mid) out.push(mid);
     return out;
   }
   if (s.type === 'region') {
     const out = [];
-    for (const sh of s.shells) out.push(...sampleShape({ type: 'poly', pts: sh }));
+    for (const sh of s.shells) out.push(...sampleShape({ type: 'poly', pts: sh },stats,s.holes));
     return out;
   }
   return [];
@@ -139,6 +176,7 @@ export function irCopperCoverage(ir, g, opts = {}) {
   let lowCoveragePrims = 0;
   const skipped = [];
   let skippedOutlines = 0;
+  const interiorSamples = {relocated:0,missing:0};
 
   for (const p of ir.prims ?? []) {
     if (!p.net) continue;
@@ -146,7 +184,7 @@ export function irCopperCoverage(ir, g, opts = {}) {
     const r = realizePrim(p, copperLayers);
     if (!r.shapes.length) continue;
     const pts = [];
-    for (const s of r.shapes) pts.push(...sampleShape(s));
+    for (const s of r.shapes) pts.push(...sampleShape(s,interiorSamples));
     if (!pts.length) continue;
 
     // 多层图元（插件焊盘/过孔）逐层分别统计：在层 1 上有铜不代表层 2 上也有
@@ -182,6 +220,7 @@ export function irCopperCoverage(ir, g, opts = {}) {
     }
   }
 
+  if (interiorSamples.missing) skipped.push(`有 ${interiorSamples.missing} 个轮廓无法确认内部采样点，只核对边界。`);
   if (skippedOutlines) skipped.push(`覆铜轮廓或未确认填充 ${skippedOutlines} 个，不参与覆盖率`);
 
   const coverage = totalSamples ? totalCovered / totalSamples : null;
@@ -192,6 +231,7 @@ export function irCopperCoverage(ir, g, opts = {}) {
     gerberShapes: gItems.length,
     irPrimsChecked: checked,
     samples: totalSamples,
+    interiorSamples,
     covered: totalCovered,
     coverage: coverage === null ? null : +coverage.toFixed(6),
     lowCoveragePrims,
