@@ -6,6 +6,7 @@ import {regress} from '../src/verdict/regress.js';
 import {buildViewModel} from '../src/web/model.js';
 import {buildConnectivity} from '../src/verdict/connect.js';
 import {contactReviewer} from '../src/verdict/kicadIntent.js';
+import {contactSvg} from '../src/report/kicadContacts.js';
 import {buildHtmlReport} from '../src/report/html.js';
 import {footprintContacts} from '../src/verdict/kicadContacts.js';
 import {annotateKicadBoard} from '../src/report/import-warnings.js';
@@ -471,4 +472,36 @@ test('F182 一条区 UUID 映射到多网或非区对象时，不取最后出现
     Object.assign(ir.prims[0],change);
     assert.equal(checkIsland(ir,undefined,conn).isolatedCopper.unlocated,1);
   }
+});
+
+test('F183 长封装铜的局部小图聚焦焊盘，互换对象后取景不变，毫米标尺与视窗一致',()=>{
+  const {ir}=parse(poly().replace('4 0','270 0').replace('4 4','270 4'));
+  const [art]=ir.reviewPolygons, pad=get(ir,'corner');
+  const images=[contactSvg(ir,art,pad),contactSvg(ir,pad,art)];
+  const view=svg=>svg.match(/viewBox="([^"]+)"/)[1].split(' ').map(Number);
+  assert.deepEqual(view(images[0]),view(images[1]));
+  for (const svg of images) {
+    assert.match(svg,/局部放大/);
+    const [x,y,w,h]=view(svg);
+    assert.ok(pad.x>x && pad.x<x+w && pad.y>y && pad.y<y+h);
+    assert.ok(pad.shapeMm[1]*166/w>38);
+    const barPixels=Number(svg.match(/m0 -3h([\d.e+-]+)/)[1]);
+    const barMm=Number(svg.match(/>([\d.e+-]+) mm<\/text>/)[1]);
+    assert.ok(Math.abs(barPixels*w/166-barMm)<1e-9);
+    assert.ok(Math.abs(w/166-h/92)<1e-9);
+    assert.match(svg,/<polygon points="10,10 10,-260 14,-260 14,10"/);
+  }
+});
+
+test('F183 同尺度保留全貌和标尺，预算不足不画残图，负坐标不裁掉接触对象',()=>{
+  const {ir}=parse(poly().replace('(at 10 10 90)','(at -10 -10 90)'));
+  const [art]=ir.reviewPolygons;
+  const pad=get(ir,'corner'), other=get(ir,'inner');
+  const svg=contactSvg(ir,pad,other);
+  assert.match(svg,/全貌/);
+  assert.match(svg,/ mm<\/text>/);
+  assert.doesNotMatch(svg,/NaN|Infinity/);
+  const [x,y,w,h]=svg.match(/viewBox="([^"]+)"/)[1].split(' ').map(Number);
+  for (const p of [pad,other]) assert.ok(x<p.x && x+w>p.x && y<p.y && y+h>p.y);
+  assert.equal(contactSvg(ir,art,pad,[],2),'');
 });

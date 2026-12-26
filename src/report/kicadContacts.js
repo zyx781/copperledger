@@ -34,18 +34,39 @@ export function contactSvg(ir, a, b, extra=[], budget=2600) {
     x=Math.min(x,s.bbox.minX); y=Math.min(y,s.bbox.minY);
     X=Math.max(X,s.bbox.maxX); Y=Math.max(Y,s.bbox.maxY);
   }
-  const focus=a.kind==='pour' && b.kind!=='pour' ? groups[1] : b.kind==='pour' && a.kind!=='pour' ? groups[0] : null;
-  if (focus) {
-    x=Math.min(...focus.map(s=>s.bbox.minX)); X=Math.max(...focus.map(s=>s.bbox.maxX));
-    y=Math.min(...focus.map(s=>s.bbox.minY)); Y=Math.max(...focus.map(s=>s.bbox.maxY));
-  }
-  const pad=Math.max(X-x,Y-y)*(focus?0.42:0.10);
+  // 几百毫米的天线与亚毫米焊盘同时入框时，焊盘可能只占 0.3 像素。
+  // 只移动取景框，两个对象和桥接图形始终使用同一个坐标变换。
+  const bounds=groups.slice(0,2).map(g=>{
+    const x=Math.min(...g.map(s=>s.bbox.minX)), X=Math.max(...g.map(s=>s.bbox.maxX));
+    const y=Math.min(...g.map(s=>s.bbox.minY)), Y=Math.max(...g.map(s=>s.bbox.maxY));
+    return {x,y,X,Y,span:Math.max(X-x,Y-y)};
+  });
+  const small=bounds[0].span<=bounds[1].span ? 0 : 1;
+  const [one,two]=bounds;
+  const near=one.x<=two.X && one.y<=two.Y && two.x<=one.X && two.y<=one.Y;
+  const focus=!near ? -1 : a.kind==='pour' && b.kind!=='pour' ? 1 : b.kind==='pour' && a.kind!=='pour' ? 0 :
+    bounds[small].span*6<bounds[1-small].span ? small : -1;
+  if (focus>=0) ({x,y,X,Y}=bounds[focus]);
+  const pad=Math.max(X-x,Y-y)*(focus>=0?0.42:0.10);
   if (!(pad>0) || !Number.isFinite(pad)) return '';
-  const view=[x-pad,y-pad,X-x+2*pad,Y-y+2*pad].map(mm).join(' ');
+  // 底部预留 16 px 标尺。按实际 viewBox 换算 mm，1 / 2 / 5 取整。
+  const unit=Math.max((X-x+2*pad)/166,(Y-y+2*pad)/76);
+  if (!Number.isFinite(unit) || !(unit>0)) return '';
+  const left=(X+x)/2-83*unit, top=(Y+y)/2-38*unit;
+  const view=[left,top,166*unit,92*unit].join(' ');
+  const step=10**Math.floor(Math.log10(48*unit));
+  const length=Number((([5,2,1].find(n=>n*step<=48*unit) ?? 1)*step).toPrecision(8));
+  const bar=length/unit;
+  const zoom=focus<0?'全貌':'局部放大';
+  const ruler=`<g transform="translate(${left} ${top}) scale(${unit})" fill="#31435a">
+    <rect y="76" width="166" height="16" fill="#edf2f5"/>
+    <path d="M8 81v6m0 -3h${bar}m0 -3v6" stroke="#31435a" stroke-width="1.5" fill="none"/>
+    <text x="${13+bar}" y="87.5" font-size="10" font-family="sans-serif">${length} mm</text>
+    <text x="159" y="87.5" text-anchor="end" font-size="10" font-family="sans-serif">${zoom}</text></g>`;
   const paint=(parts,color,opacity)=>`<g fill="${color}" color="${color}" opacity="${opacity}">${parts.map(draw).join('')}</g>`;
   return `<svg role="img" aria-label="局部铜形对照" xmlns="http://www.w3.org/2000/svg" width="166" height="92" viewBox="${view}" style="background:#f5f8fa;border-radius:8px;height:92px;overflow:hidden;isolation:isolate">
     ${groups.slice(2).map(g=>paint(g,'#886abb',0.45)).join('')}
-    ${paint(groups[1],'#db6d19',0.72)}${paint(groups[0],'#087580',0.76)}</svg>`;
+    ${paint(groups[1],'#db6d19',0.72)}${paint(groups[0],'#087580',0.76)}${ruler}</svg>`;
 }
 
 export function contactPanels(ir,conn,esc) {
@@ -67,7 +88,7 @@ export function contactPanels(ir,conn,esc) {
       <td>${name(a)}</td><td>${name(b)}</td><td>${esc(note)}</td></tr>`;
   };
   const section=(label,count,contents,info)=>count?`<section><details open><summary>${label}（${count} 对）</summary>
-    <p class="note">${info} ${count>60?'仅列前 60 对，完整明细见 JSON。':''}局部图按原坐标绘制所列铜形，未扣钻孔。坐标为中心或起点。</p>
+    <p class="note">${info} ${count>60?'仅列前 60 对，完整明细见 JSON。':''}局部图按原坐标绘制所列铜形，未扣钻孔。小图左下角为毫米标尺，局部放大时只显示接触附近的铜形。坐标为中心或起点。</p>
     <div style="overflow-x:auto"><table><thead><tr><th>局部铜形</th><th>复核线索与层</th>
     <th style="color:#087580">对象 A</th><th style="color:#aa4b0b">对象 B</th><th>核对项</th></tr></thead>
     <tbody>${contents}</tbody></table></div></details></section>`:'';
