@@ -1,7 +1,7 @@
 # Findings 索引（自动生成，勿手改）
 
 > 由 `node tools/findings-index.mjs` 从 [`findings.md`](findings.md) 的 `## F…` 标题与 `**状态：…**` 行生成；
-> `node tools/findings-index.mjs --check` 只比对不写。共 164 条。
+> `node tools/findings-index.mjs --check` 只比对不写。共 165 条。
 
 | # | 标题 | 状态 |
 |---|---|---|
@@ -169,3 +169,4 @@
 | **F162** | 从工程外使用随包案例，缺少电源样本时明确提示 | 已验证。 |
 | **F163** | 单文件报告区分未检查、实测为零和部分明细 | 已验证。 |
 | **F164** | 独立技能可在仓库外离线复核 PCB | 已验证。 |
+| **F165** | 报告板图完整显示板框外的违规点 | 已验证。 |

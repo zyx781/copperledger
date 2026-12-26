@@ -88,6 +88,22 @@ export function boardSvg(ir, verdict, conn, opts = {}) {
   // 走线在这个尺寸下只会糊成一片，反而看不出板形。
   const thumb = opts.mode === 'thumb';
   const { bbox, outlinePolys } = boardBBox(ir);
+  // 先筛选真正会画出来的标记，再与板框一起取景。板外违规不能被裁掉，
+  // 非几何判词也不应因其占位坐标而缩小整张板图。
+  const placed = p => Number.isFinite(p?.x) && Number.isFinite(p?.y);
+  const include = p => {
+    bbox.minX = Math.min(bbox.minX, p.x);
+    bbox.maxX = Math.max(bbox.maxX, p.x);
+    bbox.minY = Math.min(bbox.minY, p.y);
+    bbox.maxY = Math.max(bbox.maxY, p.y);
+  };
+  const markers = (verdict?.items ?? []).filter(it =>
+    placed(it.positionMm) && GEOMETRIC_ON_BOARD.has(it.cls) &&
+    (!thumb || REAL.includes(it.cls) || PENDING.includes(it.cls)));
+  for (const it of markers) include(it.positionMm);
+  for (const o of conn?.opens ?? []) {
+    for (const c of o.components ?? []) if (placed(c.position)) include(c.position);
+  }
   const P = makeProjector(bbox, W, H);
 
   const layers = [];
@@ -129,14 +145,8 @@ export function boardSvg(ir, verdict, conn, opts = {}) {
   }
 
   // 判词标记
-  for (const it of verdict?.items ?? []) {
+  for (const it of markers) {
     const p = it.positionMm;
-    if (!p) continue;
-    // 非几何类（连通性 / 网表不一致）不画点：它们是一条条"某个焊盘没连上"，
-    // 400 多条蓝点会把板上真实的 4 个问题盖掉。这些条目在明细表里逐条列。
-    if (!GEOMETRIC_ON_BOARD.has(it.cls)) continue;
-    // 缩略图只标"要处理的"：可豁免项在几百条的规模下同样会把板子糊成噪点。
-    if (thumb && !REAL.includes(it.cls) && !PENDING.includes(it.cls)) continue;
     const c = P(p);
     const color = CLASS_COLOR[it.cls] ?? '#000';
     const r = it.cls === 'real-short' ? 6 : REAL.includes(it.cls) ? 5 : 3.5;
@@ -147,6 +157,7 @@ export function boardSvg(ir, verdict, conn, opts = {}) {
   // 连通性：未连接网络的各段位置
   for (const o of conn?.opens ?? []) {
     for (const c of o.components ?? []) {
+      if (!placed(c.position)) continue;
       const q = P(c.position);
       layers.push(`<rect x="${(q.x - 4).toFixed(1)}" y="${(q.y - 4).toFixed(1)}" width="8" height="8" fill="none" stroke="${CLASS_COLOR.connectivity}" stroke-width="1.6"><title>未连接 ${esc(o.net)}（该网络被拆成 ${o.parts} 段）</title></rect>`);
     }

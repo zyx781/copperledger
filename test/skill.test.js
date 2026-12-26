@@ -31,6 +31,12 @@ test('技能：演示生成可查证的报告，不覆盖同名目录，保留�
   assert.equal(result.connectivity.shorts, 2);
   const html = read(join(cwd, '短路 复核', 'report.html'));
   assert.match(html, /仅附 40 条明细/);
+  const markers = [...html.matchAll(/<circle cx="([\d.-]+)" cy="([\d.-]+)" r="([\d.]+)"/g)];
+  assert.equal(markers.length, 6, '4 个几何违规和 2 个未裁定点');
+  for (const marker of markers) {
+    const [x, y, r] = marker.slice(1).map(Number);
+    assert.ok(x >= r && x + r <= 1100 && y >= r && y + r <= 760, '演示标记不可被板框裁切');
+  }
   assert.equal(run(...args).status, 2);
   assert.equal(read(result.report), html);
   const gate = run('verdict', result.ir, '--drc', result.drc, '--fail-on', 'real');

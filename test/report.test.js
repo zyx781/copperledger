@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { buildHtmlReport } from '../src/report/html.js';
+import { boardSvg, buildHtmlReport } from '../src/report/html.js';
 
 const IR = {
   project: 'Sample',
@@ -77,6 +77,19 @@ test('图元都画出来了：走线、覆铜、板框、判词标记', () => {
   assert.ok((html.match(/<line/g) ?? []).length >= 2, '走线应被绘制');
   assert.ok((html.match(/<path/g) ?? []).length >= 2, '覆铜与板框应是 path');
   assert.ok((html.match(/<rect/g) ?? []).length >= 2, '未连接标记 + 背景');
+});
+
+test('板框外的违规和断口仍在图内，非几何判词不会改变取景', () => {
+  const items = [{ cls: 'real-clearance', positionMm: { x: -5, y: 18 } }];
+  const conn = { opens: [{ components: [{ position: { x: 24, y: -4 } }, {}] }] };
+  const opts = { width: 420, height: 260 };
+  const svg = boardSvg(IR, { items }, conn, opts);
+  const [, x, y] = svg.match(/<circle cx="([\d.-]+)" cy="([\d.-]+)"/);
+  assert.ok(+x >= 6 && +x <= 414 && +y >= 6 && +y <= 254);
+  const [, left, top] = svg.match(/<rect x="([\d.-]+)" y="([\d.-]+)" width="8"/);
+  assert.ok(+left >= 0 && +left <= 412 && +top >= 0 && +top <= 252);
+  const extra = { cls: 'connectivity', positionMm: { x: 999, y: 999 } };
+  assert.equal(boardSvg(IR, { items: [...items, extra] }, conn, opts), svg);
 });
 
 test('统计栏数字与输入一致', () => {
