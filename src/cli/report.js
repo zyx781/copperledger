@@ -7,6 +7,7 @@
 
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
+import { contactWarnings } from '../verdict/contactRisks.js';
 import { buildHtmlReport } from '../report/html.js';
 import { validateIR } from '../ir/schema.js';
 import { assertConnReport, assertVerdictReport, checkSameIr, irSource, reportSource } from '../verdict/inputs.js';
@@ -80,6 +81,7 @@ export function cmdReport(argv) {
 
   console.log(`报告已写出：${outPath}（${(html.length / 1024).toFixed(1)} KB，单文件、零外部依赖）`);
   if (verdict) console.log(`  判词 ${verdict.items.length} 条，真实违规 ${verdict.realCount}`);
+  for (const note of contactWarnings(conn)) console.log('  需复核    '+note);
   if (conn) console.log(`  连通体 ${conn.summary.components}，短路 ${conn.summary.shorts}，未连接网络 ${conn.summary.openNets}`);
   return 0;
 }

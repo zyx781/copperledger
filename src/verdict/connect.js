@@ -21,6 +21,7 @@
  *   - 丝印 / 阻焊 / 钢网不参与连通。
  */
 
+import { footprintContacts, footprintSummary } from './kicadContacts.js';
 import { connectedPairReview } from './kicadIntent.js';
 import { UniformGrid, suggestCellSize } from '../geom/grid.js';
 import { realizePrim, regionContainsPoint, shapeDist, pourGeometrySource, boardPourSource, CONTACT_TOL, MICROGAP_MM, NEAR_MISS_MM, MISSING_VIA_TOL_MM } from './shapes.js';
@@ -657,8 +658,14 @@ export function buildConnectivity(ir, opts = {}) {
   };
   if (pendingFills) {
     report.pourInteraction.pendingPairs=pendingFills;
-    report.contactReview=connectedPairReview(ir,entries,contacts);
+    const {graphics}=footprintSummary(footprintContacts(ir),ir);
+    report.contactReview=connectedPairReview(ir,entries,contacts,graphics);
+    report.multiNetGraphics=graphics.filter(g=>g.multiNetRisk).map(g=>({
+      uid:g.uid,ref:g.ref,layer:g.layer,nets:g.nets,contactUids:g.contacts.map(c=>c.uid),
+    }));
+    report.summary.multiNetGraphics=report.multiNetGraphics.length;
   }
+  report.summary.pendingPourContacts=pourStats.uncertain;
   if (opts.full) report.components = components;
 
   return report;

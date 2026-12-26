@@ -901,7 +901,10 @@ function renderKpis() {
     <div class="v ${opts.tone ?? ''}">${value}${opts.unit ? `<small>${opts.unit}</small>` : ''}</div>
     <div class="l">${opts.color ? `<span class="dot" style="background:${opts.color}"></span>` : ''}${label}</div>
   </button>`;
+  const risks=m.conn?.summary;
   el.kpis.innerHTML = [
+    ...(risks?.pendingPourContacts ? [kpi('待核覆铜接触',risks.pendingPourContacts,{tone:'danger',kpi:'opens',unit:'对'})] : []),
+    ...(risks?.multiNetGraphics ? [kpi('跨网封装铜待核',risks.multiNetGraphics,{tone:'danger',kpi:'opens',unit:'个'})] : []),
     kpi('引擎判词', v ? v.engine?.violations ?? '—' : '—', { muted: true, kpi: 'all' }),
     kpi('几何判词', v ? geo : '—', { kpi: 'geo' }),
     kpi('真实违规', v ? v.realCount : '—', { tone: v && v.realCount ? 'danger' : 'ok', color: '#dc2626', kpi: 'real' }),
@@ -1156,13 +1159,14 @@ function renderOpens() {
     return;
   }
   const opens = conn.opens;
+  const copperNotes=(conn.contactWarnings??[]).map(t=>`<div class="alert bad">${esc(t)}</div>`).join('');
   el.tabOpens.textContent = String(conn.openTotal ?? opens.length);
   if (!opens.length) {
-    el.panelOpens.innerHTML = `<div class="empty"><b>没有未连接网络</b><span>每个声明网络在铜几何上都是连通的。</span></div>`;
+    el.panelOpens.innerHTML = copperNotes+`<div class="empty"><b>没有未连接网络</b><span>${copperNotes?'仍有需要复核的铜层接触。':'本次重建未发现声明网络断开。'}</span></div>`;
     return;
   }
   const s = conn.summary ?? {};
-  el.panelOpens.innerHTML = `
+  el.panelOpens.innerHTML = copperNotes+`
     <div class="alert info">
       ${s.components ?? '—'} 个连通体 · 短路 ${s.shorts ?? 0} 处 · 未连接网络 ${s.openNets ?? 0} 个。
       下面按"被切成几段"排序——段数越多，越可能是整块网络没布通。
@@ -1172,7 +1176,7 @@ function renderOpens() {
     const mech = g.mechanism ? (MECH_LABEL[g.mechanism.split(':')[0]] ?? g.mechanism) : '未分类';
     const fix = g.fix
       ? `修复方向 ${num(g.fix.mm, 3)} mm${g.fix.actionable ? '' : ' · 微缝'}`
-      : '同层无可比形状对';
+      : Number.isFinite(g.mm) ? '没有自动修复方向' : '同层无可比形状对';
     return `<button class="row-btn ${state.selectedOpen === o.id ? 'sel' : ''}" data-open="${o.id}">
         <div class="r1"><span class="net">${esc(o.net || '(无网)')}</span><span class="pill">${o.parts} 段</span><span class="mech">${esc(mech)}</span></div>
         <div class="r2">净间距 ${g.mm === null || g.mm === undefined ? '—' : num(g.mm, 3) + ' mm'} · ${esc(fix)}</div>
@@ -1366,6 +1370,8 @@ function regressResultHtml(r) {
     <p class="rail-note">连通：短路 ${conn.shorts?.before ?? '—'} → ${conn.shorts?.after ?? '—'}，
     断网 ${conn.openNets?.before ?? '—'} → ${conn.openNets?.after ?? '—'}，
     悬空 ${conn.floating?.before ?? '—'} → ${conn.floating?.after ?? '—'}。</p>
+    ${[['pendingPourContacts','待核覆铜接触'],['multiNetGraphics','跨网封装铜待核']].map(([k,label])=>
+      conn[k]?`<p class="rail-note">${label} ${conn[k].before??'未检查'} → ${conn[k].after??'未检查'}</p>`:'').join('')}
     ${rows('新增判词（修后才有）', r.introduced, r.after, '')}
     ${rows('变成真实违规', r.becameReal, r.after, '')}
     ${rows('修好了（修后消失）', r.fixed, r.before, '')}`;

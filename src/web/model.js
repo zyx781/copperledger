@@ -10,6 +10,7 @@
  * 也能被 `site` / `report` 之外的任何出口复用。
  */
 
+import { contactWarnings } from '../verdict/contactRisks.js';
 import { boardStats } from '../ir/schema.js';
 import { outlinePolys } from '../ir/outline.js';
 import { PALETTE } from '../report/style.js';
@@ -302,6 +303,7 @@ export function buildViewModel({ ir, verdict = null, conn = null, meta = {}, lim
     conn: conn
       ? {
         summary: conn.summary ?? null,
+        contactWarnings:contactWarnings(conn),
         assumptions: conn.assumptions ?? [],
         opens,
         // 注意：`conn.opens` 只保留前 topN 条（按规模排序），真正的"未连接网络数"在 summary 里。

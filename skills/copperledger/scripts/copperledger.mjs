@@ -94,9 +94,15 @@ function review(args) {
   const result = {
     demo: !!opt.demo, project: board.project, uuid: uuid ?? null, input, ir, drc: drc ?? null,
     report: html, conn, verdict: v ? verdict : null, connectivity: summary,
-    ...(contactReview ? {contactReview:contactReview.counts, pendingPourPairs:pourInteraction.pendingPairs.length, footprintPairs:board.footprintContacts?.pairs ?? 0} : {}),
+    ...(contactReview ? {
+      contactReview:contactReview.counts,pendingPourPairs:pourInteraction.pendingPairs.length,
+      footprintPairs:board.footprintContacts?.pairs ?? 0,
+      copperReviewRequired:!!(summary.pendingPourContacts || summary.multiNetGraphics),
+    } : {}),
     judgement: v ? { total: v.items.length, real: v.realCount, counts: v.counts } : null,
     warnings: [
+      ...(summary.pendingPourContacts ? [`待核覆铜接触 ${summary.pendingPourContacts} 对，副本重填后请核对最终 Gerber。`] : []),
+      ...(summary.multiNetGraphics ? [`有 ${summary.multiNetGraphics} 个无法由同组桥脚解释的跨网封装铜图形，请核对制造铜层。`] : []),
       ...(board.exportMeta?.warnings ?? []), ...(v?.warnings ?? []),
       ...(!v ? ['未提供 DRC，仅复核连通性。'] : []),
       ...(v && !(uuid && drcId) ? ['缺少可比板号，请核对 IR 与 DRC 的来源和版本。'] : []),

@@ -488,6 +488,10 @@ PCB AGND → 原理图上有 2 个网名：AGND / AUDIO_PA_PVDD_SW（同一铜�
 
 ---
 
+## 连通报告里的制造铜层待核项
+
+发现短路、断网、悬空图元、待核覆铜接触或未解释的跨网封装铜时，`conn` 返回 1 并写出报告。后两项单列在 `summary.pendingPourContacts` 和 `summary.multiNetGraphics`。即使短路为 0 也要看这两项。缺失的检查不能按 0 处理。实际样本和重填步骤见 [默认 Gerber 与重填副本](kicad-native.md#f181-默认导出的覆铜与待核接触)。
+
 ## 4. 工作流 B：证明修复没有引入回归
 
 这是本项目的中心主张：**修好一条 DRC，不等于可以把它当成修好了。**
@@ -895,7 +899,7 @@ GET  /api/export/:id/report.html|verdict.json|model.json|opens.csv
 最小门禁（离线，无客户端）：
 
 ```yaml
-- run: node --test                                                   # 776 条单测（71 个文件）
+- run: node --test                                                   # 780 条单测（71 个文件）
 - run: node bin/copperledger.js selftest
 - run: node bin/copperledger.js cases
 - run: node bin/copperledger.js site --out site                # 静态站点能生成（页数/零外链在 CI 里另查）

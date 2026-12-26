@@ -35,6 +35,17 @@ export function assertVerdictReport(doc, label) {
 
 /** 四项都要实际读到。缺失的短路数不能参与前后比较。 */
 export function assertConnReport(doc, label) {
+  for (const [key,detail,legacy] of [
+    ['pendingPourContacts',doc?.pourInteraction?.pendingPairs,doc?.pourInteraction?.uncertain],
+    ['multiNetGraphics',doc?.multiNetGraphics,undefined],
+  ]) {
+    const count=doc?.summary?.[key];
+    const supplied=[count,legacy].filter(n=>n!==undefined);
+    if (supplied.some(n=>!Number.isSafeInteger(n)||n<0) || new Set(supplied).size>1 ||
+        (detail!==undefined && (!Array.isArray(detail) || detail.length!==supplied[0]))) {
+      throw new Error(`${label} 的 ${key} 数量无效或与明细不符，请重新生成 conn 报告。`);
+    }
+  }
   for (const key of ['shorts', 'openNets', 'floating', 'components']) {
     const n = doc?.summary?.[key];
     if (!Number.isSafeInteger(n) || n < 0) {

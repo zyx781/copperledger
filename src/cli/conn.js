@@ -2,11 +2,12 @@
  * `copperledger conn` —— 从铜几何独立重建连通性，并与声明网表比对。
  *
  * 只读：输入 ir.json，输出 conn.json。
- * 退出码：0 = 无短路、无悬空、无未连接；1 = 存在其中任一类（可用于 CI）。
+ * 退出码：0 = 无短路、悬空、未连接或待核铜接触。1 = 发现上述任一项，报告仍可读取。
  */
 
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
+import { contactWarnings } from '../verdict/contactRisks.js';
 import { buildConnectivity } from '../verdict/connect.js';
 import { validateIR } from '../ir/schema.js';
 import { irSource } from '../verdict/inputs.js';
@@ -64,6 +65,7 @@ export function cmdConn(argv) {
     writeFileSync(outPath, JSON.stringify(report, null, 1), 'utf8');
   }
 
+  const risks=contactWarnings(report);
   if (a.json) {
     console.log(JSON.stringify(report, null, 2));
   } else {
@@ -73,6 +75,7 @@ export function cmdConn(argv) {
     console.log(`  连通体    ${s.components}`);
     console.log(`  具名网络  ${s.nets}`);
     console.log('');
+    for (const note of risks) console.log('  需复核    '+note);
     console.log(`  短路      ${s.shorts}`);
     const review=report.contactReview?.counts;
     if (review?.total) console.log(`  异网直接接触 ${review.total} 对，桥内 ${review.netTie}，桥外 ${review.tieNeighbor}，同脚号 NC ${review.ncPad}，无充分线索 ${review.unknown}。均未豁免。`);
@@ -168,5 +171,5 @@ export function cmdConn(argv) {
   }
 
   const bad = report.summary.shorts + report.summary.openNets + report.summary.floating;
-  return bad > 0 ? 1 : 0;
+  return bad > 0 || risks.length ? 1 : 0;
 }

@@ -51,7 +51,7 @@ function resolution(hit,row,uuidCounts) {
 // 只核对原始两条轴尚未消耗的判词。补充证据不冲销原始单方统计。
 export function matchFootprintCopper(ir, rows) {
   const hits=footprintContacts(ir);
-  const result={...footprintSummary(hits), matched:[], ambiguous:0, contact:0, clearance:0, uuid:0, position:0};
+  const result={...footprintSummary(hits,ir), matched:[], ambiguous:0, contact:0, clearance:0, uuid:0, position:0};
   if (!hits.length) return result;
   const uuidCounts=new Map();
   for (const p of [...ir.prims,...(ir.reviewLines??[]),...(ir.reviewPolygons??[])]) {

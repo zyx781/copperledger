@@ -2,6 +2,8 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {kicadPcbToIr} from '../src/ir/kicadpcb.js';
 import {bridgeBoard,bridgeCases,bridgeInput,target} from '../tools/lib/kicad-bridge.mjs';
+import {regress} from '../src/verdict/regress.js';
+import {buildViewModel} from '../src/web/model.js';
 import {buildConnectivity} from '../src/verdict/connect.js';
 import {contactReviewer} from '../src/verdict/kicadIntent.js';
 import {buildHtmlReport} from '../src/report/html.js';
@@ -337,4 +339,61 @@ test('F180 桥外焊盘的复核提示覆盖已匹配与单方记录，不把走
   assert.equal(b.contactReview.counts.tieNeighbor,1);
   assert.equal(run(bridgeInput({...bridgeCases[0],declared:false}),[row]).bridgePadChecks.length,0);
   assert.equal(review(parse(tie).ir,[['one','external']]).bridgePadChecks.length,0);
+});
+
+test('F181 多网络封装铜复核不得被无关声明、第三网、同脚号异网或旧导入摘要掩盖',()=>{
+  const r=annotateKicadBoard(parse(legacy));
+  delete r.footprintContacts;
+  const c=buildConnectivity(r,{topN:0});
+  assert.equal(c.summary.multiNetGraphics,1);
+  assert.deepEqual(c.multiNetGraphics[0].nets.sort(),['A','B']);
+  const extra='(segment (start 0 0) (end 1 0) (width 0.1) (layer F.Cu) (net THIRD) (uuid extra))';
+  for(const text of [tie+extra,tie.replace('1, 2','1, 3'),tie.replace('1, 2','2, 2')]) {
+    const ir=annotateKicadBoard(parse(text));
+    assert.equal(buildConnectivity(ir).summary.multiNetGraphics,1);
+    assert.ok(ir.exportMeta.warnings.some(x=>x.includes('NT1')));
+  }
+  const dup=parse(tie).ir,first=get(dup,'one');
+  dup.prims.push({...first,x:9,uid:71,raw:{...first.raw,uuid:'split'}});
+  assert.equal(buildConnectivity(dup).summary.multiNetGraphics,0);
+  assert.equal(inspect(dup,'one','two'),null);
+  dup.prims.at(-1).net='X';
+  assert.equal(buildConnectivity(dup).summary.multiNetGraphics,1);
+});
+
+test('F181 只有未确认覆铜接触时，HTML 和工作台先显示待核，短路数保留为零',()=>{
+  const ir=annotateKicadBoard(parse(`(zone (net 1) (layer B.Cu)
+    (filled_polygon (pts (xy 0 0) (xy 5 0) (xy 5 5) (xy 0 5))))
+    (footprint X (layer B.Cu) (at 3 3)
+      (pad 1 smd circle (size 0.4 0.4) (at 0 0) (layers B.Cu) (net 2)))`));
+  const conn=buildConnectivity(ir,{topN:0});
+  assert.equal(conn.summary.shorts,0);
+  assert.equal(conn.summary.pendingPourContacts,1);
+  const html=buildHtmlReport(ir,null,conn);
+  assert.ok(html.indexOf('制造铜层待复核')>=0 && html.indexOf('制造铜层待复核')<html.indexOf('class="svgbox"'));
+  const model=buildViewModel({ir,conn});
+  assert.match(model.conn.contactWarnings[0],/待核覆铜接触.*Gerber/);
+  assert.equal(model.conn.summary.pendingPourContacts,1);
+});
+
+test('F181 回归单列新增待核接触，旧报告的缺失不能当成零，遗留问题仍提示',()=>{
+  const v={project:'P',items:[]};
+  const c=(p,g)=>({project:'P',summary:{shorts:0,openNets:0,floating:0,components:1,
+    pendingPourContacts:p,multiNetGraphics:g}});
+  const diff=(a,b)=>regress(v,v,a,b,{requireConn:true});
+  assert.equal(diff(c(0,0),c(1,0)).verdict,'fail');
+  assert.equal(diff(c(0,0),c(0,1)).verdict,'fail');
+  const equal=diff(c(1,0),c(1,0));
+  assert.equal(equal.verdict,'pass');
+  assert.ok(equal.warnings.some(x=>x.includes('待核覆铜')));
+  assert.equal(diff(c(1,0),c(0,0)).verdict,'pass');
+  const missing=diff(c(1,0),c(undefined,0));
+  assert.equal(missing.verdict,'incomplete');
+  assert.deepEqual(missing.scope.missing,['pendingPourContacts']);
+  assert.equal(diff(c(0,1),c(0)).verdict,'incomplete');
+  const legacy={...c(undefined,0),pourInteraction:{uncertain:1}};
+  assert.equal(diff(c(0,0),legacy).verdict,'fail');
+  assert.throws(()=>diff(c(0,0),c(0,'0')),/multiNetGraphics/);
+  assert.throws(()=>diff(c(0,0),{...c(0,0),multiNetGraphics:[{}]}),/multiNetGraphics/);
+  assert.throws(()=>diff(c(0,0),{...c(1,0),pourInteraction:{uncertain:0}}),/pendingPourContacts/);
 });

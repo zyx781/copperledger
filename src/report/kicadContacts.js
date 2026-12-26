@@ -78,9 +78,10 @@ export function contactPanels(ir,conn,esc) {
       r.kind==='netTie'||r.kind==='tieNeighbor'?'核对 '+r.ref+' 桥脚 '+r.members.join('、')+' 和接触区域':'核对异网相接原因';
     return render(a,b,LABELS[r.kind]??'待核',common,note,(r.graphicUids??[]).map(uid=>prims.get(uid)).filter(Boolean));
   }).join('');
-  const graphic=arts.flatMap(g=>g.contacts.map(c=>[g,c])).slice(0,60).map(([g,c])=>
+  const priority=[...arts].sort((a,b)=>Number(!!b.multiNetRisk)-Number(!!a.multiNetRisk));
+  const graphic=priority.flatMap(g=>g.contacts.map(c=>[g,c])).slice(0,60).map(([g,c])=>
     render(prims.get(g.uid),prims.get(c.uid),g.kind.replace('kicad:',''),[g.layer],
-      g.declaredGroups.length?'有网络桥声明，核对组内范围':g.nets.length>1?'图形接触多个网络，优先复核':'核对封装和制造铜')).join('');
+      g.multiNetRisk?'图形接触多个网络，优先复核':g.declaredGroups.length?'有网络桥声明，核对组内范围':'核对封装和制造铜')).join('');
   const fills=pending.slice(0,60).map((p,i)=>render(prims.get(p.aUid),prims.get(p.bUid),
     '填充待核',p.layers,'核对原始填充和重填副本',[],i<8?12000:2600)).join('');
   return section('覆铜待核',pending.length,fills,'图中为原文件的几何接触，未计入短路。接触小图元时局部放大。')+

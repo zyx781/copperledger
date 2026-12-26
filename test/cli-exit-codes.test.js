@@ -436,3 +436,29 @@ test('退出码三分：通过 0 / 门禁命中 1 / 没跑起来 2，同一条�
   const broken = run(['verdict', join(ROOT, 'test', 'fixtures', '__nope__.json'), '--drc', DRC]);
   assert.equal(broken.status, 2, broken.stderr);
 });
+
+test('F181 直接导出有覆铜相交风险，或一条无网铜跨网，conn 不能仅凭零短路返回成功',t=>{
+  const {dir,board,report,invoke}=kicadFixture(t);
+  const zone=`(zone (net 1) (layer B.Cu)
+    (filled_polygon (pts (xy 0 0) (xy 5 0) (xy 5 5) (xy 0 5))))
+    (footprint X (layer B.Cu) (at 3 3)
+      (pad 1 smd circle (size 0.4 0.4) (at 0 0) (layers B.Cu) (net 2) (uuid pad)))`;
+  const graphic=`(footprint X (at 0 0) (layer F.Cu) (property Reference R25)
+    (pad 1 smd rect (size 1 1) (at 0 0) (layers F.Cu) (net 1) (uuid first))
+    (pad 2 smd rect (size 1 1) (at 3 0) (layers F.Cu) (net 2) (uuid other))
+    (fp_line (start 0 0) (end 3 0) (width 0.2) (layer F.Cu) (uuid graphic)))`;
+  for (const [body,key,expected] of [[zone,'pendingPourContacts',1],[graphic,'multiNetGraphics',1],
+      [graphic.replace('(end 3 0)','(end 0.5 0)'),'multiNetGraphics',0]]) {
+    const path=join(dir,board),ir=join(dir,'ir.json');
+    writeFileSync(path,`(kicad_pcb (layers (0 F.Cu signal) (31 B.Cu signal)) (net 1 A) (net 2 B) ${body})`);
+    assert.equal(run(['kicad',path,'--out',ir]).status,0);
+    const conn=run(['conn',ir,'--json','--top','0']);
+    assert.equal(conn.status,expected,conn.stderr);
+    const data=JSON.parse(conn.stdout);
+    assert.equal(data.summary.shorts,0);
+    assert.equal(data.summary[key],expected);
+    const check=invoke([board,'--report',report,'--fail-on-mismatch']);
+    assert.equal(check.status,expected?2:0,check.stderr);
+    if (expected) assert.match(check.stderr,/严格检查不完整/);
+  }
+});

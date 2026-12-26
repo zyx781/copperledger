@@ -59,13 +59,54 @@ export function footprintContacts(ir) {
   return hits;
 }
 
-// “接触到的网络”只陈述位置关系。一个无网图形可以同时碰到不同网络。
-export function footprintSummary(hits) {
+// 逐对定位要求脚号唯一。核对图形接触到的网络集合时，同脚号同网可有多块铜。
+export function groupOf(pad,pads,{allowSplit=false}={}) {
+  const fields=pad.raw.netTieGroups;
+  if (!Array.isArray(fields) || !fields.length) return null;
+  const used=new Set();
+  let group;
+  for (const field of fields) {
+    if (typeof field!=='string') return null;
+    const numbers=field.split(',').map(s=>s.trim());
+    if (numbers.length<2) return null;
+    const members=[];
+    for (const n of numbers) {
+      if (!n || used.has(n)) return null;
+      used.add(n);
+      const matches=pads.filter(p=>p.padNumber===n);
+      if (!matches.length || (!allowSplit && matches.length!==1)) return null;
+      for (const p of matches) {
+        if (!Array.isArray(p.raw.netTieGroups) || p.raw.netTieGroups.length!==fields.length ||
+            !fields.every((s,i)=>p.raw.netTieGroups[i]===s) ||
+            (matches.length>1 && (!p.net || p.net!==matches[0].net))) return null;
+        members.push(p);
+      }
+    }
+    if (members.includes(pad)) group=members;
+  }
+  return group;
+}
+
+// 未赋网图形同时碰到不同网络时，只能用本封装同一组实际相接的桥脚解释。
+// 同一封装另有网络桥声明，不能替一条无关铜线消除警告。
+function coversNets(g,pads) {
+  const touched=new Set(g.contacts.map(p=>p.uid));
+  if (!Array.isArray(g.declaredGroups) || !g.declaredGroups.length) return false;
+  for (const pad of pads) {
+    if (!touched.has(pad.uid) || pad.raw.netTieGroups?.length!==g.declaredGroups.length ||
+        !g.declaredGroups.every((s,i)=>s===pad.raw.netTieGroups[i])) continue;
+    const group=groupOf(pad,pads,{allowSplit:true});
+    if (group && g.nets.every(net=>group.some(p=>p.net===net && touched.has(p.uid)))) return true;
+  }
+  return false;
+}
+
+export function footprintSummary(hits,ir) {
   const groups = new Map();
   for (const {graphic, prim, layer, geometry, errorMm} of hits) {
     if (!groups.has(graphic)) {
       groups.set(graphic, {uid:graphic.uid, uuid:graphic.raw.uuid, ref:graphic.raw.designator,
-        kind:graphic.raw.from, layer, declaredGroups:graphic.raw.netTieGroups ?? [], contacts:[]});
+        kind:graphic.raw.from, component:graphic.raw.component, layer, declaredGroups:graphic.raw.netTieGroups ?? [], contacts:[]});
     }
     groups.get(graphic).contacts.push({
       uid:prim.uid, uuid:prim.raw?.uuid, net:prim.net, kind:prim.kind,
@@ -73,17 +114,23 @@ export function footprintSummary(hits) {
     });
   }
   const graphics=[...groups.values()];
+  const components=new Map();
+  if (graphics.length) for (const p of ir?.prims ?? []) {
+    if (p.kind!=='pad' || !p.raw?.component) continue;
+    if (!components.has(p.raw.component)) components.set(p.raw.component,[]);
+    components.get(p.raw.component).push(p);
+  }
   for (const g of graphics) {
     g.nets = [...new Set(g.contacts.map(c=>c.net).filter(Boolean))];
+    g.multiNetRisk=g.nets.length>1 && !coversNets(g,components.get(g.component)??[]);
   }
   return {pairs:hits.length, graphics};
 }
 
 export function footprintWarning(summary) {
   if (!summary.pairs) return '';
-  const ordinary = summary.graphics.filter(g=>!g.declaredGroups.length);
-  const multi = ordinary.filter(g=>g.nets.length>1);
+  const multi = summary.graphics.filter(g=>g.multiNetRisk);
   const names = [...new Set(multi.map(g=>g.ref || g.uid))].slice(0,8).join('、');
-  const extra = multi.length ? `其中 ${multi.length} 个未声明网络桥的图形同时接触多个网络（${names}），请核对封装和制造铜层。` : '';
+  const extra = multi.length ? `其中 ${multi.length} 个图形同时接触多个网络，不能由同组桥脚解释（${names}），请核对封装和制造铜层。` : '';
   return `封装铜图形另查到 ${summary.pairs} 对几何接触，未自动归网。含网络桥声明的封装也须复核。${extra}`;
 }

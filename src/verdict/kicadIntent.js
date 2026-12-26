@@ -1,5 +1,5 @@
 import { CONTACT_TOL, primApproxErrMm, realizePrim, shapeDist } from './shapes.js';
-import { footprintContacts, footprintSummary } from './kicadContacts.js';
+import { footprintContacts, footprintSummary, groupOf } from './kicadContacts.js';
 
 // 只描述有几何证据的接触场景，不决定豁免，不修改连通体和原始判词。
 export const reviewKinds = ['netTie','tieNeighbor','ncPad','pendingPour','graphicUuid','graphicPosition','unknown'];
@@ -18,31 +18,6 @@ function append(map,key,value) {
 function idOf(p) {
   const id=p.raw?.uuid;
   return typeof id==='string' && !id.includes('|') && !/^0+(?:-0+)*$/.test(id.trim()) ? id.trim() : '';
-}
-
-// 要求组内脚号各对应一个实物焊盘，组间不能重复使用同一脚号。
-function groupOf(pad,pads) {
-  const fields=pad.raw.netTieGroups;
-  if (!Array.isArray(fields) || !fields.length) return null;
-  const used=new Set();
-  let group;
-  for (const field of fields) {
-    if (typeof field!=='string') return null;
-    const numbers=field.split(',').map(s=>s.trim());
-    if (numbers.length<2) return null;
-    const members=[];
-    for (const n of numbers) {
-      if (!n || used.has(n)) return null;
-      used.add(n);
-      const matches=pads.filter(p=>p.padNumber===n);
-      if (matches.length!==1 || !Array.isArray(matches[0].raw.netTieGroups) ||
-          matches[0].raw.netTieGroups.length!==fields.length ||
-          !fields.every((s,i)=>matches[0].raw.netTieGroups[i]===s)) return null;
-      members.push(matches[0]);
-    }
-    if (members.includes(pad)) group=members;
-  }
-  return group;
 }
 
 // 一个引脚可能有多个独立的 NC 网名。只认同封装、同脚号、同功能且各网仅此一物。
@@ -101,7 +76,7 @@ export function contactReviewer(ir, graphics) {
     const involved=direct ? [pad,peer] : [pad,peer,other];
     const proof=contact(involved);
     if (!proof) return null;
-    graphics??=footprintSummary(footprintContacts(ir)).graphics;
+    graphics??=footprintSummary(footprintContacts(ir),ir).graphics;
     const common=graphics.filter(g=>{
       const graphic=byUid.get(g.uid);
       return graphic?.raw?.component===pad.raw.component && proof.layers.includes(g.layer) &&
@@ -134,13 +109,13 @@ export function contactReviewer(ir, graphics) {
 }
 
 // 离线连通报告按物理接触对列线索。与 DRC 的单方判词分母不同。
-export function connectedPairReview(ir,entries,contacts) {
+export function connectedPairReview(ir,entries,contacts,graphics) {
   const rows=[];
   let review;
   for (const {i,j} of contacts) {
     const a=entries[i],b=entries[j];
     if (!a.net || !b.net || a.net===b.net) continue;
-    review??=contactReviewer(ir);
+    review??=contactReviewer(ir,graphics);
     const evidence=review(a.uid,b.uid) ?? {kind:'unknown'};
     rows.push({aUid:a.uid,bUid:b.uid,...evidence});
   }

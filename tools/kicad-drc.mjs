@@ -175,6 +175,10 @@ function main() {
     console.error('引擎报告可能受限，不能据此判定门禁。' + cmp.reportLimits.map(r => r.message).join('；'));
     return 2;
   }
+  if (a['fail-on-mismatch'] && conn.summary.multiNetGraphics) {
+    console.error('封装铜图形接触多个网络，缺少同组桥脚证据，严格检查不完整。请核对制造铜层。');
+    return 2;
+  }
   if (a['fail-on-mismatch'] && cmp.pendingPour.length) {
     console.error('覆铜填充状态未确认，严格检查不完整。原始几何记录已保留。');
     return 2;

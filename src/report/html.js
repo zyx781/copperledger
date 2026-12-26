@@ -13,6 +13,7 @@
  *   紫   网表不一致
  */
 
+import { contactWarnings, reviewCounts, contactLabels } from '../verdict/contactRisks.js';
 import { contactPanels } from './kicadContacts.js';
 import { CSS, PALETTE as CLASS_COLOR } from './style.js';
 
@@ -189,6 +190,9 @@ export function statsRow(verdict, conn) {
     ? [...CLASSES, 'constraint-review'].map(key => stat(CLASS_LABEL[key], n[key], CLASS_COLOR[key]))
     : [];
   if (conn) {
+    for (const [key,n] of Object.entries(reviewCounts(conn))) {
+      if (n) stats.push(stat(contactLabels[key],esc(n),CLASS_COLOR.unexplained));
+    }
     stats.push(stat('连通重建短路', conn.summary.shorts, CLASS_COLOR['real-short']));
     stats.push(stat('未连接网络', conn.summary.openNets, CLASS_COLOR.connectivity));
     if (conn.summary.floating != null) stats.push(stat('悬空图元', conn.summary.floating, CLASS_COLOR.connectivity));
@@ -326,12 +330,16 @@ export function buildHtmlReport(ir, verdict, conn, opts = {}) {
   const opens = conn?.opens ?? [];
   const openCount = conn?.summary?.openNets;
   const limited = opens.length < openCount;
+  const risks=contactWarnings(conn);
   const warnings = [...(opts.warnings ?? []), ...(verdict?.warnings ?? []), ...(ir.exportMeta?.warnings ?? [])];
 
   const body = `<div class="stats" style="display:flex;flex-wrap:wrap;gap:18px;padding:12px 32px 4px">
     ${statsRow(verdict, conn)}
   </div>
 <main>
+  ${risks.length?`<section style="border-left:4px solid #cd8618;background:#fff8e8;padding:12px 18px">
+    <b>制造铜层待复核</b>
+    ${risks.map(w=>`<p>${esc(w)}</p>`).join('')}<span class="note">以上记录未计为短路连通体。请先核对这些位置。</span></section>`:''}
   ${warnings.map(w => `<p class="note">${esc(w)}</p>`).join('\n')}
   <section>
     <h2>${verdict ? '板图与判词分布' : '板图'}<span class="hint">悬停标记看坐标与证据</span></h2>

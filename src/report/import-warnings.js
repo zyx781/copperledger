@@ -24,7 +24,7 @@ export function annotateProjectBoard(board, project) {
 export function annotateKicadBoard({ ir, stats, warnings }) {
   const notes = warnings.map(w => w.replaceAll('**', ''));
   if (ir.reviewLines?.length || ir.reviewPolygons?.length) {
-    ir.footprintContacts = footprintSummary(footprintContacts(ir));
+    ir.footprintContacts = footprintSummary(footprintContacts(ir),ir);
     const note=footprintWarning(ir.footprintContacts);
     if (note) notes.push(note);
   }

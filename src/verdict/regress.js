@@ -23,6 +23,7 @@
  *   pass        以上都没有；同时写明"本次 PASS 覆盖了哪些通道"
  */
 
+import { contactLabels, reviewCounts, contactWarnings } from './contactRisks.js';
 import { assertConnReport, assertVerdictReport, checkSameIr, reportSource, fingerprint } from './inputs.js';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -175,10 +176,22 @@ export function regress(before, after, connBefore, connAfter, opts = {}) {
     }
     : null;
 
-  /** 连通通道的退化（R04）：短路或断网变多就是真退化，与判词结论无关 */
+  /** 连通通道的退化（R04）：短路、断网和独立的铜层待核项分别比较 */
   const connRegressions = [];
+  const missingChannels = [];
   if (connDiff) {
     const grew = (v) => typeof v.before === 'number' && typeof v.after === 'number' && v.after > v.before;
+    const beforeCounts=reviewCounts(connBefore),afterCounts=reviewCounts(connAfter);
+    for (const [key,label] of Object.entries(contactLabels)) {
+      const a=beforeCounts[key], b=afterCounts[key];
+      if (a===undefined && b===undefined) continue;
+      connDiff[key]={before:a??null,after:b??null};
+      if (a===undefined || b===undefined) {
+        missingChannels.push(key);
+        warnings.push(`${a===undefined?'修前':'修后'}缺少${label}数量，请以同一版本重建两份连通报告。`);
+      } else if (b>a) connRegressions.push(`${label} ${a} → ${b}`);
+    }
+    for (const note of contactWarnings(connAfter)) warnings.push('修后'+note);
     if (grew(connDiff.shorts)) connRegressions.push(`短路 ${connDiff.shorts.before} → ${connDiff.shorts.after}`);
     if (grew(connDiff.openNets)) connRegressions.push(`断网 ${connDiff.openNets.before} → ${connDiff.openNets.after}`);
   }
@@ -196,7 +209,6 @@ export function regress(before, after, connBefore, connAfter, opts = {}) {
   if (strict && becameUnresolved.length) failures.push(`${becameUnresolved.length} 条真实违规转为未裁定/可豁免（不算修好）`);
   for (const c of connRegressions) failures.push(`连通退化：${c}`);
 
-  const missingChannels = [];
   if (!hasConn) missingChannels.push('connectivity');
 
   let verdict;
@@ -247,7 +259,7 @@ export function regress(before, after, connBefore, connAfter, opts = {}) {
       missing: missingChannels,
       strict,
       note: hasConn
-        ? '判词通道 + 连通通道：新增真实违规、漏判被揭开、未裁定冒充修好、短路/断网增加，任一出现即 fail'
+        ? '判词通道 + 连通通道：新增真实违规、漏判被揭开、未裁定冒充修好、短路、断网或待核铜接触增加，任一出现即 fail'
         : '仅判词通道：结论不覆盖连通性；要覆盖请同时提供 --conn-before / --conn-after',
     },
     verdict,

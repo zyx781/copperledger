@@ -16,6 +16,7 @@
 
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
+import { contactLabels } from '../verdict/contactRisks.js';
 import { regress } from '../verdict/regress.js';
 import { readArgs } from './args.js';
 import { canWriteOutputs } from './output.js';
@@ -120,6 +121,9 @@ export function cmdRegress(argv) {
     if (report.connDiff) {
       const c = report.connDiff;
       console.log('\n连通性变化:');
+      for (const [key,label] of Object.entries(contactLabels)) {
+        if (c[key]) console.log(`  ${label} ${c[key].before??'未检查'} → ${c[key].after??'未检查'}`);
+      }
       console.log(`  短路      ${c.shorts.before} → ${c.shorts.after}`);
       console.log(`  未连接网络 ${c.openNets.before} → ${c.openNets.after}`);
       console.log(`  悬空图元   ${c.floating.before} → ${c.floating.after}`);
@@ -155,7 +159,7 @@ export function cmdRegress(argv) {
       for (const f of report.failures) console.log('  - ' + f);
     }
     const verdictText = report.verdict === 'pass'
-      ? `PASS —— 没有新增真实违规${report.scope.connectivity ? '，连通性也没有退化' : '（仅判词范围）'}`
+      ? `PASS —— 没有新增真实违规${report.scope.connectivity ? (report.scope.missing.length?'，部分连通指标未对照':'，可比的连通指标没有退化') : '（仅判词范围）'}`
       : report.verdict === 'incomplete'
         ? 'INCOMPLETE —— 缺少必需通道，不能当作通过'
         : 'FAIL —— 见上面的失败理由';
