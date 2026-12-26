@@ -28,6 +28,49 @@ export const DEFAULT_ASSUMED_CLEARANCE_MM = 0.2;
 const uuidOf = u => typeof u === 'string' && !u.includes('|') && !/^0+(?:-0+)*$/.test(u.trim()) ? u.trim() : '';
 const pairKey = (a, b) => !a || !b || a === b ? null : (a < b ? `${a}|${b}` : `${b}|${a}`);
 
+// 原生 isolated_copper 指向区，不一定指向该区的某一块填充或某一层。
+// 只列同区、同网、仅有一个独立填充候选的线索，绝不抵消 unconnected_items。
+function isolatedCopper(violations, ir, opens) {
+  const rows = violations.filter(v => v.type === 'isolated_copper');
+  const result = { reported: rows.length, candidates: [], unlocated: rows.length };
+  if (!rows.length) return result;
+  const byZone = new Map();
+  for (const p of ir?.prims ?? []) {
+    const uuid = uuidOf(p.raw?.uuid);
+    if (!uuid) continue;
+    if (!byZone.has(uuid)) byZone.set(uuid, []);
+    byZone.get(uuid).push(p);
+  }
+  const singles = new Map();
+  for (const o of opens ?? []) {
+    for (const p of o.isolatedFills ?? []) singles.set(p.uid, o.net);
+  }
+  const records = new Map();
+  for (const v of rows) {
+    if (v.items.length !== 1) continue;
+    const uuid = uuidOf(v.items[0].uuid);
+    if (!uuid) continue;
+    if (!records.has(uuid)) records.set(uuid, []);
+    records.get(uuid).push(v);
+  }
+  for (const [uuid, reports] of records) {
+    const parts = byZone.get(uuid);
+    if (!parts?.length || reports.length !== 1) continue;
+    const [v] = reports;
+    const net = parts[0].net;
+    if (!net || !parts.every(p => p.net === net && p.kind === 'pour' &&
+        p.raw?.from === 'kicad:filled_polygon' && p.geometrySource === 'filled')) continue;
+    const possible = parts.filter(p => singles.get(p.uid) === net);
+    if (possible.length !== 1) continue;
+    const [p] = possible;
+    const layer = layerIdOf(v.layer);
+    if (p.layerIds?.length !== 1 || (v.layer && (layer === null || !p.layerIds.includes(layer)))) continue;
+    result.candidates.push({index: v.sourceIndex, uuid, net, uid:p.uid, layers:p.layerIds, zoneParts:parts.length});
+    result.unlocated--;
+  }
+  return result;
+}
+
 // 仅标出同一封装明确声明的网络桥。不得凭器件名、接触位置或间接邻接豁免。
 function tieGroup(a, b) {
   if (a?.kind !== 'pad' || b?.kind !== 'pad' || !a.raw?.component ||
@@ -360,6 +403,7 @@ export function compareWithKiCadDrc(parsed, ours) {
     objectConflicts,
     bridgePadChecks,
     clearance: clearanceAxis,
+    isolatedCopper: isolatedCopper(active, ours?.ir, ours?.conn?.opens),
     unconnected: {
       kicadItems: activeOpens.length,
       kicadNets: kicadUnconnNets.size,
@@ -386,6 +430,7 @@ export function summarizeComparison(cmp) {
     + `，只有 KiCad ${a.onlyKiCad.length}，只有我们 ${a.onlyOurs.length}，证据冲突 ${a.uuidEvidenceConflicts}`
     + (a.repeatedAfterMatch ? `，KiCad 单方记录中有 ${a.repeatedAfterMatch} 条与已匹配记录完全相同（保留计数）` : '')
     + `，缺有效对象对 KiCad ${a.kicadUnpaired} / 我们 ${a.ourWithoutUuid}，位置补充 ${a.rescuedByPos}，位置歧义 ${a.ambiguousByPos}`;
+  const islands = cmp.isolatedCopper;
   const u = cmp.unconnected;
   const art = cmp.footprintCopper;
   return [
@@ -393,6 +438,7 @@ export function summarizeComparison(cmp) {
     ...(cmp.pendingPour?.length ? [`以上接触和下列间距按原文件几何计数，其中 ${cmp.pendingPour.length} 对填充未确认，需在副本重填或核对制造铜层。`] : []),
     [axis('间距轴（假设要求值）', cmp.clearance), ...(cmp.reportLimits ?? []).map(r => r.message)].join('。'),
     ...(art?.pairs ? [`封装图形：${art.pairs} 对几何接触，能关联原生接触 ${art.contact} 对、间距 ${art.clearance} 对（UUID ${art.uuid}，位置 ${art.position}，歧义 ${art.ambiguous}）。原判词分类与单方计数均保留。`] : []),
+    ...(islands?.reported ? [`孤立覆铜：KiCad ${islands.reported} 条，同区单块候选 ${islands.candidates.length} 条，未唯一定位 ${islands.unlocated} 条。仅作区域线索，未抵消断网。`] : []),
     `未连接：KiCad ${u.kicadNets} 网 / 我们 ${u.ourOpenNets} 网 → 交集 ${u.both}，无法归网 ${u.kicadItemsWithoutKnownNet} 条`,
   ];
 }

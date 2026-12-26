@@ -129,6 +129,9 @@ function main() {
     warnings.push(`桥外焊盘接触 ${cmp.bridgePadChecks.length} 对，含严格匹配 ${n} 对。样板实验中曾仅交换两端 UUID 就改变原生告警。请按板上铜形与桥接意图复核，见 cmp.bridgePadChecks。`);
   }
   if (cmp.objectConflicts.length) warnings.push(`${cmp.objectConflicts.length} 条 UUID 对存在层或坐标冲突，已拒绝严格配对。请核对输入版本与 cmp.objectConflicts。`);
+  for (const {net,uid} of cmp.isolatedCopper.candidates.slice(0, 8)) {
+    warnings.push(`网络 ${net} 的图元 #${uid} 与原生孤立覆铜警告指向同一区域。核对实际铜层，原生警告可能未指定层。详见 cmp.isolatedCopper。`);
+  }
   const artNote=footprintWarning(cmp.footprintCopper);
   if (artNote) warnings.push(artNote);
 

@@ -220,7 +220,7 @@ export function opensTable(opens, { limit = 40 } = {}) {
       : '<span class="muted">—</span>';
     return `<tr>
       <td class="mono">${esc(o.net)}</td>
-      <td>${esc(o.parts)} 段 / ${esc(o.prims)} 图元</td>
+      <td>${esc(o.parts)} 段 / ${esc(o.prims)} 图元${o.islandNote ? `<br><b>${esc(o.islandNote)}</b>` : ''}</td>
       <td>${esc(g.verdict ?? '')}</td>
       <td>${g.mechanism ? `<span class="mono">${esc(g.mechanism)}</span><br><span class="muted">${esc(g.mechanismNote ?? '')}</span>` : '<span class="muted">—</span>'}</td>
       <td class="mono">${gap}</td>

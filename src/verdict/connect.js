@@ -289,6 +289,28 @@ function classifyAgainstPour(pourShape, other) {
   return 'crossing';
 }
 
+// 连通体未截断前取证。按填充几何识别单块孤铜，不把只有轮廓的区域、
+// 未确认填充或与走线相接的一群铜猜成孤岛。断网和悬空的原计数均保留。
+function standaloneFills(net, comps, entryByUid, entries, pourSrcByUid, unrealizedNets) {
+  const isolatedFills = [];
+  for (const c of comps) {
+    if (c.size !== 1 || c.kinds.pour !== 1) continue;
+    const [uid] = c.uids;
+    if (pourSrcByUid.get(uid) !== 'filled') continue;
+    const e = entries[entryByUid.get(uid)];
+    isolatedFills.push({ uid, component: c.id, layers: [...e.layers] });
+  }
+  if (!isolatedFills.length) return {};
+  const evidence = { isolatedFills };
+  if (isolatedFills.length !== comps.length - 1 || unrealizedNets.has(net)) return evidence;
+  // 若另有分离焊盘或异网混入，就不能把整张网的断开都归到覆铜上。
+  const main = comps.find(c => c.kinds.pad && c.nets.length === 1);
+  if (main && main.uids.every(uid => !pourSrcByUid.has(uid) || pourSrcByUid.get(uid) === 'filled')) {
+    evidence.islandNote = `已建模的焊盘在同一连通体，另有 ${isolatedFills.length} 块孤立覆铜。请核对重填和保留孤岛的设置。`;
+  }
+  return evidence;
+}
+
 /**
  * @typedef {Object} ConnOptions
  * @property {number} [topN] 报告中每类最多列多少条（默认 40）
@@ -555,6 +577,7 @@ export function buildConnectivity(ir, opts = {}) {
   }
 
   const opens = [];
+  const unrealizedNets = new Set(unrealized.map(e => e.net));
   const entryByUid = new Map();
   entries.forEach((e, i) => entryByUid.set(e.uid, i));
   const gapClasses = {};
@@ -570,6 +593,7 @@ export function buildConnectivity(ir, opts = {}) {
     opens.push({
       net,
       parts: comps.length,
+      ...standaloneFills(net, comps, entryByUid, entries, pourSrcByUid, unrealizedNets),
       prims: comps.reduce((a, c) => a + c.size, 0),
       /** 断口诊断（F57）：差多少、属于哪一类、现场在哪 */
       gap,

@@ -167,6 +167,7 @@ export function compactOpen(c, index) {
     net: c.net ?? '',
     parts: c.parts ?? (c.components?.length ?? 0),
     prims: c.prims ?? 0,
+    ...(c.islandNote ? { islandNote: c.islandNote } : {}),
     gap: g
       ? {
         verdict: g.verdict ?? '',

@@ -1180,6 +1180,7 @@ function renderOpens() {
     return `<button class="row-btn ${state.selectedOpen === o.id ? 'sel' : ''}" data-open="${o.id}">
         <div class="r1"><span class="net">${esc(o.net || '(无网)')}</span><span class="pill">${o.parts} 段</span><span class="mech">${esc(mech)}</span></div>
         <div class="r2">净间距 ${g.mm === null || g.mm === undefined ? '—' : num(g.mm, 3) + ' mm'} · ${esc(fix)}</div>
+        ${o.islandNote ? `<div class="r2">${esc(o.islandNote)}</div>` : ''}
       </button>`;
   }).join('')}
     ${conn.openTotal > opens.length ? `<p class="rail-note">列出规模最大的 ${opens.length} 条；另有 ${conn.openTotal - opens.length} 个未连接网络未在此列出（共 ${conn.openTotal} 个）。完整清单导出断口 CSV。</p>` : ''}`;

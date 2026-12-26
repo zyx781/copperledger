@@ -397,3 +397,78 @@ test('F181 回归单列新增待核接触，旧报告的缺失不能当成零，
   assert.throws(()=>diff(c(0,0),{...c(0,0),multiNetGraphics:[{}]}),/multiNetGraphics/);
   assert.throws(()=>diff(c(0,0),{...c(1,0),pourInteraction:{uncertain:0}}),/pendingPourContacts/);
 });
+
+const islandFixture = `(zone (net 2) (layers F.Cu B.Cu) (uuid zone-b)
+  (filled_polygon (layer F.Cu) (pts (xy 0 0) (xy 4 0) (xy 4 4) (xy 0 4)))
+  (filled_polygon (layer B.Cu) (pts (xy 6 0) (xy 9 0) (xy 9 4) (xy 6 4))))
+  (footprint J (layer F.Cu) (at 2 2)
+    (pad 1 thru_hole rect (at 0 0) (size 1 1) (drill 0.3) (layers "*.Cu") (net 2) (uuid j1)))`;
+const islandRecord = {type:'isolated_copper',severity:'warning',items:[{uuid:'zone-b'}]};
+function checkIsland(ir,violations=[islandRecord],conn=buildConnectivity(ir)) {
+  return compareWithKiCadDrc(parseKiCadDrcReport({coordinate_units:'mm',violations}),{ir,conn});
+}
+
+test('F182 同区双层，仅底层孤立，原生警告按区关联，保留断网、悬空和间距',()=>{
+  const {ir} = parse(islandFixture);
+  const conn = buildConnectivity(ir);
+  const [open] = conn.opens;
+  assert.equal(conn.summary.openNets,1);
+  assert.equal(conn.summary.floating,1);
+  assert.equal(open.gap.gapMm,3.5);
+  assert.match(open.islandNote,/1 块孤立覆铜/);
+  assert.match(buildHtmlReport(ir,null,conn),/1 块孤立覆铜/);
+  assert.equal(buildViewModel({ir,conn}).conn.opens[0].islandNote,open.islandNote);
+  const cmp = checkIsland(ir,[{...islandRecord,excluded:true},islandRecord],conn);
+  assert.deepEqual(cmp.isolatedCopper,{reported:1,unlocated:0,candidates:[
+    {index:1,uuid:'zone-b',net:'B',uid:2,layers:[2],zoneParts:2},
+  ]});
+  assert.deepEqual(cmp.unconnected.onlyOurs,['B']);
+  assert.equal(cmp.unconnected.kicadItems,0);
+  assert.equal(cmp.outOfScope.isolated_copper,2);
+  assert.equal(cmp.contact.matched,0);
+  assert.equal(cmp.clearance.matched,0);
+});
+
+test('F182 多候选、警告重复、无位置依据的层冲突和缺明细均不得猜测原生归属',()=>{
+  const {ir}=parse(islandFixture);
+  for (const records of [[islandRecord,islandRecord],...[{layer:'F.Cu'},{layer:'x'},{items:[]},
+    {items:[{uuid:'zone-b'},{uuid:'j1'}]},{items:[{uuid:'j1'}]},{items:[{uuid:'0'}]}]
+    .map(fields=>[{...islandRecord,...fields}])]) {
+    const evidence=checkIsland(ir,records).isolatedCopper;
+    assert.equal(evidence.unlocated,records.length);
+    assert.deepEqual(evidence.candidates,[]);
+  }
+  assert.equal(checkIsland(ir,[{...islandRecord,layer:'B.Cu'}]).isolatedCopper.candidates.length,1);
+  assert.equal(checkIsland(ir,[{...islandRecord,severity:'exclusion'}]).isolatedCopper.reported,0);
+  assert.equal(checkIsland(ir,undefined,buildConnectivity(ir,{topN:0})).isolatedCopper.unlocated,1);
+  const far = parse(islandFixture.replace('(at 2 2)','(at 22 22)')).ir;
+  assert.equal(buildConnectivity(far).opens[0].isolatedFills.length,2);
+  assert.equal(checkIsland(far).isolatedCopper.unlocated,1);
+});
+
+test('F182 仅报实填铜，同网另有断开的焊盘或主连通体混网时不作整网归因',()=>{
+  const pad = net=>`(footprint P (layer F.Cu) (at ${net===1?'3 3':'22 2'})
+    (pad 2 smd rect (at 0 0) (size 1 1) (layers F.Cu) (net ${net}) (uuid j2)))`;
+  for (const net of [1,2]) {
+    const {ir}=parse(islandFixture+pad(net));
+    const conn=buildConnectivity(ir);
+    assert.equal(conn.opens[0].islandNote,undefined);
+    assert.equal(conn.opens[0].isolatedFills.length,1);
+    assert.equal(conn.opens[0].parts,net===1?2:3);
+  }
+  for (const source of ['outline','unknown']) {
+    const {ir}=parse(islandFixture);
+    ir.prims[1].geometrySource=source;
+    assert.equal(buildConnectivity(ir).opens[0].isolatedFills,undefined);
+    assert.equal(checkIsland(ir).isolatedCopper.unlocated,1);
+  }
+});
+
+test('F182 一条区 UUID 映射到多网或非区对象时，不取最后出现的网络',()=>{
+  for (const change of [{net:'A'},{kind:'pad',x:2,y:2},{raw:{from:'other',uuid:'zone-b'}}]) {
+    const {ir}=parse(islandFixture);
+    const conn=buildConnectivity(ir);
+    Object.assign(ir.prims[0],change);
+    assert.equal(checkIsland(ir,undefined,conn).isolatedCopper.unlocated,1);
+  }
+});

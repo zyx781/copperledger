@@ -135,6 +135,7 @@ export function cmdConn(argv) {
           : '';
         console.log(`  ${x.net.padEnd(14)} ${String(x.parts).padStart(3)} 段 / ${String(x.prims).padStart(4)} 图元   `
           + `${gapText(x.gap)}${x.gap?.where ? `@ ${x.gap.where.x},${x.gap.where.y}  ` : ''}${cs}${fx}`);
+        if (x.islandNote) console.log(`    ${x.islandNote}`);
       }
       if (report.opens.length > 12) console.log(`  … 其余 ${report.opens.length - 12} 条见输出文件`);
       console.log('  断口类别：microgap=铜只差几微米（打样即开路）/ missing-via=换层处少了过孔 /');
