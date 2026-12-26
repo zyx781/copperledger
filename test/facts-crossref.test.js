@@ -8,6 +8,7 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 
 import { checkDocCrossReferences } from '../tools/facts.mjs';
 
@@ -45,6 +46,25 @@ const GOOD = {
 };
 
 const readerOf = (docs) => (file) => (file in docs ? docs[file] : null);
+
+test('外部板扫描：README 逐组计数、分母与总数来自当前扫描报告', () => {
+  const read = path => readFileSync(new URL('../' + path, import.meta.url), 'utf8');
+  const { corpus, results } = JSON.parse(read('datasets/scan-report.json'));
+  const usable = results.filter(row => !row.error && !row.notApplicable);
+  assert.equal(corpus.scanned, usable.length);
+  assert.equal(corpus.boards, results.length);
+  assert.equal(corpus.failed, 0);
+  const readme = read('README.md');
+  const sum = (rows, key) => rows.reduce((n,r) => n + r.designIntent[key], 0);
+  for (const family of [...new Set(usable.map(r => r.family)), null]) {
+    const rows = family ? usable.filter(r => r.family === family) : usable;
+    const values = [family ? '`' + family + '`' : '合计', rows.length,
+      rows.reduce((n,r) => n + r.prims, 0), sum(rows,'pourFreeNets'), sum(rows,'netsSplit'),
+      sum(rows,'routedPourFreeNets'), sum(rows,'splitsInRouted')];
+    const expected = '| ' + values.join(' | ') + ' |';
+    assert.ok(readme.includes(expected), '请核对 README 外部语料表 ' + expected);
+  }
+});
 
 test('一致时返回空清单', () => {
   assert.deepEqual(checkDocCrossReferences(FACTS, readerOf(GOOD)), []);

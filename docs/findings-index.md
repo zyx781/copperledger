@@ -1,7 +1,7 @@
 # Findings 索引（自动生成，勿手改）
 
 > 由 `node tools/findings-index.mjs` 从 [`findings.md`](findings.md) 的 `## F…` 标题与 `**状态：…**` 行生成；
-> `node tools/findings-index.mjs --check` 只比对不写。共 173 条。
+> `node tools/findings-index.mjs --check` 只比对不写。共 174 条。
 
 | # | 标题 | 状态 |
 |---|---|---|
@@ -178,3 +178,4 @@
 | **F171** | 编辑器按指定板号导出，大板完整传回图元 | 已验证。 |
 | **F172** | 核对证据包清单的登记范围与字节数 | 已验证。 |
 | **F173** | 编辑器板框解析保留圆弧，避免角度被当作坐标 | 已验证。 |
+| **F174** | 更新外部板扫描表并按样本组核对 README | 已验证。 |
