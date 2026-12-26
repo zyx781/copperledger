@@ -606,3 +606,65 @@ test('F185 取样点不接受非数值和框外坐标，缺少见证点也保留
   assert.equal(c.bridgePadChecks[0].outsideGraphic,undefined);
   assert.equal(c.contact.onlyOurs.length,1);
 });
+
+function exclusionExample({ entries=[], violations=[], ir=parse(bridgePad()).ir, copies=1 }) {
+  const pair={aUid:get(ir,'one').uid, bUid:get(ir,'outside').uid, state:'contact'};
+  const parsed=parseKiCadDrcReport({coordinate_units:'mm', violations});
+  const sweep={findings:Array(copies).fill(pair)};
+  return compareWithKiCadDrc(parsed,{ir,sweep,contactSettings:{entries}});
+}
+const excludedPair={...finding([item('outside',0.7,0),item('one',0,0)]),excluded:true};
+
+test('F189 报告明确排除接触，仍保留单方判词、桥外证据及原始报告索引',()=>{
+  const other={...finding([item('one',0,0),item('outside',0.7,0)],'clearance'),excluded:true};
+  const c=exclusionExample({violations:[other,excludedPair,{...excludedPair,excluded:false,severity:'exclusion'}]});
+  assert.equal(c.excludedViolations,3);
+  assert.equal(c.contact.matched,0);
+  assert.deepEqual(c.contact.onlyOurs,['one|outside']);
+  assert.equal(c.contactReview.counts.tieNeighbor,1);
+  assert.ok(c.bridgePadChecks[0].outsideGraphic);
+  const e=c.contactExclusions;
+  assert.equal(e.reported,2);
+  assert.equal(e.unlocated,0);
+  assert.equal(e.rows.length,1);
+  assert.deepEqual(e.rows[0].report.map(v=>[v.index,v.excluded]),[[1,true],[2,true]]);
+  assert.deepEqual(e.rows[0].project,[]);
+});
+
+test('F189 接触排除、阻焊桥排除与实际警告分开读，工程存过同一对不能代替本次标记',()=>{
+  const short='shorting_items|-1132|2241|one|outside';
+  const mask='solder_mask_bridge|7|8|outside|one';
+  const entries=['clearance|3|4|one|outside',mask,[short,'manual']];
+  const c=exclusionExample({entries});
+  assert.equal(c.contactExclusions.reported,0);
+  assert.equal(c.contact.onlyOurs.length,1);
+  const [row]=c.contactExclusions.rows;
+  assert.equal(row.key,'one|outside');
+  assert.deepEqual(row.project,[{index:2,type:'shorting_items',positionNm:[-1132,2241]}]);
+  assert.deepEqual(row.mask,[{index:1,type:'solder_mask_bridge',positionNm:[7,8]}]);
+  assert.deepEqual(row.report,[]);
+  const both=exclusionExample({entries,violations:[excludedPair,{...excludedPair,excluded:false}]});
+  assert.equal(both.contact.matched,1);
+  assert.equal(both.contactReview.counts.total,0);
+  assert.deepEqual(both.contactExclusions.rows[0].report.map(v=>v.excluded),[true,false]);
+  assert.deepEqual(exclusionExample({entries:[mask]}).contactExclusions.rows[0].project,[]);
+});
+
+test('F189 旧位置、异层、重复 UUID 和多个扫描候选拒绝关联，坏格式不能伪装成空排除清单',()=>{
+  const bad=[null,{},['shorting_items|1|1|one|outside',42],'shorting_items|bad|0|one|outside',
+    'shorting_items|1|0|one|one','shorting_items|0|2|one|outside|more','not-a-record'];
+  assert.equal(exclusionExample({entries:bad}).contactExclusions.unparsed,bad.length);
+  const violations=[{...excludedPair,layer:'B.Cu'},
+    {...excludedPair,items:[item('one',0.7,0),item('outside',0,0)]},
+    {...excludedPair,items:[item('one',0,0)]},{...excludedPair,layer:'Bogus'}];
+  const c=exclusionExample({violations});
+  assert.equal(c.contactExclusions.unlocated,violations.length);
+  assert.deepEqual(c.contactExclusions.rows,[]);
+  const ir=parse(bridgePad()).ir;
+  ir.prims.push({...get(ir,'one'),uid:99999});
+  for(const change of [{ir},{copies:2}]){
+    const e=exclusionExample({...change,violations:[excludedPair],entries:['shorting_items|1|2|one|outside']}).contactExclusions;
+    assert.equal(e.unlocated,1);
+    assert.deepEqual(e.rows,[]);
+  }
+});

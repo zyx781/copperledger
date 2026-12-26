@@ -1,6 +1,6 @@
 # KiCad 原生 DRC 独立验证
 
-2026-12-26 · F187。68 份固定样本中取得 67 份原生报告，63 份可对照接触和间距，29 份有单方或未配对记录。余下 4 份缺少可比铜图元，另 1 份为空文件。两边都没有报出某类违规，仍须检查图元覆盖、规则和网络身份。
+2026-12-26 · F189。68 份固定样本中取得 67 份原生报告，63 份可对照接触和间距，29 份有单方或未配对记录。余下 4 份缺少可比铜图元，另 1 份为空文件。两边都没有报出某类违规，仍须检查图元覆盖、规则和网络身份。
 
 ## 如何运行
 
@@ -46,6 +46,30 @@ if ($retry.Count) {
   node tools/kicad-batch.mjs --main --out out/native/preview --all-track-errors @retry
 }
 ```
+
+## F189 当前报告、工程历史与网表
+
+### 排除项核实
+
+先按 F187 复算，再只在 R5 和 X1 的工程副本中移除 `board.design_settings.drc_exclusions` 下类型恰为 `shorting_items` 的条目，其余设置和板文件保持不变。R5 改了 3 条，X1 改了 2 条。重跑后 R5 有效接触数从 1 恢复到 3，X1 仍为 1。两份板的间距有效数和已排除数均保持不变。
+
+| 同一对对象 | 工程中存过的类型 | 带工程的本次接触报告 | 撤掉短路排除项后 |
+|---|---|---|---|
+| R5 NT3.1 与 R14.1（原第 26 对） | 短路 | 未见对应接触 | 未见 |
+| X1 NT7.1 与 R16.2（第 27 对） | 短路、阻焊桥 | 未见对应接触 | 未见 |
+| X1 NT2.1 与 R14.1（第 29 对） | 短路、阻焊桥 | 未见对应接触 | 未见 |
+| X1 NT3.1 与 R14.2（第 30 对） | 阻焊桥 | 未见对应接触 | 未见 |
+| R5 NT5.1 与 R17.1、NT6.1 与 R17.2（原严格匹配） | 短路 | 2 条明确标记为已排除 | 2 条均恢复为有效告警 |
+
+单板 JSON 用 `capture.exclusionSource` 表示是否读到经过凭据或现场采集核对的唯一同名现代工程。普通无凭据回放为 `unknown`，旧版 `.pro` 为 `legacy`，无工程为 `none`，读到排除项数组为 `read`。工程不唯一、内容无法解析、缺失对应字段时显示 `ambiguous`、`unreadable`、`unavailable`，不能推断为空。F188 已对父目录别名去重。
+
+`cmp.contactExclusions.rows` 只给出能对应到唯一扫描接触对的线索。查看 `project` 中的短路或走线交叉条目、`mask` 中的阻焊桥条目和 `report` 中本次判词的 `excluded` 标记。索引从 0 开始，前两者查原工程的排除项数组，后者查原报告 `violations`。工程标记的坐标用纳米保留，仅按 UUID 对提示曾有记录。工程记录既不能证明原始接触位置未变，也不能证明排除实际生效。当前判词还要核对可用的位置和层。未能定位的已排除接触计入 `unlocated`，无法读出的相关条目记为 `unparsed`。按实际报告与所选级别解释这些数字。原始接触与间距计数及严格门禁不因提示而放宽。
+
+### 配套网表
+
+从 F187 所列提交的同目录取配套原理图及子图。用 KiCad 10.0.9 的 `sch export netlist --format kicadsexpr` 导出，以位号和脚号在 `nets` 中唯一定位，核对 PCB 网名。对 C1、R5、X1 的 20 个 NetTie_2 核对两端共 40 脚，再核对触及桥脚的 16 个外部电阻焊盘。OpenAir 的 F2 另有 2 脚。EVB 旧版原理图导出虽返回 0，但元件和网络均为 0，配套检查报出的 170 个多余封装未用作依据。改查同一提交的 [原网表](https://raw.githubusercontent.com/OLIMEX/ESP32-EVB/a3ec2f448109cb8f35ce7cb21a027bb7c837ab61/HARDWARE/REV-K1/ESP32-EVB_Rev_K1.net)，其中有 158 个元件与 133 个网络，核实 R25 两脚及 5.0V/3.3V1 三脚。合计 63 个目标引脚的网名均一致。
+
+核对范围不含其他引脚。额外在副本上运行 `pcb drc --schematic-parity`，C1 的 U5、R5 和 X1 的 U6 均报告第 9 脚缺少对应焊盘，OpenAir 的 I2C3.6 报告网名冲突。另有属性或封装差异。其中 I2C3.6 的焊盘 UUID 与原始第 37 对相同，超出上面 63 个指定引脚的取样范围。[板文件](https://raw.githubusercontent.com/KiCad/kicad-source-mirror/1ed62b5336bb1915348f6e3bf1c2b564a0921b46/demos/openair-max/One-Air-Max.kicad_pcb)将其标记为未连接，而同一提交的[原理图](https://raw.githubusercontent.com/KiCad/kicad-source-mirror/1ed62b5336bb1915348f6e3bf1c2b564a0921b46/demos/openair-max/One-Air-Max.kicad_sch)导出网表将其列入 GND。重新填充改变铜形，不能替代网表核对。上述 U5、U6 的差异不涉及原始 51 对。
 
 ## F187 原工程与独立 PCB 对照
 

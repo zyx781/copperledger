@@ -29,6 +29,8 @@ function compare(row,board,raw,proof,file) {
   row.multiNetGraphics=conn.summary.multiNetGraphics;
   row.unnamedPadContacts=conn.summary.unnamedPadContacts;
   row.contactReview=cmp.contactReview.counts;
+  row.excludedContacts=cmp.contactExclusions.reported;
+  row.excludedContactsUnlocated=cmp.contactExclusions.unlocated;
   row.bridgePadChecks=cmp.bridgePadChecks.length;
   row.outsideGraphic=cmp.bridgePadChecks.filter(p=>p.outsideGraphic).length;
   row.outsideGraphicMatched=cmp.bridgePadChecks.filter(p=>p.outsideGraphic && p.matched).length;
@@ -67,6 +69,8 @@ function summarize(results,collectOnly) {
     stats.uncomparedWithFindings=results.filter(r=>r.uncomparedInScope>0).length;
     stats.footprintCopper=Object.fromEntries(['pairs','contact','clearance','uuid','position','ambiguous']
       .map(k=>[k,checked.reduce((n,r)=>n+r.footprintCopper[k],0)]));
+    stats.excludedContacts=checked.reduce((n,r)=>n+r.excludedContacts,0);
+    stats.excludedContactsUnlocated=checked.reduce((n,r)=>n+r.excludedContactsUnlocated,0);
     stats.bridgePadChecks=checked.reduce((n,r)=>n+r.bridgePadChecks,0);
     stats.bridgePadMatched=checked.reduce((n,r)=>n+r.bridgePadMatched,0);
     stats.contactReview=Object.fromEntries(['total',...reviewKinds]

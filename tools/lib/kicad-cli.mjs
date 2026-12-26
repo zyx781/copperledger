@@ -51,6 +51,29 @@ export function checkProjectSnapshot(board, proof) {
   return current;
 }
 
+// 只读本次采集或凭据核对过的唯一 .kicad_pro。旧工程和无凭据回放不猜测排除项。
+export function contactSettings(board, capture) {
+  const projects = capture.projectFiles;
+  if (!projects) return { state: 'unknown' };
+  const modern = projects.filter(f => f.name.endsWith('.kicad_pro'));
+  if (!modern.length) return { state: projects.some(f => f.name.endsWith('.pro')) ? 'legacy' : 'none' };
+  if (modern.length !== 1) return { state: 'ambiguous' };
+  const [entry] = modern;
+  const match = projectInputs(board).find(f => f.location === entry.location &&
+    f.ext === '.kicad_pro' && basename(f.path) === entry.name);
+  if (!match) throw new Error('找不到采集时的工程文件');
+  const bytes = readFileSync(match.path);
+  if (createHash('sha256').update(bytes).digest('hex') !== entry.sha256) throw new Error('工程文件已发生变化');
+  let project;
+  try {
+    project = JSON.parse(bytes.toString('utf8').replace(/^\uFEFF/, ''));
+  } catch {
+    return { state: 'unreadable' };
+  }
+  const entries = project?.board?.design_settings?.drc_exclusions;
+  return Array.isArray(entries) ? { state: 'read', entries } : { state: 'unavailable' };
+}
+
 function executable(file) {
   try {
     if (!statSync(file).isFile()) return false;

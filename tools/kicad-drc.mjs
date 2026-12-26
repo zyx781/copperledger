@@ -17,7 +17,7 @@ import { kicadPcbToIr } from '../src/ir/kicadpcb.js';
 import { sweepClearance } from '../src/verdict/sweep.js';
 import { buildConnectivity } from '../src/verdict/connect.js';
 import { compareWithKiCadDrc, summarizeComparison, DEFAULT_ASSUMED_CLEARANCE_MM } from '../src/evidence/drcCompare.js';
-import { checkProjectSnapshot, drcArgs, projectInputs, projectSnapshot, resolveKicadCli, validateDrcReport } from './lib/kicad-cli.mjs';
+import { checkProjectSnapshot, contactSettings, drcArgs, projectInputs, projectSnapshot, resolveKicadCli, validateDrcReport } from './lib/kicad-cli.mjs';
 
 const usage = '用法: node tools/kicad-drc.mjs <board.kicad_pcb> [--required 0.2] [--json out.json]\n'
   + '      [--all-track-errors] [--keep-report] [--severity all|error] [--fail-on-mismatch]\n'
@@ -169,7 +169,33 @@ function main() {
     warnings.push('回放报告未包含 warning，无法检查警告级别的分歧。');
   }
   const conn = buildConnectivity(ir, { topN: 999 });
-  const cmp = compareWithKiCadDrc(parsed, { sweep, conn, ir, assumedRequiredMm: requiredMm });
+  const settings = contactSettings(board, capture);
+  capture.exclusionSource = settings.state;
+  const cmp = compareWithKiCadDrc(parsed, { sweep, conn, ir, assumedRequiredMm: requiredMm, contactSettings: settings });
+  const exclusions = cmp.contactExclusions;
+  if (['unreadable','ambiguous','unavailable'].includes(settings.state) || exclusions.unparsed) {
+    warnings.push(`工程保存的排除项未完整读取（${settings.state}，格式不支持 ${exclusions.unparsed} 条）。没进 IR，不是没有。`);
+  }
+  if (exclusions.reported) warnings.push(
+    `本次原生报告标为排除的接触 ${exclusions.reported} 条，其中 ${exclusions.unlocated} 条无法唯一关联扫描对象。仍保留铜账判词。`);
+  const related = exclusions.rows;
+  if (related.length) {
+    warnings.push('工程中保存的排除项与本次实际排除分列，阻焊桥条目不豁免铜接触。查 cmp.contactExclusions。');
+    const byUid = new Map(ir.prims.map(p => [p.uid,p]));
+    const label = uid => {
+      const item = byUid.get(uid);
+      return item.raw?.designator && item.padNumber ? `${item.raw.designator}.${item.padNumber}` : `#${uid}`;
+    };
+    for (const row of related.slice(0,8)) {
+      const notes = [];
+      if (row.project.length) notes.push('工程存有接触排除项');
+      if (row.mask.length) notes.push('工程存有阻焊桥排除项');
+      if (row.report.some(r => r.excluded)) notes.push('本次报告标为已排除');
+      if (row.report.some(r => !r.excluded)) notes.push('本次有未排除接触');
+      if (!row.report.length) notes.push('本次范围内未关联到接触判词');
+      warnings.push(`${label(row.aUid)} × ${label(row.bUid)}，${notes.join('，')}。`);
+    }
+  }
   if (cmp.pendingPour.some(p => p.relatedClearance.length)) {
     warnings.push('未确认填充的对象对在原生间距判词中也有记录，见 cmp.pendingPour 的 relatedClearance。两轴分列保留。');
   }

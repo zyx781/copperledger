@@ -185,6 +185,66 @@ function rescuePositions(rows, remaining, knownIds) {
   return { rescuedByPos, ambiguousByPos: ambiguousByPos + unique.length - rescuedByPos };
 }
 
+// 排除证据单独列出。工程里的历史条目只说明同一对 UUID 曾被记录。
+// 本次报告的 excluded 标记与未排除记录可共存，二者都不抵销单方计数。
+function contactExclusions(parsed, settings, byKey, ir) {
+  const result = {
+    unparsed: 0,
+    reported: 0, unlocated: 0, rows: [],
+  };
+  const groups = new Map();
+  const inAxis = type => type === 'shorting_items' || type === 'tracks_crossing';
+  const records = parsed.violations.filter(v => inAxis(v.type) && (v.excluded || v.severity === 'exclusion'));
+  result.reported = records.length;
+  if (!records.length && !settings?.entries?.length) return result;
+  const ids = new Map();
+  for (const obj of [...(ir?.prims ?? []), ...(ir?.reviewLines ?? []), ...(ir?.reviewPolygons ?? [])]) {
+    const id = uuidOf(obj.raw?.uuid);
+    if (id) ids.set(id, (ids.get(id) ?? 0) + 1);
+  }
+  const lookup = key => {
+    const candidates = byKey.get(key);
+    if (candidates?.length !== 1) return null;
+    const [pair] = candidates;
+    if (ids.get(pair.aId) !== 1 || ids.get(pair.bId) !== 1) return null;
+    return pair;
+  };
+  const group = pair => {
+    if (!groups.has(pair.key)) groups.set(pair.key, {
+      key:pair.key, aUid:pair.a.uid, bUid:pair.b.uid, project:[], mask:[], report:[],
+    });
+    return groups.get(pair.key);
+  };
+  for (const [index, entry] of (settings?.entries ?? []).entries()) {
+    // 已实测两种形式，原始字符串或 [字符串, 注释]。坐标属于保存的标记，不是焊盘中心。
+    const raw = Array.isArray(entry) && entry.length === 2 && typeof entry[1] === 'string' ? entry[0] : entry;
+    if (typeof raw !== 'string' || !raw.includes('|')) { result.unparsed++; continue; }
+    const [type, x, y, a, b, ...extra] = raw.split('|');
+    if (!inAxis(type) && type !== 'solder_mask_bridge') continue;
+    const key = pairKey(uuidOf(a),uuidOf(b));
+    if (!key || extra.length || ![x,y].every(t => /^-?\d+$/.test(t) && Number.isSafeInteger(Number(t)))) {
+      result.unparsed++;
+      continue;
+    }
+    const pair = lookup(key);
+    if (!pair) continue;
+    group(pair)[inAxis(type) ? 'project' : 'mask'].push({ index, type, positionNm:[Number(x),Number(y)] });
+  }
+  for (const [i,v] of parsed.violations.entries()) {
+    if (!inAxis(v.type)) continue;
+    const excluded = !!v.excluded || v.severity === 'exclusion';
+    const row = reportPair(v,parsed.unitToMm);
+    const pair = lookup(row.key);
+    if (!pair || (v.layer && row.layer === null) || !compatibleUuid(row,pair)) {
+      if (excluded) result.unlocated++;
+      continue;
+    }
+    group(pair).report.push({ index:v.sourceIndex ?? i, type:v.type, excluded });
+  }
+  result.rows = [...groups.values()].filter(g => g.project.length || g.mask.length || g.report.some(r => r.excluded));
+  return result;
+}
+
 // 每条未配对的接触判词都占一行，包括没有有效 UUID 对的记录。
 // 以报告下标区分重复判词。关联间距的图形不能混入接触复核。
 function reviewContacts(review,details,unpaired,art,pending) {
@@ -210,7 +270,7 @@ function reviewContacts(review,details,unpaired,art,pending) {
 
 /**
  * @param {ReturnType<import('./kicadDrc.js').parseKiCadDrcReport>} parsed
- * @param {{sweep?:any, conn?:any, ir:any, assumedRequiredMm?:number}} ours
+ * @param {{sweep?:any, conn?:any, ir:any, assumedRequiredMm?:number, contactSettings?:{entries?:any[]}}} ours
  */
 export function compareWithKiCadDrc(parsed, ours) {
   const assumedRequiredMm = typeof ours?.assumedRequiredMm === 'number'
@@ -236,6 +296,7 @@ export function compareWithKiCadDrc(parsed, ours) {
 
   const knownIds = new Set(uuidByUid.values());
   const contactDetails = [];
+  let exclusions;
   const unpairedNative=[], objectConflicts=[], bridgeCandidates=[];
   const indices=new Map(parsed.violations.map((v,i)=>[v,i]));
   const bridgePads = new Map();
@@ -278,6 +339,7 @@ export function compareWithKiCadDrc(parsed, ours) {
     for (const row of unmatched) unpairedNative.push({...row,index:row.v.sourceIndex ?? indices.get(row.v)});
     const remaining = pairs.filter(p => !p.used);
     if (recordContacts) {
+      exclusions = contactExclusions(parsed, ours?.contactSettings, byKey, ours?.ir);
       for (const p of pairs) {
         if (p.a?.kind==='pad' && p.b?.kind==='pad' &&
             Boolean(p.a.raw?.netTieGroups?.length)!==Boolean(p.b.raw?.netTieGroups?.length)) bridgeCandidates.push(p);
@@ -398,6 +460,7 @@ export function compareWithKiCadDrc(parsed, ours) {
     violationTypes: Object.fromEntries([...types.entries()].sort((a, b) => b[1] - a[1])),
     excludedViolations: parsed.violations.length - active.length,
     contact: contactAxis,
+    contactExclusions: exclusions,
     unmatchedContactDetails: contactDetails,
     footprintCopper,
     contactReview:reviewContacts(review,contactDetails,unpairedNative,footprintCopper,pendingPour),

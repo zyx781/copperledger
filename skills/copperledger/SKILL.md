@@ -33,6 +33,8 @@ CL review "ir.json" --drc "drc.json"
 
 分别看 `cmp` 的接触、间距、未连接网络和范围外判词。普通模式退出 0 仅表示完成对账。加 `--fail-on-mismatch` 时默认要求报告覆盖错误和警告，接触或间距出现单方判词或无法配对会退出 1。退出 2 表示检查不完整，包括 `cmp.reportLimits` 标记的疑似截断。只有明确缩小到错误级别时才用 `--severity error`。未连接仅作定性对照。
 
+排除项看 `capture.exclusionSource` 和 `cmp.contactExclusions`。仅将 `rows[].report` 中标记 `excluded` 的记录描述为本次已排除。`project` 是同 UUID 对在工程中保存过的接触条目，`mask` 是阻焊桥条目。分开报告本次标记数、无法定位数及无法解析的条目数，不凭工程历史或阻焊桥记录豁免短路。使用配套网表时先检查元件和网络都非空。
+
 KiCad 10.0.9 的有效间距记录达到 499 条时先复核报告完整性。不要把单方记录直接计为误报。`repeatedAfterMatch` 记录和已配对原始判词完全一致的额外条目。查 `cmp.unmatchedContactDetails` 时，区分声明的网络桥、碰到桥焊盘的外部铜、同封装同脚号异网，均不自动豁免。去环后仍需单独检查孔壁间距。
 
 若 `cmp.pendingPour` 非空，按 UUID 对检查相关间距原文。原始几何对账仍保留接触记录，连通和间距检查将未确认的填充列为待核。需要重填时只操作副本，保留原板、规则和旧报告，并同时核对最终 Gerber。重填后重新跑连通，注意 `opens[].isolatedFills` 和 `cmp.isolatedCopper`。区域级警告可能不指定层，独立填充只是候选，保留断网和悬空计数。

@@ -387,6 +387,50 @@ test('F188 从目录别名进入时只记录一次工程文件，真实板名不
   }
 });
 
+test('F189 单板只引用已核对的项目排除项，实际报告的 excluded 不能抵销单方接触', t => {
+  const { dir, board, report, output, setBoard, setReport, invoke } = kicadFixture(t);
+  const path = join(dir, board), name = '123 demo.kicad_pro';
+  const proof = 'proof.json';
+  setBoard(-0.04);
+  const row = { type: 'shorting_items', severity: 'error', excluded: true, items: [{ uuid: 'b' }, { uuid: 'a' }] };
+  setReport({ violations: [row] });
+  const hash = file => createHash('sha256').update(readFileSync(join(dir, file))).digest('hex');
+  const project = settings => {
+    writeFileSync(join(dir, name), settings);
+    writeFileSync(join(dir, proof), JSON.stringify({ id: '123 demo', version: '10.0.8',
+      sha256: hash(board), drcSha256: hash(report), ...projectSnapshot(path),
+      args: ['pcb','drc','--format','json','--units','mm','--severity-all'] }));
+  };
+  project(JSON.stringify({ board: { design_settings: { drc_exclusions: [
+    ['shorting_items|123|456|a|b','note'], 'solder_mask_bridge|0|100|b|a',
+  ] } } }));
+  const base = [board, '--report', report, '--json', output, '--fail-on-mismatch'];
+  const run = (...args) => {
+    const p = invoke([...base,...args]);
+    assert.equal(p.status, 1, p.stderr);
+    assert.match(p.stdout, /本次报告标为已排除/);
+    const result = JSON.parse(readFileSync(join(dir, output)));
+    assert.equal(result.cmp.contact.onlyOurs.length, 1);
+    assert.equal(result.cmp.contactExclusions.reported, 1);
+    return result;
+  };
+  const raw = run();
+  assert.equal(raw.capture.exclusionSource, 'unknown');
+  assert.deepEqual(raw.cmp.contactExclusions.rows[0].project, []);
+  const ok = run('--receipt', proof);
+  assert.equal(ok.capture.exclusionSource, 'read');
+  assert.equal(ok.cmp.contactExclusions.rows[0].project.length, 1);
+  assert.equal(ok.cmp.contactExclusions.rows[0].mask.length, 1);
+  assert.match(ok.warnings.join(' '), /工程存有阻焊桥排除项/);
+  for (const [input,state] of [['not-json','unreadable'], ['{}','unavailable']]) {
+    project(input);
+    const partial = run('--receipt', proof);
+    assert.equal(partial.capture.exclusionSource, state);
+    assert.match(partial.warnings.join(' '), /未完整读取.*没进 IR，不是没有/);
+    assert.deepEqual(partial.cmp.contactExclusions.rows[0].project, []);
+  }
+});
+
 test('编辑器导出：ir 参数解析可用，工程与输出同名时在打开编辑器前停止', () => {
   const help = run(['ir', '--help']);
   assert.equal(help.status, 0, help.stderr);

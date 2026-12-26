@@ -167,7 +167,7 @@ test('F186 批量回放向单板对账传递原凭据，走线参数与归档保
     const run=runBatch({...input,allTracks});
     assert.equal(run.exitCode,0);
     const {capture}=read(join(dir,'comparison.json'));
-    assert.deepEqual(capture,{...p,args,mode:'receipt',allTrackErrors:allTracks});
+    assert.deepEqual(capture,{...p,args,mode:'receipt',allTrackErrors:allTracks,exclusionSource:'unknown'});
     assert.deepEqual(read(run.file).args,args);
   }
 });
@@ -206,4 +206,20 @@ test('F177 覆铜几何接触即使与报告的对象完全相符，填充未确
   assert.equal(sweep.counts.contact,0);
   assert.equal(sweep.counts.unresolved,1);
   assert.equal(runBatch({...input,failOnMismatch:true}).exitCode,3);
+});
+
+test('F189 批量对照单列已排除的接触和无法定位的记录，保留单方接触数', t => {
+  const input=archive(t,[sample.replace('1.38','1.1')]);
+  setViolations(input,0,[
+    {...finding('shorting_items'),excluded:true},
+    {...finding('tracks_crossing','a','missing'),severity:'exclusion'},
+    {...finding('clearance'),excluded:true},
+  ]);
+  const run=runBatch({...input,failOnMismatch:true});
+  assert.equal(run.exitCode,1);
+  assert.equal(run.stats.excludedContacts,2);
+  assert.equal(run.stats.excludedContactsUnlocated,1);
+  assert.equal(run.stats.contact.onlyOurs,1);
+  assert.equal(run.stats.contact.matched,0);
+  assert.equal(read(run.file).results[0].excludedContacts,2);
 });
