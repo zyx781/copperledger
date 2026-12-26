@@ -11,8 +11,8 @@
  *
  * 覆盖率的语义（写进报告，不含糊）：
  *   - 采样：走线沿线按 ≤0.2 mm 步长取点（含两端），圆取圆心与 8 个环上点，
- *     多边形取顶点、边中点与形心。采样是有限的，所以覆盖率是**下界估计**。
- *   - 判据：采样点到 Gerber 铜的净间距 ≤ 0（真正压上去）。邻近不算。
+ *     多边形取顶点、边中点与形心。仅描述采样点，不能推断整块铜的面积或连续性。
+ *   - 判据：采样点到 Gerber 铜的净间距 ≤ 0.02 mm，容差只用于采样。
  *   - 覆铜轮廓（编辑器通道）不参与：它不是真实铜的形状，覆盖率没有意义。
  *
  * 这是一个"缺铜"（Gerber 少画）检查。反向的"多铜"由对账里的
@@ -31,7 +31,7 @@ const SAMPLE_STEP_MM = 0.2;
  * 为什么需要它：导出器把焊盘/光圈尺寸舍入到 Gerber 的坐标分辨率上，
  * 实测同一块焊盘的 IR 尺寸 1.4859×1.7272 与 Gerber 光圈 1.48501×1.72799 相差 ≤0.0009 mm，
  * 焊盘角点因此"差 0.4 µm 没压上"。用 0 容差会把这种舍入当成缺铜（实测 case4 有 179 个假报警）。
- * 0.02 mm 远小于任何真实的缺线/截断，不会掩盖问题。
+ * 容差内的微小缺口可能漏检，不能据此判定连通。
  */
 const COVER_TOL_MM = 0.02;
 
@@ -118,9 +118,12 @@ export function irCopperCoverage(ir, g, opts = {}) {
   /** 点是否落在 Gerber 铜上（净间距 ≤ 容差） */
   const covered = (pt, layer) => {
     const probe = { type: 'circle', c: pt, r: 0, bbox: { minX: pt.x, minY: pt.y, maxX: pt.x, maxY: pt.y } };
-    for (const gi of grid.query(probe.bbox)) {
+    for (const gi of grid.queryExpand(probe.bbox, COVER_TOL_MM)) {
       const it = gItems[gi];
       if (!it.layers.includes(layer)) continue;
+      const {minX,minY,maxX,maxY} = it.bbox;
+      if (pt.x < minX-COVER_TOL_MM || pt.x > maxX+COVER_TOL_MM ||
+          pt.y < minY-COVER_TOL_MM || pt.y > maxY+COVER_TOL_MM) continue;
       for (const s of it.shapes) {
         if (shapeDist(s, probe) <= COVER_TOL_MM) return true;
       }
@@ -133,6 +136,7 @@ export function irCopperCoverage(ir, g, opts = {}) {
   let checked = 0;
   let totalSamples = 0;
   let totalCovered = 0;
+  let lowCoveragePrims = 0;
   const skipped = [];
   let skippedOutlines = 0;
 
@@ -163,7 +167,8 @@ export function irCopperCoverage(ir, g, opts = {}) {
       if (cov < worst) worst = cov;
     }
     checked++;
-    if (worst < coverageMin && offenders.length < (opts.topN ?? 20)) {
+    if (worst < coverageMin) lowCoveragePrims++;
+    if (worst < coverageMin && (opts.topN ?? 20) > 0) {
       const bb = r.shapes[0].bbox;
       offenders.push({
         uid: p.uid, kind: p.kind, net: p.net,
@@ -172,10 +177,12 @@ export function irCopperCoverage(ir, g, opts = {}) {
         samples: pts.length,
         position: { x: +((bb.minX + bb.maxX) / 2).toFixed(4), y: +((bb.minY + bb.maxY) / 2).toFixed(4) },
       });
+      offenders.sort((a,b) => a.coverage-b.coverage);
+      if (offenders.length > (opts.topN ?? 20)) offenders.pop();
     }
   }
 
-  if (skippedOutlines) skipped.push(`覆铜轮廓 ${skippedOutlines} 个（编辑器通道的覆铜不是真实铜形状，不参与覆盖率）`);
+  if (skippedOutlines) skipped.push(`覆铜轮廓或未确认填充 ${skippedOutlines} 个，不参与覆盖率`);
 
   const coverage = totalSamples ? totalCovered / totalSamples : null;
   return {
@@ -187,7 +194,7 @@ export function irCopperCoverage(ir, g, opts = {}) {
     samples: totalSamples,
     covered: totalCovered,
     coverage: coverage === null ? null : +coverage.toFixed(6),
-    lowCoveragePrims: offenders.length ? offenders.length : 0,
+    lowCoveragePrims,
     perLayer: Object.fromEntries([...perLayer.entries()].sort((a, b) => a[0] - b[0])
       .map(([id, row]) => [id, {
         prims: row.prims,
@@ -197,6 +204,6 @@ export function irCopperCoverage(ir, g, opts = {}) {
       }])),
     offenders,
     skipped,
-    note: '覆盖率是下界估计：只在采样点上判定"是否压在 Gerber 铜上"（间距 ≤ ' + COVER_TOL_MM + ' mm 容差，用于吸收光圈舍入），邻近不算覆盖',
+    note: '采样点命中率采用 ' + COVER_TOL_MM + ' mm 容差吸收光圈舍入。不能推断实际覆盖面积或连续性',
   };
 }

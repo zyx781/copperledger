@@ -1,8 +1,7 @@
 /**
  * 制造输出侧的连通重建，以及与版图网络声明的交叉核对。
  *
- * 这是"三源对账"里最有信息量的一步：**Gerber 里没有网络名**，
- * 所以它只会告诉你"哪些铜是连在一起的"，不会告诉你"它自称是什么网"。
+ * 只计算制造铜形，不依赖文件中的网络标注。
  * 把版图的网络名贴到 Gerber 的连通体上，就能回答两个之前回答不了的问题：
  *
  *  1. 版图判为短路的两个网络，制造输出里**真的**连在一起吗？（印证）
@@ -20,7 +19,7 @@
  */
 
 import { buildConnectivity } from '../verdict/connect.js';
-import { realizePrim, shapeDist } from '../verdict/shapes.js';
+import { realizePrim, shapeDist, pourGeometrySource } from '../verdict/shapes.js';
 import { UniformGrid, suggestCellSize } from '../geom/grid.js';
 import { gerberToPrims } from './toPrims.js';
 import { layerOfFile } from './reconcile.js';
@@ -28,7 +27,7 @@ import { layerOfFile } from './reconcile.js';
 /**
  * 把多份 Gerber 合成一块"只有铜、没有网络"的板，并跑一遍连通重建。
  *
- * @param {{name:string, parsed:any}[]} layers 每份 Gerber 的解析结果
+ * @param {{name:string, parsed:any, layer?:number|string|null}[]} layers 每份 Gerber 的解析结果
  * @returns {{board:any, conn:any, meta:any}}
  */
 export function gerberConnectivity(layers) {
@@ -39,8 +38,7 @@ export function gerberConnectivity(layers) {
   let skipped = 0;
   let approx = 0;
 
-  for (const { name, parsed } of layers) {
-    const layerId = layerOfFile(name);
+  for (const { name, parsed, layer:layerId = layerOfFile(name) } of layers) {
     if (layerId === null || layerId === 'outline') continue;
     copperLayerIds.push(layerId);
     const t = gerberToPrims(parsed, layerId);
@@ -119,6 +117,9 @@ export function gerberConnectivity(layers) {
  * @param {any} ir
  */
 export function irPoursAreRealCopper(ir) {
+  if (ir?.channel === 'kicad-offline' || ir?.exportMeta?.channel === 'kicad-offline') {
+    return (ir.prims ?? []).some(p => p.kind === 'pour' && pourGeometrySource(p) === 'filled');
+  }
   const m = ir?.exportMeta;
   if (!m) return false;
   if (m.channel === 'epro2-offline') return true;
@@ -142,7 +143,9 @@ export function joinNetsOntoGerber(ir, g, opts = {}) {
   const copperLayers = (ir.layers ?? []).filter((l) => l.kind === 'copper').map((l) => l.id);
   // 覆铜轮廓不能当铜（见 irPoursAreRealCopper）
   const skipOutlines = opts.includeOutlines === true ? false : !irPoursAreRealCopper(ir);
-  let outlinesSkipped = 0;
+  const kicad = ir.channel === 'kicad-offline' || ir.exportMeta?.channel === 'kicad-offline';
+  const unmatchedItems = [];
+  let outlinesSkipped = 0, fillsChecked = 0;
 
   // Gerber 图元 → 形状，并记录它属于哪个连通体
   const uidToComp = new Map();
@@ -176,15 +179,20 @@ export function joinNetsOntoGerber(ir, g, opts = {}) {
   for (const p of ir.prims ?? []) {
     const net = p.net ?? '';
     if (!net) continue;
-    if (skipOutlines && p.kind === 'pour') { outlinesSkipped++; continue; }
+    if (p.kind === 'pour') {
+      if (skipOutlines || (kicad && pourGeometrySource(p) !== 'filled')) { outlinesSkipped++; continue; }
+    }
     const r = realizePrim(p, copperLayers);
     if (!r.shapes.length) continue;
+    if (p.kind === 'pour') fillsChecked++;
     let hit = false;
     const seen = new Set();
     for (const s of r.shapes) {
       for (const gi of grid.queryExpand(s.bbox, queryMargin)) {
         const it = gItems[gi];
         if (seen.has(it.comp)) continue;
+        const a = it.bbox, b = s.bbox;
+        if (a.minX>b.maxX+1e-9 || a.minY>b.maxY+1e-9 || a.maxX<b.minX-1e-9 || a.maxY<b.minY-1e-9) continue;
         if (!it.layers.some((l) => r.layers.includes(l))) continue;
         let d = Infinity;
         for (const s2 of it.shapes) {
@@ -200,7 +208,12 @@ export function joinNetsOntoGerber(ir, g, opts = {}) {
         }
       }
     }
-    if (hit) matched++; else unmatched++;
+    if (hit) matched++;
+    else {
+      unmatched++;
+      unmatchedItems.push({uid:p.uid, kind:p.kind, net, layers:r.layers,
+        ref:p.raw?.designator, pin:p.padNumber, x:p.x, y:p.y});
+    }
   }
 
   /** 制造输出里连在一起、但版图当成 ≥2 个网络的连通体 */
@@ -223,16 +236,19 @@ export function joinNetsOntoGerber(ir, g, opts = {}) {
     irPrimsWithNet: matched + unmatched,
     matched,
     unmatched,
+    unmatchedItems,
+    fillsChecked,
     outlinesSkipped,
     pourGeometryUsable: !skipOutlines,
     componentsWithNets: compNets.size,
     multiNet,
     assumptions: [
       '版图图元只有在与 Gerber 铜**真正接触或重叠**（净间距 ≤ 0）时才把网络名贴给那个连通体；用邻近阈值会造出假短路',
-      skipOutlines
+      kicad ? 'KiCad 逐个核对覆铜，只使用已建模的确认填充。'
+        : skipOutlines
         ? '编辑器通道的覆铜只有轮廓，不能当铜贴合（轮廓会把整个岛包住），本层已排除；离线通道的填充覆铜才会参与'
         : '本 IR 的覆铜是填充结果（POURED），参与贴合',
-      'Gerber 没有网络名，网络是从版图贴上来的；贴在哪个连通体只由几何决定',
+      '独立于 Gerber 的网名标注，贴在哪个连通体只由几何决定',
       '贯通连接按"同坐标同孔径出现在 ≥2 个铜层"推断，未读图纸标注',
     ],
   };

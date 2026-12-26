@@ -14,12 +14,12 @@ import { basename, dirname, join, resolve } from 'node:path';
 import { listZipEntries, readZipEntry } from '../ir/zip.js';
 import { parseGerber } from '../gerber/parse.js';
 import { summarizeGerber } from '../gerber/measure.js';
-import { layerOfFile, reconcile } from '../gerber/reconcile.js';
+import { reconcile } from '../gerber/reconcile.js';
 import { readArgs } from './args.js';
 import { canWriteOutputs } from './output.js';
 
 /** 常见铜层与板框扩展名 */
-const GERBER_RE = /\.(GTL|GBL|GKO|G\d+|GPT|GBP|GTS|GBS|GTO|GBO)$/i;
+const GERBER_RE = /\.(GTL|GBL|GKO|GBR|GM1|G\d+|GPT|GTP|GBP|GTS|GBS|GTO|GBO)$/i;
 
 const SPEC = {
   bool: ['--json'],
@@ -85,11 +85,11 @@ export function cmdReconcile(argv) {
     return 2;
   }
 
-  /** @type {{name:string, summary:any, parsed:any, layer:string|number|null}[]} */
+  /** @type {{name:string, summary:any, parsed:any}[]} */
   const parsed = [];
   for (const f of files) {
     const g = parseGerber(f.text);
-    parsed.push({ name: f.name, summary: summarizeGerber(g), parsed: g, layer: layerOfFile(f.name) });
+    parsed.push({ name: f.name, summary: summarizeGerber(g), parsed: g });
   }
 
   const report = reconcile(ir, parsed, {
@@ -98,7 +98,6 @@ export function cmdReconcile(argv) {
     coverageMin: a['coverage-min'] ? Number(a['coverage-min']) : undefined,
     unsupportedPolicy: typeof a['unsupported'] === 'string' ? a['unsupported'] : undefined,
   });
-  report.gerberFiles = parsed.map((p) => ({ name: p.name, layer: p.layer, ...p.summary }));
 
   if (a.out) {
     const outPath = resolve(String(a.out));
@@ -117,7 +116,7 @@ export function cmdReconcile(argv) {
   console.log('  层  文件                              flash   draw  region   面积 mm²    近似');
   for (const l of report.layers) {
     const g = l.gerber;
-    console.log('  ' + String(l.layerId).padEnd(3) + String(l.file).padEnd(34) +
+    console.log('  ' + String(l.layerId).padEnd(5) + String(l.file).padEnd(34) +
       String(g.flashes).padStart(6) + String(g.draws).padStart(7) + String(g.regions).padStart(7) +
       String(g.areaTotalMm2.toFixed(2)).padStart(11) +
       `   ${g.approximated.flashes + g.approximated.draws}`);
@@ -139,14 +138,22 @@ export function cmdReconcile(argv) {
     }
   }
 
+  if (report.gerberPads) {
+    for (const p of report.gerberPads.rows.filter(p => p.status === 'different').slice(0,10)) {
+      console.log(`  网名复核     ${p.ref}.${p.pin} 层 ${p.layer} (${p.x}, ${p.y}) mm，PCB ${p.pcbNet}，Gerber ${p.gerberNet}`);
+    }
+  }
   if (report.crossCheck) {
     const c = report.crossCheck;
-    console.log('\n制造输出侧连通重建（Gerber 里没有网络名，网络是从版图贴上去的）:');
+    console.log('\n制造输出侧连通重建（只按几何贴合版图网名，独立于制造标注）:');
     console.log(`  Gerber   图元 ${c.gerber.prims}，铜层 ${c.gerber.copperLayers.join('/')}，` +
       `贯通连接 ${c.gerber.throughConnections}，连通体 ${c.gerber.components}`);
     console.log(`  版图     连通体 ${c.ir.components}，短路 ${c.ir.shorts}`);
     console.log(`  贴合     有网络的图元 ${c.join.irPrimsWithNet}，配上 ${c.join.matched}，配不上 ${c.join.unmatched}` +
-      (c.join.outlinesSkipped ? `（按 F15 排除覆铜轮廓 ${c.join.outlinesSkipped} 个）` : ''));
+      (c.join.outlinesSkipped ? `（跳过覆铜轮廓或未确认填充 ${c.join.outlinesSkipped} 个）` : ''));
+    for (const p of c.join.unmatchedItems.slice(0,8)) {
+      console.log(`  未贴合       ${p.ref && p.pin ? p.ref + '.' + p.pin : p.kind + '#' + p.uid}，${p.net}，层 ${p.layers.join('/')}`);
+    }
     console.log(`  制造输出里同时含多个网络的连通体：${c.join.multiNetCount}`);
     for (const m of c.join.multiNet) {
       console.log(`    [${m.nets.join(' × ')}] 图元 ${m.size ?? '?'} @${m.position?.x},${m.position?.y}`);
@@ -175,7 +182,7 @@ export function cmdReconcile(argv) {
 
   const cv = report.crossCheck?.coverage;
   if (cv && cv.coverage !== null) {
-    console.log('\n覆盖率（版图铜 → Gerber 铜，下界估计）:');
+    console.log('\n覆盖率（版图铜 → Gerber 铜，采样点命中率）:');
     console.log(`  检查 ${cv.irPrimsChecked} 个图元 / ${cv.samples} 个采样点，总覆盖 ${(cv.coverage * 100).toFixed(3)}%`);
     for (const [id, row] of Object.entries(cv.perLayer)) {
       console.log(`  层 ${id}: ${row.prims} 图元，覆盖 ${row.coverage === null ? 'n/a' : (row.coverage * 100).toFixed(3) + '%'}，覆盖不足 ${row.lowCoverage}`);

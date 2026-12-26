@@ -1,6 +1,14 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { readGerberSource } from '../src/cli/reconcile.js';
+import { kicadPcbToIr } from '../src/ir/kicadpcb.js';
+import { kicadGerberLayers } from '../src/gerber/kicad.js';
+import { irCopperCoverage } from '../src/gerber/coverage.js';
+import { gerberConnectivity, joinNetsOntoGerber } from '../src/gerber/connectivity.js';
 import { parseGerber } from '../src/gerber/parse.js';
 import { drawArea, flashArea, polyArea, summarizeGerber } from '../src/gerber/measure.js';
 import { layerOfFile, reconcile, summarizeIr } from '../src/gerber/reconcile.js';
@@ -190,4 +198,172 @@ test('对账：IR 侧按层统计与 Gerber 口径一致（多层图元每层各
   assert.equal(s.get(1).vias, 1);
   assert.equal(s.get(2).pads, 0);
   assert.equal(s.get(2).vias, 1);
+});
+const g191 = (name, role, body, {legacy = false, project='demo,uuid,1', coordinates='Original', polarity='Positive'} = {}) => {
+  const attr = cmd => legacy ? `G04 #@! ${cmd}*\n` : `%${cmd}*%\n`;
+  const text = attr('TF.GenerationSoftware,KiCad,Pcbnew,10.0.9') + attr('TF.ProjectId,' + project) +
+    attr('TF.FileFunction,' + role) + attr('TF.SameCoordinates,' + coordinates) + attr('TF.FilePolarity,' + polarity) +
+    '%FSLAX46Y46*%\n%MOMM*%\n%ADD10R,1.8X3.1*%\nD10*\n' + body(attr) + 'M02*';
+  const parsed = parseGerber(text);
+  return {name,parsed,summary:summarizeGerber(parsed),text};
+};
+const f191 = a => a('TO.P,J1,6') + a('TO.N,GND') + 'X8000000Y-3000000D03*\n';
+const ir191 = () => kicadPcbToIr(`(kicad_pcb (version 20241229)
+  (layers (0 F.Cu signal) (4 In1.Cu signal) (6 In2.Cu signal) (2 B.Cu signal))
+  (net 1 GND) (footprint "Header" (layer "B.Cu") (at 8 3) (property "Reference" "J1")
+  (pad "6" smd rect (at 0 0) (size 1.8 3.1) (layers "B.Cu") (net 1 GND) (uuid "six"))))`,
+  {withReferences:true}).ir;
+const b191 = (body=f191,opts={}) => g191('demo-B_Cu.gbr','Copper,L4,Bot',body,opts);
+
+test('F191 原生属性与注释写法等价，换脚继承网名，TD 可以按名或全部清除',()=>{
+  for (const legacy of [true,false]) {
+    const flash='X0Y0D03*\n';
+    const f=b191(a=>a('TO.P,U1,5,SHIELD')+a('TO.N,N\\u002C1')+flash+
+      a('TO.P,U1,6')+flash+a('TD.AperFunction')+flash+a('TD.N')+flash+
+      a('TO.N,A,B')+flash+a('TO.N,N/C')+flash+a('TO.N,\\U00005730')+a('TD.P')+flash+
+      a('TO.P,U1,7')+flash+a('TD')+flash+a('TO.P,U1,8')+flash,{legacy});
+    assert.deepEqual(f.parsed.flashes.map(x=>x.pad ? [x.pad.pin,x.pad.net] : null),[
+      ['5','N,1'],['6','N,1'],['6','N,1'],['6',null],['6',null],['6',null],null,['7','地'],null,['8',null],
+    ]);
+    assert.deepEqual(f.parsed.fileAttributes.FileFunction,['Copper','L4','Bot']);
+    assert.deepEqual(f.parsed.attributeIssues,[]);
+  }
+});
+
+test('F191 双格式四层板按物理层映射，点、走线、区域和多边形光圈反射一次，输入保持不变',()=>{
+  const ir=ir191();
+  const draw=()=>'%ADD11P,1.0X6X30*%D11*X1000000Y-2000000D03*D10*X0Y0D02*X5000000Y-1000000D01*'+
+    'G36*X0Y0D02*X3000000Y0D01*X1000000Y-4000000D01*X0Y0D01*G37*';
+  const empty=()=>'';
+  const files=[g191('demo.gtl','Copper,L1,Top',draw,{legacy:true}),g191('demo.g1','Copper,L2,Inr',empty),
+    g191('demo-GND.gbr','Copper,L3,Inr',empty),b191(),g191('demo.gm1','Profile,NP',draw,{legacy:true}),
+    g191('demo-drl_map.gbr','Drillmap',draw),g191('demo.gts','Soldermask,Top',draw,{polarity:'Negative'})];
+  const original=structuredClone(files);
+  const report=reconcile(ir,files);
+  assert.equal(report.irChannel,'kicad-offline');
+  assert.deepEqual(report.gerberFiles.map(g=>g.layer),[1,101,102,2,'outline',null,null]);
+  assert.deepEqual(report.crossCheck.gerber.perLayer.map(g=>g.layerId),[1,101,102,2]);
+  assert.equal(report.crossCheck.coverage.coverage,1);
+  assert.equal(report.crossCheck.join.matched,1);
+  assert.ok(!report.checks.some(c=>c.name.includes('缺失')));
+  assert.deepEqual(report.gerberPads.counts,{total:1,same:1,different:0,unknownNet:0,unlocated:0});
+  const row=report.gerberPads.rows[0];
+  assert.deepEqual([row.ref,row.pin,row.uuid,row.x,row.y,row.pcbNet,row.gerberNet],['J1','6','six',8,3,'GND','GND']);
+  const checks=[], [layer]=kicadGerberLayers(ir,files,checks);
+  assert.deepEqual(checks,[]);
+  assert.equal(layer.parsed.flashes[0].y,2);
+  assert.equal(layer.parsed.draws[0].b.y,1);
+  assert.equal(layer.parsed.regions[0].pts[2].y,4);
+  assert.equal(layer.parsed.apertures.get(11).params[2],-30);
+  assert.equal(layer.summary.bbox.maxY,4);
+  assert.deepEqual(files,original);
+});
+
+test('F191 版本、层序、文件属性有冲突或缺少变换依据就停止对应，不猜测坐标',()=>{
+  const ir=ir191();
+  for (const f of [
+    g191('demo.g1','Copper,L3,Inr',f191),g191('demo-B_Cu.gbr','Copper,L4,Inr',f191),
+    g191('demo.gbl','Soldermask,Bot',f191),g191('demo.gbl','Copper,L2,Bot',f191),
+    g191('demo.gto','Copper,L1,Top',f191),b191(f191,{coordinates:'Offset'}),b191(f191,{polarity:'Negative'}),
+    b191(a=>a('TF.FileFunction,Copper,L1,Top')+f191(a)),b191(a=>'%LMY*%'+f191(a)),
+    b191(a=>'%LPC*%'+f191(a)),b191(a=>'%SRX2Y2I10J10*%'+f191(a)),b191(a=>a('TO.P,J1')+f191(a)),
+    {name:'plain.gbr',parsed:parseGerber('%FSLAX46Y46*%%MOMM*%M02*')},
+  ]){
+    const issues=[];
+    assert.equal(kicadGerberLayers(ir,[f],issues)[0].layer,null,f.name);
+    assert.match(issues[0].detail,/没进 IR/);
+  }
+  const conflict=[];
+  const mixed=kicadGerberLayers(ir,[b191(),g191('a.gtl','Copper,L1,Top',f191,{project:'other,uuid,2'})],conflict);
+  assert.ok(mixed.every(o=>o.layer===null));
+  assert.equal(conflict[0].ok,false);
+  const duplicate=reconcile(ir,[b191(),b191()]);
+  assert.ok(duplicate.checks.some(c=>c.ok===false && c.detail.includes('同层输入重复')));
+  assert.equal(duplicate.gerberPads.counts.total,1);
+  const badOverride=kicadGerberLayers(ir,[b191()],[],{'DEMO-B_CU.GBR':1});
+  assert.equal(badOverride[0].layer,null);
+});
+
+
+test('F191 先独立确定焊盘，再比较网名，缺名或同脚号多解不冒认',()=>{
+  const ir=ir191();
+  const get=(f,board=ir)=>reconcile(board,[f]).gerberPads;
+  const changed=b191(a=>f191(a).replace('GND','VCC'));
+  const wrong=reconcile(ir,[changed]);
+  assert.equal(wrong.verdict,'mismatch');
+  assert.equal(wrong.gerberPads.rows[0].status,'different');
+  assert.equal(wrong.gerberPads.rows[0].pcbNet,'GND');
+  assert.equal(wrong.gerberPads.rows[0].gerberNet,'VCC');
+  assert.equal(wrong.crossCheck.join.matched,1);
+  assert.equal(get(b191(a=>f191(a).replace('GND','N/C'))).counts.unknownNet,1);
+  assert.equal(get(b191(()=> 'X8000000Y-3000000D03*')).counts.total,0);
+  const p=ir.prims.find(p=>p.kind==='pad');
+  const board={...ir,prims:[p,{...p,uid:'other',net:'VCC'}]};
+  for(const [items,reason,n] of [
+    [get(b191(a=>f191(a).replace('J1','J2'))),'missingPin',1],
+    [get(b191(a=>f191(a).replace('8000000','8001100'))),'position',1],
+    [get(b191(a=>f191(a)+f191(a).replace('GND','VCC'))),'repeatedFlash',2],
+    [get(g191('demo.gtl','Copper,L1,Top',f191)),'layer',1],
+    [get(b191(),board),'ambiguous',1],
+  ]){
+    assert.deepEqual(items.reasons,{[reason]:n});
+    assert.equal(items.counts.unlocated,n);
+    assert.ok(items.rows.every(r=>r.uid===undefined && r.pcbNet===undefined));
+  }
+});
+
+test('F191 已实填覆铜才贴合，未贴合保留身份，显示条数不截断覆盖风险总数',()=>{
+  const ir=ir191();
+  const g=gerberConnectivity(kicadGerberLayers(ir,[b191()],[]));
+  const p=ir.prims.find(p=>p.kind==='pad');
+  const fill={kind:'pour',uid:'filled',layerIds:[2],net:'GND',geometrySource:'filled',
+    poly:[{x:8,y:3},{x:8.1,y:3},{x:8.1,y:3.1},{x:8,y:3.1}]};
+  const missing=Array.from({length:25},(_,i)=>({...p,x:p.x+10+i*3,uid:'miss'+i}));
+  const board={...ir,prims:[p,fill,{...fill,uid:'unknown',net:'VCC',geometrySource:'unknown'},...missing]};
+  const j=joinNetsOntoGerber(board,g);
+  assert.equal(j.fillsChecked,1);
+  assert.equal(j.outlinesSkipped,1);
+  assert.equal(j.matched,2);
+  assert.deepEqual(j.multiNet,[]);
+  assert.deepEqual(j.unmatchedItems.map(u=>u.uid),missing.map(u=>u.uid));
+  for (const topN of [0,3,20,30]){
+    const c=irCopperCoverage(board,g,{topN});
+    assert.equal(c.lowCoveragePrims,25);
+    assert.equal(c.irPrimsChecked,27);
+    assert.equal(c.offenders.length,Math.min(25,topN));
+    assert.equal(c.perLayer[2].lowCoverage,25);
+  }
+});
+
+test('F191 采样容差跨越网格边界时仍然生效，不把容差借给真实连通',()=>{
+  const ir=ir191();
+  const g=gerberConnectivity([{name:'test.gbl',parsed:parseGerber('%FSLAX46Y46*%%MOMM*%%ADD10R,1X1*%D10*X-501000Y0D03*M02*')}]);
+  const p=ir.prims.find(p=>p.kind==='pad');
+  const probe=x=>({...ir,prims:[{...p,x,y:0,shapeMm:['RECT',0.002,0.002,0]}]});
+  assert.equal(irCopperCoverage(probe(0.01),g).coverage,1);
+  assert.equal(irCopperCoverage(probe(0.03),g).coverage,0);
+  assert.equal(joinNetsOntoGerber(probe(0.01),g).matched,0);
+});
+
+test('F191 对账入口读取 KiCad 目录中的命名铜层、机械层及锡膏层，跳过无关文件',()=>{
+  const dir=mkdtempSync(join(tmpdir(),'copperledger-f191-'));
+  try {
+    const names=['a-B_Cu.GBR','a.gm1','a.gtp','a.gbl'];
+    for (const name of [...names,'a.kicad_pcb','a.gbrjob']) writeFileSync(join(dir,name),name);
+    const got=readGerberSource(dir);
+    assert.deepEqual(got.map(f=>f.name),names.sort());
+    assert.ok(got.every(f=>f.name===f.text));
+    assert.equal(readGerberSource(join(dir,names[0])).length,1);
+  } finally { rmSync(dir,{recursive:true,force:true}); }
+});
+
+test('F191 千个有网名图元即使只缺一个也不能把 KiCad 贴合项写成全齐',()=>{
+  const ir=ir191(), pad=ir.prims.find(p=>p.kind==='pad');
+  ir.prims=Array.from({length:1000},(_,i)=>({...pad,x:i*2,y:3,uid:i+1,padNumber:String(i+1)}));
+  const f=b191(()=>ir.prims.slice(0,-1).map(p=>`X${p.x*1e6}Y-3000000D03*`).join('\n'));
+  const report=reconcile(ir,[f]);
+  const check=report.checks.find(c=>c.name.includes('都能在 Gerber 里找到对应'));
+  assert.equal(check.ok,false);
+  assert.equal(report.crossCheck.join.matched,999);
+  assert.equal(report.crossCheck.join.unmatchedItems[0].uid,1000);
 });

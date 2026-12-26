@@ -28,6 +28,7 @@ import { outlineBBox } from '../ir/outline.js';
 import { polyArea } from './measure.js';
 import { buildConnectivity } from '../verdict/connect.js';
 import { compareShorts, gerberConnectivity, joinNetsOntoGerber } from './connectivity.js';
+import { kicadGerberLayers, kicadPadLabels } from './kicad.js';
 import { irCopperCoverage } from './coverage.js';
 
 /**
@@ -204,7 +205,11 @@ export function reconcile(ir, gerberLayers, opts = {}) {
   /** 解析器明确点名"不支持"的制造语义（铜层 / 板框才算审计范围） */
   const unsupportedSemantics = [];
 
-  const outlineGerber = gerberLayers.find((g) => layerOfFile(g.name, opts.layerMap) === 'outline');
+  const kicad = ir.channel === 'kicad-offline' || ir.exportMeta?.channel === 'kicad-offline';
+  const prepared = kicad ? kicadGerberLayers(ir, gerberLayers, checks, opts.layerMap)
+    : gerberLayers.map(g => ({ ...g, layer:layerOfFile(g.name, opts.layerMap) }));
+  const gerberPads = kicad ? kicadPadLabels(ir,prepared,checks) : null;
+  const outlineGerber = prepared.find(g => g.layer === 'outline');
   if (outlineGerber && irOutlineBox) {
     const cmp = bboxCompare(outlineGerber.summary.bbox, irOutlineBox, tolMm);
     // R11：只判"Gerber 板框在 IR 板框内"是单向包含：
@@ -215,18 +220,18 @@ export function reconcile(ir, gerberLayers, opts = {}) {
     const bi = irOutlineBox;
     const offsetMm = bg && bi ? Math.max(Math.abs(bg.minX - bi.minX), Math.abs(bg.minY - bi.minY)) : null;
     checks.push({
-      name: '板框尺寸（Gerber .GKO ↔ IR outline，双向）',
+      name: '板框尺寸（Gerber ↔ IR outline，双向）',
       ok: okSize,
       detail: `Gerber ${fmtBox(bg)} vs IR ${fmtBox(bi)}；Δ宽 ${cmp.dw} Δ高 ${cmp.dh} mm，原点偏移 ${offsetMm === null ? 'n/a' : offsetMm.toFixed(3)} mm（容差 ±${tolMm}）`,
     });
   } else if (outlineGerber && !irOutlineBox) {
-    checks.push({ name: '板框尺寸', ok: null, detail: 'Gerber 有 .GKO，但 IR 没有板框（无法对账）' });
+    checks.push({ name: '板框尺寸', ok: null, detail: 'Gerber 有板框，但 IR 没有板框（无法对账）' });
   } else {
-    checks.push({ name: '板框尺寸', ok: false, detail: 'Gerber 里没有 .GKO 板框文件' });
+    checks.push({ name: '板框尺寸', ok: false, detail: 'Gerber 里没有可识别的板框文件' });
   }
 
-  for (const g of gerberLayers) {
-    const layerId = layerOfFile(g.name, opts.layerMap);
+  for (const g of prepared) {
+    const layerId = g.layer;
     if (layerId === null || layerId === 'outline') continue;
     const box = irByLayer.get(layerId) ?? { pads: 0, vias: 0, tracks: 0, pours: 0, areaPadMm2: 0, areaViaMm2: 0, areaTrackMm2: 0, areaPourMm2: 0, bbox: null };
     const s = g.summary;
@@ -268,7 +273,7 @@ export function reconcile(ir, gerberLayers, opts = {}) {
     const irBoxForCmp = box.bboxInBoard ?? box.bbox;
     const cmp = bboxCompare(s.bbox, irBoxForCmp, tolMm);
     // 同尺寸 + 只是平移 = 坐标系原点不同，不是"Gerber 多画了铜"（F108）。
-    const alignedByTranslation = cmp.contained === false && cmp.sameExtent === true;
+    const alignedByTranslation = !kicad && cmp.contained === false && cmp.sameExtent === true;
     const offBoardNote = box.bboxInBoard && box.bbox
       && (box.bboxInBoard.minX !== box.bbox.minX || box.bboxInBoard.maxX !== box.bbox.maxX
         || box.bboxInBoard.minY !== box.bbox.minY || box.bboxInBoard.maxY !== box.bbox.maxY)
@@ -325,7 +330,7 @@ export function reconcile(ir, gerberLayers, opts = {}) {
       pourCheck,
       // 覆铜：编辑器通道的 IR 只有轮廓、Gerber 是真实填充 —— 口径不同，只报数不判定
       pourNote: box.pours
-        ? `IR 覆铜 ${box.pours} 块、面积 ${box.areaPourMm2.toFixed(2)} mm²（${offlineFills ? '填充结果' : '只有轮廓，与 Gerber 的填充不可比'}）；Gerber 区域 ${s.regions} 块、面积 ${s.areaRegionMm2.toFixed(2)} mm²`
+        ? `IR 覆铜 ${box.pours} 块、面积 ${box.areaPourMm2.toFixed(2)} mm²（${offlineFills ? '填充结果' : kicad ? '板文件保存的填充，部分可能待核，不按面积判定' : '只有轮廓，与 Gerber 的填充不可比'}）；Gerber 区域 ${s.regions} 块、面积 ${s.areaRegionMm2.toFixed(2)} mm²`
         : 'IR 里这一层没有覆铜',
     });
   }
@@ -338,14 +343,14 @@ export function reconcile(ir, gerberLayers, opts = {}) {
 
   // ---- 制造输出侧的连通重建 + 网络贴合 ----
   //
-  // 这是整套对账里信息量最大的一步：Gerber 没有网络名，所以它只会告诉你
+  // 此处独立于文件的网络标注，制造侧只判断
   // "哪些铜连在一起"。把版图的网络名贴上去，就能问出两个只有这一步才能问的问题：
   //   ① 版图判为不同网络的铜，制造输出里是不是连成了一体？（漏判）
   //   ② 版图判为短路的网络，制造输出里是否真的连着？（印证）
   let crossCheck = null;
   const canCross = opts.crossCheck !== false && gerberLayers.every((l) => l.parsed);
   if (canCross) {
-    const gconn = gerberConnectivity(gerberLayers);
+    const gconn = gerberConnectivity(prepared);
     const join = joinNetsOntoGerber(ir, gconn);
     const irConn = buildConnectivity(ir, {});
     const shorts = compareShorts(irConn, join);
@@ -356,6 +361,7 @@ export function reconcile(ir, gerberLayers, opts = {}) {
         components: gconn.meta.components,
         throughConnections: gconn.meta.throughConnections,
         approximated: gconn.meta.approximated,
+        skipped: gconn.meta.skipped,
         copperLayers: gconn.meta.copperLayerIds,
         perLayer: gconn.meta.perLayer,
       },
@@ -364,6 +370,8 @@ export function reconcile(ir, gerberLayers, opts = {}) {
         irPrimsWithNet: join.irPrimsWithNet,
         matched: join.matched,
         unmatched: join.unmatched,
+        unmatchedItems: join.unmatchedItems,
+        fillsChecked: join.fillsChecked,
         outlinesSkipped: join.outlinesSkipped,
         pourGeometryUsable: join.pourGeometryUsable,
         componentsWithNets: join.componentsWithNets,
@@ -371,18 +379,21 @@ export function reconcile(ir, gerberLayers, opts = {}) {
         multiNetCount: join.multiNet.length,
       },
       shorts,
-      note: [
+      note: kicad ? '已确认填充才参与贴合。制造侧按几何重建，贯通关系为推断。只对照跨网连接，不比较连通体数量。' : [
         '连通体数量两边不可直接比：版图的覆铜按"只与同网合并"处理（F15），会把大片同网铜并成一体，',
         '而 Gerber 里是真实填充铜，边界更碎。所以这里只比"有没有跨网连接"，不比条数。',
       ].join(''),
     };
 
+    if (kicad && join.outlinesSkipped) {
+      checks.push({ name:'KiCad 待核填充',ok:null,detail:`有 ${join.outlinesSkipped} 个未确认的覆铜图元不能贴合，请核对导出时的填充版本。` });
+    }
     const rate = join.irPrimsWithNet ? join.matched / join.irPrimsWithNet : 1;
     checks.push({
       name: '对账：版图铜都能在 Gerber 里找到对应',
-      ok: rate >= 0.999,
+      ok: kicad ? join.unmatched === 0 : rate >= 0.999,
       detail: `有网络的版图图元 ${join.irPrimsWithNet}，配上 ${join.matched}（${(rate * 100).toFixed(2)}%），配不上 ${join.unmatched}` +
-        (join.outlinesSkipped ? `；按 F15 排除覆铜轮廓 ${join.outlinesSkipped} 个` : ''),
+        (join.outlinesSkipped ? `，跳过覆铜轮廓或未确认填充 ${join.outlinesSkipped} 个` : ''),
     });
     checks.push({
       name: '对账：制造输出里没有多余的跨网连接',
@@ -403,13 +414,13 @@ export function reconcile(ir, gerberLayers, opts = {}) {
 
     // R14：覆盖率（版图铜是否**完整**出现在制造输出里）
     //
-    // "贴上了"只证明碰到过；覆盖率证明整段都在。一条 10 mm 的走线只导出 1 mm
+    // 贴合只证明碰到过，采样用来追查局部缺口。一条 10 mm 的走线只导出 1 mm
     // 也能贴上，但厂里就是断的——这一项专门抓这种情况。
     const cov = irCopperCoverage(ir, gconn, { coverageMin });
     crossCheck.coverage = cov;
     checks.push({
-      name: '对账：版图铜被 Gerber 铜完整覆盖',
-      ok: cov.coverage === null ? null : cov.offenders.length === 0,
+      name: '对账：版图铜被 Gerber 铜完整覆盖（按图元采样检查）',
+      ok: cov.coverage === null ? null : cov.lowCoveragePrims === 0,
       detail: cov.coverage === null
         ? `无法计算（${cov.skipped.join('；')}）`
         : `${cov.irPrimsChecked} 个有网络的版图图元、${cov.samples} 个采样点，覆盖率 ${(cov.coverage * 100).toFixed(3)}%（阈值 ${(coverageMin * 100).toFixed(1)}%），` +
@@ -428,7 +439,10 @@ export function reconcile(ir, gerberLayers, opts = {}) {
   return {
     generatedAt: new Date().toISOString(),
     project: ir.project ?? '',
-    irChannel: ir.exportMeta?.channel ?? 'editor',
+    irChannel: ir.exportMeta?.channel ?? ir.channel ?? 'editor',
+    gerberFiles: prepared.map(g => ({ name:g.name, layer:g.layer, ...g.summary,
+      ...(kicad ? { fileAttributes:g.parsed?.fileAttributes, boardFrame:g.layer !== null } : {}) })),
+    ...(kicad ? { gerberPads } : {}),
     layers,
     crossCheck,
     unsupportedSemantics,
@@ -443,11 +457,13 @@ export function reconcile(ir, gerberLayers, opts = {}) {
       '矩形/长圆光圈沿线段扫过的面积是近似（见 approximated.draws）',
       'Gerber 的 %LPC 擦除极性、光圈宏、步进重复本版不支持：出现即进入门禁（默认降级为 incomplete，policy=fail 则 mismatch）',
       '面积只报数不判定：Gerber 把覆铜导出成"区域 + 细光圈描边"，描边在 IR 里没有对应物',
-      '覆铜面积只在离线通道（IR 是填充结果）才与 Gerber 的 region 对比；编辑器通道的 IR 只有轮廓',
-      '内层 Gerber（.G<n>）映射为 IR 的 14+n（编辑器第 1 个内层 = 15），可用 layerMap 显式覆盖；'
+      '仅 epro2-offline 比较覆铜面积。KiCad 实填区域按图元参与贴合，未确认的填充另列。',
+      kicad ? '按 KiCad 文件用途和板层顺序对齐，Gerber 的 Y 取反到板坐标。未拟合平移或旋转。焊盘标注按位号、脚号、层和中心点核对，位置容差 0.001 mm。'
+        : '内层 Gerber（.G<n>）映射为 IR 的 14+n（编辑器第 1 个内层 = 15），可用 layerMap 显式覆盖；'
         + '已用 X86-PC（4 层，真实导出 `Gerber_InnerLayer1.G1`/`Gerber_InnerLayer2.G2`）实测确认：'
         + '按此映射，四个铜层的覆铜面积比 0.9993～1.0006（F108）',
-      'Gerber 按导出原点落坐标、IR 用板内坐标：两者常差一个常数平移；「铜落在范围内」在"同尺寸 + 平移"时判通过并报出平移量，'
+      kicad ? '若使用镜像或自定义导出原点，请重新按原点导出。相同网名或相同坐标不能证明工程版本相同。'
+        : 'Gerber 按导出原点落坐标、IR 用板内坐标：两者常差一个常数平移；「铜落在范围内」在"同尺寸 + 平移"时判通过并报出平移量，'
         + 'IR 侧只用与板框相交的铜（板外图元编辑器不画，F89/F108）',
       '覆盖率是下界估计：只在采样点上判"是否压在 Gerber 铜上"，采样步长 0.2 mm',
       'Gerber 侧的贯通连接按"同坐标同孔径出现在 ≥2 个铜层"推断，未读图纸标注',

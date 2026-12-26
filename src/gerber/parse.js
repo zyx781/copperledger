@@ -9,7 +9,8 @@
  *  - `%ADD<n><形状>,<参数>*%` 光圈：`C` 圆、`R` 矩形、`O` 长圆、`P` 正多边形
  *  - `G01` 直线、`G02/G03` 圆弧（离散成折线）、`G36/G37` 区域填充、
  *    `G70/G71` 单位、`G75` 多象限、`D01/D02/D03`、`Dnn` 选光圈、`M02`
- *  - `%LPD*%` / `%LPC*%` 极性：**LPC（擦除）不支持**，遇到就记账并跳过
+ *  - TF、TO.P、TO.N、TD 属性含 KiCad 的 G04 #@! 写法。只记录闪绘焊盘标注。
+ *  - `%LPD*%` / `%LPC*%` 极性：**LPC（擦除）不支持**，记录未建模项，由上层降级。
  *  - `%AM…%` 光圈宏：**不支持**，遇到就记账（用它的 D 码会缺少形状，如实报出）
  *
  * ## 为什么只做子集
@@ -20,10 +21,12 @@
  * 光圈宏这类东西会在报告里被点名，而不是被当成"没有"。
  */
 
+import { gerberAttributes } from './attributes.js';
+
 /**
  * @typedef {{type:'C'|'R'|'O'|'P', params:number[], } } Aperture
  * @typedef {{x:number,y:number}} Pt
- * @typedef {{kind:'flash', x:number,y:number, ap:number}} Flash
+ * @typedef {{kind:'flash', x:number,y:number, ap:number, pad?:{ref:string,pin:string,net:string|null}}} Flash
  * @typedef {{kind:'draw', a:Pt, b:Pt, ap:number}} Draw
  * @typedef {{kind:'region', pts:Pt[]}} Region
  * @typedef {Flash|Draw|Region} GerberPrim
@@ -38,10 +41,12 @@
  *   apertures:Map<number,{shape:string, params:number[], diameter?:number}>,
  *   flashes:Flash[], draws:Draw[], regions:Region[],
  *   bbox:null|{minX:number,minY:number,maxX:number,maxY:number},
- *   stats:Record<string,number>, unsupported:string[], comments:string[]
+ *   stats:Record<string,number>, unsupported:string[], comments:string[], fileAttributes:Record<string,string[]>,
+ *   attributeIssues:string[], standardFrame:boolean
  * }}
  */
 export function parseGerber(text) {
+  const attributes = gerberAttributes();
   const stats = {
     flashes: 0, draws: 0, arcDraws: 0, regions: 0, regionContours: 0,
     apertureDefs: 0, lpcPolarityBlocks: 0, macroApertures: 0, unknownCommands: 0, lines: 0,
@@ -64,6 +69,7 @@ export function parseGerber(text) {
   let absolute = true;
   let scale = 1; // → mm
   let unitSeen = false;
+  let formatSeen = false, standardFrame = true;
 
   let curX = 0;
   let curY = 0;
@@ -94,7 +100,10 @@ export function parseGerber(text) {
       const body = block.slice(1, -1).trim();
       for (const cmd of body.split('*').filter((s) => s.trim())) {
         const c = cmd.trim();
+        if (/^(?:LM|LR|LS|OF|MI|SF|IR|AS|SR|LPC|IPNEG)/.test(c)) standardFrame = false;
         if (c.startsWith('FS')) {
+          if (formatSeen || !/^FSLAX(\d)(\d)Y\1\2$/.test(c)) standardFrame = false;
+          formatSeen = true;
           // FSLAX45Y45 → L=leading zeros omitted, A=absolute
           const m = /^FS([LT]?)([AI]?)X(\d)(\d)Y(\d)(\d)/.exec(c);
           if (m) {
@@ -105,6 +114,7 @@ export function parseGerber(text) {
             if (m[1] === 'T') unsupported.push('FS: 保留后导零（T）不支持');
           } else unsupported.push(`FS 无法解析: ${c}`);
         } else if (c.startsWith('MO')) {
+          if (unitSeen || !['MOMM','MOIN'].includes(c)) standardFrame = false;
           unitSeen = true;
           if (c.startsWith('MOMM')) scale = 1;
           else if (c.startsWith('MOIN')) scale = 25.4;
@@ -137,7 +147,7 @@ export function parseGerber(text) {
           polarityDark = false;
           stats.lpcPolarityBlocks++;
         } else if (c.startsWith('TF') || c.startsWith('TA') || c.startsWith('TO') || c.startsWith('TD')) {
-          // 文件/光圈/对象属性：不影响几何
+          attributes.read(c);
         } else if (c.startsWith('SR')) {
           unsupported.push(`SR（步进重复）不支持: ${c}`);
         } else if (c.startsWith('IP')) {
@@ -159,11 +169,17 @@ export function parseGerber(text) {
       stats.lines++;
 
       // 纯 G 代码
-      if (cmd.startsWith('G04')) { comments.push(cmd.slice(3).trim()); continue; }
+      if (cmd.startsWith('G04')) {
+        const comment = cmd.slice(3).trim();
+        comments.push(comment);
+        if (comment.startsWith('#@! ')) attributes.read(comment.slice(4).trim());
+        continue;
+      }
 
       // 可能带多个 G，再带坐标，例如 G01X100Y200D01
       const gs = [...cmd.matchAll(/G(\d+)/g)].map((m) => Number(m[1]));
       for (const g of gs) {
+        if ([70,71,91].includes(g)) standardFrame = false;
         if (g === 1) interpolate = 1;
         else if (g === 2) interpolate = 2;
         else if (g === 3) interpolate = 3;
@@ -217,7 +233,8 @@ export function parseGerber(text) {
           }
         }
       } else if (op === 3) {
-        flashes.push({ kind: 'flash', x: nx, y: ny, ap: curAp });
+        const pad = attributes.pad();
+        flashes.push({ kind: 'flash', x: nx, y: ny, ap: curAp, ...(pad ? { pad } : {}) });
         stats.flashes++;
       } else if (op === 1) {
         if (interpolate === 1) {
@@ -266,6 +283,9 @@ export function parseGerber(text) {
     stats,
     unsupported: [...new Set(unsupported)],
     comments,
+    fileAttributes: attributes.file,
+    attributeIssues: attributes.issues,
+    standardFrame: standardFrame && formatSeen && unitSeen,
   };
 }
 

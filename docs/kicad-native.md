@@ -1,6 +1,6 @@
 # KiCad 原生 DRC 独立验证
 
-2026-12-26 · F190。68 份固定样本中取得 67 份原生报告，63 份可对照接触和间距，29 份有单方或未配对记录。余下 4 份缺少可比铜图元，另 1 份为空文件。两边都没有报出某类违规，仍须检查图元覆盖、规则和网络身份。
+2026-12-26 · F191。68 份固定样本中取得 67 份原生报告，63 份可对照接触和间距，29 份有单方或未配对记录。余下 4 份缺少可比铜图元，另 1 份为空文件。两边都没有报出某类违规，仍须检查图元覆盖、规则和网络身份。
 
 ## 如何运行
 
@@ -47,6 +47,32 @@ if ($retry.Count) {
 }
 ```
 
+## F191 第 37 对的制造文件对照
+
+[上游 v4.0 工程的 PCB](https://github.com/Open-Air-Foundation/pcb-openair-max-main/blob/89aacf5013fc0ffe4b988a2e3c5a227bce3c4983/PCB/openair-max/One-Air-Max.kicad_pcb#L14610-L14617)、同版原理图网表和[归档 Gerber](https://github.com/Open-Air-Foundation/pcb-openair-max-main/blob/89aacf5013fc0ffe4b988a2e3c5a227bce3c4983/PCB/openair-max/production/Openair-MAX_4.0.zip)将 I2C3 第 6 脚都标为 GND。该脚与演示板的 UUID 相同，中心却从 (165.36, 109.12) 移到 (166.12, 109.02) mm。归档底层文件第 1238 行与 KiCad 10.0.9 重新导出的底层，独立量得该脚均有 5.58 mm² 与地铜重合，恰好覆盖 1.8 × 3.1 mm 的整个焊盘。两份文件此连接器的 6 个焊盘依次为 +3V3、GND、/SCL、/SDA、GND、GND。可确认这个版本的接法，不能据此自动改写演示板或替另一版放行。
+
+复核时将归档和新导出分开。钉住的上游提交为 `89aacf5013fc0ffe4b988a2e3c5a227bce3c4983`，PCB 的 SHA-256 为 `adaa641eddad54edc1aaf8820431cab5c4379177a9425aabef72c05462332f92`，压缩包为 `13f77046d3c7a0e96865e3dd1538629ccb53c0d894cf3ebad0dad9e0ffd00f15`。两份输入的板层均为 F.Cu、PWR、GND、B.Cu。新导出使用绝对原点和 X2 属性，另选 Edge.Cuts。
+
+```powershell
+node bin/copperledger.js kicad "One-Air-Max.kicad_pcb" --out "复核/ir.json"
+node bin/copperledger.js reconcile "复核/ir.json" --gerber "production/Openair-MAX_4.0.zip" --out "复核/归档.json"
+node bin/copperledger.js reconcile "复核/ir.json" --gerber "本次导出" --out "复核/新导出.json"
+```
+
+| F191 实测 | 归档 KiCad 9.0.6 | 新导出 KiCad 10.0.9 |
+|---|---:|---:|
+| 带位号、脚号的闪绘 | 782 | 780 |
+| 网名相同 / 不同 / 无法判定 | 756 / 2 / 2 | 762 / 0 / 2 |
+| 位置未唯一对应 | 22 | 16 |
+| 已贴合 / 有网名的铜图元 | 3247 / 3249 | 3249 / 3249 |
+| 低于采样覆盖阈值的图元 | 59 | 27 |
+
+两次均返回 1。归档中 U7.3、U7.5 为 `Net-(JP4-A)`，还含 JP4 两个脚。当前 [U7 的焊盘](https://github.com/Open-Air-Foundation/pcb-openair-max-main/blob/89aacf5013fc0ffe4b988a2e3c5a227bce3c4983/PCB/openair-max/One-Air-Max.kicad_pcb#L49552-L49584) 和新导出为 `+5VUSB`，PCB 中无 JP4。R44、R45 的四个焊盘位置也有差异，另有两段 `/PR1` 未贴合。不能把归档直接当作当前板的逐项真值。两组都有 16 次同位置重复闪绘和 2 个未命名网络。F191 尚未实化部分光圈宏，采样未命中需要复核。用演示板误配归档，6 个引脚都因位置不符被拒，保持位置只换第 6 脚网名则只报该脚。
+
+**读取报告。** `gerberPads` 按位号、脚号、物理层和中心距离不超过 0.001 mm 独立查找，再比较网名。查看 `counts`、`reasons` 和 `rows`。重复闪绘不合并，多个候选时不借网名选一个。标注支持 [Gerber 文件格式](https://www.ucamco.com/files/downloads/file_en/554/gerber-layer-format-specification-revision-2026-05_en.pdf) 的 TF、TO.P、TO.N、TD 及 KiCad 注释写法。未确认原点、极性或层序时不假定坐标。不同 ProjectId 不拼版。位号、脚号只辅助对账，不改变制造侧连通图。
+
+`crossCheck.join` 只对已确认填充做几何贴合，查看 `fillsChecked`、`outlinesSkipped` 和 `unmatchedItems`。KiCad 板即使只缺一个有网图元也不通过此项。采样允许 0.02 mm 的坐标舍入，实际连通不使用此容差。`coverage.lowCoveragePrims` 是完整数量，`offenders` 默认只列最差 20 个。局部采样、网名一致和图元接触都不能证明整板具备生产条件。
+
 ## F190 第 37 对的网络归属
 
 OpenAir 的 I2C3 第 6 脚位于底层，锚点为 (165.36, 109.12) mm，UUID 为 `df217352-b136-47b5-a055-9b218f6767b2`。同版原理图导出的网表有 204 个元件、155 个网络。逐一比较 I2C3 的 6 个引脚，只有第 6 脚不同。PCB 为 `unconnected-(I2C3-Pad6)`，原理图为 `GND`。这 6 个引脚未计入 F189 核对过的 63 个引脚。
@@ -60,7 +86,7 @@ OpenAir 的 I2C3 第 6 脚位于底层，锚点为 (165.36, 109.12) mm，UUID �
 | 仅改该脚为 GND，原填充 | 同网重叠 5.58 mm² | 各 0 条 | 0 |
 | 仅改该脚为 GND，重填 | 同网重叠 5.58 mm² | 各 0 条 | 0 |
 
-两种网名都能让几何告警在重填后消失。先由设计者核实该脚用途，再同步 PCB 和原理图、重填、复查最终制造输出。上述四份板均有其他待核项。
+两种网名都能让几何告警在重填后消失。上述四份演示板副本均有其他待核项。上游 v4.0 有独立的接地证据，见 F191。其他改版先核实用途，再同步网络、重填、复查最终制造输出。
 
 ### 现场核对与回放
 
