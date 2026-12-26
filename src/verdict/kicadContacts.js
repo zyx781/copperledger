@@ -101,11 +101,17 @@ function coversNets(g,pads) {
   return false;
 }
 
+// 未赋网封装铜接触有脚号但没有网名的焊盘时，不能由空网络集合推出无需复核。
+// 无脚号的机械焊盘仍展示在原始几何表，不计入这一项。
+export function unnamedPadContact(c) {
+  return c.kind==='pad' && !!String(c.pad??'').trim() && !String(c.net??'').trim();
+}
+
 export function footprintSummary(hits,ir) {
   const groups = new Map();
   for (const {graphic, prim, layer, geometry, errorMm} of hits) {
     if (!groups.has(graphic)) {
-      groups.set(graphic, {uid:graphic.uid, uuid:graphic.raw.uuid, ref:graphic.raw.designator,
+      groups.set(graphic, {uid:graphic.uid, uuid:graphic.raw.uuid, ref:graphic.raw.designator, value:graphic.raw.value,
         kind:graphic.raw.from, component:graphic.raw.component, layer, declaredGroups:graphic.raw.netTieGroups ?? [], contacts:[]});
     }
     groups.get(graphic).contacts.push({
@@ -130,7 +136,8 @@ export function footprintSummary(hits,ir) {
 export function footprintWarning(summary) {
   if (!summary.pairs) return '';
   const multi = summary.graphics.filter(g=>g.multiNetRisk);
+  const unnamed = summary.graphics.reduce((n,g)=>n+g.contacts.filter(unnamedPadContact).length,0);
   const names = [...new Set(multi.map(g=>g.ref || g.uid))].slice(0,8).join('、');
   const extra = multi.length ? `其中 ${multi.length} 个图形同时接触多个网络，不能由同组桥脚解释（${names}），请核对封装和制造铜层。` : '';
-  return `封装铜图形另查到 ${summary.pairs} 对几何接触，未自动归网。含网络桥声明的封装也须复核。${extra}`;
+  return `封装铜图形另查到 ${summary.pairs} 对几何接触，未自动归网。含网络桥声明的封装也须复核。${extra}${unnamed ? `另查有脚号的无网名焊盘接触 ${unnamed} 对，须核对网络与封装意图。` : ''}`;
 }

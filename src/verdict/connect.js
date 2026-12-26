@@ -21,7 +21,7 @@
  *   - 丝印 / 阻焊 / 钢网不参与连通。
  */
 
-import { footprintContacts, footprintSummary } from './kicadContacts.js';
+import { footprintContacts, footprintSummary, unnamedPadContact } from './kicadContacts.js';
 import { connectedPairReview } from './kicadIntent.js';
 import { UniformGrid, suggestCellSize } from '../geom/grid.js';
 import { realizePrim, regionContainsPoint, shapeDist, pourGeometrySource, boardPourSource, CONTACT_TOL, MICROGAP_MM, NEAR_MISS_MM, MISSING_VIA_TOL_MM } from './shapes.js';
@@ -685,9 +685,13 @@ export function buildConnectivity(ir, opts = {}) {
     const {graphics}=footprintSummary(footprintContacts(ir),ir);
     report.contactReview=connectedPairReview(ir,entries,contacts,graphics);
     report.multiNetGraphics=graphics.filter(g=>g.multiNetRisk).map(g=>({
-      uid:g.uid,ref:g.ref,layer:g.layer,nets:g.nets,contactUids:g.contacts.map(c=>c.uid),
+      uid:g.uid,ref:g.ref,value:g.value,layer:g.layer,nets:g.nets,contactUids:g.contacts.map(c=>c.uid),
     }));
     report.summary.multiNetGraphics=report.multiNetGraphics.length;
+    report.unnamedPadContacts=graphics.flatMap(g=>g.contacts.filter(unnamedPadContact).map(c=>({
+      graphicUid:g.uid, ref:g.ref, value:g.value, layer:g.layer, padUid:c.uid, padRef:c.ref, pad:c.pad,
+    })));
+    report.summary.unnamedPadContacts=report.unnamedPadContacts.length;
   }
   report.summary.pendingPourContacts=pourStats.uncertain;
   if (opts.full) report.components = components;

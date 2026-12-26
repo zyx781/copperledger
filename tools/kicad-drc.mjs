@@ -182,6 +182,10 @@ function main() {
     console.error('封装铜图形接触多个网络，缺少同组桥脚证据，严格检查不完整。请核对制造铜层。');
     return 2;
   }
+  if (a['fail-on-mismatch'] && conn.summary.unnamedPadContacts) {
+    console.error('封装铜接触有脚号的无网名焊盘，严格检查不完整。请核对网名和封装意图。');
+    return 2;
+  }
   if (a['fail-on-mismatch'] && cmp.pendingPour.length) {
     console.error('覆铜填充状态未确认，严格检查不完整。原始几何记录已保留。');
     return 2;

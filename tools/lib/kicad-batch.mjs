@@ -27,6 +27,7 @@ function compare(row,board,raw,file) {
   row.reportLimits=cmp.reportLimits;
   row.pendingPour=cmp.pendingPour.length;
   row.multiNetGraphics=conn.summary.multiNetGraphics;
+  row.unnamedPadContacts=conn.summary.unnamedPadContacts;
   row.contactReview=cmp.contactReview.counts;
   row.bridgePadChecks=cmp.bridgePadChecks.length;
   row.bridgePadMatched=cmp.bridgePadChecks.filter(p=>p.matched).length;
@@ -58,6 +59,7 @@ function summarize(results,collectOnly) {
     stats.limited=checked.filter(r=>r.reportLimits.length>0).length;
     stats.pendingPour=checked.reduce((n,r)=>n+r.pendingPour,0);
     stats.multiNetGraphics=checked.reduce((n,r)=>n+r.multiNetGraphics,0);
+    stats.unnamedPadContacts=checked.reduce((n,r)=>n+r.unnamedPadContacts,0);
     stats.uncomparedWithFindings=results.filter(r=>r.uncomparedInScope>0).length;
     stats.footprintCopper=Object.fromEntries(['pairs','contact','clearance','uuid','position','ambiguous']
       .map(k=>[k,checked.reduce((n,r)=>n+r.footprintCopper[k],0)]));
@@ -139,7 +141,7 @@ export function runBatch({sources,cache,out,subset=false,replay=false,collectOnl
   const stats=summarize(results,collectOnly);
   // 非严格模式仍可查阅部分结果。严格门禁优先报告未完整检查，不以分歧数代替覆盖范围。
   const incomplete=!stats.completed || stats.versions.length!==1 || stats.failed>0 ||
-    (failOnMismatch && (stats.limited>0 || stats.uncomparedWithFindings>0 || stats.pendingPour>0 || stats.multiNetGraphics>0));
+    (failOnMismatch && (stats.limited>0 || stats.uncomparedWithFindings>0 || stats.pendingPour>0 || stats.multiNetGraphics>0 || stats.unnamedPadContacts>0));
   // 先完成整批验证。回放失败不覆盖原先的逐板数据或汇总。
   const name=(collectOnly?'collection':'summary')+(subset?'-'+hash(sources.map(s=>s.id).join('/')).slice(0,12):'');
   const failedReplay=replay && incomplete;

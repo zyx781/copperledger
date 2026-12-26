@@ -97,7 +97,7 @@ function review(args) {
     ...(contactReview ? {
       contactReview:contactReview.counts,pendingPourPairs:pourInteraction.pendingPairs.length,
       footprintPairs:board.footprintContacts?.pairs ?? 0,
-      copperReviewRequired:!!(summary.pendingPourContacts || summary.multiNetGraphics),
+      copperReviewRequired:!!(summary.pendingPourContacts || summary.multiNetGraphics || summary.unnamedPadContacts),
     } : {}),
     judgement: v ? { total: v.items.length, real: v.realCount, counts: v.counts } : null,
     warnings: [

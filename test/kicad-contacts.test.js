@@ -505,3 +505,43 @@ test('F183 同尺度保留全貌和标尺，预算不足不画残图，负坐标
   for (const p of [pad,other]) assert.ok(x<p.x && x+w>p.x && y<p.y && y+h>p.y);
   assert.equal(contactSvg(ir,art,pad,[],2),'');
 });
+
+test('F184 无网名焊盘与封装铜相接时保留编号、层和封装值，空网名不等于零风险',()=>{
+  const ir=annotateKicadBoard(parse(poly().replace('(property Reference X1)','(property Reference X1) (property Value "<桥&1>")')));
+  const conn=buildConnectivity(ir,{topN:0});
+  assert.equal(conn.summary.shorts,0);
+  assert.equal(conn.summary.multiNetGraphics,0);
+  assert.equal(conn.summary.unnamedPadContacts,3);
+  assert.deepEqual(conn.unnamedPadContacts.map(p=>p.pad).sort(),['1','2','3']);
+  assert.ok(conn.unnamedPadContacts.every(p=>p.value==='<桥&1>' && p.padRef==='X1' && p.layer===1));
+  const html=buildHtmlReport(ir,null,conn);
+  assert.match(html,/有脚号的无网名焊盘接触 3 对/);
+  assert.match(html,/封装值 &lt;桥&amp;1&gt;/);
+  assert.ok(!html.includes('<桥&1>'));
+  assert.match(buildViewModel({ir,conn}).conn.contactWarnings[0],/X1\.1/);
+  assert.equal(compare(ir,[]).footprintCopper.graphics[0].value,'<桥&1>');
+});
+
+test('F184 无脚号焊盘只保留几何证据，有网名焊盘不混入，无网名风险不能沿用旧摘要',()=>{
+  const ir=annotateKicadBoard(parse(poly()));
+  ir.prims[0].padNumber='';
+  ir.prims[1].net='A';
+  ir.prims[2].padNumber=' ';
+  const c=buildConnectivity(ir);
+  assert.equal(ir.footprintContacts.pairs,3);
+  assert.equal(c.summary.unnamedPadContacts,0);
+  assert.deepEqual(c.unnamedPadContacts,[]);
+  ir.prims[2].padNumber='0';
+  const after=buildConnectivity(ir);
+  assert.equal(after.summary.unnamedPadContacts,1);
+  assert.equal(after.unnamedPadContacts[0].pad,'0');
+  const v={project:ir.project,items:[]};
+  const change=regress(v,v,c,after,{requireConn:true});
+  assert.equal(change.verdict,'fail');
+  assert.deepEqual(change.connDiff.unnamedPadContacts,{before:0,after:1});
+  delete c.unnamedPadContacts;
+  delete c.summary.unnamedPadContacts;
+  assert.equal(regress(v,v,c,after,{requireConn:true}).verdict,'incomplete');
+  after.summary.unnamedPadContacts=0;
+  assert.throws(()=>regress(v,v,c,after),/unnamedPadContacts/);
+});

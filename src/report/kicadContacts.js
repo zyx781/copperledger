@@ -1,3 +1,4 @@
+import { unnamedPadContact } from '../verdict/kicadContacts.js';
 import { poly, realizePrim } from '../verdict/shapes.js';
 
 const LABELS = {netTie:'网络桥内',tieNeighbor:'网络桥外',ncPad:'同脚号 NC',unknown:'无充分线索'};
@@ -80,7 +81,8 @@ export function contactPanels(ir,conn,esc) {
     const ref=[p.raw?.designator,p.padNumber].filter(Boolean).join('.');
     const pos=p.points?.[0]??p.poly?.[0]??p;
     return esc((ref||p.kind)+' #'+p.uid+' · '+(p.net||'无网名'))+
-      '<br><span class="mono muted">'+esc(point(pos))+' mm</span>';
+      '<br><span class="mono muted">'+esc(point(pos))+' mm</span>'+
+      (p.raw?.value?'<br><span class="muted">封装值 '+esc(p.raw.value)+'</span>':'');
   };
   const render=(a,b,title,layers,note,extra=[],budget)=>{
     const svg=contactSvg(ir,a,b,extra,budget);
@@ -99,10 +101,11 @@ export function contactPanels(ir,conn,esc) {
       r.kind==='netTie'||r.kind==='tieNeighbor'?'核对 '+r.ref+' 桥脚 '+r.members.join('、')+' 和接触区域':'核对异网相接原因';
     return render(a,b,LABELS[r.kind]??'待核',common,note,(r.graphicUids??[]).map(uid=>prims.get(uid)).filter(Boolean));
   }).join('');
-  const priority=[...arts].sort((a,b)=>Number(!!b.multiNetRisk)-Number(!!a.multiNetRisk));
+  const rank=g=>g.multiNetRisk?2:g.contacts.some(unnamedPadContact)?1:0;
+  const priority=[...arts].sort((a,b)=>rank(b)-rank(a));
   const graphic=priority.flatMap(g=>g.contacts.map(c=>[g,c])).slice(0,60).map(([g,c])=>
     render(prims.get(g.uid),prims.get(c.uid),g.kind.replace('kicad:',''),[g.layer],
-      g.multiNetRisk?'图形接触多个网络，优先复核':g.declaredGroups.length?'有网络桥声明，核对组内范围':'核对封装和制造铜')).join('');
+      unnamedPadContact(c)?'有脚号的焊盘无网名，请核对网表':g.multiNetRisk?'图形接触多个网络，优先复核':g.declaredGroups.length?'有网络桥声明，核对组内范围':'核对封装和制造铜')).join('');
   const fills=pending.slice(0,60).map((p,i)=>render(prims.get(p.aUid),prims.get(p.bUid),
     '填充待核',p.layers,'核对原始填充和重填副本',[],i<8?12000:2600)).join('');
   return section('覆铜待核',pending.length,fills,'图中为原文件的几何接触，未计入短路。接触小图元时局部放大。')+

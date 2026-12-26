@@ -210,3 +210,27 @@ test('技能：KiCad 跳过铜层图形的警告随 IR 传递到 HTML 和复核�
     assert.match(read(s.report), /1 个 zone 未提供 filled_polygon/);
   }
 });
+
+test('F184 技能复核无网名焊盘，报告生成成功但需复核，空 DRC 不放行',t=>{
+  const {cwd,run}=workspace(t);
+  const input='无网名.kicad_pcb';
+  writeFileSync(join(cwd,input),`(kicad_pcb (layers (0 F.Cu signal) (31 B.Cu signal))
+    (footprint X (layer F.Cu) (at 0 0) (property Reference POLY)
+      (fp_line (start 0 0) (end 6 0) (width 0.3) (layer F.Cu) (uuid graphic))
+      (pad 1 smd rect (size 1 1) (at 0 0) (layers F.Cu) (uuid a))
+      (pad 2 smd rect (size 1 1) (at 6 0) (layers F.Cu) (uuid b))))`);
+  const review=run('review',input,'--out','result');
+  assert.equal(review.status,0,review.stderr);
+  const s=JSON.parse(review.stdout);
+  assert.equal(s.connectivity.shorts,0);
+  assert.equal(s.connectivity.unnamedPadContacts,2);
+  assert.equal(s.copperReviewRequired,true);
+  assert.match(read(s.report),/无网名焊盘接触 2 对/);
+  assert.equal(run('conn',s.ir,'--top','0').status,1);
+  writeFileSync(join(cwd,'drc.json'),JSON.stringify({source:input,type:'drc',kicad_version:'10.0.9',coordinate_units:'mm',
+    included_severities:['error','warning'],violations:[],unconnected_items:[]}));
+  const strict=run('kicad-drc',input,'--report','drc.json','--json','cmp.json','--fail-on-mismatch');
+  assert.equal(strict.status,2);
+  assert.match(strict.stderr,/有脚号的无网名焊盘/);
+  assert.equal(JSON.parse(read(join(cwd,'cmp.json'))).conn.summary.unnamedPadContacts,2);
+});

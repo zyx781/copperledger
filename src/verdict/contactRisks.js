@@ -3,22 +3,28 @@
 export const contactLabels = {
   pendingPourContacts:'待核覆铜接触',
   multiNetGraphics:'未解释的跨网封装铜图形',
+  unnamedPadContacts:'封装铜与无网名焊盘接触',
 };
 
 export function reviewCounts(conn) {
   return {
     pendingPourContacts:conn?.summary?.pendingPourContacts ?? conn?.pourInteraction?.uncertain,
     multiNetGraphics:conn?.summary?.multiNetGraphics,
+    unnamedPadContacts:conn?.summary?.unnamedPadContacts,
   };
 }
 
 export function contactWarnings(conn) {
-  const {pendingPourContacts:p,multiNetGraphics:g}=reviewCounts(conn);
+  const {pendingPourContacts:p,multiNetGraphics:g,unnamedPadContacts:u}=reviewCounts(conn);
   const notes=[];
   if (p) notes.push(`有 ${p} 对待核覆铜接触。原文件直接导出时可能保留异网重叠，请在副本重填并核对最终 Gerber。`);
   if (g) {
     const refs=[...new Set((conn.multiNetGraphics??[]).map(x=>x.ref || x.uid))].slice(0,8);
     notes.push(`有 ${g} 个跨网封装铜图形无法由同组桥脚解释${refs.length?'（'+refs.join('、')+'）':''}。请核对封装、网表与实际铜层。`);
+  }
+  if (u) {
+    const refs=[...new Set((conn.unnamedPadContacts??[]).map(x=>[x.padRef,x.pad].filter(Boolean).join('.')).filter(Boolean))].slice(0,8);
+    notes.push(`封装铜与有脚号的无网名焊盘接触 ${u} 对${refs.length?'（'+refs.join('、')+'）':''}。请核对网络、封装和制造铜层。`);
   }
   return notes;
 }

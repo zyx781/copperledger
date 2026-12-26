@@ -905,6 +905,7 @@ function renderKpis() {
   el.kpis.innerHTML = [
     ...(risks?.pendingPourContacts ? [kpi('待核覆铜接触',risks.pendingPourContacts,{tone:'danger',kpi:'opens',unit:'对'})] : []),
     ...(risks?.multiNetGraphics ? [kpi('跨网封装铜待核',risks.multiNetGraphics,{tone:'danger',kpi:'opens',unit:'个'})] : []),
+    ...(risks?.unnamedPadContacts ? [kpi('无网名焊盘接触',risks.unnamedPadContacts,{tone:'danger',kpi:'opens',unit:'对'})] : []),
     kpi('引擎判词', v ? v.engine?.violations ?? '—' : '—', { muted: true, kpi: 'all' }),
     kpi('几何判词', v ? geo : '—', { kpi: 'geo' }),
     kpi('真实违规', v ? v.realCount : '—', { tone: v && v.realCount ? 'danger' : 'ok', color: '#dc2626', kpi: 'real' }),
@@ -1371,7 +1372,7 @@ function regressResultHtml(r) {
     <p class="rail-note">连通：短路 ${conn.shorts?.before ?? '—'} → ${conn.shorts?.after ?? '—'}，
     断网 ${conn.openNets?.before ?? '—'} → ${conn.openNets?.after ?? '—'}，
     悬空 ${conn.floating?.before ?? '—'} → ${conn.floating?.after ?? '—'}。</p>
-    ${[['pendingPourContacts','待核覆铜接触'],['multiNetGraphics','跨网封装铜待核']].map(([k,label])=>
+    ${[['pendingPourContacts','待核覆铜接触'],['multiNetGraphics','跨网封装铜待核'],['unnamedPadContacts','无网名焊盘接触']].map(([k,label])=>
       conn[k]?`<p class="rail-note">${label} ${conn[k].before??'未检查'} → ${conn[k].after??'未检查'}</p>`:'').join('')}
     ${rows('新增判词（修后才有）', r.introduced, r.after, '')}
     ${rows('变成真实违规', r.becameReal, r.after, '')}

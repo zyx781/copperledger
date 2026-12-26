@@ -38,6 +38,7 @@ export function assertConnReport(doc, label) {
   for (const [key,detail,legacy] of [
     ['pendingPourContacts',doc?.pourInteraction?.pendingPairs,doc?.pourInteraction?.uncertain],
     ['multiNetGraphics',doc?.multiNetGraphics,undefined],
+    ['unnamedPadContacts',doc?.unnamedPadContacts,undefined],
   ]) {
     const count=doc?.summary?.[key];
     const supplied=[count,legacy].filter(n=>n!==undefined);

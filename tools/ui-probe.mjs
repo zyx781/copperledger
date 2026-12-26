@@ -44,7 +44,7 @@ export async function probe({ url, browser, timeoutMs = 60000 }) {
   try {
     session = await launch({ browser, url, profilePrefix: 'cl-ui-probe-' });
     cdp = session.cdp;
-    void timeoutMs;
+    const initialWait = Number.isFinite(timeoutMs) && timeoutMs > 0 ? timeoutMs : 60000;
 
     /** 等条件成立（轮询页面里的表达式） */
     const waitFor = async (expr, ms = 15000) => {
@@ -56,9 +56,12 @@ export async function probe({ url, browser, timeoutMs = 60000 }) {
       return false;
     };
 
-    const ready = await waitFor(`document.querySelectorAll('#rows tr').length > 0`);
-    check('首屏表格有行（案例自动载入）', ready);
-    check('KPI 真实违规 = 4', (await cdp.eval(`document.querySelector('#kpis .kpi:nth-child(3) .v').textContent.trim()`)) === '4');
+    // 铜层风险会在 KPI 前增加卡片。按语义定位，并在慢机器上等到首行和指标都就绪。
+    const realKpi = '#kpis [data-kpi="real"] .v';
+    const ready = await waitFor(`!!document.querySelector('#rows tr[data-i]') && !!document.querySelector('${realKpi}')`, initialWait);
+    check('首屏表格有行（案例自动载入）', ready, ready ? '' : `等待首行及真实违规指标超过 ${initialWait} ms`);
+    if (!ready) return { checks, consoleErrors: cdp.consoleErrors };
+    check('KPI 真实违规 = 4', (await cdp.eval(`document.querySelector('${realKpi}').textContent.trim()`)) === '4');
     const expected = readdirSync(join(ROOT, 'cases')).filter(n => existsSync(join(ROOT, 'cases', n, 'case.json'))).sort();
     const shown = await cdp.eval(`[...document.querySelectorAll('.case')].map(el=>el.dataset.slug).sort()`);
     check('案例库逐项匹配仓库清单', expected.length > 0 && JSON.stringify(shown) === JSON.stringify(expected),
