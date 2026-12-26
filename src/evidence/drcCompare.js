@@ -15,6 +15,7 @@
  * 两种匹配的结果分开计数，缺 uuid 的数量单独报，不许混进"对上了"里。
  */
 
+import { contactReviewer, summarizeContactReview } from '../verdict/kicadIntent.js';
 import { matchFootprintCopper } from './kicadArtwork.js';
 import { isDeepStrictEqual } from 'node:util';
 import { ptSegDist } from '../geom/dist.js';
@@ -135,6 +136,30 @@ function rescuePositions(rows, remaining, knownIds) {
   // 双向唯一，一条我方判词不能被多条报告复用。歧义与输入顺序无关。
   const rescuedByPos = unique.filter(p => p.votes === 1).length;
   return { rescuedByPos, ambiguousByPos: ambiguousByPos + unique.length - rescuedByPos };
+}
+
+// 每条未配对的接触判词都占一行，包括没有有效 UUID 对的记录。
+// 以报告下标区分重复判词。关联间距的图形不能混入接触复核。
+function reviewContacts(ir,details,unpaired,art,pending) {
+  const rows=[];
+  const graphics=new Map(art.matched.filter(m=>m.type!=='clearance').map(m=>[m.index,m]));
+  for (const {v,index,key} of unpaired) {
+    if (v.type==='clearance') continue;
+    const match=graphics.get(index);
+    rows.push({side:'kicad',index,key,type:v.type,...(match ? {
+      kind:match.method==='uuid'?'graphicUuid':'graphicPosition',
+      graphicUid:match.graphicUid,primUid:match.primUid,layers:[match.layer],
+    } : {kind:'unknown'})});
+  }
+  const review=details.length && contactReviewer(ir,art.graphics);
+  const pours=new Map(pending.filter(p=>p.geometryState==='contact').map(p=>[JSON.stringify([p.aUid,p.bUid]),p]));
+  for (const {key,items} of details) {
+    const [aUid,bUid]=items.map(it=>it.uid);
+    const pour=pours.get(JSON.stringify([aUid,bUid]));
+    const context=pour ? {kind:'pendingPour',relatedClearance:pour.relatedClearance} : review(aUid,bUid);
+    rows.push({side:'copperledger',key,aUid,bUid,...(context ?? {kind:'unknown'})});
+  }
+  return {counts:summarizeContactReview(rows),rows};
 }
 
 /**
@@ -292,6 +317,7 @@ export function compareWithKiCadDrc(parsed, ours) {
   const onlyKiCadUnconn = [...kicadUnconnNets].filter((n) => !ourOpenNets.has(n));
   const onlyOurOpen = [...ourOpenNets].filter((n) => !kicadUnconnNets.has(n));
 
+  const footprintCopper=matchFootprintCopper(ours?.ir ?? {},unpairedNative);
   const assumptions = [
     `间距违规那条轴假设要求值 ${assumedRequiredMm} mm（KiCad 默认网络类 0.2 mm）；`
     + '这个值**不是从板子里读出来的**——要求值在 .kicad_pro 的网络类里，单文件 .kicad_pcb 没有',
@@ -312,7 +338,8 @@ export function compareWithKiCadDrc(parsed, ours) {
     excludedViolations: parsed.violations.length - active.length,
     contact: contactAxis,
     unmatchedContactDetails: contactDetails,
-    footprintCopper: matchFootprintCopper(ours?.ir ?? {},unpairedNative),
+    footprintCopper,
+    contactReview:reviewContacts(ours?.ir ?? {},contactDetails,unpairedNative,footprintCopper,pendingPour),
     clearance: clearanceAxis,
     unconnected: {
       kicadItems: activeOpens.length,

@@ -86,7 +86,7 @@ function review(args) {
   const html = file('report.html');
   // conn 退出 1 表示有发现，报告仍须交付。其余异常在此停止。
   run(['conn', ir, '--out', conn], [0, 1]);
-  const summary = read(conn).summary;
+  const {summary,contactReview,pourInteraction} = read(conn);
   if (!summary.realized) throw new Error('没有可用于重建连通性的图元。没进 IR，不是没有。');
   if (drc) run(['verdict', ir, '--drc', drc, '--out', verdict]);
   const v = drc ? read(verdict) : null;
@@ -94,6 +94,7 @@ function review(args) {
   const result = {
     demo: !!opt.demo, project: board.project, uuid: uuid ?? null, input, ir, drc: drc ?? null,
     report: html, conn, verdict: v ? verdict : null, connectivity: summary,
+    ...(contactReview ? {contactReview:contactReview.counts, pendingPourPairs:pourInteraction.pendingPairs.length, footprintPairs:board.footprintContacts?.pairs ?? 0} : {}),
     judgement: v ? { total: v.items.length, real: v.realCount, counts: v.counts } : null,
     warnings: [
       ...(board.exportMeta?.warnings ?? []), ...(v?.warnings ?? []),

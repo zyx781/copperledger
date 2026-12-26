@@ -1,6 +1,9 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {kicadPcbToIr} from '../src/ir/kicadpcb.js';
+import {buildConnectivity} from '../src/verdict/connect.js';
+import {contactReviewer} from '../src/verdict/kicadIntent.js';
+import {buildHtmlReport} from '../src/report/html.js';
 import {footprintContacts} from '../src/verdict/kicadContacts.js';
 import {annotateKicadBoard} from '../src/report/import-warnings.js';
 import {parseKiCadDrcReport} from '../src/evidence/kicadDrc.js';
@@ -114,4 +117,161 @@ test('F178 旧板有歧义、同点同长、位号只部分相同或网络冲突
   }
   const dup=parse(legacy.replace('end 11 10','end 12 10')).ir;
   assert.equal(compare(dup,[finding([line,trace])]).footprintCopper.ambiguous,1);
+});
+
+const tie = `(footprint Link (at 0 0) (layer F.Cu) (property Reference NT1)
+  (net_tie_pad_groups "1, 2")
+  (fp_poly (pts (xy -0.3 -0.15) (xy 1.3 -0.15) (xy 1.3 0.15) (xy -0.3 0.15))
+    (fill yes) (layer F.Cu) (uuid bridge))
+  (pad 1 smd circle (at 0 0) (size 1 1) (layers F.Cu) (net 1) (uuid one))
+  (pad 2 smd circle (at 1 0) (size 1 1) (layers F.Cu) (net 2) (uuid two)))
+  (segment (start 0.5 0) (end 1.6 0) (layer F.Cu) (net 2) (width 0.2) (uuid external))`;
+const nc = `(footprint Jack (at 0 0) (layer F.Cu) (property Reference J301)
+  (pad 4 thru_hole circle (at 0 0) (size 0.45 0.45) (drill 0.2) (layers *.Cu)
+    (net "unconnected-(J301-R2-Pad4)") (pinfunction R2) (pintype passive+no_connect) (uuid ring))
+  (pad 4 smd rect (at 0.775 0.5) (size 2.05 2) (layers F.Cu)
+    (net "unconnected-(J301-R2-Pad4)_1") (pinfunction R2) (pintype passive+no_connect) (uuid smd)))`;
+const get=(ir,id)=>ir.prims.find(p=>p.raw.uuid===id);
+const inspect=(ir,a,b)=>contactReviewer(ir)(get(ir,a).uid,get(ir,b).uid);
+function review(ir,pairs,violations=[]) {
+  const findings=pairs.map(([a,b,props])=>({aUid:get(ir,a).uid,bUid:get(ir,b).uid,state:'contact',...props}));
+  return compareWithKiCadDrc(parseKiCadDrcReport({coordinate_units:'mm',violations}),{ir,sweep:{findings}});
+}
+
+test('F179 同组两脚实际相切，外部铜同时接触两脚和同一封装铜，保留原风险',()=>{
+  const {ir}=parse(tie);
+  const cmp=review(ir,[['one','two'],['external','one']]);
+  const [direct,outside]=cmp.contactReview.rows;
+  assert.equal(direct.kind,'netTie');
+  assert.equal(direct.relations[0].geometry,'touch');
+  assert.deepEqual(direct.layers,[1]);
+  assert.equal(outside.kind,'tieNeighbor');
+  assert.equal(outside.peerNet,'B');
+  assert.equal(outside.peerUid,get(ir,'two').uid);
+  assert.deepEqual(outside.graphicUids,['graphic1']);
+  assert.equal(outside.relations.length,3);
+  assert.deepEqual(inspect(ir,'one','external'),outsideEvidence(outside));
+  assert.equal(cmp.contact.onlyOurs.length,2);
+  assert.equal(cmp.contact.matched,0);
+  const conn=buildConnectivity(ir);
+  assert.equal(conn.summary.shorts,1);
+  assert.deepEqual(conn.contactReview.counts,cmp.contactReview.counts);
+  function outsideEvidence({side,key,aUid,bUid,...evidence}) {return evidence;}
+});
+
+test('F179 位号、组声明、网络名称和单端接触均不能单独推导出桥外接触',()=>{
+  for (const text of [
+    tie.replace('1, 2','1, 1, 2'),tie.replace('1, 2','1, 2, 3'),
+    tie.replace('1, 2','1, 2" "1, 2'),tie.replace('1, 2','1, 2,'),
+    tie.replace('(net_tie_pad_groups "1, 2")',''),
+    tie.replace('(net 2) (width','(net OTHER) (width'),
+    tie.replace('start 0.5 0','start -1 0').replace('end 1.6 0','end 0.1 0'),
+    tie.replace('(at 1 0)','(at 1.1 0)'),tie.replace('(layer F.Cu) (net 2)','(layer B.Cu) (net 2)'),
+    tie.replace('(layer F.Cu) (uuid bridge)','(layer B.Cu) (uuid bridge)'),
+    tie.replace('(layers F.Cu) (net 2)','(layers B.Cu) (net 2)'),
+    tie+'(segment (start 0 0) (end 1 0) (width 0.1) (layer F.Cu) (net THIRD) (uuid intruder))',
+  ]) {
+    const {ir}=parse(text);
+    assert.equal(inspect(ir,'one','external'),null,text);
+    assert.equal(review(ir,[['one','external']]).contactReview.counts.unknown,1);
+  }
+});
+
+test('F179 缺铜层表、同号多实物、重复标识或仅位号相同，不能出具桥内证据',()=>{
+  for (const alter of [
+    ir=>delete ir.copperLayers,
+    ir=>get(ir,'two').raw.component='elsewhere',
+    ir=>ir.prims.push({...get(ir,'one'),uid:99,raw:{...get(ir,'one').raw,uuid:'another'}}),
+    ir=>get(ir,'external').raw.uuid='two',
+    ir=>get(ir,'external').uid=get(ir,'one').uid,
+    ir=>ir.reviewPolygons[0].raw.component='elsewhere',
+    ir=>ir.reviewPolygons[0].raw.uuid='one',
+  ]) {
+    const {ir}=parse(tie);
+    alter(ir);
+    assert.equal(inspect(ir,'one','two'),null);
+  }
+});
+
+test('F179 同脚号 NC 证据要求同封装、同功能、专有网名，通孔和贴片须实际接触',()=>{
+  const {ir}=parse(nc);
+  const cmp=review(ir,[['ring','smd']]);
+  const r=cmp.contactReview.rows[0];
+  assert.equal(r.kind,'ncPad');
+  assert.equal(r.pinFunction,'R2');
+  assert.deepEqual(r.layers,[1]);
+  assert.equal(r.relations[0].geometry,'overlap');
+  assert.deepEqual(cmp.contact.onlyOurs,['ring|smd']);
+  assert.equal(buildConnectivity(ir).summary.shorts,1);
+  assert.equal(buildConnectivity(ir).contactReview.counts.ncPad,1);
+});
+
+test('F179 同脚号普通网络、错功能、伪前缀、他处使用或第三个异类焊盘均留作待核',()=>{
+  for (const text of [nc.replace('passive+no_connect','passive'),nc.replace('pinfunction R2','pinfunction R1'),
+    nc.replace('Pad4)_1','Pad4)_0'),nc.replace('Pad4)_1','Pad4)_1foo'),nc.replace('J301-R2','J302-R2'),
+    nc.replace('0.775 0.5','4 0.5'),nc.replace('pad 4 smd','pad 5 smd'),
+    nc.replace('unconnected-(J301-R2-Pad4)_1','GND'),
+    nc+'(segment (start 5 0) (end 6 0) (layer F.Cu) (net "unconnected-(J301-R2-Pad4)") (width 0.2) (uuid tr))',
+    nc.slice(0,-1)+' (pad 4 smd rect (at 10 0) (size 1 1) (layers F.Cu) (net OTHER) (uuid third)))',
+  ]) {
+    const {ir}=parse(text);
+    assert.equal(inspect(ir,'ring','smd'),null,text);
+  }
+  const {ir}=parse(nc);
+  get(ir,'smd').raw.component='elsewhere';
+  assert.equal(inspect(ir,'ring','smd'),null);
+});
+
+test('F179 复核清单保留缺编号的原生接触、未配对和填充待核，每条一行且不混入间距',()=>{
+  const {ir}=parse(poly());
+  const cmp=review(ir,[['inner','corner',{state:'unresolved',geometryState:'contact',unresolvedKind:'pour-geometry'}]],
+    [finding([item('poly',10,10),item('inner',12,8)]),finding([item('',1,1)]),
+      finding([item('inner',12,8),item('corner',10,10)],'clearance'),finding([], 'clearance')]);
+  const reviewRows=cmp.contactReview.rows;
+  assert.equal(cmp.contactReview.counts.total,cmp.contact.kicad+cmp.contact.ours-2*cmp.contact.matched);
+  assert.deepEqual(reviewRows.map(r=>r.kind),['graphicUuid','unknown','pendingPour']);
+  assert.equal(reviewRows[1].index,1);
+  assert.deepEqual(reviewRows[2].relatedClearance,['原生记录']);
+  assert.equal(cmp.contact.kicadUnpaired,1);
+  assert.equal(cmp.clearance.kicad,2);
+  assert.deepEqual(compare(parse(legacy).ir,[finding([line,pad])]).contactReview.rows.map(x=>x.kind),['graphicPosition']);
+});
+
+test('F179 HTML 给出局部铜形、层和位号，保留未豁免说明并转义板上文本',()=>{
+  const ir=annotateKicadBoard(parse(tie.replace('NT1','"<NT1>"')));
+  const html=buildHtmlReport(ir,null,buildConnectivity(ir));
+  assert.match(html,/异网直接接触（2 对）/);
+  assert.match(html,/无网名封装铜图形（3 对）/);
+  assert.equal(html.match(/局部铜形对照/g).length,5);
+  assert.match(html,/网络桥外/);
+  assert.match(html,/F\.Cu/);
+  assert.match(html,/所有线索均未豁免/);
+  assert.match(html,/&lt;NT1&gt;/);
+  assert.ok(!html.includes('<NT1>'));
+  assert.ok(!html.includes('NaN'));
+});
+
+test('F179 未确认的覆铜在离线报告单列，正逆序都能找到目标，不能当成短路或消失',()=>{
+  const {ir}=parse(`(zone (net 1) (layer B.Cu)
+    (filled_polygon (pts (xy 0 0) (xy 5 0) (xy 5 5) (xy 0 5))))
+    (footprint X (layer B.Cu) (at 3 3)
+      (pad 1 smd circle (size 0.4 0.4) (at 0 0) (layers B.Cu) (net 2)))`);
+  for (const board of [ir,{...ir,prims:[...ir.prims].reverse()}]) {
+    const conn=buildConnectivity(board);
+    assert.equal(conn.summary.shorts,0);
+    assert.equal(conn.contactReview.counts.total,0);
+    assert.deepEqual(conn.pourInteraction.pendingPairs,[{aUid:1,bUid:2,layers:[2]}]);
+    const html=buildHtmlReport(board,null,conn);
+    assert.match(html,/覆铜待核（1 对）/);
+    assert.match(html,/局部铜形对照/);
+    assert.match(html,/未计入短路/);
+  }
+});
+
+test('F179 千点多边形在局部图仍有连续圆角描边，空心部分不填铜',()=>{
+  const pts=Array.from({length:1083},(_,i)=>`(xy ${i/1083*4} 0)`).join(' ');
+  const ir=annotateKicadBoard(parse(poly('none').replace('(xy 0 0)',pts)));
+  const html=buildHtmlReport(ir,null,buildConnectivity(ir));
+  assert.match(html,/<polygon [^>]+fill="none"[^>]+stroke-linejoin="round"/);
+  assert.equal(html.match(/局部铜形对照/g).length,2);
 });

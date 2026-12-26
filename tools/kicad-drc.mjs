@@ -139,6 +139,8 @@ function main() {
   for (const warning of warnings) console.log('  复核提示     ' + warning);
   if (parsed.unknown.length) console.log(`  报告里认不出的字段  ${parsed.unknown.join('；')}`);
   for (const line of summarizeComparison(cmp)) console.log(`  ${line}`);
+  const c = cmp.contactReview.counts;
+  if (c.total) console.log(`  单方接触复核 ${c.total} 条，桥内 ${c.netTie}，桥外 ${c.tieNeighbor}，同脚号 NC ${c.ncPad}，填充待核 ${c.pendingPour}，封装图形 UUID ${c.graphicUuid} / 位置 ${c.graphicPosition}，无充分线索 ${c.unknown}。均未豁免。`);
   if (Object.keys(cmp.outOfScope).length) {
     console.log(`  不在对账口径内的 KiCad 判词  ${Object.entries(cmp.outOfScope).map(([k, n]) => `${k}×${n}`).join(' ')}`);
   }

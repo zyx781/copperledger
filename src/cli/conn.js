@@ -74,6 +74,8 @@ export function cmdConn(argv) {
     console.log(`  具名网络  ${s.nets}`);
     console.log('');
     console.log(`  短路      ${s.shorts}`);
+    const review=report.contactReview?.counts;
+    if (review?.total) console.log(`  异网直接接触 ${review.total} 对，桥内 ${review.netTie}，桥外 ${review.tieNeighbor}，同脚号 NC ${review.ncPad}，无充分线索 ${review.unknown}。均未豁免。`);
     console.log(`  未连接网络 ${s.openNets}`);
     console.log(`  悬空图元   ${s.floating}`);
     console.log(`  无名连通体 ${s.unnamedGroups}`);

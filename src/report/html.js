@@ -13,6 +13,7 @@
  *   紫   网表不一致
  */
 
+import { contactPanels } from './kicadContacts.js';
 import { CSS, PALETTE as CLASS_COLOR } from './style.js';
 
 export { CLASS_COLOR };
@@ -336,6 +337,7 @@ export function buildHtmlReport(ir, verdict, conn, opts = {}) {
     <h2>${verdict ? '板图与判词分布' : '板图'}<span class="hint">悬停标记看坐标与证据</span></h2>
     <div class="svgbox">${boardSvg(ir, verdict, conn, opts)}</div>
   </section>
+  ${contactPanels(ir,conn,esc)}
   ${conn ? `<section>
     <details${openCount ? ' open' : ''}>
       <summary>未连接网络与断口机制（共 ${openCount} 个网络）</summary>

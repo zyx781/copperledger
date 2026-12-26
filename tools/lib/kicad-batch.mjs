@@ -2,6 +2,7 @@ import {readFileSync,writeFileSync,mkdirSync,existsSync,readdirSync,renameSync,r
 import {resolve,join,basename} from 'node:path';
 import {spawnSync,execFileSync} from 'node:child_process';
 import {createHash,randomUUID} from 'node:crypto';
+import {reviewKinds} from '../../src/verdict/kicadIntent.js';
 import {kicadPcbToIr} from '../../src/ir/kicadpcb.js';
 import {KICAD_CLEARANCE_TYPES} from '../../src/evidence/kicadDrc.js';
 import {resolveKicadCli,validateDrcReport} from './kicad-cli.mjs';
@@ -25,6 +26,7 @@ function compare(row,board,raw,file) {
   row.requiredMm=requiredMm;
   row.reportLimits=cmp.reportLimits;
   row.pendingPour=cmp.pendingPour.length;
+  row.contactReview=cmp.contactReview.counts;
   const {pairs,contact,clearance,uuid,position,ambiguous}=cmp.footprintCopper;
   row.footprintCopper={pairs,contact,clearance,uuid,position,ambiguous};
   row.unresolved=sweep.counts.unresolved;
@@ -55,6 +57,8 @@ function summarize(results,collectOnly) {
     stats.uncomparedWithFindings=results.filter(r=>r.uncomparedInScope>0).length;
     stats.footprintCopper=Object.fromEntries(['pairs','contact','clearance','uuid','position','ambiguous']
       .map(k=>[k,checked.reduce((n,r)=>n+r.footprintCopper[k],0)]));
+    stats.contactReview=Object.fromEntries(['total',...reviewKinds]
+      .map(k=>[k,checked.reduce((n,r)=>n+r.contactReview[k],0)]));
     stats.withDifferences=checked.filter(r=>r.unmatched>0).length;
     for(const key of ['contact','clearance']) {
       stats[key]=Object.fromEntries(['kicad','ours','matched','onlyKiCad','onlyOurs','ourWithoutUuid',

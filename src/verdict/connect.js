@@ -21,6 +21,7 @@
  *   - 丝印 / 阻焊 / 钢网不参与连通。
  */
 
+import { connectedPairReview } from './kicadIntent.js';
 import { UniformGrid, suggestCellSize } from '../geom/grid.js';
 import { realizePrim, regionContainsPoint, shapeDist, pourGeometrySource, boardPourSource, CONTACT_TOL, MICROGAP_MM, NEAR_MISS_MM, MISSING_VIA_TOL_MM } from './shapes.js';
 import { pointInPolygon } from '../geom/poly.js';
@@ -352,6 +353,7 @@ export function buildConnectivity(ir, opts = {}) {
 
   const uf = new UnionFind(entries.length);
   const contacts = [];
+  const pendingFills = Array.isArray(ir.reviewLines) || Array.isArray(ir.reviewPolygons) ? [] : null;
   /**
    * 同网微米级缝隙候选（F52）：网表说连通、铜其实差几微米。
    * 先攒候选，等连通体算完再过滤——**只报"确实没连上"的那些**：
@@ -448,6 +450,8 @@ export function buildConnectivity(ir, opts = {}) {
 
         if (src === 'unknown') {
           pourStats.uncertain++;
+          pendingFills?.push({aUid:pourEntry.uid,bUid:otherEntry.uid,
+            layers:pourEntry.layers.filter(l=>otherEntry.layers.includes(l))});
           if (intrusions.length < 40) intrusions.push({
             pourNet: pourEntry.net, pourUid: pourEntry.uid, otherNet: otherEntry.net,
             otherKind: otherEntry.kind, otherUid: otherEntry.uid,
@@ -651,6 +655,10 @@ export function buildConnectivity(ir, opts = {}) {
       .sort((x, y) => x.gapMm - y.gapMm)
       .slice(0, topN),
   };
+  if (pendingFills) {
+    report.pourInteraction.pendingPairs=pendingFills;
+    report.contactReview=connectedPairReview(ir,entries,contacts);
+  }
   if (opts.full) report.components = components;
 
   return report;
