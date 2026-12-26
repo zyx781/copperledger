@@ -56,7 +56,7 @@ export function cmdPack(argv) {
     console.error(`读不到 DRC：${drcPath}（${e.message}）`);
     return 2;
   }
-  const issues = [...validateIR(ir), ...validateDrcInput(drc)];
+  const issues = [...validateIR(ir), ...validateDrcInput(drc, ir)];
   if (issues.length) {
     console.error('输入校验失败（退出码 2：这是输入错误，证据包不会生成）:');
     for (const m of issues.slice(0, 20)) console.error('  ' + m);

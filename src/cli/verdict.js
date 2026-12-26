@@ -56,7 +56,7 @@ export function cmdVerdict(argv) {
   // 在门禁上，把"我没读懂输入"说成"没有违规"是最坏的一种失败：
   // 它让错误的输入拿到绿灯，而且报告里看不出来（engine.state / total 全是 null）。
   const irIssues = validateIR(ir);
-  const drcIssues = validateDrcInput(drc);
+  const drcIssues = validateDrcInput(drc, ir);
   if (irIssues.length || drcIssues.length) {
     console.error('输入校验失败（退出码 2：这是输入错误，不是"没有违规"）:');
     for (const m of irIssues.slice(0, 20)) console.error(`  IR  ${m}`);

@@ -232,6 +232,10 @@ cases/case9-multilayer/ 四层板夹具（合成几何，只验分层语义）
 
 ## 3. 工作流 A：这块板到底该不该信（判词归因）
 
+先检查板号和采集状态。编辑器导出的 IR 用 `exportMeta.pcb.uuid`，离线导入用 `exportMeta.docUuid`。
+与 DRC 的 `pcb.uuid` 冲突，或报告明确标记采集失败时，`verdict`、`drcstats`、`repair` 和 `pack` 均退出 2。
+`drcState=failed` 仍可能是一份成功采集的违规清单。板号缺失或相同时，要另外核对设计版本。
+
 ```bash
 node bin/copperledger.js verdict cases/case1-driver/ir.json \
        --drc cases/case1-driver/drc.json --out v1.json
@@ -868,7 +872,7 @@ GET  /api/export/:id/report.html|verdict.json|model.json|opens.csv
 最小门禁（离线，无客户端）：
 
 ```yaml
-- run: node --test                                                   # 682 条单测（68 个文件）
+- run: node --test                                                   # 684 条单测（68 个文件）
 - run: node bin/copperledger.js selftest
 - run: node bin/copperledger.js cases
 - run: node bin/copperledger.js site --out site                # 静态站点能生成（页数/零外链在 CI 里另查）

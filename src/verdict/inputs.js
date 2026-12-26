@@ -82,9 +82,10 @@ export function fingerprint(v) {
  *  - drcState 是否表示"采集未完成"（跑到一半的结果不能当结论）
  *
  * @param {any} drc
+ * @param {any} [ir] 离线导入的板号在 docUuid，编辑器导出的在 pcb.uuid。
  * @returns {string[]}
  */
-export function validateDrcInput(drc) {
+export function validateDrcInput(drc, ir) {
   const errs = [];
   if (!drc || typeof drc !== 'object' || Array.isArray(drc)) {
     return ['DRC 输入不是对象：需要 `copperledger drc` 或编辑器导出的判词报告 JSON'];
@@ -96,6 +97,13 @@ export function validateDrcInput(drc) {
     ];
   }
 
+  // ok 表示采集成功，drcState=failed 则可能是一次完整的、确有违规的检查。
+  if (drc.ok !== undefined && drc.ok !== true) errs.push('DRC 采集失败或成功标记无效，请重新采集');
+  const drcId = drc.pcb?.uuid;
+  const irIds = [ir?.exportMeta?.docUuid, ir?.exportMeta?.pcb?.uuid].filter(Boolean);
+  if (drcId && irIds.some(id => id !== drcId)) {
+    errs.push(`PCB 板号不符，IR 与 DRC 的 PCB UUID 不一致（IR ${irIds.join(' / ')}，DRC ${drcId}）。请提供同板同版的报告。`);
+  }
   const n = drc.violations.length;
   if (typeof drc.totalCount === 'number' && drc.totalCount !== n) {
     errs.push(`报告被截断或自相矛盾：totalCount=${drc.totalCount}，实际 violations=${n}`);
@@ -103,7 +111,7 @@ export function validateDrcInput(drc) {
   if (typeof drc.totalCount !== 'number' && drc.totalCount !== null && drc.totalCount !== undefined) {
     errs.push(`totalCount 类型非法：${typeof drc.totalCount}`);
   }
-  if (typeof drc.drcState === 'string' && INCOMPLETE_STATES.has(drc.drcState.toLowerCase())) {
+  if (typeof drc.drcState === 'string' && INCOMPLETE_STATES.has(drc.drcState.trim().toLowerCase())) {
     errs.push(`采集未完成（drcState=${drc.drcState}）：不能把中途结果当结论`);
   }
 
@@ -113,7 +121,7 @@ export function validateDrcInput(drc) {
   for (let i = 0; i < n; i++) {
     const v = drc.violations[i];
     if (!v || typeof v !== 'object') { errs.push(`violations[${i}] 不是对象`); break; }
-    if (typeof v.errorType !== 'string' || !v.errorType) badType++;
+    if (typeof v.errorType !== 'string' || !v.errorType.trim()) badType++;
     const p = v.position;
     if (!p || !Number.isFinite(p.x) || !Number.isFinite(p.y)) badPos++;
     if (v.layerIds !== undefined && v.layerIds !== null && !Array.isArray(v.layerIds)) badLayer++;
@@ -125,8 +133,7 @@ export function validateDrcInput(drc) {
 }
 
 /**
- * 工程身份软校验：判词报告与 IR 是否来自同一块板。
- * 不做硬拒绝（字段在两条通道上不完全对称），但必须把不一致说出来。
+ * 名称与时间只能提醒人工核对。明确冲突的 UUID 在 validateDrcInput 中拒绝。
  *
  * @param {any} ir @param {any} drc
  * @returns {string[]} 警告（不阻止判定）
@@ -138,7 +145,9 @@ export function identityWarnings(ir, drc) {
     out.push(`DRC 来自 PCB「${drcPcb}」，IR 的工程名是「${ir.project}」——请确认是同一块板`);
   }
   if (drc?.checkedAt && ir?.exportedAt) {
-    const dt = Math.abs(Date.parse(drc.checkedAt) - Date.parse(ir.exportedAt));
+    // 编辑器 checkedAt 通常是 Unix 毫秒时间戳，Date.parse 对它会返回 NaN。
+    const time = value => typeof value === 'number' || /^\d{13}$/.test(value) ? Number(value) : Date.parse(value);
+    const dt = Math.abs(time(drc.checkedAt) - time(ir.exportedAt));
     if (Number.isFinite(dt) && dt > 60 * 60 * 1000) {
       out.push(`DRC 采集时间与 IR 导出时间相差 ${(dt / 3600000).toFixed(1)} 小时——两者可能不是同一版`);
     }

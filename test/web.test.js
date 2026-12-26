@@ -189,6 +189,18 @@ test('HTTP：上传 ir.json + drc.json（同一个 session）后能分析并导�
 
   const report = await (await fetch(`${url}/api/export/${session}/report.html`)).text();
   assert.match(report, /PCB2_V1\.1/);
+
+  // 替换原 DRC 后不能继续导出旧结论，也不能用旧分析跳过新板号检查。
+  const swap = await fetch(`${url}/api/upload?name=drc.json&session=${session}`, {
+    method: 'POST', body: readFileSync(join(ROOT, 'cases', 'case3-seeded', 'drc.json')),
+  });
+  assert.equal(swap.status, 200);
+  assert.equal((await fetch(`${url}/api/export/${session}/report.html`)).status, 404);
+  const mixed = await fetch(`${url}/api/regress`, {
+    method: 'POST', body: JSON.stringify({ beforeUpload: session, after: 'case4-pfc' }),
+  });
+  assert.equal(mixed.status, 422);
+  assert.match((await mixed.json()).error, /PCB UUID 不一致/);
 });
 
 test('HTTP：上传两版对照（case3 修前 → case1 修后 PASS，反向 FAIL）', async (t) => {

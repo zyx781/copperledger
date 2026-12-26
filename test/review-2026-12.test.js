@@ -25,7 +25,7 @@ import { reconcile, layerOfFile } from '../src/gerber/reconcile.js';
 import { readGerberSource } from '../src/cli/reconcile.js';
 import { parseGerber } from '../src/gerber/parse.js';
 import { summarizeGerber } from '../src/gerber/measure.js';
-import { validateDrcInput, fingerprint } from '../src/verdict/inputs.js';
+import { validateDrcInput, identityWarnings, fingerprint } from '../src/verdict/inputs.js';
 import { listZipEntries, readZipEntry, crc32 } from '../src/ir/zip.js';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -129,6 +129,20 @@ test('R05b DRC 输入契约：截断、未完成采集、缺 position 都要被�
   assert.ok(validateDrcInput({ violations: [], drcState: 'running' }).length > 0, '未完成采集要拦');
   assert.ok(validateDrcInput({ violations: [{ errorType: 'Safe Spacing', position: { x: null, y: 0 } }] }).length > 0);
   assert.equal(validateDrcInput({ violations: [], totalCount: 0, drcState: 'failed' }).length, 0);
+});
+
+test('F166 编辑器和离线板号都参与核对，名称与采集时间差仅作提醒', () => {
+  const drc = { ok: true, pcb: { uuid: 'A' }, drcState: 'failed', violations: [] };
+  for (const exportMeta of [{ docUuid: 'B' }, { pcb: { uuid: 'B' } }]) {
+    assert.match(validateDrcInput(drc, { exportMeta }).join(), /UUID 不一致/);
+  }
+  const ir = { exportMeta: { docUuid: 'A' }, exportedAt: '2026-12-08T04:33:52.370Z' };
+  assert.deepEqual(validateDrcInput(drc, ir), []);
+  assert.match(validateDrcInput({ ...drc, drcState: ' Running ' }).join(), /采集未完成/);
+  assert.deepEqual(identityWarnings(ir, { checkedAt: 1796704343611 }), []);
+  for (const stamp of [1796704343611, '1796704343611', '2026-12-08T04:32:23.611Z']) {
+    assert.match(identityWarnings({ exportedAt: '2026-12-08T08:00:00Z' }, { checkedAt: stamp }).join(), /相差/);
+  }
 });
 
 // ---------------------------------------------------------------- R06

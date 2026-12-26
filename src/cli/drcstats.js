@@ -61,7 +61,7 @@ export function cmdDrcStats(argv) {
   }
 
   const irIssues = validateIR(ir);
-  const drcIssues = validateDrcInput(drc);
+  const drcIssues = validateDrcInput(drc, ir);
   if (irIssues.length || drcIssues.length) {
     console.error('输入校验失败（退出码 2：这是输入错误，不是"没有违规"）：');
     for (const m of irIssues.slice(0, 20)) console.error(`  IR  ${m}`);

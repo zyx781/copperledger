@@ -30,6 +30,24 @@ const DRC = join(ROOT, 'cases', 'case3-seeded', 'drc.json');
 /** @param {string[]} args */
 const run = (args) => spawnSync(process.execPath, [BIN, ...args], { encoding: 'utf8', cwd: ROOT });
 
+test('归因、量化、修复、打包都拒绝另一块板的 DRC 以及失败的采集', t => {
+  const dir = mkdtempSync(join(tmpdir(), 'cl-identity-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const failed = join(dir, 'failed.json');
+  writeFileSync(failed, JSON.stringify({ ok: false, totalCount: 0, violations: [] }));
+  const wrong = join(ROOT, 'cases', 'case4-pfc', 'drc.json');
+  for (const cmd of ['verdict', 'drcstats', 'repair', 'pack']) {
+    const out = join(dir, cmd + '.json');
+    for (const [input, reason] of [[failed, /采集失败/], [wrong, /板号不符/]]) {
+      const p = run([cmd, IR, '--drc', input, '--out', out, '--json']);
+      assert.equal(p.status, 2, cmd + p.stderr);
+      assert.match(p.stderr, reason);
+      assert.equal(p.stdout, '');
+      assert.equal(existsSync(out), false);
+    }
+  }
+});
+
 test('conn：误传 DRC 退出 2，不得输出全零连通报告', () => {
   const p = run(['conn', DRC, '--json']);
   assert.equal(p.status, 2);

@@ -32,7 +32,7 @@ import { evaluateCases } from '../cli/cases.js';
 import { classifyViolations } from '../verdict/classify.js';
 import { buildConnectivity } from '../verdict/connect.js';
 import { validateIR } from '../ir/schema.js';
-import { validateDrcInput } from '../verdict/inputs.js';
+import { identityWarnings, validateDrcInput } from '../verdict/inputs.js';
 import { buildViewModel, compactItem } from './model.js';
 import { reviewPower } from '../verdict/power.js';
 import { powerReport } from '../report/power.js';
@@ -108,8 +108,13 @@ export function analyzeBoard({ ir, drc = null, meta = {} }) {
     err.issues = issues;
     throw err;
   }
+  if (drc !== null) {
+    const problems = validateDrcInput(drc, ir);
+    if (problems.length) throw Object.assign(new Error('DRC 输入无效，' + problems[0]), { code: 'DRC_INVALID', issues: problems });
+  }
   const t0 = Date.now();
   const verdict = drc ? classifyViolations(ir, drc) : null;
+  if (verdict) verdict.warnings = identityWarnings(ir, drc);
   const tVerdict = Date.now();
   // 这里**必须**把 topN 抬高：`buildConnectivity` 默认只保留前 40 条断口/短路（那是给终端看的），
   // 而工作台要拿它导"完整清单"的 CSV。若沿用默认值，CSV 会静默少掉一半条目——
@@ -150,10 +155,7 @@ async function boardFromUploadDir(dir) {
   if (boardFiles.length > 1 || lower.filter(([,name]) => /(?:^|\.)drc\.json$/.test(name)).length > 1)
     throw new Error('一次请提交一份板文件和最多一份同板 DRC。两版比较请用对照页。');
   const drc = drcName ? readJson(join(dir, drcName)) : null;
-  if (drcName) {
-    const problems = validateDrcInput(drc);
-    if (problems.length || drc.ok === false) throw new Error('DRC 输入无效，' + (problems[0] ?? '采集失败'));
-  }
+  if (drcName && drc === null) throw Object.assign(new Error('DRC 输入无效，文件内容为 null'), { code: 'DRC_INVALID' });
   let ir = null;
   let badLines = 0;
   let sourceNote = '';
@@ -192,9 +194,6 @@ async function boardFromUploadDir(dir) {
   if (!ir) {
     throw new Error('这个上传里没找到可读的板：需要 ir.json、*.epro2/.epru 或 *.kicad_pcb');
   }
-
-  if (drc?.pcb?.uuid && ir.exportMeta?.docUuid && ir.exportMeta.docUuid !== drc.pcb.uuid)
-    throw new Error('IR 与 DRC 的 PCB UUID 不一致，停止归因');
 
   return {
     ir,
@@ -416,6 +415,8 @@ export function createServer(opts = {}) {
         await mkdir(dir, { recursive: true });
         const body = await readBody(req);
         await writeFile(join(dir, safe), body);
+        // 同一批上传里替换了板或判词，旧分析不能继续用于导出和回归。
+        analyses.delete(id);
         return json(res, 200, { uploadId: id, name: safe, bytes: body.length });
       }
 
@@ -535,7 +536,7 @@ export function createServer(opts = {}) {
 
       return serveStatic(res, path);
     } catch (e) {
-      const code = e?.code === 'NO_CASE' || e?.code === 'NO_UPLOAD' ? 404 : e?.code === 'IR_INVALID' ? 422 : 500;
+      const code = e?.code === 'NO_CASE' || e?.code === 'NO_UPLOAD' ? 404 : ['IR_INVALID', 'DRC_INVALID'].includes(e?.code) ? 422 : 500;
       return json(res, code, { error: String(e?.message ?? e), issues: e?.issues ?? null });
     }
   });

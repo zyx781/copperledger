@@ -16,6 +16,7 @@ import { resolve, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { tmpdir } from 'node:os';
 import { classifyViolations } from '../verdict/classify.js';
+import { validateDrcInput } from '../verdict/inputs.js';
 import { regress } from '../verdict/regress.js';
 import { checkIsolation } from '../verdict/elec.js';
 import { checkCurrent } from '../verdict/current.js';
@@ -244,6 +245,8 @@ export function evaluateCases(opts = {}) {
     let report = null;
     if (hasDrc) {
       const drc = readJson(drcPath);
+      const issues = validateDrcInput(drc, ir);
+      if (issues.length) throw new Error(`${meta.name} DRC 输入无效，${issues[0]}`);
       report = classifyViolations(ir, drc);
       reports[meta.name] = report;
     }

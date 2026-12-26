@@ -5833,3 +5833,9 @@ Case 5 仍有文档写作 27 图元、14 网络。当前 IR 有 29 图元、15 �
 **状态：已验证。** Case 3 的两条间距违规在板框外。原来按板框取景，标记中心的 SVG 纵坐标为 0.9 和 −32.2，分别被部分裁切和完全裁掉。现在按板框、实际绘制的几何判词和断口位置共同取景，不改变判定或原始坐标。
 
 运行 `node --test test/report.test.js test/skill.test.js`，可复查板外标记、缺失坐标、非几何项，以及独立演示报告的 6 个标记均完整落入视口。
+
+## F166 · 拦截异板判词和采集失败，替换上传文件后重新判定
+
+**状态：已验证。** 曾用 Case 3 的 IR 配 Case 4 的 DRC，`verdict --fail-on real` 退出 0。带 `ok:false` 的空清单也可通过。现统一核对两类 IR 板号及采集状态，保留合法的 `drcState=failed` 结果。时间差提醒兼容编辑器的毫秒时间戳。
+
+工作台替换已分析文件后清除旧结果，异板输入返回 422。用 `node --test test/cli-exit-codes.test.js test/review-2026-12.test.js test/web.test.js` 复查。
