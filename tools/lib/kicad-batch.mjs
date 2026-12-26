@@ -29,6 +29,10 @@ function compare(row,board,raw,proof,file) {
   row.multiNetGraphics=conn.summary.multiNetGraphics;
   row.unnamedPadContacts=conn.summary.unnamedPadContacts;
   row.contactReview=cmp.contactReview.counts;
+  if(row.schematicNetConflicts!==cmp.schematicParity.netConflicts ||
+      row.excludedSchematicNetConflicts!==cmp.schematicParity.excludedRows.length) {
+    throw Error('原理图网络冲突数与原报告不符');
+  }
   row.excludedContacts=cmp.contactExclusions.reported;
   row.excludedContactsUnlocated=cmp.contactExclusions.unlocated;
   row.bridgePadChecks=cmp.bridgePadChecks.length;
@@ -57,7 +61,8 @@ function summarize(results,collectOnly) {
   const stats={selected:results.length,collected:raw.length,completed:results.filter(r=>r.ok).length,
     skipped:results.filter(r=>r.skip).length,failed:results.filter(r=>r.error).length,
     versions:[...new Set(raw.map(r=>r.version))],violations:sum('violations'),errors:sum('errors'),
-    warnings:sum('warnings'),exclusions:sum('exclusions'),unconnected:sum('unconnected')};
+    warnings:sum('warnings'),exclusions:sum('exclusions'),unconnected:sum('unconnected'),
+    schematicNetConflicts:sum('schematicNetConflicts'),excludedSchematicNetConflicts:sum('excludedSchematicNetConflicts')};
   if(!collectOnly) {
     stats.compared=checked.length;
     stats.limited=checked.filter(r=>r.reportLimits.length>0).length;
@@ -129,10 +134,15 @@ export function runBatch({sources,cache,out,subset=false,replay=false,collectOnl
         !p.version || p.version!==drc.kicad_version || JSON.stringify(p.args)!==JSON.stringify(args)) {
         throw Error('采集凭据与输入、版本、报告哈希或采集参数不符');
       }
+      if(p.schematic!==undefined) throw Error('批量归档不接受额外的原理图凭据，需用单板命令回放');
       checkProjectSnapshot(board,p);
       const parsed=validateDrcReport(drc,basename(board));
       if(parsed.units!=='mm' || !parsed.includedSeverities.includes('warning')) throw Error('缺少毫米单位或警告范围');
       const excluded=v=>v.excluded||v.severity==='exclusion';
+      // 一致性判词属于原生报告，即使该板没有可比铜图元也要计入。
+      const conflicts=parsed.schematicParity.filter(v=>v.type==='net_conflict');
+      row.excludedSchematicNetConflicts=conflicts.filter(excluded).length;
+      row.schematicNetConflicts=conflicts.length-row.excludedSchematicNetConflicts;
       Object.assign(row,{collected:true,version:p.version,violations:parsed.violations.length,unconnected:parsed.unconnected.length,
         exclusions:parsed.violations.filter(excluded).length,errors:parsed.violations.filter(v=>v.severity==='error'&&!excluded(v)).length,
         warnings:parsed.violations.filter(v=>v.severity==='warning'&&!excluded(v)).length,drcSha256:p.drcSha256});
@@ -142,6 +152,7 @@ export function runBatch({sources,cache,out,subset=false,replay=false,collectOnl
         compare(row,board,raw,proof,tmp);
         if(row.skip) {
           row.uncomparedInScope=parsed.violations.filter(v=>!excluded(v)&&KICAD_CLEARANCE_TYPES.has(v.type)).length;
+          if(row.schematicNetConflicts)row.skip+=`原生报告有 ${row.schematicNetConflicts} 条未排除的原理图网络冲突。`;
           if(row.uncomparedInScope)row.skip+=`原生报告有 ${row.uncomparedInScope} 条有效接触或间距判词未对照。`;
         }
       }
@@ -152,7 +163,7 @@ export function runBatch({sources,cache,out,subset=false,replay=false,collectOnl
   const stats=summarize(results,collectOnly);
   // 非严格模式仍可查阅部分结果。严格门禁优先报告未完整检查，不以分歧数代替覆盖范围。
   const incomplete=!stats.completed || stats.versions.length!==1 || stats.failed>0 ||
-    (failOnMismatch && (stats.limited>0 || stats.uncomparedWithFindings>0 || stats.pendingPour>0 || stats.multiNetGraphics>0 || stats.unnamedPadContacts>0));
+    (failOnMismatch && (stats.limited>0 || stats.uncomparedWithFindings>0 || stats.pendingPour>0 || stats.multiNetGraphics>0 || stats.unnamedPadContacts>0 || stats.schematicNetConflicts>0));
   // 先完成整批验证。回放失败不覆盖原先的逐板数据或汇总。
   const name=(collectOnly?'collection':'summary')+(subset?'-'+hash(sources.map(s=>s.id).join('/')).slice(0,12):'');
   const failedReplay=replay && incomplete;

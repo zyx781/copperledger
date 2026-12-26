@@ -431,6 +431,40 @@ test('F189 单板只引用已核对的项目排除项，实际报告的 excluded
   }
 });
 
+test('F190 严格回放不能忽略原理图网络冲突，错误级范围、排除、空数组和损坏记录有别', t => {
+  const { dir, board, report, output, invoke, setReport } = kicadFixture(t);
+  const args = [board, '--report', report, '--json', output, '--fail-on-mismatch'];
+  const conflict = { type: 'net_conflict', severity: 'warning', description: 'missing pad', items: [{ uuid: 'part' }] };
+  const result = () => JSON.parse(readFileSync(join(dir, output)));
+  setReport({ schematic_parity: [conflict] });
+  const blocked = invoke(args);
+  assert.equal(blocked.status, 2, blocked.stdout);
+  assert.match(blocked.stderr, /原理图网络冲突/);
+  assert.match(blocked.stdout, /schematic_parity\[0\].*未定位.*missing pad/);
+  assert.equal(result().cmp.schematicParity.unlocated, 1);
+  assert.equal(result().cmp.contact.ours, 0);
+  assert.equal(result().cmp.clearance.ours, 0);
+  assert.equal(invoke([board, '--report', report]).status, 0);
+  assert.equal(invoke([...args, '--severity', 'error']).status, 0);
+  setReport({ schematic_parity: [{ ...conflict, excluded: true }, { ...conflict, severity: 'exclusion' }] });
+  assert.equal(invoke(args).status, 0);
+  assert.equal(result().cmp.schematicParity.excluded, 2);
+  assert.deepEqual(result().cmp.schematicParity.excludedRows.map(v=>v.index), [0,1]);
+  assert.match(invoke(args).stdout,/已排除网络冲突.*part.*missing pad/);
+  setReport({ schematic_parity: [] });
+  const empty = invoke(args);
+  assert.equal(empty.status, 0);
+  assert.match(empty.stdout, /空数组不能证明/);
+  const previous = readFileSync(join(dir, output));
+  for (const bad of [null, {}, [null], [{ ...conflict, items: [null] }], [{ ...conflict, severity: 'wrong' }]]) {
+    setReport({ schematic_parity: bad });
+    const r = invoke(args);
+    assert.equal(r.status, 2, r.stdout);
+    assert.match(r.stderr, /schematic_parity/);
+    assert.deepEqual(readFileSync(join(dir, output)), previous);
+  }
+});
+
 test('编辑器导出：ir 参数解析可用，工程与输出同名时在打开编辑器前停止', () => {
   const help = run(['ir', '--help']);
   assert.equal(help.status, 0, help.stderr);
@@ -703,4 +737,157 @@ test('F181 直接导出有覆铜相交风险，或一条无网铜跨网，conn �
     assert.equal(check.status,expected?2:0,check.stderr);
     if (expected) assert.match(check.stderr,/严格检查不完整/);
   }
+});
+
+function parityFixture(t) {
+  const f = kicadFixture(t);
+  const root = '123 demo.kicad_sch', child = 'parts/io.kicad_sch', net = 'net.fixture';
+  mkdirSync(join(f.dir,'parts'));
+  const put = (file, data) => writeFileSync(join(f.dir,file),data);
+  const board = `(kicad_pcb (version 20241229) (layers (0 "F.Cu" signal) (2 "B.Cu" signal))
+    (net 1 "NC") (footprint "Header" (layer "F.Cu") (at 10 11) (property "Reference" "J1")
+    (pad "6" smd rect (at 1 2) (size 1 1) (layers "F.Cu") (net 1 "NC") (uuid "pad6"))))`;
+  put(f.board,board);
+  put(root,'(kicad_sch (sheet (property "Sheetfile" "parts/io.kicad_sch"))' +
+    ' (sheet (property "Sheet file" "${KIPRJMOD}/parts/io.kicad_sch")))');
+  put(child,'(kicad_sch)');
+  const source = '(export (components (comp (ref J1))) (nets (net (name GND) (node (ref J1) (pin 6)))))';
+  put(net,source);
+  const conflict = { type:'net_conflict', severity:'warning', description:'no net names in this text',
+    items:[{uuid:'pad6',pos:{x:11,y:13}}] };
+  f.setReport({schematic_parity:[conflict]});
+  put('sch',`const fs = require('node:fs'), a = process.argv.slice(2);
+    if (a.slice(0,5).join(' ') !== 'export netlist --format kicadsexpr --output' ||
+       !a.at(-1).endsWith('${root}')) process.exit(3);
+    fs.copyFileSync('${net}',a[5]);`);
+  put('pcb',`const fs = require('node:fs'), a = process.argv;
+    if (a.at(-4) !== '--schematic-parity') process.exit(4);
+    fs.copyFileSync('${f.report}',a[a.indexOf('--output')+1]);`);
+  return {...f,root,child,net,put,source,
+    live: (args=[]) => f.invoke([f.board,'--schematic-parity',...args],process.execPath),
+    result: () => JSON.parse(readFileSync(join(f.dir,f.output)))};
+}
+
+test('F190 现场采集交叉核对网表，回放绑定主图、重复实例子图和网表原字节', t => {
+  const { live, board, output, result, invoke, put, child, root, dir } = parityFixture(t);
+  const r = live(['--json',output,'--all-track-errors','--keep-report','--fail-on-mismatch']);
+  assert.equal(r.status,2,r.stderr);
+  assert.match(r.stderr,/原理图网络冲突/);
+  assert.match(r.stdout,/J1\.6 .*板上 NC，网表 GND/);
+  const { capture, cmp } = result(), { files, schematic } = capture;
+  const folder = dirname(files.receipt);
+  assert.ok(folder.startsWith(join(tmpdir(), 'cl-kicad-drc-')));
+  t.after(() => rmSync(folder, { recursive:true,force:true }));
+  assert.equal(files.netlist,join(folder,'netlist.net'));
+  assert.equal(capture.schematicParity,true);
+  assert.deepEqual(capture.args.slice(-2),['--all-track-errors','--schematic-parity']);
+  assert.deepEqual(schematic.files.map(f=>f.name),[root,child]);
+  assert.equal(schematic.components,1);
+  assert.equal(schematic.nets,1);
+  assert.equal(cmp.schematicParity.rows[0].pad.schematicNet,'GND');
+  const replay = [board,'--report',files.report,'--receipt',files.receipt,'--json'];
+  const rerun = () => invoke([...replay,output]);
+  const check = rerun();
+  assert.equal(check.status,0,check.stderr);
+  assert.deepEqual(result().cmp,cmp);
+  assert.equal(result().capture.schematicParity,true);
+  assert.equal(result().capture.mode,'receipt');
+  const original = readFileSync(join(dir,output));
+  assert.match(invoke([board,'--report',files.report,'--json',files.netlist]).stderr,/输出不能覆盖输入/);
+  const alias = join(dir,'child-alias.json');
+  linkSync(join(dir,child),alias);
+  for (const path of [child,alias,files.netlist,root]) {
+    assert.match(invoke([...replay,path]).stderr,/输出不能覆盖输入/);
+  }
+  const proof = JSON.parse(readFileSync(files.receipt));
+  for (const changed of [{...proof,schematic:undefined}, {...proof,args:proof.args.slice(0,-1)},
+    {...proof,projectFiles:undefined,captureVersion:undefined}]) {
+    writeFileSync(files.receipt,JSON.stringify(changed));
+    const invalid = rerun();
+    assert.equal(invalid.status,2,invalid.stderr);
+    assert.match(invalid.stderr,/原理图/);
+  }
+  writeFileSync(files.receipt,JSON.stringify(proof));
+  for (const name of [child,root]) {
+    const old = readFileSync(join(dir,name),'utf8');
+    put(name,old+'\n');
+    assert.match(rerun().stderr,/子图与采集时不一致/);
+    put(name,old);
+  }
+  const exported = readFileSync(files.netlist,'utf8');
+  writeFileSync(files.netlist,exported.replace('GND','VCC'));
+  assert.match(rerun().stderr,/配套网表/);
+  rmSync(files.netlist);
+  assert.match(rerun().stderr,/网表/);
+  assert.deepEqual(readFileSync(join(dir,output)),original);
+});
+
+
+
+test('F190 原理图材料不全、网表为空或漏检一致性时拒绝出具完整结果',t=>{
+  const {live,board,report,dir,root,child,net,put,source,output,invoke,setReport,result} = parityFixture(t);
+  const args = ['--json',output,'--fail-on-mismatch'];
+  assert.match(invoke([board,'--report',report,'--schematic-parity']).stderr,/现场采集/);
+  assert.match(invoke([board,'--report',report,'--json',root]).stderr,/输出不能覆盖输入/);
+  assert.match(live(['--json',child]).stderr,/输出不能覆盖输入/);
+  const check = pattern => {
+    const r = live(args);
+    assert.equal(r.status,2,r.stdout);
+    assert.match(r.stderr,pattern);
+    assert.equal(existsSync(join(dir,output)),false);
+  };
+  for (const bad of ['(export)', '(export (nets))','(export (components (comp (ref A))) (nets (net (name X))))']) {
+    put(net,bad);
+    check(/网表为空/);
+  }
+  put(net,source.slice(0,-1));
+  check(/未闭合/);
+  put(net,source);
+  setReport({});
+  check(/缺少 schematic_parity/);
+  setReport({schematic_parity:[],ignored_checks:[{key:'net_conflict'}]});
+  check(/忽略 net_conflict/);
+  setReport({schematic_parity:[]});
+  const clean = live(args);
+  assert.equal(clean.status,0,clean.stderr);
+  assert.match(clean.stdout,/本次范围内未返回一致性判词/);
+  assert.equal(result().capture.schematicParity,true);
+  assert.equal(result().capture.files,undefined);
+  rmSync(join(dir,output));
+  put(child,'(kicad_sch (sheet (property "Sheetfile" "../123 demo.kicad_sch")))');
+  check(/循环引用/);
+  put(child,'(kicad_sch (sheet (property "Sheetfile" "${UNKNOWN}/x.kicad_sch")))');
+  check(/路径变量/);
+  put(child,'(kicad_sch (sheet))');
+  check(/Sheetfile/);
+  put(child,'(kicad_sch (sheet (property "Sheetfile" "../old.sch")))');
+  put('old.sch','(kicad_sch)');
+  check(/旧格式/);
+  for (const bad of ['(kicad_sch "truncated', '(kicad_sch))','(kicad_sch']) {
+    put(child,bad);
+    check(/未闭合|多余的右括号/);
+  }
+  rmSync(join(dir,child));
+  check(/找不到声明/);
+  rmSync(join(dir,root));
+  check(/找不到声明/);
+});
+
+test('F190 重复网表节点不能选取首个网络，采集中途改子图也不能通过',t=>{
+  const {live,output,put,net,result,source} = parityFixture(t);
+  const duplicate = source.slice(0,-2)+' (net (name VCC) (node (ref J1) (pin 6)) (node (ref J1) (pin 1)))))';
+  put(net,duplicate);
+  const args = ['--json',output];
+  const ambiguous = live(args);
+  assert.equal(ambiguous.status,0,ambiguous.stderr);
+  assert.equal(result().cmp.schematicParity.rows[0].pad.schematicNet,null);
+  assert.match(ambiguous.stdout,/网表 无法唯一定位/);
+  const previous = result();
+  put('pcb',`const fs = require('node:fs');
+    fs.appendFileSync('parts/io.kicad_sch',' ');
+    fs.copyFileSync('drc.json',process.argv[process.argv.indexOf('--output')+1]);`);
+  const drift = live(args);
+  assert.equal(drift.status,2,drift.stderr);
+  assert.match(drift.stderr,/子图与采集时不一致/);
+  assert.deepEqual(result(),previous);
 });

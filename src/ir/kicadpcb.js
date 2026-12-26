@@ -25,9 +25,10 @@ import { applyRingLayers, chamferOutline, ringDrill } from './kicadCopper.js';
 /**
  * 把 S-expression 文本解析成嵌套数组（字符串原子 / 数字保持字符串，取用时再转）。
  * @param {string} text
+ * @param {{strict?: boolean}} [options] 原理图和网表取证时拒绝被截断的文档。
  * @returns {any[]}
  */
-export function parseSexpr(text) {
+export function parseSexpr(text, { strict = false } = {}) {
   const root = [];
   const stack = [root];
   let i = 0;
@@ -42,20 +43,22 @@ export function parseSexpr(text) {
       continue;
     }
     if (ch === ')') {
+      if (strict && stack.length === 1) throw new Error('多余的右括号。没进 IR，不是没有。');
       stack.pop();
       i++;
       continue;
     }
     if (ch === '"') {
-      let s = '';
+      let s = '', closed = false;
       i++;
       while (i < n) {
         const c = text[i];
         if (c === '\\' && i + 1 < n) { s += text[i + 1]; i += 2; continue; }
-        if (c === '"') { i++; break; }
+        if (c === '"') { closed = true; i++; break; }
         s += c;
         i++;
       }
+      if (strict && !closed) throw new Error('字符串未闭合。没进 IR，不是没有。');
       stack[stack.length - 1].push(s);
       continue;
     }
@@ -64,6 +67,7 @@ export function parseSexpr(text) {
     while (i < n && !'()"\t\r\n '.includes(text[i])) { s += text[i]; i++; }
     if (s) stack[stack.length - 1].push(s);
   }
+  if (strict && stack.length !== 1) throw new Error('文档括号未闭合。没进 IR，不是没有。');
   return root;
 }
 

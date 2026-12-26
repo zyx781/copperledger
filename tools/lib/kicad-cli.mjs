@@ -5,9 +5,9 @@ import { basename, delimiter, join, parse, resolve } from 'node:path';
 import { KICAD_CLEARANCE_TYPES, parseKiCadDrcReport } from '../../src/evidence/kicadDrc.js';
 
 // 单板与批量归档共用参数顺序。板路径和输出位置另传，归档移动后仍可回放。
-export function drcArgs(severity, allTracks) {
+export function drcArgs(severity, allTracks, schematicParity = false) {
   return ['pcb', 'drc', '--format', 'json', '--units', 'mm', '--severity-' + severity,
-    ...(allTracks ? ['--all-track-errors'] : [])];
+    ...(allTracks ? ['--all-track-errors'] : []), ...(schematicParity ? ['--schematic-parity'] : [])];
 }
 
 // .kicad_prl 为界面状态，只防误写。工程与自定义规则按入口名及真实板名都检查。
@@ -133,7 +133,9 @@ export function validateDrcReport(report, boardName) {
       report.ignored_checks.some(c => !nonempty(c?.key)))) throw new Error('ignored_checks 无效');
   const ignored = parsed.ignoredChecks.filter(c => KICAD_CLEARANCE_TYPES.has(c.key));
   if (ignored.length) throw new Error('报告明确忽略了待对照规则 ' + ignored.map(c => c.key).join(', '));
-  for (const key of ['violations', 'unconnected_items']) {
+  for (const key of ['violations', 'unconnected_items', 'schematic_parity']) {
+    if (key === 'schematic_parity' && report[key] === undefined) continue;
+    if (!Array.isArray(report[key])) throw new Error('KiCad 报告 ' + key + ' 不是数组，没进 IR，不是没有。');
     for (const [i, row] of report[key].entries()) {
       if (!nonempty(row?.type) || !['error','warning','exclusion','info'].includes(row.severity) || !Array.isArray(row.items)
           || (row.excluded !== undefined && typeof row.excluded !== 'boolean')
@@ -142,6 +144,7 @@ export function validateDrcReport(report, boardName) {
       }
     }
   }
+  parsed.hasParitySection = Array.isArray(report.schematic_parity);
   parsed.unknown = parsed.unknown.filter(s => s !== '缺 type');
   if (parsed.unknown.length) throw new Error('KiCad 报告字段无效：' + parsed.unknown.join('；'));
   return parsed;

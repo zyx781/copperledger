@@ -668,3 +668,69 @@ test('F189 旧位置、异层、重复 UUID 和多个扫描候选拒绝关联，
     assert.deepEqual(e.rows,[]);
   }
 });
+
+const parityExample = (records, ir=parse(bridgePad()).ir, pending=true) => {
+  const p=parseKiCadDrcReport({coordinate_units:'mm',violations:[],schematic_parity:records});
+  const findings=pending ? [{aUid:get(ir,'one').uid,bUid:get(ir,'outside').uid,
+    state:'unresolved',geometryState:'contact',unresolvedKind:'pour-geometry'}] : [];
+  return compareWithKiCadDrc(p,{ir,sweep:{findings}});
+};
+const parityConflict = {type:'net_conflict',severity:'warning',description:'net mismatch',
+  items:[item('outside',0.7,0)]};
+
+test('F190 原理图网络冲突与待核铜形分别计数，重填消除接触后仍能定位同一焊盘',()=>{
+  const records=[{...parityConflict,type:'footprint_symbol_mismatch'},parityConflict,{...parityConflict,excluded:true}];
+  const ir=parse(bridgePad()).ir;
+  const c=parityExample(records,ir);
+  assert.deepEqual(c.pendingPour[0].schematicConflicts,[1]);
+  assert.deepEqual(c.contactReview.rows[0].schematicConflicts,[1]);
+  assert.equal(c.contactReview.counts.pendingPour,1);
+  const p=c.schematicParity;
+  assert.equal(p.reported,3);
+  assert.equal(p.excluded,1);
+  assert.equal(p.netConflicts,1);
+  assert.equal(p.unlocated,0);
+  assert.deepEqual(p.byType,{net_conflict:1,footprint_symbol_mismatch:1});
+  assert.deepEqual(p.rows[0].relatedKeys,['one|outside']);
+  assert.equal(p.excludedRows.length,1);
+  assert.equal(p.excludedRows[0].index,2);
+  assert.equal(p.excludedRows[0].pad,undefined);
+  assert.equal(p.rows[0].pad.uuid,'outside');
+  assert.equal(p.rows[0].pad.pin,'1');
+  assert.equal(p.rows[0].index,1);
+  assert.equal(p.rows[0].description,'net mismatch');
+  const after=parityExample(records,ir,false);
+  assert.equal(after.contactReview.counts.total,0);
+  assert.deepEqual(after.schematicParity.rows[0].pad,p.rows[0].pad);
+  assert.deepEqual(after.schematicParity.rows[0].relatedKeys,[]);
+});
+
+test('F190 原理图冲突缺少唯一锚点或层矛盾时保留原判词，不猜测引脚',()=>{
+  const choices=[{layer:'B.Cu'}, {layer:'unknown'}, {items:[item('outside',3,4)]},
+    {items:[{uuid:'outside'}]}, {items:[item('missing',0.7,0)]},
+    {items:[item('outside',0.7,0),item('one',0,0)]}, {items:[]}];
+  const c=parityExample(choices.map(change=>({...parityConflict,...change})));
+  assert.equal(c.schematicParity.netConflicts,choices.length);
+  assert.equal(c.schematicParity.unlocated,choices.length);
+  assert.ok(c.schematicParity.rows.every(r=>!r.pad));
+  assert.ok(!c.contactReview.rows[0].schematicConflicts);
+  assert.ok(!c.pendingPour[0].schematicConflicts);
+  const ir=parse(bridgePad()).ir;
+  ir.prims.push({...get(ir,'outside'),uid:999});
+  assert.equal(parityExample([parityConflict],ir).schematicParity.unlocated,1);
+});
+
+test('F190 同一桥外接触已严格匹配也要提示网络冲突，英寸按报告单位换算',()=>{
+  const ir=parse(bridgePad()).ir;
+  const inv=1/25.4;
+  const parsed=parseKiCadDrcReport({coordinate_units:'in',
+    violations:[finding([item('outside',0.7*inv,0),item('one',0,0)])],
+    schematic_parity:[{...parityConflict,items:[item('outside',0.7*inv,0)]}]});
+  const findings=[{aUid:get(ir,'one').uid,bUid:get(ir,'outside').uid,state:'contact'}];
+  const c=compareWithKiCadDrc(parsed,{ir,sweep:{findings}});
+  assert.equal(c.contact.matched,1);
+  assert.equal(c.contactReview.counts.total,0);
+  assert.deepEqual(c.bridgePadChecks[0].schematicConflicts,[0]);
+  assert.equal(c.schematicParity.unlocated,0);
+  assert.deepEqual(c.schematicParity.rows[0].relatedKeys,['one|outside']);
+});

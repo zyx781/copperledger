@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * KiCad DRC 逐对象对账。0 表示已完成，1 表示接触或间距门禁有分歧，
- * 2 表示参数、输入、采集或输出失败。未连接按网络定性对照，不计入门禁。
+ * 2 表示输入、采集、输出失败或严格核对不完整（含原理图网络冲突）。未连接按网络定性对照，不计入门禁。
  */
 
 import { execFileSync } from 'node:child_process';
@@ -17,12 +17,14 @@ import { kicadPcbToIr } from '../src/ir/kicadpcb.js';
 import { sweepClearance } from '../src/verdict/sweep.js';
 import { buildConnectivity } from '../src/verdict/connect.js';
 import { compareWithKiCadDrc, summarizeComparison, DEFAULT_ASSUMED_CLEARANCE_MM } from '../src/evidence/drcCompare.js';
+import { checkSchematic, exportSchematic, schematicTree } from './lib/kicad-schematic.mjs';
 import { checkProjectSnapshot, contactSettings, drcArgs, projectInputs, projectSnapshot, resolveKicadCli, validateDrcReport } from './lib/kicad-cli.mjs';
 
 const usage = '用法: node tools/kicad-drc.mjs <board.kicad_pcb> [--required 0.2] [--json out.json]\n'
-  + '      [--all-track-errors] [--keep-report] [--severity all|error] [--fail-on-mismatch]\n'
+  + '      [--all-track-errors] [--schematic-parity] [--keep-report] [--severity all|error] [--fail-on-mismatch]\n'
   + '      回放改用 --report drc.json [--receipt receipt.json]，不能事后增报走线。\n'
   + '      --all-track-errors 要求 KiCad 报告更多走线问题，仍须留意报告条数限制。\n'
+  + '      --schematic-parity 使用同名 .kicad_sch 并导出网表，保留时与凭据一同归档。\n'
   + '      门禁默认要求报告包含 error 和 warning。仅核对错误时显式指定 --severity error。';
 
 const sha256 = bytes => createHash('sha256').update(bytes).digest('hex');
@@ -43,17 +45,21 @@ function readReport(file, board, boardHash) {
 
 // 记录和核对实际采集口径。回放时的 --severity error 只缩小对账范围，不能改变原始凭据。
 function captureInfo(mode, parsed, identity, args) {
-  if (!args && mode === 'unverified') return { mode, ...identity, args: null, allTrackErrors: null };
+  if (!args && mode === 'unverified') return { mode, ...identity, args: null, allTrackErrors: null, schematicParity: null };
   const allTrackErrors = Array.isArray(args) && args.includes('--all-track-errors');
   const errorsOnly = Array.isArray(args) && args.includes('--severity-error');
-  const expected = drcArgs(errorsOnly ? 'error' : 'all', allTrackErrors);
+  const schematicParity = Array.isArray(args) && args.includes('--schematic-parity');
+  const expected = drcArgs(errorsOnly ? 'error' : 'all', allTrackErrors, schematicParity);
   if (JSON.stringify(args) !== JSON.stringify(expected)) throw new Error('不支持的采集凭据参数');
   if (parsed.units !== 'mm') throw new Error('报告与采集参数 --units mm 不符');
   const range = parsed.includedSeverities;
   if (range.length && (errorsOnly ? range.some(s => s !== 'error') : !range.includes('warning'))) {
     throw new Error('报告的 error / warning 范围与采集参数不符');
   }
-  return { mode, ...identity, args, allTrackErrors };
+  if (schematicParity && (!parsed.hasParitySection || parsed.ignoredChecks.some(c => c.key === 'net_conflict'))) {
+    throw new Error('缺少 schematic_parity 或已忽略 net_conflict，无法核对原理图网络。没进 IR，不是没有。');
+  }
+  return { mode, ...identity, args, allTrackErrors, schematicParity };
 }
 
 function replay(board, boardHash, report, receipt) {
@@ -69,14 +75,23 @@ function replay(board, boardHash, report, receipt) {
     if (value !== proof?.[field]) throw new Error(`采集凭据 ${field} 与当前板、报告或 KiCad 版本不符`);
   }
   const snapshot = checkProjectSnapshot(board, proof);
-  return { parsed, capture: { ...captureInfo('receipt', parsed, identity, proof.args), ...snapshot } };
+  const capture = { ...captureInfo('receipt', parsed, identity, proof.args), ...snapshot };
+  if (!capture.schematicParity) {
+    if (proof.schematic !== undefined) throw new Error('原理图凭据与采集参数不符');
+    return { parsed, capture };
+  }
+  if (!snapshot) throw new Error('原理图核对缺少同版工程凭据');
+  const netlist = checkSchematic(board, dirname(resolve(receipt)), proof.schematic);
+  capture.schematic = netlist.proof;
+  return { parsed, capture, netlist };
 }
 
-function collect(cli, board, boardHash, args, keepReport) {
+function collect(cli, board, boardHash, args, keepReport, tree) {
   const snapshot = projectSnapshot(board);
   const tmp = mkdtempSync(join(tmpdir(), 'cl-kicad-drc-'));
   const file = join(tmp, 'drc.json');
   try {
+    const netlist = tree && exportSchematic(cli, tree, tmp);
     try {
       execFileSync(cli, [...args, '--output', file, resolve(board)], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], timeout: 120000 });
     } catch (error) {
@@ -88,14 +103,22 @@ function collect(cli, board, boardHash, args, keepReport) {
     if (sha256(readFileSync(board)) !== boardHash) throw new Error('采集期间板文件发生变化，请重新采集');
     const { parsed, identity } = readReport(file, board, boardHash);
     checkProjectSnapshot(board, snapshot);
+    if (netlist) {
+      checkSchematic(board, tmp, netlist.proof);
+      snapshot.schematic = netlist.proof;
+    }
     const capture = { ...captureInfo('live', parsed, identity, args), ...snapshot };
     if (keepReport) {
       const receipt = join(tmp, 'receipt.json');
       writeFileSync(receipt, JSON.stringify({ ...identity, ...snapshot, at: new Date().toISOString(), args }, null, 2) + '\n', { flag: 'wx' });
       capture.files = { report: file, receipt };
+      if (netlist) {
+        capture.files.netlist = join(tmp, 'netlist.net');
+        console.log('原理图导出网表保留在：' + capture.files.netlist);
+      }
       console.log(`采集凭据保留在：${receipt}`);
     }
-    return { parsed, capture };
+    return { parsed, capture, netlist };
   } finally {
     if (keepReport && existsSync(file)) console.log(`KiCad 原始报告保留在：${file}`);
     else rmSync(tmp, { recursive: true, force: true });
@@ -107,7 +130,7 @@ function main() {
     allowPositionals: true, tokens: true,
     options: {
       required: { type: 'string' }, json: { type: 'string' }, report: { type: 'string' }, severity: { type: 'string' },
-      receipt: { type: 'string' }, 'all-track-errors': { type: 'boolean' },
+      receipt: { type: 'string' }, 'all-track-errors': { type: 'boolean' }, 'schematic-parity': { type: 'boolean' },
       'keep-report': { type: 'boolean' }, 'fail-on-mismatch': { type: 'boolean' }, help: { type: 'boolean', short: 'h' },
     },
   });
@@ -123,16 +146,24 @@ function main() {
   if (positionals.length !== 1 || !board.trim()) throw new Error(usage);
   if (a.report && a['keep-report']) throw new Error('--report 和 --keep-report 不能同时使用');
   if (a.report && a['all-track-errors']) throw new Error('--all-track-errors 只用于现场采集，不能与 --report 同用');
+  if (a.report && a['schematic-parity']) throw new Error('--schematic-parity 只用于现场采集，不能与 --report 同用');
   if (a.receipt && !a.report) throw new Error('--receipt 需要同时指定 --report');
   const requiredMm = Number(a.required ?? DEFAULT_ASSUMED_CLEARANCE_MM);
   if (!Number.isFinite(requiredMm) || requiredMm <= 0 || !['all', 'error'].includes(a.severity ?? 'all')) {
     throw new Error('要求值应为正数，严重级别仅支持 all 或 error');
   }
-  if (a.json && !canWriteOutputs([board, a.report, a.receipt, ...projectInputs(board).map(f => f.path)], a.json)) return 2;
+  if (a.json) {
+    const inputs = projectInputs(board).flatMap(f => f.ext === '.kicad_pro'
+      ? [f.path, ...['.kicad_sch','.sch','.net'].map(ext => f.path.slice(0, -f.ext.length) + ext)] : [f.path]);
+    if (a.report) inputs.push(join(dirname(resolve(a.report)), 'netlist.net'));
+    if (!canWriteOutputs([board, a.report, a.receipt, ...inputs], a.json)) return 2;
+  }
 
   const bytes = readFileSync(board), boardHash = sha256(bytes);
   // 在扫描全板前先拒绝错版输入，尤其是有大量覆铜的板。
   const replayed = a.report && replay(board, boardHash, a.report, a.receipt);
+  const tree = a['schematic-parity'] ? schematicTree(board) : null;
+  if (!canWriteOutputs([...(tree?.paths ?? []), ...(replayed?.netlist?.inputs ?? [])], a.json)) return 2;
   const { ir, stats, warnings } = kicadPcbToIr(bytes.toString('utf8'), {
     project: basename(board, '.kicad_pcb'), withReferences:true, reviewCopper:true,
   });
@@ -142,8 +173,8 @@ function main() {
   }
 
   const cli = a.report ? '(replay)' : resolveKicadCli();
-  const { parsed, capture } = replayed ||
-    collect(cli, board, boardHash, drcArgs(a.severity ?? 'all', a['all-track-errors']), a['keep-report']);
+  const { parsed, capture, netlist } = replayed ||
+    collect(cli, board, boardHash, drcArgs(a.severity ?? 'all', a['all-track-errors'], !!tree), a['keep-report'], tree);
   if (capture.mode === 'unverified') warnings.push('回放按板文件名核对来源，不能证明板文件、工程规则与报告属于同一版本。未提供采集凭据，走线参数未知。');
   if (capture.mode === 'receipt') {
     warnings.push('已核对凭据中的板与报告哈希、KiCad 版本及采集参数格式。凭据来源仍需确认。');
@@ -160,6 +191,7 @@ function main() {
   } else if (a.severity === 'error') {
     parsed.violations = parsed.violations.filter(v => v.severity === 'error');
     parsed.unconnected = parsed.unconnected.filter(v => v.severity === 'error');
+    parsed.schematicParity = parsed.schematicParity.filter(v => v.severity === 'error');
     parsed.includedSeverities = ['error'];
     warnings.push('已指定 --severity error，仅核对错误级别，不含警告。');
   } else if (!parsed.includedSeverities.includes('warning')) {
@@ -172,6 +204,29 @@ function main() {
   const settings = contactSettings(board, capture);
   capture.exclusionSource = settings.state;
   const cmp = compareWithKiCadDrc(parsed, { sweep, conn, ir, assumedRequiredMm: requiredMm, contactSettings: settings });
+  const parity = cmp.schematicParity;
+  if (netlist) {
+    for (const { pad } of parity.rows) {
+      if (pad) pad.schematicNet = netlist.netFor(pad.ref, pad.pin);
+    }
+  }
+  if (parity.reported) {
+    warnings.push(`原理图一致性记录 ${parity.reported} 条，已排除 ${parity.excluded} 条。未排除网络冲突 ${parity.netConflicts} 条，` +
+      `其中 ${parity.unlocated} 条无法唯一定位到焊盘。见 cmp.schematicParity。`);
+    const source = items => items.map(it => it.description || it.uuid).filter(Boolean).join('、');
+    for (const {index,items,description} of parity.excludedRows.slice(0,8)) {
+      warnings.push(`schematic_parity[${index}] 本次报告已排除网络冲突，${source(items)}，${description || 'net_conflict'}。`);
+    }
+    for (const {index,pad,items,description,relatedKeys} of parity.rows.slice(0,8)) {
+      const point = pad ? `${pad.ref ?? '?'}.${pad.pin ?? '?'} #${pad.uid}` : '未定位' + (source(items) ? '（' + source(items) + '）' : '');
+      const nets = pad && netlist ? `，板上 ${pad.net ?? '?'}，网表 ${pad.schematicNet ?? '无法唯一定位'}` : '';
+      warnings.push(`schematic_parity[${index}] ${point}${nets}，${description || 'net_conflict'}` +
+        (relatedKeys?.length ? '。关联复核对象，请先确认引脚用途和网络归属。' : '。'));
+    }
+  } else {
+    warnings.push(netlist ? '已核对原理图文件和导出网表，本次范围内未返回一致性判词。仍须检查规则、排除和引脚覆盖。'
+      : '本次范围没有原理图一致性记录，空数组不能证明做过原理图核对。');
+  }
   const exclusions = cmp.contactExclusions;
   if (['unreadable','ambiguous','unavailable'].includes(settings.state) || exclusions.unparsed) {
     warnings.push(`工程保存的排除项未完整读取（${settings.state}，格式不支持 ${exclusions.unparsed} 条）。没进 IR，不是没有。`);
@@ -224,6 +279,9 @@ function main() {
   console.log(`KiCad DRC 对账：${basename(board)}`);
   console.log(`  kicad-cli    ${cli}`);
   console.log('  工程记录     ' + (capture.projectFiles ? '同名工程或规则文件 ' + capture.projectFiles.length + ' 份' : '未知'));
+  console.log('  原理图采集   ' + (netlist
+    ? `--schematic-parity，图纸 ${netlist.proof.files.length} 份，网表元件 ${netlist.proof.components} 个 / 网络 ${netlist.proof.nets} 个`
+    : capture.schematicParity === null ? '无凭据，参数未知' : '未指定 --schematic-parity'));
   console.log('  走线采集     ' + (capture.allTrackErrors === null ? '未知' :
     capture.allTrackErrors ? '--all-track-errors' : 'KiCad 默认'));
   console.log(`  报告         KiCad ${parsed.kicadVersion || '?'}，单位 ${parsed.units}`
@@ -263,6 +321,10 @@ function main() {
     console.log(`  对账明细已写出：${a.json}`);
   }
 
+  if (a['fail-on-mismatch'] && parity.netConflicts) {
+    console.error('原生报告存在未排除的原理图网络冲突。请先核对网络归属，不能仅凭 PCB 的几何结果放行。');
+    return 2;
+  }
   if (a['fail-on-mismatch'] && cmp.reportLimits?.length) {
     console.error('引擎报告可能受限，不能据此判定门禁。' + cmp.reportLimits.map(r => r.message).join('；'));
     return 2;

@@ -245,6 +245,56 @@ function contactExclusions(parsed, settings, byKey, ir) {
   return result;
 }
 
+// KiCad 把原理图一致性警告放在独立数组。只对一个可唯一定位的焊盘给出关联。
+// 不从本地化描述猜测网络，也不把封装级的“缺少焊盘”映射到附近的脚。
+function schematicIssues(parsed, ir, bridges, pending, review) {
+  const supplied = parsed.schematicParity ?? [];
+  const active = supplied.filter(v => !v.excluded && v.severity !== 'exclusion');
+  const evidence = (v,i) => ({ index:v.sourceIndex ?? i, severity:v.severity, description:v.description, items:v.items });
+  const excludedRows = supplied.flatMap((v,i) => v.type === 'net_conflict' && (v.excluded || v.severity === 'exclusion')
+    ? [evidence(v,i)] : []);
+  const result = { reported:supplied.length, excluded:supplied.length-active.length,
+    byType:{}, netConflicts:0, unlocated:0, rows:[], excludedRows };
+  if (!active.length) return result;
+  const types = new Map();
+  for (const v of active) types.set(v.type,(types.get(v.type) ?? 0)+1);
+  result.byType = Object.fromEntries(types);
+  result.netConflicts = types.get('net_conflict') ?? 0;
+  if (!result.netConflicts) return result;
+  const objects = new Map();
+  for (const p of [...(ir?.prims ?? []), ...(ir?.reviewLines ?? []), ...(ir?.reviewPolygons ?? [])]) {
+    const id = uuidOf(p.raw?.uuid);
+    if (id) objects.set(id,objects.has(id) ? null : p);
+  }
+  const pairs = new Map();
+  for (const pair of [...bridges, ...pending, ...review.rows]) {
+    for (const uid of new Set([pair.aUid, pair.bUid, pair.primUid, pair.padUid, pair.externalUid])) {
+      if (uid == null) continue;
+      if (!pairs.has(uid)) pairs.set(uid,[]);
+      pairs.get(uid).push(pair);
+    }
+  }
+  for (const [i,v] of supplied.entries()) {
+    if (v.type !== 'net_conflict' || v.excluded || v.severity === 'exclusion') continue;
+    const row = evidence(v,i);
+    const index = row.index;
+    result.rows.push(row);
+    const { items,layer } = reportPair(v,parsed.unitToMm);
+    const pad = items.length===1 && objects.get(items[0].uuid);
+    if (!pad || pad.kind !== 'pad' || pad.raw?.from !== 'kicad:pad' ||
+        !finitePoint(items[0].point) || !(distanceToAnchor(pad,items[0].point) <= POS_TOL_MM) ||
+        (v.layer && layer === null) || !onLayer(pad,layer)) {
+      result.unlocated++;
+      continue;
+    }
+    const relevant = pairs.get(pad.uid) ?? [];
+    row.pad={uid:pad.uid, uuid:items[0].uuid, ref:pad.raw.designator, pin:pad.padNumber, net:pad.net};
+    row.relatedKeys=[...new Set(relevant.map(p=>p.key).filter(Boolean))];
+    for (const pair of relevant) (pair.schematicConflicts ??= []).push(index);
+  }
+  return result;
+}
+
 // 每条未配对的接触判词都占一行，包括没有有效 UUID 对的记录。
 // 以报告下标区分重复判词。关联间距的图形不能混入接触复核。
 function reviewContacts(review,details,unpaired,art,pending) {
@@ -441,6 +491,8 @@ export function compareWithKiCadDrc(parsed, ours) {
       padUid:evidence.padUid,externalUid:evidence.padUid===a.uid?b.uid:a.uid,
       ...(evidence.outsideGraphic?{outsideGraphic:evidence.outsideGraphic}:{})});
   }
+  const contactReview = reviewContacts(review,contactDetails,unpairedNative,footprintCopper,pendingPour);
+  const schematicParity = schematicIssues(parsed,ours?.ir,bridgePadChecks,pendingPour,contactReview);
   const assumptions = [
     `间距违规那条轴假设要求值 ${assumedRequiredMm} mm（KiCad 默认网络类 0.2 mm）；`
     + '这个值**不是从板子里读出来的**——要求值在 .kicad_pro 的网络类里，单文件 .kicad_pcb 没有',
@@ -463,7 +515,8 @@ export function compareWithKiCadDrc(parsed, ours) {
     contactExclusions: exclusions,
     unmatchedContactDetails: contactDetails,
     footprintCopper,
-    contactReview:reviewContacts(review,contactDetails,unpairedNative,footprintCopper,pendingPour),
+    contactReview,
+    schematicParity,
     objectConflicts,
     bridgePadChecks,
     clearance: clearanceAxis,

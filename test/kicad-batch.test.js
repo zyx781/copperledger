@@ -167,7 +167,7 @@ test('F186 批量回放向单板对账传递原凭据，走线参数与归档保
     const run=runBatch({...input,allTracks});
     assert.equal(run.exitCode,0);
     const {capture}=read(join(dir,'comparison.json'));
-    assert.deepEqual(capture,{...p,args,mode:'receipt',allTrackErrors:allTracks,exclusionSource:'unknown'});
+    assert.deepEqual(capture,{...p,args,mode:'receipt',allTrackErrors:allTracks,schematicParity:false,exclusionSource:'unknown'});
     assert.deepEqual(read(run.file).args,args);
   }
 });
@@ -222,4 +222,50 @@ test('F189 批量对照单列已排除的接触和无法定位的记录，保留
   assert.equal(run.stats.contact.onlyOurs,1);
   assert.equal(run.stats.contact.matched,0);
   assert.equal(read(run.file).results[0].excludedContacts,2);
+});
+
+test('F190 批量严格门禁保留几何一致的原理图网络冲突，已有有效汇总不被覆盖',t=>{
+  const input=archive(t,[sample.replaceAll('1.38','1.6')]);
+  const dir=join(input.out,input.sources[0].id),file=join(dir,'drc.json'),receipt=join(dir,'receipt.json');
+  const conflict={type:'net_conflict',severity:'warning',items:[{uuid:'unknown'}]};
+  write(file,{...read(file),schematic_parity:[conflict]});
+  write(receipt,{...read(receipt),drcSha256:hash(readFileSync(file))});
+  const plain=runBatch(input);
+  assert.equal(plain.exitCode,0);
+  assert.equal(plain.stats.schematicNetConflicts,1);
+  assert.equal(plain.stats.withDifferences,0);
+  const before=readFileSync(plain.file);
+  const strict=runBatch({...input,failOnMismatch:true});
+  assert.equal(strict.exitCode,3);
+  assert.equal(read(strict.file).results[0].schematicNetConflicts,1);
+  assert.deepEqual(readFileSync(plain.file),before);
+});
+
+test('F190 批量跳过缺少可比图元的板时，原理图网络冲突仍有效且和排除项分开',t=>{
+  const input=archive(t,[sample.replaceAll('1.38','1.6'),'(kicad_pcb (version 20241229))']);
+  const dir=join(input.out,input.sources[1].id),file=join(dir,'drc.json'),receipt=join(dir,'receipt.json');
+  const conflict={type:'net_conflict',severity:'warning',items:[{uuid:'footprint'}]};
+  const save=records=>{
+    write(file,{...read(file),schematic_parity:records});
+    write(receipt,{...read(receipt),drcSha256:hash(readFileSync(file))});
+  };
+  const excluded=[{...conflict,excluded:true},{...conflict,severity:'exclusion'}];
+  save(excluded);
+  const gate={...input,failOnMismatch:true};
+  const ok=runBatch(gate);
+  assert.equal(ok.exitCode,0);
+  assert.equal(ok.stats.schematicNetConflicts,0);
+  assert.equal(ok.stats.excludedSchematicNetConflicts,2);
+  save([...excluded,conflict]);
+  const strict=runBatch(gate);
+  assert.equal(strict.exitCode,3);
+  assert.equal(strict.stats.schematicNetConflicts,1);
+  assert.equal(strict.stats.excludedSchematicNetConflicts,2);
+  assert.equal(strict.stats.withDifferences,0);
+  assert.match(read(strict.file).results[1].skip,/1 条未排除的原理图网络冲突/);
+  const collected=runBatch({...input,collectOnly:true});
+  assert.equal(collected.stats.schematicNetConflicts,1);
+  assert.equal(collected.stats.excludedSchematicNetConflicts,2);
+  write(receipt,{...read(receipt),schematic:{}});
+  assert.equal(runBatch({...input,collectOnly:true}).exitCode,3);
 });

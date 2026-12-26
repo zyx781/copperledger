@@ -31,6 +31,8 @@ CL review "ir.json" --drc "drc.json"
 
 复现批量实验时，现场采集加 `--all-track-errors --keep-report`，一起留存命令打印的原生报告和凭据。回放时用 `--report "drc.json" --receipt "receipt.json"`，不能在回放时补加走线开关。检查 `capture.allTrackErrors`，缺凭据时该值为 `null`，不得按已启用解读。凭据核对板、报告字节、版本与参数格式。版本 2 还核对同名工程及规则文件的哈希。`capture.projectFiles` 为空数组表示采集时未见这些文件，缺字段表示未知。按采集时的目录关系保留文件。发现不一致时查明改版内容，不要去掉凭据强行通过。铜账没有自动应用工程规则。
 
+有同版同名 `.kicad_sch` 和子图时，单板现场采集加 `--schematic-parity --keep-report`，把 `netlist.net` 与 `receipt.json` 一起归档，保留原目录中的主图、子图。回放勿补加采集开关。检查 `capture.schematicParity`，无凭据或空数组不能证明核对过。查 `cmp.schematicParity.rows` 的原报告下标、焊盘网名和网表网名，`excludedRows` 单列已排除网络冲突。未排除的网络冲突会让严格检查退出 2。无法定位的记录不猜引脚。遇到 `schematicConflicts` 时按原始下标回查。重填后也要复核网络，不能凭几何告警消失直接放行。
+
 分别看 `cmp` 的接触、间距、未连接网络和范围外判词。普通模式退出 0 仅表示完成对账。加 `--fail-on-mismatch` 时默认要求报告覆盖错误和警告，接触或间距出现单方判词或无法配对会退出 1。退出 2 表示检查不完整，包括 `cmp.reportLimits` 标记的疑似截断。只有明确缩小到错误级别时才用 `--severity error`。未连接仅作定性对照。
 
 排除项看 `capture.exclusionSource` 和 `cmp.contactExclusions`。仅将 `rows[].report` 中标记 `excluded` 的记录描述为本次已排除。`project` 是同 UUID 对在工程中保存过的接触条目，`mask` 是阻焊桥条目。分开报告本次标记数、无法定位数及无法解析的条目数，不凭工程历史或阻焊桥记录豁免短路。使用配套网表时先检查元件和网络都非空。

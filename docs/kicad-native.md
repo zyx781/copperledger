@@ -1,6 +1,6 @@
 # KiCad 原生 DRC 独立验证
 
-2026-12-26 · F189。68 份固定样本中取得 67 份原生报告，63 份可对照接触和间距，29 份有单方或未配对记录。余下 4 份缺少可比铜图元，另 1 份为空文件。两边都没有报出某类违规，仍须检查图元覆盖、规则和网络身份。
+2026-12-26 · F190。68 份固定样本中取得 67 份原生报告，63 份可对照接触和间距，29 份有单方或未配对记录。余下 4 份缺少可比铜图元，另 1 份为空文件。两边都没有报出某类违规，仍须检查图元覆盖、规则和网络身份。
 
 ## 如何运行
 
@@ -14,7 +14,7 @@ node tools/kicad-controls.mjs --probe-limit --out out/limit-new
 node tools/kicad-controls.mjs --probe-bridge --out out/bridge-new
 ```
 
-单板命令已随铜账技能分发，入口为 `node scripts/copperledger.mjs kicad-drc`。KiCad 原生 JSON 与嘉立创判词格式不同，不能混用。示例按本次批量实验的走线设置采集。省略 `--all-track-errors` 沿用 KiCad 默认行为，可能少报同一走线上的其他问题。指定了该参数但本机版本不支持时，命令报错，不会静默回退。
+如有同版原理图，可用 [F190 的单板采集方法](#f190-第-37-对的网络归属)同步核对网络。单板命令已随铜账技能分发，入口为 `node scripts/copperledger.mjs kicad-drc`。KiCad 原生 JSON 与嘉立创判词格式不同，不能混用。示例按本次批量实验的走线设置采集。省略 `--all-track-errors` 沿用 KiCad 默认行为，可能少报同一走线上的其他问题。指定了该参数但本机版本不支持时，命令报错，不会静默回退。
 
 `--keep-report` 保存 `drc.json` 和 `receipt.json`，请将回放示例中的两个路径换为命令输出的实际路径。单板回放不接受 `--all-track-errors`。有凭据时校验板文件名、板与报告的 SHA-256、KiCad 版本、单位、参数格式和报告已声明的严重级别范围。无凭据时可省略 `--receipt`，只能凭文件名核对板的来源。批量回放另核对清单和预期采集参数。版本 2 凭据还检查相邻同名工程和规则文件，不能验证签发人。旧凭据没有记录这些文件。
 
@@ -47,6 +47,37 @@ if ($retry.Count) {
 }
 ```
 
+## F190 第 37 对的网络归属
+
+OpenAir 的 I2C3 第 6 脚位于底层，锚点为 (165.36, 109.12) mm，UUID 为 `df217352-b136-47b5-a055-9b218f6767b2`。同版原理图导出的网表有 204 个元件、155 个网络。逐一比较 I2C3 的 6 个引脚，只有第 6 脚不同。PCB 为 `unconnected-(I2C3-Pad6)`，原理图为 `GND`。这 6 个引脚未计入 F189 核对过的 63 个引脚。
+
+复制 [PCB](https://raw.githubusercontent.com/KiCad/kicad-source-mirror/1ed62b5336bb1915348f6e3bf1c2b564a0921b46/demos/openair-max/One-Air-Max.kicad_pcb)、[主图](https://raw.githubusercontent.com/KiCad/kicad-source-mirror/1ed62b5336bb1915348f6e3bf1c2b564a0921b46/demos/openair-max/One-Air-Max.kicad_sch)、同目录的 Battery-Holder、Solar-Module 子图和工程文件。用 KiCad 10.0.9 导出 B.Cu Gerber。在两组副本中用 `pcb drc --refill-zones --save-board` 重填并保存，另两组直接导出。改网组只把该焊盘的网络字段替换为 `(net 2 "GND")`，用于隔离变量，不改原始文件。表内只计与该脚有关的结果。
+
+| PCB 副本 | 地铜与第 6 脚 | 间距及阻焊桥判词 | 原理图网络冲突 |
+|---|---|---:|---:|
+| 原网名，原填充 | 异网重叠 5.58 mm² | 各 1 条 | 1 |
+| 原网名，重填 | 净距 0.500499 mm | 各 0 条 | 1 |
+| 仅改该脚为 GND，原填充 | 同网重叠 5.58 mm² | 各 0 条 | 0 |
+| 仅改该脚为 GND，重填 | 同网重叠 5.58 mm² | 各 0 条 | 0 |
+
+两种网名都能让几何告警在重填后消失。先由设计者核实该脚用途，再同步 PCB 和原理图、重填、复查最终制造输出。上述四份板均有其他待核项。
+
+### 现场核对与回放
+
+在含完整原理图的项目副本中运行以下命令。
+
+```powershell
+node tools/kicad-drc.mjs "One-Air-Max.kicad_pcb" --schematic-parity --all-track-errors --keep-report --json out/openair.json --fail-on-mismatch
+```
+
+单板采集加 `--schematic-parity`，要求同目录、同名的现代原理图。按主图声明检查项目内的子图，支持相对路径和 `${KIPRJMOD}`，按文件名去重。导出非空 KiCad 网表，再调用带该参数的原生 DRC。旧格式、子图缺失、未解析变量、循环引用、导出无可唯一匹配引脚、缺失一致性数组或明确忽略网络冲突，均停止本次采集核对。该过程不能确认所有外部依赖都齐全。
+
+`--keep-report` 此时额外保留 `netlist.net`。把它与 `receipt.json` 保存在同一目录，保留主图和子图的相对位置。回放只传 `--report`、`--receipt` 和需要的对账参数。程序从板所在目录重新解析图纸清单，核对各图纸和导出网表的哈希。回放无需安装 KiCad。
+
+- `capture.schematicParity` 为 `true` 表示有现场或凭据记录，`false` 表示记录的命令未启用，`null` 表示无法核对参数。不能凭空数组推断检查过。
+- `cmp.schematicParity` 分列所选范围内的一致性记录、排除数、未排除类型及网络冲突。查看 `rows` 中的原报告下标、描述和对象，已排除的网络冲突在 `excludedRows` 中单列。仅凭单个焊盘的唯一 UUID、相符的锚点和无层冲突的证据定位。关联对象的 `schematicConflicts` 是原始 `schematic_parity` 数组的下标。经核对网表的 `pad.schematicNet` 按位号和脚号查找，无法唯一定位时为 `null`。未经核对时省略此字段。
+- 有未排除的 `net_conflict` 时，严格模式单板返回 2，批量返回 3。几何接触和间距计数不变。批量只核对原报告，不主动采集原理图，跳过无可比铜图元的板仍计入原生网络冲突。属性等其他一致性判词不参与门禁。仅核对错误级别会漏掉本例的警告。
+
 ## F189 当前报告、工程历史与网表
 
 ### 排除项核实
@@ -69,7 +100,7 @@ if ($retry.Count) {
 
 从 F187 所列提交的同目录取配套原理图及子图。用 KiCad 10.0.9 的 `sch export netlist --format kicadsexpr` 导出，以位号和脚号在 `nets` 中唯一定位，核对 PCB 网名。对 C1、R5、X1 的 20 个 NetTie_2 核对两端共 40 脚，再核对触及桥脚的 16 个外部电阻焊盘。OpenAir 的 F2 另有 2 脚。EVB 旧版原理图导出虽返回 0，但元件和网络均为 0，配套检查报出的 170 个多余封装未用作依据。改查同一提交的 [原网表](https://raw.githubusercontent.com/OLIMEX/ESP32-EVB/a3ec2f448109cb8f35ce7cb21a027bb7c837ab61/HARDWARE/REV-K1/ESP32-EVB_Rev_K1.net)，其中有 158 个元件与 133 个网络，核实 R25 两脚及 5.0V/3.3V1 三脚。合计 63 个目标引脚的网名均一致。
 
-核对范围不含其他引脚。额外在副本上运行 `pcb drc --schematic-parity`，C1 的 U5、R5 和 X1 的 U6 均报告第 9 脚缺少对应焊盘，OpenAir 的 I2C3.6 报告网名冲突。另有属性或封装差异。其中 I2C3.6 的焊盘 UUID 与原始第 37 对相同，超出上面 63 个指定引脚的取样范围。[板文件](https://raw.githubusercontent.com/KiCad/kicad-source-mirror/1ed62b5336bb1915348f6e3bf1c2b564a0921b46/demos/openair-max/One-Air-Max.kicad_pcb)将其标记为未连接，而同一提交的[原理图](https://raw.githubusercontent.com/KiCad/kicad-source-mirror/1ed62b5336bb1915348f6e3bf1c2b564a0921b46/demos/openair-max/One-Air-Max.kicad_sch)导出网表将其列入 GND。重新填充改变铜形，不能替代网表核对。上述 U5、U6 的差异不涉及原始 51 对。
+核对范围不含其他引脚。额外在副本上运行 `pcb drc --schematic-parity`，C1 的 U5、R5 和 X1 的 U6 均报告第 9 脚缺少对应焊盘，其中 X1 的记录已被原生报告明确标记为排除。OpenAir 的 I2C3.6 报告网名冲突。另有属性或封装差异。其中 I2C3.6 的焊盘 UUID 与原始第 37 对相同，超出上面 63 个指定引脚的取样范围。[板文件](https://raw.githubusercontent.com/KiCad/kicad-source-mirror/1ed62b5336bb1915348f6e3bf1c2b564a0921b46/demos/openair-max/One-Air-Max.kicad_pcb)将其标记为未连接，而同一提交的[原理图](https://raw.githubusercontent.com/KiCad/kicad-source-mirror/1ed62b5336bb1915348f6e3bf1c2b564a0921b46/demos/openair-max/One-Air-Max.kicad_sch)导出网表将其列入 GND。重新填充改变铜形，不能替代网表核对。上述 U5、U6 的差异不涉及原始 51 对。在 X1 的另一份副本里只撤去 U6 的 `net_conflict` 排除项，原记录恢复为有效警告。接触与间距对象及原生判词计数不变，工程中后续条目的下标随删除前移。
 
 ## F187 原工程与独立 PCB 对照
 

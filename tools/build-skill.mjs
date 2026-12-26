@@ -12,7 +12,7 @@ const output = join(root, 'out', 'copperledger-skill.zip');
 const git = (...args) => execFileSync('git', args, { cwd: root, maxBuffer: 32 * 1024 * 1024 });
 const paths = [
   'bin/copperledger.js', 'src', 'cases', 'package.json', 'LICENSE',
-  'tools/kicad-drc.mjs', 'tools/lib/kicad-cli.mjs',
+  'tools/kicad-drc.mjs', 'tools/lib/kicad-cli.mjs', 'tools/lib/kicad-schematic.mjs',
 ];
 if (process.argv.length > 2) throw new Error('用法：node tools/build-skill.mjs');
 if (git('diff', '--name-only', 'HEAD', '--', ...paths).length) {
