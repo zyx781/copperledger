@@ -10,11 +10,12 @@
  * 支持范围（写进 IR 的 `import.notes`，不支持的会**计数上报**，不静默丢）：
  *   支持  segment / arc / via / zone(filled_polygon) / footprint+pad(rect,roundrect,circle,oval,custom)
  *   不支持 trapezoid、teardrop、非铜层图形、多板框拼接
- *   未处理 盲埋孔（按全部铜层处理）、覆铜 islands 之外的局部挖空语义（只取 filled_polygon 外环）
+ *   未处理 孔壁间距、覆铜 islands 之外的局部挖空语义（只取 filled_polygon 外环）
  *
  * 单位：KiCad 文件里就是 mm，不需要换算；层号映射见 LAYER_MAP 注释。
  */
 
+import { footprintCopper } from './kicadGraphics.js';
 import { ARC_SAGITTA_MM } from './epru.js';
 import { pointInPolygon } from '../geom/poly.js';
 import { applyRingLayers, chamferOutline, ringDrill } from './kicadCopper.js';
@@ -375,7 +376,7 @@ export function customPadParts(pad, opts = {}) {
  * 读 `.kicad_pcb` 文本 → IR。
  *
  * @param {string} text
- * @param {{project?:string, sagittaMm?:number, padOnly?:boolean, withReferences?:boolean}} [opts]
+ * @param {{project?:string, sagittaMm?:number, padOnly?:boolean, withReferences?:boolean,reviewCopper?:boolean,reviewLines?:boolean}} [opts]
  * @returns {{ir:any, stats:any, warnings:string[]}}
  */
 export function kicadPcbToIr(text, opts = {}) {
@@ -640,7 +641,9 @@ export function kicadPcbToIr(text, opts = {}) {
   }
 
   // 复测时单独提供无网铜线的形状，不让它们自动继承焊盘网名。
-  const reviewLines=[];
+  const reviewCopper = opts.reviewCopper || opts.reviewLines;
+  const reviewLines=[], reviewPolygons=[];
+  let skippedGraphics=0;
   // 器件与焊盘
   for (const fp of top.filter(n => Array.isArray(n) && (n[0] === 'footprint' || n[0] === 'module'))) {
     stats.footprints++;
@@ -648,7 +651,7 @@ export function kicadPcbToIr(text, opts = {}) {
       children(fp,'fp_text').find(t=>t[1]==='reference')?.[2];
     const value=children(fp,'property').find(p=>p[1]==='Value')?.[2] ??
       children(fp,'fp_text').find(t=>t[1]==='value')?.[2];
-    const part=opts.withReferences && ref ? {designator:ref,component:'fp'+stats.footprints,value} : {};
+    const part=reviewCopper || (opts.withReferences && ref) ? {designator:ref,component:'fp'+stats.footprints,value} : {};
     // 器件位置有两种写法，必须都认（2026-12-09 由 KiCad QA 语料打出）：
     //   旧：`(at x y [rot])`
     //   新：`(transform (translate x y) (rotate deg) (scale 1 1))`   ← version 20260623+ 起
@@ -700,23 +703,23 @@ export function kicadPcbToIr(text, opts = {}) {
      * 现有公式唯一命中 **0** 次、本公式唯一命中 **24** 次（另 115 次两式重合，多为 180°）。
      */
     const rot = (x, y) => ({ x: x * fcos + y * fsin, y: -x * fsin + y * fcos });
-    if(opts.reviewLines){
-      const tie=child(fp,'net_tie_pad_groups');
-      if(tie)part.netTieGroups=tie.slice(1);
-      for(const line of children(fp,'fp_line')){
-        const layer=layerNameOf(line);
-        if(!['F.Cu','B.Cu'].includes(layer))continue;
-        const stroke=child(line,'stroke');
-        const width=Number((child(line,'width')??(stroke&&child(stroke,'width')))?.[1]);
-        const points=['start','end'].map(k=>{
-          const [x,y]=nums(child(line,k)),offset=rot(x,y);
-          return {x:fx+offset.x,y:fy+offset.y};
-        });
-        if(!(width>0)||!points.every(p=>Number.isFinite(p.x)&&Number.isFinite(p.y))){
-          warnings.push('封装铜线坐标或宽度无效，没进 IR，不是没有'); continue;
-        }
-        reviewLines.push({kind:'track',layerIds:[layer==='F.Cu'?1:2],points,width,
-          raw:{from:'kicad:fp_line',uuid:uuidOf(line),designator:ref}});
+    if (reviewCopper) {
+      const tie = child(fp,'net_tie_pad_groups');
+      if (tie) part.netTieGroups=tie.slice(1);
+      const toBoard = (x,y) => {
+        const p=rot(x,y);
+        return {x:fx+p.x,y:fy+p.y};
+      };
+      for (const node of fp) {
+        if (!Array.isArray(node) || !['fp_line','fp_poly','fp_rect','fp_arc','fp_circle','fp_curve'].includes(node[0])) continue;
+        const name=layerNameOf(node);
+        if (!name.endsWith('.Cu')) continue;
+        const layer=layerIdOf(name);
+        const raw={...part,from:'kicad:'+node[0],uuid:uuidOf(node)};
+        const g=layer !== null && copperLayerIds.includes(layer) && !netOf(node) && footprintCopper(node,toBoard,layer,raw);
+        if (!g) { skippedGraphics++; continue; }
+        g.uid='graphic'+(reviewLines.length+reviewPolygons.length+1);
+        (node[0]==='fp_line'?reviewLines:reviewPolygons).push(g);
       }
     }
     for (const pad of children(fp, 'pad')) {
@@ -880,7 +883,9 @@ export function kicadPcbToIr(text, opts = {}) {
         approxErrMm: padErr,
         raw: { from: 'kicad:pad', shape, unit: 'mm', uuid: uuidOf(pad), ...part,
           ...(dx || dy ? {drillCenter:anchor} : {}),
-          ...(opts.withReferences ? {pinFunction:child(pad,'pinfunction')?.[1]} : {}) },
+          ...(opts.withReferences || reviewCopper ? {
+            pinFunction:child(pad,'pinfunction')?.[1], pinType:child(pad,'pintype')?.[1],
+          } : {}) },
       });
       ringSettings(pad, prim, pr);
     }
@@ -988,6 +993,11 @@ export function kicadPcbToIr(text, opts = {}) {
       `${stats.footprintsViaTransform} 个器件的位置来自 (transform …) 新写法（KiCad version 20260623 起），已按 translate/rotate 换算`,
     );
   }
-  if(opts.reviewLines)ir.reviewLines=reviewLines;
+  if (reviewCopper) {
+    ir.reviewLines=reviewLines;
+    ir.reviewPolygons=reviewPolygons;
+    stats.footprintCopper={lines:reviewLines.length,polygons:reviewPolygons.length,skipped:skippedGraphics};
+    if (skippedGraphics) warnings.push(`${skippedGraphics} 个封装铜图形的类型、层或几何未支持，没进 IR，不是没有。`);
+  }
   return { ir, stats, warnings };
 }

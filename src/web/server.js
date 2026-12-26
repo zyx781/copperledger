@@ -186,7 +186,7 @@ async function boardFromUploadDir(dir) {
       if (kicad) {
         const { kicadPcbToIr } = await import('../ir/kicadpcb.js');
         const text = await readFile(join(dir, kicad), 'utf8');
-        const out = kicadPcbToIr(text, { project: basename(kicad).replace(/\.kicad_pcb$/i, ''), withReferences:true });
+        const out = kicadPcbToIr(text, { project: basename(kicad).replace(/\.kicad_pcb$/i, ''), withReferences:true, reviewCopper:true });
         ir = annotateKicadBoard(out);
         sourceNote = kicad;
       }

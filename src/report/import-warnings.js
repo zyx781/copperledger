@@ -1,3 +1,5 @@
+import { footprintContacts, footprintSummary, footprintWarning } from '../verdict/kicadContacts.js';
+
 // 将导入时的覆盖范围写进 IR，避免只拿到 IR 的复核人丢失提示。
 export function getProjectWarnings(project) {
   const badLines = project.badLines.length;
@@ -21,6 +23,11 @@ export function annotateProjectBoard(board, project) {
 
 export function annotateKicadBoard({ ir, stats, warnings }) {
   const notes = warnings.map(w => w.replaceAll('**', ''));
+  if (ir.reviewLines?.length || ir.reviewPolygons?.length) {
+    ir.footprintContacts = footprintSummary(footprintContacts(ir));
+    const note=footprintWarning(ir.footprintContacts);
+    if (note) notes.push(note);
+  }
   if (stats.zonesWithoutFill) {
     notes.push(`${stats.zonesWithoutFill} 个 zone 未提供 filled_polygon，未计入填充铜。请区分禁布区和待填充覆铜。没进 IR，不是没有。`);
   }

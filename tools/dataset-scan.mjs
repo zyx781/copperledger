@@ -37,6 +37,7 @@ import { buildConnectivity } from '../src/verdict/connect.js';
 import { netRoutability } from '../src/verdict/intent.js';
 import { splitRecords } from '../src/verdict/splits.js';
 import { mechGate } from '../src/verdict/gapmech.js';
+import { footprintContacts } from '../src/verdict/kicadContacts.js';
 import { sweepClearance } from '../src/verdict/sweep.js';
 import { reviewPower } from '../src/verdict/power.js';
 import { createHash } from 'node:crypto';
@@ -96,7 +97,7 @@ function loadBoard(src) {
     if (extended && createHash('sha256').update(bytes).digest('hex') !== src.sha256)
       throw new Error('扩展板文件 SHA-256 不符');
     const text = bytes.toString('utf8');
-    const { ir, stats, warnings } = kicadPcbToIr(text, { project: src.id });
+    const { ir, stats, warnings } = kicadPcbToIr(text, { project: src.id, reviewCopper:true });
     if (extended) {
       const errors = validateIR(ir);
       if (errors.length) throw new Error('IR 校验失败：' + errors[0]);
@@ -108,6 +109,7 @@ function loadBoard(src) {
       loader: 'kicadpcb',
       importStats: {
         padsUnsupported: stats.padsUnsupported,
+        footprintCopper: {...stats.footprintCopper, contacts:footprintContacts(ir).length},
         nonCopperPads: stats.nonCopperPads,
         chamferedPads: stats.chamferedPads,
         offsetPads: stats.offsetPads,
@@ -381,6 +383,7 @@ function scanOneInner(src) {
     geometryContacts: {
       contact: sweep.counts.contact,
       unresolvedNoRule: sweep.stats.noRule,
+      ...(sweep.stats.pourUnresolved ? {unconfirmedPour:sweep.stats.pourUnresolved} : {}),
       unresolvedPrims: sweep.stats.unresolvedPrims,
     },
     warnings,

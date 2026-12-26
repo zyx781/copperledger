@@ -60,7 +60,7 @@ export function parseKiCadDrcReport(report) {
   }
   if (report.type !== undefined && report.type !== 'drc') unknown.push(`type=${String(report.type)}（期望 drc）`);
 
-  const norm = (v) => {
+  const norm = (v, sourceIndex) => {
     if (!v || typeof v !== 'object') { unknown.push('violations 里有非对象元素'); return null; }
     const items = Array.isArray(v.items) ? v.items.map((it) => ({
       uuid: typeof it?.uuid === 'string' ? it.uuid : '',
@@ -78,7 +78,7 @@ export function parseKiCadDrcReport(report) {
       items,
     };
     // 比较重复记录时保留注释和扩展字段。常规序列化仍只输出规范化字段。
-    return Object.defineProperty(record, 'raw', {value:v});
+    return Object.defineProperties(record, {raw:{value:v}, sourceIndex:{value:sourceIndex}});
   };
 
   const take = (arr, label) => {

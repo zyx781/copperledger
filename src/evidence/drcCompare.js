@@ -15,6 +15,7 @@
  * 两种匹配的结果分开计数，缺 uuid 的数量单独报，不许混进"对上了"里。
  */
 
+import { matchFootprintCopper } from './kicadArtwork.js';
 import { isDeepStrictEqual } from 'node:util';
 import { ptSegDist } from '../geom/dist.js';
 import { layerIdOf } from '../ir/kicadpcb.js';
@@ -164,6 +165,8 @@ export function compareWithKiCadDrc(parsed, ours) {
 
   const knownIds = new Set(uuidByUid.values());
   const contactDetails = [];
+  const unpairedNative=[];
+  const indices=new Map(parsed.violations.map((v,i)=>[v,i]));
   const bridgePads = new Map();
   for (const p of primByUid.values()) {
     if (p.kind !== 'pad' || !p.raw?.component || !p.raw.netTieGroups?.length) continue;
@@ -199,6 +202,7 @@ export function compareWithKiCadDrc(parsed, ours) {
       }
     }
     const unmatched = rows.filter(r => !r.used);
+    for (const row of unmatched) unpairedNative.push({...row,index:row.v.sourceIndex ?? indices.get(row.v)});
     const remaining = pairs.filter(p => !p.used);
     if (recordContacts) {
       for (const p of remaining) {
@@ -308,6 +312,7 @@ export function compareWithKiCadDrc(parsed, ours) {
     excludedViolations: parsed.violations.length - active.length,
     contact: contactAxis,
     unmatchedContactDetails: contactDetails,
+    footprintCopper: matchFootprintCopper(ours?.ir ?? {},unpairedNative),
     clearance: clearanceAxis,
     unconnected: {
       kicadItems: activeOpens.length,
@@ -336,10 +341,12 @@ export function summarizeComparison(cmp) {
     + (a.repeatedAfterMatch ? `，KiCad 单方记录中有 ${a.repeatedAfterMatch} 条与已匹配记录完全相同（保留计数）` : '')
     + `，缺有效对象对 KiCad ${a.kicadUnpaired} / 我们 ${a.ourWithoutUuid}，位置补充 ${a.rescuedByPos}，位置歧义 ${a.ambiguousByPos}`;
   const u = cmp.unconnected;
+  const art = cmp.footprintCopper;
   return [
     axis('接触轴（零假设）', cmp.contact),
     ...(cmp.pendingPour?.length ? [`以上接触和下列间距按原文件几何计数，其中 ${cmp.pendingPour.length} 对填充未确认，需在副本重填或核对制造铜层。`] : []),
     [axis('间距轴（假设要求值）', cmp.clearance), ...(cmp.reportLimits ?? []).map(r => r.message)].join('。'),
+    ...(art?.pairs ? [`封装图形：${art.pairs} 对几何接触，能关联原生接触 ${art.contact} 对、间距 ${art.clearance} 对（UUID ${art.uuid}，位置 ${art.position}，歧义 ${art.ambiguous}）。原判词分类与单方计数均保留。`] : []),
     `未连接：KiCad ${u.kicadNets} 网 / 我们 ${u.ourOpenNets} 网 → 交集 ${u.both}，无法归网 ${u.kicadItemsWithoutKnownNet} 条`,
   ];
 }

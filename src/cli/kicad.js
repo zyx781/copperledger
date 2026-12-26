@@ -48,7 +48,7 @@ export function cmdKicad(argv) {
     return 2;
   }
 
-  const imported = kicadPcbToIr(text, { project: basename(inPath).replace(/\.kicad_pcb$/i, '') });
+  const imported = kicadPcbToIr(text, { project: basename(inPath).replace(/\.kicad_pcb$/i, ''), withReferences:true, reviewCopper:true });
   const ir = annotateKicadBoard(imported);
   const { stats } = imported;
   const { warnings } = ir.exportMeta;

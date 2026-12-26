@@ -25,6 +25,8 @@ function compare(row,board,raw,file) {
   row.requiredMm=requiredMm;
   row.reportLimits=cmp.reportLimits;
   row.pendingPour=cmp.pendingPour.length;
+  const {pairs,contact,clearance,uuid,position,ambiguous}=cmp.footprintCopper;
+  row.footprintCopper={pairs,contact,clearance,uuid,position,ambiguous};
   row.unresolved=sweep.counts.unresolved;
   row.coverage={realized:sweep.stats.realized,unrealized:sweep.stats.unrealized,
     pads:stats.pads,padsModeled:stats.padsModeled,unresolvedPrims:sweep.stats.unresolvedPrims};
@@ -51,6 +53,8 @@ function summarize(results,collectOnly) {
     stats.limited=checked.filter(r=>r.reportLimits.length>0).length;
     stats.pendingPour=checked.reduce((n,r)=>n+r.pendingPour,0);
     stats.uncomparedWithFindings=results.filter(r=>r.uncomparedInScope>0).length;
+    stats.footprintCopper=Object.fromEntries(['pairs','contact','clearance','uuid','position','ambiguous']
+      .map(k=>[k,checked.reduce((n,r)=>n+r.footprintCopper[k],0)]));
     stats.withDifferences=checked.filter(r=>r.unmatched>0).length;
     for(const key of ['contact','clearance']) {
       stats[key]=Object.fromEntries(['kicad','ours','matched','onlyKiCad','onlyOurs','ourWithoutUuid',

@@ -10,6 +10,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve, dirname, basename, parse } from 'node:path';
 import { parseArgs } from 'node:util';
 
+import { footprintWarning } from '../src/verdict/kicadContacts.js';
 import { canWriteOutputs } from '../src/cli/output.js';
 import { kicadPcbToIr } from '../src/ir/kicadpcb.js';
 import { sweepClearance } from '../src/verdict/sweep.js';
@@ -88,7 +89,7 @@ function main() {
   if (a.json && !canWriteOutputs([board, a.report, ...projectInputs(board)], a.json)) return 2;
 
   const { ir, stats, warnings } = kicadPcbToIr(readFileSync(board, 'utf8'), {
-    project: basename(board, '.kicad_pcb'), withReferences:true, reviewLines:true,
+    project: basename(board, '.kicad_pcb'), withReferences:true, reviewCopper:true,
   });
   const sweep = sweepClearance(ir, { requiredByNetPair: new Map() }, { assumedRequiredMm: requiredMm });
   if (!ir.layers.some(l => l.kind === 'copper') || sweep.stats.realized <= sweep.stats.unresolvedPrims) {
@@ -123,7 +124,8 @@ function main() {
   if (tieCount) warnings.push(`单方接触中有 ${tieCount} 对位于同一封装声明的网络桥内。保留分歧，未自动豁免。`);
   if (relatedCount) warnings.push(`${relatedCount} 对接触涉及网络桥焊盘，外部铜与同组其他脚同网。需核对接触范围，未自动豁免。`);
   if (pinCount) warnings.push(`${pinCount} 对同封装同脚号焊盘标有不同网络。请核对脚号和网表，未自动合并。`);
-  if (ir.reviewLines.length) warnings.push(`${ir.reviewLines.length} 条封装铜线没有参与异网间距扫描。需复核无网名铜与焊盘、走线的接触。`);
+  const artNote=footprintWarning(cmp.footprintCopper);
+  if (artNote) warnings.push(artNote);
 
   console.log(`KiCad DRC 对账：${basename(board)}`);
   console.log(`  kicad-cli    ${cli}`);
@@ -141,7 +143,7 @@ function main() {
     console.log(`  不在对账口径内的 KiCad 判词  ${Object.entries(cmp.outOfScope).map(([k, n]) => `${k}×${n}`).join(' ')}`);
   }
   if (cmp.contact.onlyKiCad.length) {
-    console.log('  只有 KiCad 报的接触对，需逐条核对对象和规则：');
+    console.log('  原生接触中未在有网名扫描直接配对的对象，另查封装图形：');
     for (const o of cmp.contact.onlyKiCad.slice(0, 8)) console.log(`    ${o.type} ${o.key} ${o.description}`);
   }
   if (cmp.clearance.onlyOurs.length) {
