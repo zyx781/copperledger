@@ -1,7 +1,7 @@
 # Findings 索引（自动生成，勿手改）
 
 > 由 `node tools/findings-index.mjs` 从 [`findings.md`](findings.md) 的 `## F…` 标题与 `**状态：…**` 行生成；
-> `node tools/findings-index.mjs --check` 只比对不写。共 166 条。
+> `node tools/findings-index.mjs --check` 只比对不写。共 167 条。
 
 | # | 标题 | 状态 |
 |---|---|---|
@@ -171,3 +171,4 @@
 | **F164** | 独立技能可在仓库外离线复核 PCB | 已验证。 |
 | **F165** | 报告板图完整显示板框外的违规点 | 已验证。 |
 | **F166** | 拦截异板判词和采集失败，替换上传文件后重新判定 | 已验证。 |
+| **F167** | 报告与回归对照核对每一版的 IR 指纹 | 已验证。 |

@@ -92,6 +92,7 @@ export function cmdRegress(argv) {
   })();
   if (!report) return 2;
 
+  for (const warning of report.warnings) console.error(warning);
   const outPath = a.out ? resolve(String(a.out)) : null;
   if (outPath) {
     mkdirSync(dirname(outPath), { recursive: true });

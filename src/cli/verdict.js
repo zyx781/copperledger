@@ -12,7 +12,7 @@ import { dirname, resolve } from 'node:path';
 import { classifyViolations } from '../verdict/classify.js';
 import { CLASSES, NON_GEOMETRIC, pendingCount } from '../verdict/categories.js';
 import { validateIR } from '../ir/schema.js';
-import { validateDrcInput, identityWarnings, fingerprint } from '../verdict/inputs.js';
+import { validateDrcInput, identityWarnings, fingerprint, irSource } from '../verdict/inputs.js';
 import { readArgs } from './args.js';
 
 /** 本命令认识的参数（`args.js` 的白名单，未知参数与非法枚举值都是退出码 2） */
@@ -70,7 +70,7 @@ export function cmdVerdict(argv) {
   const report = classifyViolations(ir, drc, { tolMm: Number(a.tol ?? 0.002) });
   const ms = Date.now() - t0;
   report.inputs = {
-    ir: { path: irPath, fingerprint: fingerprint(ir), prims: (ir.prims ?? []).length },
+    ir: { path: irPath, ...irSource(ir) },
     drc: { path: drcPath, fingerprint: fingerprint(drc), violations: (drc.violations ?? []).length },
   };
   report.warnings = warnings;

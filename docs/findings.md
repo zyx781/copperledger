@@ -5839,3 +5839,9 @@ Case 5 仍有文档写作 27 图元、14 网络。当前 IR 有 29 图元、15 �
 **状态：已验证。** 曾用 Case 3 的 IR 配 Case 4 的 DRC，`verdict --fail-on real` 退出 0。带 `ok:false` 的空清单也可通过。现统一核对两类 IR 板号及采集状态，保留合法的 `drcState=failed` 结果。时间差提醒兼容编辑器的毫秒时间戳。
 
 工作台替换已分析文件后清除旧结果，异板输入返回 422。用 `node --test test/cli-exit-codes.test.js test/review-2026-12.test.js test/web.test.js` 复查。
+
+## F167 · 报告与回归对照核对每一版的 IR 指纹
+
+**状态：已验证。** Case 3 与 Case 1 板号相同，但几何不同。旧版可以把前者判词和后者连通报告放在一起，甚至得到双通道通过。现在两侧分别核对来源。旧报告缺指纹时，能查出的工程名或图元数冲突仍会阻止生成，对未能核实的版本会单独提醒。
+
+工作台新增连通 JSON 导出，无 DRC 时禁用判词和证据包按钮。用 `node --test test/cli-exit-codes.test.js test/export-parity.test.js test/web.test.js` 和 `node tools/ui-probe.mjs` 复查。

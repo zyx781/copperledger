@@ -566,6 +566,8 @@ node bin/copperledger.js regress --before v-before.json --after v-after.json \
 | `--fail-on introduced` | `pass`→0 / `fail`→1 / `incomplete`→2 |
 | `--json` / `--out F` | 同上 |
 
+同一版的判词报告和连通报告应由同一份 IR 生成。`report` 对照输入 IR 的指纹，`regress` 分别检查修前、修后各自的两份报告。指纹冲突时退出 2。历史报告缺少指纹时，只能排查工程名和图元数是否冲突，同时提示无法确认版本。
+
 报告里有 `stableDigest`（去掉 `generatedAt`/`inputs` 的指纹），可以直接写进 CI 基线做"结论有没有漂移"的比对。
 
 ---
@@ -872,7 +874,7 @@ GET  /api/export/:id/report.html|verdict.json|model.json|opens.csv
 最小门禁（离线，无客户端）：
 
 ```yaml
-- run: node --test                                                   # 684 条单测（68 个文件）
+- run: node --test                                                   # 686 条单测（68 个文件）
 - run: node bin/copperledger.js selftest
 - run: node bin/copperledger.js cases
 - run: node bin/copperledger.js site --out site                # 静态站点能生成（页数/零外链在 CI 里另查）

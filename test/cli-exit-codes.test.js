@@ -16,7 +16,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdtempSync, writeFileSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, writeFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -77,6 +77,42 @@ test('regress：单边、错传和空连通报告都退出 2，双通道有效�
   assert.equal(result.scope.connectivity, true);
   assert.deepEqual(result.connDiff.shorts, { before: 2, after: 2 });
   assert.ok(existsSync(out));
+});
+
+test('同板不同版本的判词和连通报告不能混用，分别核对回归两侧', t => {
+  const dir = mkdtempSync(join(tmpdir(), 'cl-revision-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const [v, c, wrong, out] = ['v', 'c', 'wrong', 'out'].map(n => join(dir, n + '.json'));
+  const other = join(ROOT, 'cases', 'case1-driver', 'ir.json');
+  assert.equal(run(['verdict', IR, '--drc', DRC, '--out', v]).status, 0);
+  assert.equal(run(['conn', IR, '--out', c]).status, 1);
+  assert.equal(run(['conn', other, '--out', wrong]).status, 1);
+  const pair = (before, after) => ['regress', '--before', v, '--after', v,
+    '--conn-before', before, '--conn-after', after, '--require-conn', '--fail-on', 'introduced'];
+  for (const args of [['report', other, '--verdict', v], ['report', IR, '--conn', wrong],
+    pair(wrong, c), pair(c, wrong)]) {
+    const p = run([...args, '--out', out]);
+    assert.equal(p.status, 2, p.stdout + p.stderr);
+    assert.match(p.stderr, /IR 指纹不一致/);
+    assert.equal(existsSync(out), false);
+  }
+});
+
+test('旧连通报告缺指纹时标注核验范围，图元数冲突仍拒绝', t => {
+  const dir = mkdtempSync(join(tmpdir(), 'cl-legacy-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const input = join(dir, 'c.json');
+  const out = join(dir, 'page.html');
+  const conn = JSON.parse(run(['conn', IR, '--json']).stdout);
+  delete conn.inputs;
+  writeFileSync(input, JSON.stringify(conn));
+  const p = run(['report', IR, '--conn', input, '--out', out]);
+  assert.equal(p.status, 0, p.stderr);
+  assert.match(p.stderr, /缺少 IR 指纹/);
+  assert.match(readFileSync(out, 'utf8'), /缺少 IR 指纹/);
+  conn.summary.prims++;
+  writeFileSync(input, JSON.stringify(conn));
+  assert.equal(run(['report', IR, '--conn', input, '--out', join(dir, 'other.html')]).status, 2);
 });
 
 test('report：显式传入 null 或缺计数的连通报告不能静默出图', t => {

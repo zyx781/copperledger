@@ -144,6 +144,13 @@ test('HTTP：健康检查 / 分析 / 导出 / 错误输入', async (t) => {
   assert.match(html, /<!DOCTYPE html>/);
   assert.match(html, /真实违规/);
 
+  const download = async kind => (await fetch(`${url}/api/export/case3-seeded/${kind}.json`)).json();
+  const v = await download('verdict');
+  const c = await download('conn');
+  assert.ok(c.inputs.ir.fingerprint);
+  assert.equal(c.inputs.ir.fingerprint, v.inputs.ir.fingerprint);
+  assert.equal(c.summary.openNets, model.conn.summary.openNets);
+
   const csv = await (await fetch(`${url}/api/export/case3-seeded/opens.csv`)).text();
   assert.match(csv.split('\n')[0], /^net,parts,prims,verdict/);
   // CSV 必须是**完整**清单：行数 = 未连接网络总数（不是 buildConnectivity 的默认 topN=40）

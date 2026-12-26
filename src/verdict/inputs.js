@@ -72,6 +72,35 @@ export function fingerprint(v) {
   return createHash('sha256').update(canonicalJson(v)).digest('hex').slice(0, 16);
 }
 
+/** 同板不同版本也会共用 UUID，因此需要对照生成报告时的整份 IR。 */
+export function irSource(ir) {
+  return { fingerprint: fingerprint(ir), prims: ir.prims.length, project: ir.project };
+}
+
+/** 旧版 conn 报告没有 inputs，至少还能比对工程名和图元数。 */
+export function reportSource(report) {
+  return {
+    fingerprint: report.inputs?.ir?.fingerprint,
+    prims: report.inputs?.ir?.prims ?? report.summary?.prims,
+    project: report.project,
+  };
+}
+
+/** 明确冲突时停止。历史报告缺少指纹时返回提示，供终端和报告一同展示。 */
+export function checkSameIr(a, b, label) {
+  if (a.fingerprint && b.fingerprint) {
+    if (a.fingerprint !== b.fingerprint) {
+      throw new Error(`${label} 的 IR 指纹不一致，请用同一份 ir.json 重新生成这组报告。`);
+    }
+    return null;
+  }
+  if ((a.project && b.project && a.project !== b.project) ||
+      (a.prims != null && b.prims != null && a.prims !== b.prims)) {
+    throw new Error(`${label} 的工程名或图元数不一致，请核对报告来源。`);
+  }
+  return `${label} 缺少 IR 指纹，无法确认是否同一版。建议用同一份 ir.json 重新生成报告。`;
+}
+
 /**
  * 校验 DRC 采集结果。返回问题列表，空数组表示可判定。
  *

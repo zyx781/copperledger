@@ -111,7 +111,7 @@ export async function probe({ url, browser, timeoutMs = 60000 }) {
     })()`);
     check('对照结果可跳到对应板并选中', /\|true$/.test(jump), jump);
 
-    check('导出按钮已启用', await cdp.eval(`!document.querySelector('#btn-report').disabled && !document.querySelector('#btn-verdict').disabled`));
+    check('判词、连通和报告均可导出', await cdp.eval(`['report','verdict','conn'].every(id => !document.querySelector('#btn-' + id).disabled)`));
 
     // 先确定适配倍率，再通过浏览器按键放大、还原。保留 Document 事件的回归检查。
     const zoom = () => cdp.eval(`parseFloat(document.querySelector('#zoom-level').textContent)`);
@@ -164,6 +164,7 @@ export async function probe({ url, browser, timeoutMs = 60000 }) {
     await cdp.eval(`document.querySelector('.case[data-slug="case2-sic"]').click()`);
     const case2 = await waitFor(`document.querySelector('.subject-name').textContent.includes('case2-sic')`, 20000);
     check('切到无 DRC 案例', case2);
+      check('无 DRC 只允许导出已算出的通道', await cdp.eval(`document.querySelector('#btn-verdict').disabled && document.querySelector('#btn-evidence').disabled && !document.querySelector('#btn-conn').disabled`));
     check('无 DRC 时表格说明"没有判词通道"', (await cdp.eval(`document.querySelector('#table-empty').textContent`)).includes('没有 DRC 判词'));
 
     // 关掉 Top 层：标记应该清零（case3 的判词都在第 1 层）

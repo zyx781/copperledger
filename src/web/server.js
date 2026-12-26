@@ -32,7 +32,7 @@ import { evaluateCases } from '../cli/cases.js';
 import { classifyViolations } from '../verdict/classify.js';
 import { buildConnectivity } from '../verdict/connect.js';
 import { validateIR } from '../ir/schema.js';
-import { identityWarnings, validateDrcInput } from '../verdict/inputs.js';
+import { identityWarnings, irSource, validateDrcInput } from '../verdict/inputs.js';
 import { buildViewModel, compactItem } from './model.js';
 import { reviewPower } from '../verdict/power.js';
 import { powerReport } from '../report/power.js';
@@ -121,6 +121,9 @@ export function analyzeBoard({ ir, drc = null, meta = {} }) {
   // 正是本项目反复禁止的"把没列出来写成没有"（F25/F32/F49/F59/F60）。
   // 视图模型自己另有 400 条的展示上限，并在界面上写明"另有 N 个未列出"。
   const conn = buildConnectivity(ir, { topN: 20000 });
+  const source = irSource(ir);
+  conn.inputs = { ir: source };
+  if (verdict) verdict.inputs = { ir: source };
   const tConn = Date.now();
   const model = buildViewModel({ ir, verdict, conn, meta });
   model.power = reviewPower(ir, conn);
@@ -512,6 +515,9 @@ export function createServer(opts = {}) {
         }
         if (kind === 'power.json') {
           return attachment(res, JSON.stringify({ source: a.model.powerSource, ...a.model.power }, null, 2), base + '-power.json', MIME['.json']);
+        }
+        if (kind === 'conn.json') {
+          return attachment(res, JSON.stringify(a.conn, null, 1), `${base}-conn.json`, MIME['.json']);
         }
         if (kind === 'verdict.json') {
           return attachment(res, JSON.stringify(a.verdict ?? { note: '这次分析没有 DRC 通道，只有连通重建' }, null, 1), `${base}-verdict.json`, MIME['.json']);

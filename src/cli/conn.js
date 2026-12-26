@@ -9,6 +9,7 @@ import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { buildConnectivity } from '../verdict/connect.js';
 import { validateIR } from '../ir/schema.js';
+import { irSource } from '../verdict/inputs.js';
 import { readArgs } from './args.js';
 
 const SPEC = {
@@ -53,6 +54,7 @@ export function cmdConn(argv) {
     full: !!a.full,
   });
   const ms = Date.now() - t0;
+  report.inputs = { ir: irSource(ir) };
 
   const outPath = a.out ? resolve(String(a.out)) : null;
   if (outPath) {

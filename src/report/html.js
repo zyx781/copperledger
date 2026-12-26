@@ -308,7 +308,7 @@ ${body}
  * @param {any} ir
  * @param {any} verdict  可选
  * @param {any} conn     可选
- * @param {{title?:string, width?:number, height?:number}} [opts]
+ * @param {{title?:string, width?:number, height?:number, warnings?:string[]}} [opts]
  * @returns {string} 完整 HTML
  */
 export function buildHtmlReport(ir, verdict, conn, opts = {}) {
@@ -325,7 +325,7 @@ export function buildHtmlReport(ir, verdict, conn, opts = {}) {
   const opens = conn?.opens ?? [];
   const openCount = conn?.summary?.openNets;
   const limited = opens.length < openCount;
-  const warnings = [...(verdict?.warnings ?? []), ...(ir.exportMeta?.warnings ?? [])];
+  const warnings = [...(opts.warnings ?? []), ...(verdict?.warnings ?? []), ...(ir.exportMeta?.warnings ?? [])];
 
   const body = `<div class="stats" style="display:flex;flex-wrap:wrap;gap:18px;padding:12px 32px 4px">
     ${statsRow(verdict, conn)}

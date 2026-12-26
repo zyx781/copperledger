@@ -12,8 +12,7 @@ import { readFileSync, writeFileSync, mkdtempSync, rmSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { tmpdir } from 'node:os';
 
-import { classifyViolations } from '../src/verdict/classify.js';
-import { buildConnectivity } from '../src/verdict/connect.js';
+import { analyzeBoard } from '../src/web/server.js';
 import { buildHtmlReport } from '../src/report/html.js';
 import { packEvidence } from '../src/evidence/pack.js';
 import { cmdReport } from '../src/cli/report.js';
@@ -37,8 +36,7 @@ test('report：工作台路径与 CLI 路径产出逐字节相同的 HTML', () =
     const ir = readJson(irPath);
     const drc = readJson(drcPath);
 
-    const verdict = classifyViolations(ir, drc);
-    const conn = buildConnectivity(ir, { topN: 20000 });
+    const { verdict, conn } = analyzeBoard({ ir, drc });
     const title = `${ir.project} · 判词归因报告`;
 
     // 工作台路径：server.js 里就是这么调的

@@ -23,7 +23,7 @@
  *   pass        以上都没有；同时写明"本次 PASS 覆盖了哪些通道"
  */
 
-import { assertConnReport, assertVerdictReport, fingerprint } from './inputs.js';
+import { assertConnReport, assertVerdictReport, checkSameIr, reportSource, fingerprint } from './inputs.js';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
@@ -106,9 +106,15 @@ export function regress(before, after, connBefore, connAfter, opts = {}) {
   assertVerdictReport(before, '--before');
   assertVerdictReport(after, '--after');
   const hasConn = connBefore != null || connAfter != null;
+  const warnings = [];
   if (hasConn) {
     assertConnReport(connBefore, '--conn-before');
     assertConnReport(connAfter, '--conn-after');
+    // 比较的是每一版内部的判词与连通来源。两版之间本来就允许不同。
+    for (const [version, v, c] of [['before', before, connBefore], ['after', after, connAfter]]) {
+      const warning = checkSameIr(reportSource(v), reportSource(c), `--${version} 与 --conn-${version}`);
+      if (warning) warnings.push(warning);
+    }
   }
 
   const bIdx = index(before.items ?? []);
@@ -246,6 +252,7 @@ export function regress(before, after, connBefore, connAfter, opts = {}) {
     },
     verdict,
     failures,
+    warnings,
     details: {
       fixed: fixed.slice(0, 50),
       introduced: introduced.slice(0, 50),

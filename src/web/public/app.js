@@ -849,8 +849,8 @@ function setModel(model) {
   renderNotes();
   pickPower = mountReview({ state, board, esc, api, download, renderChips });
   setTab(model.meta.slug.startsWith('power-') ? 'power' : 'sel');
-  for (const b of ['btn-report', 'btn-verdict', 'btn-opens', 'btn-evidence', 'btn-copy']) $('#' + b).disabled = false;
-  if (!model.verdict) $('#btn-evidence').disabled = true;
+  for (const b of ['btn-report', 'btn-conn', 'btn-opens', 'btn-copy']) $('#' + b).disabled = false;
+  for (const b of ['btn-verdict', 'btn-evidence']) $('#' + b).disabled = !model.verdict;
   updateStatusVisible();
   applyDeepLink(model);
 }
@@ -1539,6 +1539,7 @@ const download = (kind, fallbackName) => {
 
 $('#btn-report').addEventListener('click', () => download('report.html', 'report.html'));
 $('#btn-verdict').addEventListener('click', () => download('verdict.json', 'verdict.json'));
+$('#btn-conn').addEventListener('click', () => download('conn.json', 'conn.json'));
 $('#btn-opens').addEventListener('click', () => download('opens.csv', 'opens.csv'));
 $('#btn-evidence').addEventListener('click', () => {
   if (!state.model?.verdict) { toast('没有 DRC 判词，证据包无从生成', true); return; }

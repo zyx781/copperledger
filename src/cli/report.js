@@ -9,7 +9,7 @@ import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { buildHtmlReport } from '../report/html.js';
 import { validateIR } from '../ir/schema.js';
-import { assertConnReport, assertVerdictReport } from '../verdict/inputs.js';
+import { assertConnReport, assertVerdictReport, checkSameIr, irSource, reportSource } from '../verdict/inputs.js';
 import { readArgs } from './args.js';
 
 const SPEC = {
@@ -51,15 +51,24 @@ export function cmdReport(argv) {
     for (const m of irIssues.slice(0, 20)) console.error(`  ${m}`);
     return 2;
   }
+  const warnings = [];
   try {
     if (a.verdict) assertVerdictReport(verdict, `--verdict ${a.verdict}`);
     if (a.conn) assertConnReport(conn, `--conn ${a.conn}`);
+    const source = verdict || conn ? irSource(ir) : null;
+    for (const [flag, data] of [['--verdict', verdict], ['--conn', conn]]) {
+      if (!data) continue;
+      const warning = checkSameIr(source, reportSource(data), flag);
+      if (warning) warnings.push(warning);
+    }
   } catch (e) {
     console.error(e.message);
     return 2;
   }
 
+  for (const warning of warnings) console.error(warning);
   const html = buildHtmlReport(ir, verdict, conn, {
+    warnings,
     title: a.title ? String(a.title) : undefined,
   });
 
