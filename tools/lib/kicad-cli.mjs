@@ -13,7 +13,10 @@ export function drcArgs(severity, allTracks) {
 // .kicad_prl 为界面状态，只防误写。工程与自定义规则按入口名及真实板名都检查。
 // 仅记录固定位置的内容摘要。回放绝不按凭据中的文件名读取外部文件。
 export function projectInputs(board) {
-  const paths = new Set([resolve(board), realpathSync.native(board)]);
+  // Windows 的 8.3 短目录名、目录联接和符号链接可能通向同一处。
+  // 只先展开父目录。若板本身是文件链接，仍要检查入口及目标两侧的同名工程。
+  const entry = parse(resolve(board));
+  const paths = new Set([join(realpathSync.native(entry.dir), entry.base), realpathSync.native(board)]);
   return [...paths].flatMap((path, index) => {
     const { dir, name } = parse(path);
     return ['.kicad_pro', '.kicad_dru', '.pro', '.kicad_prl'].map(ext => ({

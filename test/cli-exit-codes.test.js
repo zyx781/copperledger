@@ -17,7 +17,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { existsSync, linkSync, mkdirSync, mkdtempSync, readFileSync, statSync, writeFileSync, rmSync } from 'node:fs';
+import { projectInputs, projectSnapshot } from '../tools/lib/kicad-cli.mjs';
+import { existsSync, symlinkSync, linkSync, mkdirSync, mkdtempSync, readFileSync, statSync, writeFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -359,6 +360,31 @@ test('F187 采集中途出现新工程文件时不能签发原环境的凭据', 
   assert.equal(r.status, 2, r.stdout);
   assert.match(r.stderr, /工程或规则文件与采集时不一致/);
   assert.equal(existsSync(join(dir, output)), false);
+});
+
+test('F188 从目录别名进入时只记录一次工程文件，真实板名不同的文件链接分别保护', t => {
+  const { dir, board } = kicadFixture(t);
+  const target = join(dir, 'source');
+  const alias = join(dir, 'alias');
+  mkdirSync(target);
+  symlinkSync(target, alias, process.platform === 'win32' ? 'junction' : 'dir');
+  const file = join(target, board);
+  writeFileSync(file, readFileSync(join(dir, board)));
+  writeFileSync(join(target, '123 demo.kicad_pro'), '{}');
+  writeFileSync(join(target, '123 demo.kicad_dru'), '(version 1)');
+  const direct = projectSnapshot(file);
+  assert.equal(direct.projectFiles.length, 2);
+  assert.deepEqual(projectSnapshot(join(alias, board)), direct);
+  assert.equal(projectInputs(join(alias, board)).length, 4);
+  if (process.platform !== 'win32') {
+    const link = join(dir, 'another.kicad_pcb');
+    symlinkSync(file, link);
+    writeFileSync(join(dir, 'another.kicad_pro'), '{}');
+    assert.equal(projectInputs(link).length, 8);
+    assert.deepEqual(projectSnapshot(link).projectFiles.map(f => [f.location, f.name]), [
+      ['board', 'another.kicad_pro'], ['target', '123 demo.kicad_pro'], ['target', '123 demo.kicad_dru'],
+    ]);
+  }
 });
 
 test('编辑器导出：ir 参数解析可用，工程与输出同名时在打开编辑器前停止', () => {
