@@ -19,7 +19,29 @@ import { docToBoard, inventoryBoards, listBoards, pickBoardDoc } from '../ir/pcb
 import { pcbOnlyComponents, componentFootprintNames } from '../ir/schematic-refs.js';
 import { boardStats, validateIR } from '../ir/schema.js';
 import { buildConnectivity } from '../verdict/connect.js';
+import { annotateProjectBoard, getProjectWarnings } from '../report/import-warnings.js';
 import { readArgs } from './args.js';
+
+// 同一 PCB 可能被拆为标题、空壳和带图元的多份文档。清单沿用 --doc
+// 的选取规则，只允许用唯一的非空标题补全展示名称，不拼接不同版本的图元。
+function selectableBoards(docs, rows) {
+  const groups = new Map();
+  const pcb = docs.filter(d => d.docType === 'PCB');
+  for (const [i, doc] of pcb.entries()) {
+    if (!doc.uuid) continue;
+    if (!groups.has(doc.uuid)) groups.set(doc.uuid, []);
+    groups.get(doc.uuid).push({ doc, row: rows[i] });
+  }
+  return Array.from(groups, ([uuid, group]) => {
+    const selected = pickBoardDoc(group.map(g => g.doc), uuid);
+    const { row } = group.find(g => g.doc === selected);
+    const titles = new Set(group.map(g => g.row.title).filter(Boolean));
+    return {
+      ...row, title: row.title || (titles.size === 1 ? [...titles][0] : ''),
+      documentCount: group.length,
+    };
+  });
+}
 
 const SPEC = {
   bool: ['--json', '--list', '--all', '--no-transform-search', '--raw-bindings'],
@@ -56,23 +78,29 @@ export function cmdImport(argv) {
   }
   const { map: docsByUuid, duplicates } = indexDocs(proj.docs);
 
+  const badLines = proj.badLines.length;
+  const projectWarnings = getProjectWarnings(proj);
+
   if (a.list) {
     const boards = listBoards(proj.docs);
+    const choices = selectableBoards(proj.docs, boards);
     if (asJson) {
-      console.log(JSON.stringify({ file, container: proj.container, entry: proj.entry, docs: proj.docs.length, duplicates, boards }, null, 2));
+      console.log(JSON.stringify({ file, container: proj.container, entry: proj.entry, docs: proj.docs.length,
+        duplicates, boards, selectableBoards: choices, badLines, warnings: projectWarnings }, null, 2));
       return 0;
     }
     console.log(`工程      ${proj.title}`);
     console.log(`容器      ${proj.container}（${proj.entry}，${(proj.sizeBytes / 1048576).toFixed(1)} MB）`);
     console.log(`文档      ${proj.docs.length} 份（uuid 重复 ${duplicates}，坏行 ${proj.badLines.length}）`);
+    for (const w of projectWarnings) console.log('  warn: ' + w);
     const types = new Map();
     for (const d of proj.docs) types.set(d.docType, (types.get(d.docType) ?? 0) + 1);
     console.log('文档类型  ' + [...types.entries()].sort((x, y) => y[1] - x[1]).map(([k, v]) => `${k}=${v}`).join('  '));
-    console.log('\nPCB 文档:');
-    console.log('  ' + ['uuid', '记录', '器件', '走线', '弧', '过孔', '焊盘', '覆铜', '网络'].map((s, i) => s.padEnd(i === 0 ? 34 : 7)).join(''));
-    for (const b of boards.sort((x, y) => y.records - x.records)) {
+    console.log(`\n可选 PCB（${choices.length} 个板号，${boards.length} 份原始文档）:`);
+    console.log('  ' + ['uuid', '记录', '器件', '走线', '弧', '过孔', '焊盘', '覆铜', '网络', '文档数', '名称'].map((s, i) => s.padEnd(i === 0 ? 34 : 7)).join(''));
+    for (const b of choices.sort((x, y) => y.records - x.records)) {
       console.log('  ' + [
-        b.uuid.slice(0, 32).padEnd(34),
+        b.uuid.padEnd(34),
         String(b.records).padEnd(7),
         String(b.components).padEnd(7),
         String(b.tracks).padEnd(7),
@@ -81,13 +109,20 @@ export function cmdImport(argv) {
         String(b.pads).padEnd(7),
         String(b.pours).padEnd(7),
         String(b.nets).padEnd(7),
+        String(b.documentCount).padEnd(7),
+        b.title,
       ].join(''));
     }
     return 0;
   }
 
   if (a.all) {
-    const prepared=proj.docs.map(d=>d.docType==='PCB' && !a['raw-bindings'] ? associateBoard(d,proj.docs).doc : d);
+    // 一块板只盘点一次。图元统计和连通检查必须取自同一份文档。
+    const choices = selectableBoards(proj.docs, listBoards(proj.docs));
+    const prepared = choices.map(({uuid}) => {
+      const doc = pickBoardDoc(proj.docs, uuid);
+      return a['raw-bindings'] ? doc : associateBoard(doc, proj.docs).doc;
+    });
     const inv = inventoryBoards(prepared, docsByUuid, { project: proj.title });
     const preparedMap=indexDocs(prepared).map;
     const t0 = Date.now();
@@ -99,10 +134,11 @@ export function cmdImport(argv) {
       b.conn = { components: c.summary.components, shorts: c.summary.shorts, openNets: c.summary.openNets, floating: c.summary.floating };
     }
     if (asJson) {
-      console.log(JSON.stringify({ file, project: proj.title, boards: inv, ms: Date.now() - t0 }, null, 2));
+      console.log(JSON.stringify({ file, project: proj.title, boards: inv, badLines, warnings: projectWarnings, ms: Date.now() - t0 }, null, 2));
       return 0;
     }
     console.log(`工程 ${proj.title}  ·  ${inv.length} 块 PCB  ·  全部读一遍 ${Date.now() - t0} ms（纯离线）\n`);
+    for (const w of projectWarnings) console.log('  warn: ' + w);
     const head = ['uuid', '图元', '器件', '焊盘', '走线', '过孔', '覆铜', '洞', '网络', '板外', '轮廓', '尺寸mm', '短路', '未连', '悬空'];
     console.log('  ' + head.map((h, i) => (i === 0 ? h.padEnd(34) : h.padStart(6))).join(''));
     for (const b of inv) {
@@ -132,7 +168,7 @@ export function cmdImport(argv) {
 
   const doc = pickBoardDoc(proj.docs, a.doc ? String(a.doc) : undefined);
   if (!doc) {
-    console.error('工程里没有 PCB 文档');
+    console.error(a.doc ? '工程里没有与指定板号匹配的 PCB 文档' : '工程里没有 PCB 文档');
     return 3;
   }
 
@@ -158,6 +194,7 @@ export function cmdImport(argv) {
     board=(a['raw-bindings'] ? docToBoard(doc,docsByUuid,opts)
       : linkedBoard(doc,proj.docs,docsByUuid,opts)).board;
   } catch(e) { console.error('关联失败：'+e.message); return 3; }
+  annotateProjectBoard(board, proj);
   board.exportMeta.pcbOnlyComponents = pcbOnlyComponents(board, proj.docs);
   board.exportMeta.componentFootprints = componentFootprintNames(board, docsByUuid);
   const ms = Date.now() - t0;
@@ -176,7 +213,7 @@ export function cmdImport(argv) {
   const m = board.exportMeta;
 
   if (asJson) {
-    console.log(JSON.stringify({ out: outPath, docUuid: doc.uuid, stats, exportMeta: m, ms }, null, 2));
+    console.log(JSON.stringify({ out: outPath, docUuid: doc.uuid, stats, exportMeta: m, badLines, ms }, null, 2));
     return 0;
   }
 
@@ -197,9 +234,6 @@ export function cmdImport(argv) {
   if (m.offBoard?.pads) {
     console.log(`  板框外    焊盘 ${m.offBoard.pads} 个（板级 ${m.offBoard.bySource.PAD} / 器件 ${m.offBoard.bySource.COMPONENT}）` +
       (m.offBoard.components.length ? `：${m.offBoard.components.map((c) => `${c.designator}(${c.net || '无网'})`).join(' ')}` : ''));
-  }
-  if (m.teardropsSkipped || m.slotFillsSkipped) {
-    console.log(`  未建模    泪滴 ${m.teardropsSkipped} / 槽孔填充 ${m.slotFillsSkipped}`);
   }
   // 未识别记号不在这里另起一行：`m.warnings` 里那条带计数与"铜没进 IR"的说明更完整，
   // 两处各说一遍只会让人以为其中一条是另一条的补充。

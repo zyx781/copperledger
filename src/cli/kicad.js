@@ -15,6 +15,7 @@ import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { dirname, resolve, basename } from 'node:path';
 import { validateIR } from '../ir/schema.js';
 import { kicadPcbToIr } from '../ir/kicadpcb.js';
+import { annotateKicadBoard } from '../report/import-warnings.js';
 import { readArgs } from './args.js';
 
 const SPEC = { bool: ['--json'], value: ['--out'] };
@@ -45,7 +46,10 @@ export function cmdKicad(argv) {
     return 2;
   }
 
-  const { ir, stats, warnings } = kicadPcbToIr(text, { project: basename(inPath).replace(/\.kicad_pcb$/i, '') });
+  const imported = kicadPcbToIr(text, { project: basename(inPath).replace(/\.kicad_pcb$/i, '') });
+  const ir = annotateKicadBoard(imported);
+  const { stats } = imported;
+  const { warnings } = ir.exportMeta;
   const issues = validateIR(ir);
   if (issues.length) {
     console.error('生成的 IR 未通过自校验（这是我这边的问题，不是输入的问题）:');
@@ -79,8 +83,6 @@ export function cmdKicad(argv) {
     console.log(`  部分建模  ${stats.customPartial} 个 custom 焊盘少建了部件（${why}）——覆盖率仍算它们"已建模"，缺的部件没有铜`);
   }
   }
-  if (stats.zonesWithoutFill) console.log(`  未填充    ${stats.zonesWithoutFill} 个 zone 没有 filled_polygon，按"没有铜"处理并计数`);
-  if (stats.pourSemanticsUnresolved) console.log(`  覆铜语义  ${stats.pourSemanticsUnresolved} 块 filled_polygon 含异网焊盘中心 → 降级为 unknown（其连通关系按未裁定）`);
   if (stats.arcSagittaMaxMm) console.log(`  弧误差界  实际最大弦高 ${stats.arcSagittaMaxMm.toExponential(3)} mm`);
   for (const w of warnings) console.log(`  警告      ${w}`);
   if (a.out) console.log(`\n已写出：${resolve(String(a.out))}`);

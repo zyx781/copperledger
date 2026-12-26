@@ -39,6 +39,7 @@ import { powerReport } from '../report/power.js';
 import { powerSamples, loadPowerSample } from './power-samples.js';
 import { explainPower } from './power-assistant.js';
 import { buildHtmlReport } from '../report/html.js';
+import { annotateProjectBoard, annotateKicadBoard } from '../report/import-warnings.js';
 import { regress } from '../verdict/regress.js';
 import { packEvidence } from '../evidence/pack.js';
 import { pruneUploads, usage as uploadUsage, sessionUsage } from './uploads.js';
@@ -128,7 +129,7 @@ export function analyzeBoard({ ir, drc = null, meta = {} }) {
   const model = buildViewModel({ ir, verdict, conn, meta });
   model.power = reviewPower(ir, conn);
   if (meta.notice) model.power.warnings.push(meta.notice);
-  if (meta.badLines) model.power.warnings.push('源工程有 ' + meta.badLines + ' 行未解析，未进入 IR，请核对原始工程。');
+  model.power.warnings = [...new Set([...model.power.warnings, ...model.warnings])];
   model.powerSource = { hash: meta.hash, uuid: ir.exportMeta?.docUuid };
   model.timing = { verdictMs: tVerdict - t0, connMs: tConn - tVerdict, totalMs: Date.now() - t0 };
   return { ir, drc, verdict, conn, model };
@@ -160,7 +161,6 @@ async function boardFromUploadDir(dir) {
   const drc = drcName ? readJson(join(dir, drcName)) : null;
   if (drcName && drc === null) throw Object.assign(new Error('DRC 输入无效，文件内容为 null'), { code: 'DRC_INVALID' });
   let ir = null;
-  let badLines = 0;
   let sourceNote = '';
   let sourceSha256;
 
@@ -175,12 +175,11 @@ async function boardFromUploadDir(dir) {
       const { linkedBoard } = await import('../ir/associate.js');
       const proj = readProjectFile(join(dir, epro));
       const { map } = indexDocs(proj.docs);
-      badLines = proj.badLines.length;
       const doc = pickBoardDoc(proj.docs, drc?.pcb?.uuid ?? proof?.pcb?.uuid);
       if (!doc) throw new Error(`${epro} 里没有匹配的 PCB 文档，请核对板号`);
       if(proof)sourceSha256=createHash('sha256').update(await readFile(join(dir,epro))).digest('hex');
       const { board } = linkedBoard(doc, proj.docs, map, { project: proj.title,proof,sourceSha256 });
-      ir = board;
+      ir = annotateProjectBoard(board, proj);
       sourceNote = `${epro} · ${doc.uuid.slice(0, 8)}` + (proof?' · 已核对同板网表':'');
     } else {
       const kicad = find(/\.kicad_pcb$/);
@@ -188,7 +187,7 @@ async function boardFromUploadDir(dir) {
         const { kicadPcbToIr } = await import('../ir/kicadpcb.js');
         const text = await readFile(join(dir, kicad), 'utf8');
         const out = kicadPcbToIr(text, { project: basename(kicad).replace(/\.kicad_pcb$/i, ''), withReferences:true });
-        ir = out.ir;
+        ir = annotateKicadBoard(out);
         sourceNote = kicad;
       }
     }
@@ -203,7 +202,6 @@ async function boardFromUploadDir(dir) {
     drc,
     meta: {
       slug: basename(dir),
-      badLines,
       name: ir.project ?? basename(dir),
       title: sourceNote,
       hash:sourceSha256,
@@ -292,9 +290,9 @@ export function createServer(opts = {}) {
 
   function analyzeSlug(slug) {
     if (slug.startsWith('power-')) {
-      const { ir, drc, hash, name, badLines, version, notice } = loadPowerSample(root, slug.slice(6));
+      const { ir, drc, hash, name, version, notice } = loadPowerSample(root, slug.slice(6));
         const title = slug.startsWith('power-probe-')?'KiCad · 公开工程离线复核':version ? '立创开源硬件 · DRC ' + version : '立创开源硬件 · 原始工程离线复核';
-      const out = analyzeBoard({ ir, drc, meta: { slug, name, title, hash, badLines, notice } });
+      const out = analyzeBoard({ ir, drc, meta: { slug, name, title, hash, notice } });
       analyses.set(slug, { ...out, at: Date.now() });
       return out.model;
     }
@@ -508,7 +506,7 @@ export function createServer(opts = {}) {
         if (!a) return json(res, 404, { error: `没有这次分析：${id}（先 /api/analyze）` });
         const base = (a.model.meta?.slug || a.model.project || 'board').replace(/[^\w.\-\u4e00-\u9fa5]/g, '_');
         if (kind === 'report.html') {
-          return attachment(res, buildHtmlReport(a.ir, a.verdict, a.conn, { title: `${a.model.project} · 判词归因报告` }), `${base}-report.html`, MIME['.html']);
+          return attachment(res, buildHtmlReport(a.ir, a.verdict, a.conn), `${base}-report.html`, MIME['.html']);
         }
         if (kind === 'power.html') {
           return attachment(res, powerReport(a.model.meta.name, a.model.power, a.model.powerSource), base + '-power.html', MIME['.html']);

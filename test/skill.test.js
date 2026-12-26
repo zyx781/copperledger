@@ -84,3 +84,93 @@ test('技能：混用不同板号的判词与 IR 时不生成报告，演示数�
   assert.equal(existsSync(join(cwd, '混用', 'report.html')), false);
   assert.equal(run('review', '--demo', '--drc', drc).status, 2);
 });
+
+// 嘉立创导出物中，标题和图元可位于同 UUID 的不同文档。
+const record = (type, id, body) => JSON.stringify({ type, ticket: 1, id }) + '||' + JSON.stringify(body) + '|';
+const pcb = uuid => record('DOCHEAD', undefined, { docType: 'PCB', uuid });
+const track = record('LINE', 't1', { layerId: 1, netName: 'A', width: 10, startX: 0, startY: 0, endX: 50, endY: 0 });
+const layer = record('LAYER', '["LAYER",1]', { layerType: 'TOP', layerName: 'Top', use: true });
+
+test('技能：同一板号保留原始清单，按 --doc 选图元并补全唯一标题，多板需明确指定', t => {
+  const { cwd, run } = workspace(t);
+  const first = [
+    pcb('A'), pcb('A'), record('META', 'META', { title: '前板' }),
+    record('ATTR', 'a', {}), record('ATTR', 'b', {}), pcb('A'), layer, track,
+  ];
+  const file = join(cwd, '重复.epru');
+  writeFileSync(file, first.join('\n'));
+  const list = run('import', file, '--list', '--json');
+  assert.equal(list.status, 0, list.stderr);
+  const { boards, selectableBoards } = JSON.parse(list.stdout);
+  assert.equal(boards.length, 3);
+  assert.deepEqual(selectableBoards, [{ ...boards[2], title: '前板', documentCount: 3 }]);
+  const inventory = run('import', file, '--all', '--json');
+  assert.equal(inventory.status, 0, inventory.stderr);
+  const { boards: all } = JSON.parse(inventory.stdout);
+  assert.equal(all.length, 1);
+  assert.equal(all[0].prims, 1);
+  assert.equal(all[0].conn.components, 1);
+  const one = run('review', file);
+  assert.equal(one.status, 0, one.stderr);
+  assert.equal(JSON.parse(one.stdout).connectivity.prims, 1);
+  writeFileSync(file, [...first, pcb('B'), layer, track].join('\n'));
+  const many = run('review', file);
+  assert.equal(many.status, 2);
+  assert.match(many.stderr, /前板 \(A\).*\(B\)/);
+  assert.equal(many.stderr.split('(A)').length, 2);
+  const selected = run('review', file, '--doc', 'B');
+  assert.equal(selected.status, 0, selected.stderr);
+  assert.equal(JSON.parse(selected.stdout).uuid, 'B');
+  writeFileSync(file, [...first, pcb(''), layer, track].join('\n'));
+  const unnamed = run('review', file);
+  assert.equal(unnamed.status, 2);
+  assert.match(unnamed.stderr, /1 份 PCB 文档缺少板号.*--doc/);
+});
+
+test('技能：工程级坏行与选中板未建模项分别提示，复用 IR 后仍有证据', t => {
+  const { cwd, run } = workspace(t);
+  const file = join(cwd, '覆盖.epru');
+  writeFileSync(file, [
+    'broken', pcb('A'), layer, track, record('TEARDROP', 'td', {}), record('FILL', 'slot', { layerId: 12 }),
+    pcb('B'), layer, track,
+  ].join('\n'));
+  const list = run('import', file, '--list', '--json');
+  assert.equal(JSON.parse(list.stdout).badLines, 1);
+  const p = run('review', file, '--doc', 'A');
+  assert.equal(p.status, 0, p.stderr);
+  const result = JSON.parse(p.stdout);
+  const retry = run('review', result.ir);
+  assert.equal(retry.status, 0, retry.stderr);
+  const other = run('review', file, '--doc', 'B');
+  assert.equal(other.status, 0, other.stderr);
+  for (const s of [result, JSON.parse(retry.stdout)]) {
+    for (const text of [s.warnings.join(' '), read(s.report)]) {
+      assert.match(text, /工程记录流有 1 行未解析/);
+      assert.match(text, /1 个泪滴未建模/);
+      assert.match(text, /1 个槽孔填充未建模/);
+    }
+  }
+  assert.match(other.stdout, /工程记录流有 1 行未解析/);
+  assert.doesNotMatch(other.stdout, /泪滴|槽孔填充/);
+});
+
+test('技能：KiCad 跳过铜层图形的警告随 IR 传递到 HTML 和复核摘要，且不重复', t => {
+  const { cwd, run } = workspace(t);
+  const input = '铜图形.kicad_pcb';
+  writeFileSync(join(cwd, input), [
+    '(kicad_pcb (version 20171130) (layers (0 F.Cu signal) (31 B.Cu signal))',
+    '(net 1 GND) (segment (start 1 1) (end 2 1) (width 0.25) (layer F.Cu) (net 1))',
+    '(gr_line (start 0 0) (end 10 0) (stroke (width 0.25) (type default)) (layer "B.Cu"))',
+    '(zone (net 1) (layer "F.Cu")))',
+  ].join('\n'));
+  const p = run('review', input);
+  assert.equal(p.status, 0, p.stderr);
+  const first = JSON.parse(p.stdout);
+  const retry = run('review', first.ir);
+  assert.equal(retry.status, 0, retry.stderr);
+  for (const s of [first, JSON.parse(retry.stdout)]) {
+    assert.equal(s.warnings.filter(w => w.includes('铜层图形')).length, 1);
+    assert.match(read(s.report), /1 个铜层图形/);
+    assert.match(read(s.report), /1 个 zone 未提供 filled_polygon/);
+  }
+});

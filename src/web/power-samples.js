@@ -7,6 +7,7 @@ import { readProjectFile, indexDocs } from '../ir/project.js';
 import { pickBoardDoc, docToBoard } from '../ir/pcbdoc.js';
 import { linkedBoard } from '../ir/associate.js';
 import { kicadPcbToIr } from '../ir/kicadpcb.js';
+import { annotateProjectBoard, annotateKicadBoard } from '../report/import-warnings.js';
 
 const samples = [
   ['oshwhub-sample3', '四路彩屏桌面电源'],
@@ -36,9 +37,9 @@ export function loadPowerSample(root, id) {
     const bytes=readFileSync(join(root,'out/verify-v2/topology',id+'.kicad_pcb'));
     const hash=createHash('sha256').update(bytes).digest('hex');
     if(hash!==probe.sha256)throw Error('拓扑板与登记的哈希不符');
-    const {ir,warnings}=kicadPcbToIr(bytes.toString('utf8'),{project:probe.name,withReferences:true});
+    const ir=annotateKicadBoard(kicadPcbToIr(bytes.toString('utf8'),{project:probe.name,withReferences:true}));
     if(!ir.prims.length)throw Error('没有可复核的图元');
-    return {...sample,ir,hash,notice:warnings.join(' / ')};
+    return {...sample,ir,hash};
   }
   const manifest = JSON.parse(readFileSync(join(root, 'datasets/manifest.json'), 'utf8'));
   const file = join(root, 'datasets/cache', id + '.epro2');
@@ -56,6 +57,7 @@ export function loadPowerSample(root, id) {
   if (board.exportMeta?.docUuid !== uuid) throw new Error('解析板号不一致');
   // 凭据校验仍针对采集时的原始 IR。当前视图使用同一份工程的关联版，重新计算判词。
   const ir = linkedBoard(doc,project.docs,map,options).board;
+  annotateProjectBoard(ir, project);
   const sampleData = { ir, hash, uuid, name: sample.name, id, badLines: project.badLines.length };
   const dir = process.env.CL_DRC_DIR || join(root, 'out/engine-4.1.128');
   if (!existsSync(join(dir,'receipt.json'))) return sampleData;

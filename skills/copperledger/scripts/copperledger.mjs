@@ -46,10 +46,11 @@ function review(args) {
 
   let doc = opt.doc;
   if (project) {
-    const { boards } = JSON.parse(run(['import', input, '--list', '--json']));
-    if (!doc && boards.length === 1) doc = boards[0].uuid;
+    const { boards: raw, selectableBoards: boards, warnings } = JSON.parse(run(['import', input, '--list', '--json']));
+    if (!boards.length) throw new Error('工程中没有带板号的可选 PCB。' + warnings.join(' '));
+    if (!doc && boards.length === 1 && raw.every(b => b.uuid)) doc = boards[0].uuid;
     if (!doc || !boards.some(b => b.uuid === doc)) {
-      throw new Error('请用 --doc 指定板号。可选 PCB ' + boards.map(b => `${b.title} (${b.uuid})`).join('、'));
+      throw new Error(warnings.join(' ') + '请用 --doc 指定板号。可选 PCB ' + boards.map(b => `${b.title || '未命名'} (${b.uuid})`).join('、'));
     }
   }
 
@@ -64,10 +65,9 @@ function review(args) {
   }
   const file = name => join(out, name);
   const ir = ext === '.json' ? input : file('ir.json');
-  let imported;
   if (ir !== input) {
     const cmd = project ? ['import', input, '--doc', doc] : ['kicad', input];
-    imported = JSON.parse(run([...cmd, '--out', ir, '--json']));
+    const imported = JSON.parse(run([...cmd, '--out', ir, '--json']));
     writeFileSync(file('import.json'), JSON.stringify(imported, null, 2));
   }
   const board = read(ir);
@@ -91,7 +91,7 @@ function review(args) {
     report: html, conn, verdict: v ? verdict : null, connectivity: summary,
     judgement: v ? { total: v.items.length, real: v.realCount, counts: v.counts } : null,
     warnings: [
-      ...(board.exportMeta?.warnings ?? []), ...(imported?.warnings ?? []), ...(v?.warnings ?? []),
+      ...(board.exportMeta?.warnings ?? []), ...(v?.warnings ?? []),
       ...(!v ? ['未提供 DRC，仅复核连通性。'] : []),
       ...(v && !(uuid && drcId) ? ['缺少可比板号，请核对 IR 与 DRC 的来源和版本。'] : []),
       ...(summary.unrealized ? [`${summary.unrealized} 个图元未参与连通重建。`] : []),

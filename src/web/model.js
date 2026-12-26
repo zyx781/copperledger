@@ -319,7 +319,10 @@ export function buildViewModel({ ir, verdict = null, conn = null, meta = {}, lim
         shortTotal: (conn.shorts ?? []).length,
       }
       : null,
-    warnings: Array.isArray(ir.exportMeta?.warnings) ? ir.exportMeta.warnings : [],
+    warnings: [
+      ...(Array.isArray(ir.exportMeta?.warnings) ? ir.exportMeta.warnings : []),
+      ...(Array.isArray(verdict?.warnings) ? verdict.warnings : []),
+    ],
     meta: {
       slug: meta.slug ?? '',
       name: meta.name ?? ir.project ?? '',

@@ -192,7 +192,12 @@ node bin/copperledger.js import 工程.epro2 --out ir.json   # 导出规模最�
 node bin/copperledger.js import 工程.epro2 --doc UUID --out ir.json   # 指定板子
 ```
 
-一份真实导出包（2.5 MB，8 块板）的 `--list` 实测：
+`--list --json` 的 `boards` 保留原始文档，`selectableBoards` 按 UUID 列出可选板号和文档数。
+`--all` 与 `--doc` 对每个板号选用相同的图元文档，不把备份拼到一起。缺少板号的文档会单独提示。
+工程中未解析的行可能来自其他板。所选板未建模的泪滴、槽孔填充等另行计数。
+KiCad 和嘉立创导入时的提示随 IR 保存在 `exportMeta.warnings`，再次生成报告时仍可查看。
+
+一份真实导出包（2.5 MB，8 块板）的 `--list` 实测节选（省略文档数和名称列）：
 
 ```
 工程      ProPrj_碳化硅大电流降压数控模块_77_2026-12-08
@@ -200,7 +205,7 @@ node bin/copperledger.js import 工程.epro2 --doc UUID --out ir.json   # 指定
 文档      1027 份（uuid 重复 0，坏行 5）
 文档类型  DEVICE=468  SYMBOL=333  FOOTPRINT=187  SCH_PAGE=10  BOARD=9  SCH=9  PCB=8 …
 
-PCB 文档:
+可选 PCB（8 个板号，8 份原始文档）:
   uuid                              记录   器件  走线  弧   过孔  焊盘  覆铜  网络
   d24036f6e22354354d2e057be8c19a08  9554   221  1324  745  287   26    48    118
   5f6e272d2aea72273e9729b552272ff6  7274   216  1169    0  198    0    20    124
@@ -208,7 +213,7 @@ PCB 文档:
   …
 ```
 
-倒数第二列那种"器件很多、走线 0"的行，就是 `--all` 最想帮你找出来的板子。
+第三行列出 262 个器件，走线数为 0。可以用 `--all` 进一步核对连通状况。
 
 `--all` 的盘点表是它最实用的入口：一眼能看出哪块板值得判定。实测样本 8 块板、最大 4302 图元、最小 70 图元，其中一块 262 器件但一根线都没布。
 
@@ -877,7 +882,7 @@ GET  /api/export/:id/report.html|verdict.json|model.json|opens.csv
 最小门禁（离线，无客户端）：
 
 ```yaml
-- run: node --test                                                   # 692 条单测（68 个文件）
+- run: node --test                                                   # 696 条单测（68 个文件）
 - run: node bin/copperledger.js selftest
 - run: node bin/copperledger.js cases
 - run: node bin/copperledger.js site --out site                # 静态站点能生成（页数/零外链在 CI 里另查）

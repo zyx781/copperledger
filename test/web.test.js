@@ -167,6 +167,42 @@ test('HTTP：健康检查 / 分析 / 导出 / 错误输入', async (t) => {
   assert.equal(bad.status, 404);
 });
 
+test('HTTP：上传 KiCad 和嘉立创工程时，工作台与导出报告都显示导入限制', async (t) => {
+  const uploadsDir = await mkdtemp(join(tmpdir(), 'cl-ui-coverage-'));
+  const { server, url } = await startServer({ port: 0, casesDir: join(ROOT, 'cases'), uploadsDir });
+  t.after(async () => {
+    await new Promise((r) => server.close(r));
+    await rm(uploadsDir, { recursive: true, force: true });
+  });
+  const kicad = `(kicad_pcb (version 20171130) (layers (0 F.Cu signal) (31 B.Cu signal))
+    (net 1 GND) (segment (start 1 1) (end 2 1) (width 0.25) (layer F.Cu) (net 1))
+    (gr_line (start 0 0) (end 10 0) (stroke (width 0.25) (type default)) (layer "B.Cu")))`;
+  const epru = [
+    'broken',
+    '{"type":"DOCHEAD","ticket":1}||{"docType":"PCB","uuid":"A"}|',
+    '{"type":"LAYER","ticket":1,"id":"1"}||{"layerType":"TOP","layerName":"Top","use":true}|',
+    '{"type":"LINE","ticket":1,"id":"t"}||{"layerId":1,"netName":"A","width":10,"startX":0,"startY":0,"endX":50,"endY":0}|',
+  ].join('\n');
+  for (const [session, name, body, warning] of [
+    ['kiupload01', 'test.kicad_pcb', kicad, /1 个铜层图形/],
+    ['jlupload02', 'test.epru', epru, /工程记录流有 1 行未解析/],
+  ]) {
+    const r = await fetch(`${url}/api/upload?name=${name}&session=${session}`, { method: 'POST', body });
+    assert.equal(r.status, 200, await r.text());
+    const res = await fetch(`${url}/api/analyze`, {
+      method: 'POST', body: JSON.stringify({ upload: session }),
+    });
+    const { model, error } = await res.json();
+    assert.equal(res.status, 200, error);
+    assert.equal(model.verdict, null);
+    assert.match(model.warnings.join(' '), warning);
+    assert.match(model.power.warnings.join(' '), warning);
+    const report = await (await fetch(`${url}/api/export/${session}/report.html`)).text();
+    assert.match(report, warning);
+    assert.match(report, /<title>.*连通性报告<\/title>/);
+  }
+});
+
 test('HTTP：上传 ir.json + drc.json（同一个 session）后能分析并导出', async (t) => {
   const uploadsDir = await mkdtemp(join(tmpdir(), 'cl-ui-up-'));
   const { server, url } = await startServer({ port: 0, casesDir: join(ROOT, 'cases'), uploadsDir });
