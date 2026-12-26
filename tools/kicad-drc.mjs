@@ -5,6 +5,7 @@
  */
 
 import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve, dirname, basename, parse } from 'node:path';
@@ -16,10 +17,12 @@ import { kicadPcbToIr } from '../src/ir/kicadpcb.js';
 import { sweepClearance } from '../src/verdict/sweep.js';
 import { buildConnectivity } from '../src/verdict/connect.js';
 import { compareWithKiCadDrc, summarizeComparison, DEFAULT_ASSUMED_CLEARANCE_MM } from '../src/evidence/drcCompare.js';
-import { resolveKicadCli, validateDrcReport } from './lib/kicad-cli.mjs';
+import { drcArgs, resolveKicadCli, validateDrcReport } from './lib/kicad-cli.mjs';
 
 const usage = '用法: node tools/kicad-drc.mjs <board.kicad_pcb> [--required 0.2] [--json out.json]\n'
-  + '      [--report drc.json | --keep-report] [--severity all|error] [--fail-on-mismatch]\n'
+  + '      [--all-track-errors] [--keep-report] [--severity all|error] [--fail-on-mismatch]\n'
+  + '      回放改用 --report drc.json [--receipt receipt.json]，不能事后增报走线。\n'
+  + '      --all-track-errors 要求 KiCad 报告更多走线问题，仍须留意报告条数限制。\n'
   + '      门禁默认要求报告包含 error 和 warning。仅核对错误时显式指定 --severity error。';
 
 // 现场 DRC 会读取同名工程和规则。回放也不应覆盖这些文件或其文件别名。
@@ -31,32 +34,74 @@ function projectInputs(board) {
   });
 }
 
-function readReport(file, board) {
-  let report;
+const sha256 = bytes => createHash('sha256').update(bytes).digest('hex');
+
+function readReport(file, board, boardHash) {
+  let bytes, report;
   try {
-    report = JSON.parse(readFileSync(file, 'utf8').replace(/^\uFEFF/, ''));
+    bytes = readFileSync(file);
+    report = JSON.parse(bytes.toString('utf8').replace(/^\uFEFF/, ''));
   } catch (error) {
     throw new Error(`无法读取 KiCad 报告 ${file}：${error.message}`);
   }
-  return validateDrcReport(report, basename(board));
+  const parsed = validateDrcReport(report, basename(board));
+  const identity = { id: basename(board, '.kicad_pcb'), sha256: boardHash,
+    version: parsed.kicadVersion, drcSha256: sha256(bytes) };
+  return { parsed, identity };
 }
 
-function collect(cli, board, severity, keepReport) {
+// 记录和核对实际采集口径。回放时的 --severity error 只缩小对账范围，不能改变原始凭据。
+function captureInfo(mode, parsed, identity, args) {
+  if (!args && mode === 'unverified') return { mode, ...identity, args: null, allTrackErrors: null };
+  const allTrackErrors = Array.isArray(args) && args.includes('--all-track-errors');
+  const errorsOnly = Array.isArray(args) && args.includes('--severity-error');
+  const expected = drcArgs(errorsOnly ? 'error' : 'all', allTrackErrors);
+  if (JSON.stringify(args) !== JSON.stringify(expected)) throw new Error('不支持的采集凭据参数');
+  if (parsed.units !== 'mm') throw new Error('报告与采集参数 --units mm 不符');
+  const range = parsed.includedSeverities;
+  if (range.length && (errorsOnly ? range.some(s => s !== 'error') : !range.includes('warning'))) {
+    throw new Error('报告的 error / warning 范围与采集参数不符');
+  }
+  return { mode, ...identity, args, allTrackErrors };
+}
+
+function replay(board, boardHash, report, receipt) {
+  const { parsed, identity } = readReport(report, board, boardHash);
+  if (!receipt) return { parsed, capture: captureInfo('unverified', parsed, identity, null) };
+  let proof;
+  try {
+    proof = JSON.parse(readFileSync(receipt, 'utf8').replace(/^\uFEFF/, ''));
+  } catch (error) {
+    throw new Error(`无法读取采集凭据 ${receipt}：${error.message}`);
+  }
+  for (const [field, value] of Object.entries(identity)) {
+    if (value !== proof?.[field]) throw new Error(`采集凭据 ${field} 与当前板、报告或 KiCad 版本不符`);
+  }
+  return { parsed, capture: captureInfo('receipt', parsed, identity, proof.args) };
+}
+
+function collect(cli, board, boardHash, args, keepReport) {
   const tmp = mkdtempSync(join(tmpdir(), 'cl-kicad-drc-'));
   const file = join(tmp, 'drc.json');
   try {
-    const args = ['pcb', 'drc', '--format', 'json', '--output', file, '--units', 'mm', '--severity-' + severity, resolve(board)];
     try {
-      execFileSync(cli, args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], timeout: 120000 });
+      execFileSync(cli, [...args, '--output', file, resolve(board)], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], timeout: 120000 });
     } catch (error) {
       // 这里没有传 --exit-code-violations。非零退出留下的报告也不能充当已完成结果。
       const detail = String(error.stderr || error.message).trim().slice(-500);
       throw new Error(`kicad-cli 执行失败（${error.status ?? error.code ?? error.signal}）：${detail}`);
     }
     if (!existsSync(file)) throw new Error('kicad-cli 没有生成报告');
-    const parsed = readReport(file, board);
-    if (parsed.units !== 'mm') throw new Error('kicad-cli 报告与采集参数 --units mm 不符');
-    return parsed;
+    if (sha256(readFileSync(board)) !== boardHash) throw new Error('采集期间板文件发生变化，请重新采集');
+    const { parsed, identity } = readReport(file, board, boardHash);
+    const capture = captureInfo('live', parsed, identity, args);
+    if (keepReport) {
+      const receipt = join(tmp, 'receipt.json');
+      writeFileSync(receipt, JSON.stringify({ ...identity, at: new Date().toISOString(), args }, null, 2) + '\n', { flag: 'wx' });
+      capture.files = { report: file, receipt };
+      console.log(`采集凭据保留在：${receipt}`);
+    }
+    return { parsed, capture };
   } finally {
     if (keepReport && existsSync(file)) console.log(`KiCad 原始报告保留在：${file}`);
     else rmSync(tmp, { recursive: true, force: true });
@@ -68,6 +113,7 @@ function main() {
     allowPositionals: true, tokens: true,
     options: {
       required: { type: 'string' }, json: { type: 'string' }, report: { type: 'string' }, severity: { type: 'string' },
+      receipt: { type: 'string' }, 'all-track-errors': { type: 'boolean' },
       'keep-report': { type: 'boolean' }, 'fail-on-mismatch': { type: 'boolean' }, help: { type: 'boolean', short: 'h' },
     },
   });
@@ -82,13 +128,16 @@ function main() {
   const [board] = positionals;
   if (positionals.length !== 1 || !board.trim()) throw new Error(usage);
   if (a.report && a['keep-report']) throw new Error('--report 和 --keep-report 不能同时使用');
+  if (a.report && a['all-track-errors']) throw new Error('--all-track-errors 只用于现场采集，不能与 --report 同用');
+  if (a.receipt && !a.report) throw new Error('--receipt 需要同时指定 --report');
   const requiredMm = Number(a.required ?? DEFAULT_ASSUMED_CLEARANCE_MM);
   if (!Number.isFinite(requiredMm) || requiredMm <= 0 || !['all', 'error'].includes(a.severity ?? 'all')) {
     throw new Error('要求值应为正数，严重级别仅支持 all 或 error');
   }
-  if (a.json && !canWriteOutputs([board, a.report, ...projectInputs(board)], a.json)) return 2;
+  if (a.json && !canWriteOutputs([board, a.report, a.receipt, ...projectInputs(board)], a.json)) return 2;
 
-  const { ir, stats, warnings } = kicadPcbToIr(readFileSync(board, 'utf8'), {
+  const bytes = readFileSync(board), boardHash = sha256(bytes);
+  const { ir, stats, warnings } = kicadPcbToIr(bytes.toString('utf8'), {
     project: basename(board, '.kicad_pcb'), withReferences:true, reviewCopper:true,
   });
   const sweep = sweepClearance(ir, { requiredByNetPair: new Map() }, { assumedRequiredMm: requiredMm });
@@ -97,8 +146,12 @@ function main() {
   }
 
   const cli = a.report ? '(replay)' : resolveKicadCli();
-  const parsed = a.report ? readReport(a.report, board) : collect(cli, board, a.severity ?? 'all', a['keep-report']);
-  if (a.report) warnings.push('回放按板文件名核对来源，不能证明板文件、工程规则与报告属于同一版本。');
+  const { parsed, capture } = a.report
+    ? replay(board, boardHash, a.report, a.receipt)
+    : collect(cli, board, boardHash, drcArgs(a.severity ?? 'all', a['all-track-errors']), a['keep-report']);
+  if (capture.mode === 'unverified') warnings.push('回放按板文件名核对来源，不能证明板文件、工程规则与报告属于同一版本。未提供采集凭据，走线参数未知。');
+  if (capture.mode === 'receipt') warnings.push('已核对凭据中的板与报告哈希、KiCad 版本和采集参数格式，未核实工程规则或凭据来源。');
+  if (capture.allTrackErrors === false) warnings.push('原报告未使用 --all-track-errors，可能少报同一走线上的其他问题。需要时加该参数重新采集。');
   if (!parsed.includedSeverities.length) {
     if (a['fail-on-mismatch'] || a.severity) throw new Error('旧版报告未声明严重级别范围，无法按指定口径执行门禁');
     warnings.push('旧版报告未声明严重级别范围，仅按已有记录对照。');
@@ -142,6 +195,8 @@ function main() {
 
   console.log(`KiCad DRC 对账：${basename(board)}`);
   console.log(`  kicad-cli    ${cli}`);
+  console.log('  走线采集     ' + (capture.allTrackErrors === null ? '未知' :
+    capture.allTrackErrors ? '--all-track-errors' : 'KiCad 默认'));
   console.log(`  报告         KiCad ${parsed.kicadVersion || '?'}，单位 ${parsed.units}`
     + `，severity ${parsed.includedSeverities.join('/') || '?'}`
     + `，违例 ${parsed.violations.length} 条 / 未连接 ${parsed.unconnected.length} 条`);
@@ -173,7 +228,7 @@ function main() {
   if (a.json) {
     mkdirSync(dirname(resolve(a.json)), { recursive: true });
     writeFileSync(a.json, JSON.stringify({
-      board, cli, requiredMm, stats, warnings, sweep: { counts: sweep.counts, stats: sweep.stats },
+      board, cli, capture, requiredMm, stats, warnings, sweep: { counts: sweep.counts, stats: sweep.stats },
       conn: { summary: conn.summary }, cmp,
     }, null, 1), 'utf8');
     console.log(`  对账明细已写出：${a.json}`);

@@ -2,6 +2,12 @@ import { accessSync, constants, statSync } from 'node:fs';
 import { basename, delimiter, join, resolve } from 'node:path';
 import { KICAD_CLEARANCE_TYPES, parseKiCadDrcReport } from '../../src/evidence/kicadDrc.js';
 
+// 单板与批量归档共用参数顺序。板路径和输出位置另传，归档移动后仍可回放。
+export function drcArgs(severity, allTracks) {
+  return ['pcb', 'drc', '--format', 'json', '--units', 'mm', '--severity-' + severity,
+    ...(allTracks ? ['--all-track-errors'] : [])];
+}
+
 function executable(file) {
   try {
     if (!statSync(file).isFile()) return false;

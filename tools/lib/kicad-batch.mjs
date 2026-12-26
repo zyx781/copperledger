@@ -5,15 +5,15 @@ import {createHash,randomUUID} from 'node:crypto';
 import {reviewKinds} from '../../src/verdict/kicadIntent.js';
 import {kicadPcbToIr} from '../../src/ir/kicadpcb.js';
 import {KICAD_CLEARANCE_TYPES} from '../../src/evidence/kicadDrc.js';
-import {resolveKicadCli,validateDrcReport} from './kicad-cli.mjs';
+import {drcArgs,resolveKicadCli,validateDrcReport} from './kicad-cli.mjs';
 
 const hash=b=>createHash('sha256').update(b).digest('hex');
 const read=f=>JSON.parse(readFileSync(f,'utf8').replace(/^\uFEFF/,''));
 const save=(f,d)=>writeFileSync(f,JSON.stringify(d,null,2)+'\n',{flag:'wx'});
 const tool=resolve(import.meta.dirname,'../kicad-drc.mjs');
 
-function compare(row,board,raw,file) {
-  const run=spawnSync(process.execPath,[tool,board,'--report',raw,'--severity','all','--json',file],
+function compare(row,board,raw,proof,file) {
+  const run=spawnSync(process.execPath,[tool,board,'--report',raw,'--receipt',proof,'--severity','all','--json',file],
     {encoding:'utf8',timeout:300000});
   if(run.error || run.status!==0) {
     if(run.status===2 && !kicadPcbToIr(readFileSync(board,'utf8')).ir.prims.length) {
@@ -89,7 +89,7 @@ export function runBatch({sources,cache,out,subset=false,replay=false,collectOnl
   if(replay && !existsSync(out)) throw Error('回放目录不存在');
   const cli=replay?null:resolveKicadCli();
   const version=replay?null:execFileSync(cli,['version'],{encoding:'utf8',timeout:30000}).trim();
-  const args=['pcb','drc','--format','json','--units','mm','--severity-all',...(allTracks?['--all-track-errors']:[])];
+  const args=drcArgs('all',allTracks);
   const results=[], staged=[], nonce=randomUUID();
   mkdirSync(out,{recursive:true});
   for(const {id,sha256} of sources) {
@@ -132,7 +132,7 @@ export function runBatch({sources,cache,out,subset=false,replay=false,collectOnl
       if(!collectOnly) {
         const tmp=join(dir,'.cl-'+nonce+'.json');
         staged.push([tmp,join(dir,'comparison.json')]);
-        compare(row,board,raw,tmp);
+        compare(row,board,raw,proof,tmp);
         if(row.skip) {
           row.uncomparedInScope=parsed.violations.filter(v=>!excluded(v)&&KICAD_CLEARANCE_TYPES.has(v.type)).length;
           if(row.uncomparedInScope)row.skip+=`原生报告有 ${row.uncomparedInScope} 条有效接触或间距判词未对照。`;

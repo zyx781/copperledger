@@ -1,20 +1,22 @@
 # KiCad 原生 DRC 独立验证
 
-2026-12-26 · F181。68 份固定样本中取得 67 份原生报告，63 份可对照接触和间距，29 份有单方或未配对记录。余下 4 份缺少可比铜图元，另 1 份为空文件。两边都没有报出某类违规，仍须检查图元覆盖、规则和网络身份。
+2026-12-26 · F186。68 份固定样本中取得 67 份原生报告，63 份可对照接触和间距，29 份有单方或未配对记录。余下 4 份缺少可比铜图元，另 1 份为空文件。两边都没有报出某类违规，仍须检查图元覆盖、规则和网络身份。
 
 ## 如何运行
 
 在仓库根目录运行，Node.js 20 以上。原生采集需要 KiCad。默认查找 PATH 和常用安装目录，可用环境变量 `KICAD_CLI` 指定版本。单板直接调用时 KiCad 可读取相邻的同名工程设置。铜账按显式要求值或默认假设 0.20 mm 扫描，不自动继承工程网络类。保留原始报告时留意命令输出的临时目录。
 
 ```powershell
-node tools/kicad-drc.mjs "板.kicad_pcb" --required 0.20 --keep-report --json out/check.json
-node tools/kicad-drc.mjs "板.kicad_pcb" --report "原始报告.json" --required 0.20 --fail-on-mismatch --json out/replay.json
+node tools/kicad-drc.mjs "板.kicad_pcb" --required 0.20 --all-track-errors --keep-report --json out/check.json
+node tools/kicad-drc.mjs "板.kicad_pcb" --report "drc.json" --receipt "receipt.json" --required 0.20 --fail-on-mismatch --json out/replay.json
 node tools/kicad-controls.mjs --out out/controls-new
 node tools/kicad-controls.mjs --probe-limit --out out/limit-new
 node tools/kicad-controls.mjs --probe-bridge --out out/bridge-new
 ```
 
-单板命令已随铜账技能分发，入口为 `node scripts/copperledger.mjs kicad-drc`。KiCad 原生 JSON 与嘉立创判词格式不同，不能混用。单板报告按文件名核对，仍需使用者确认版本。批量回放还校验清单哈希、板副本、报告字节、引擎版本及采集参数。
+单板命令已随铜账技能分发，入口为 `node scripts/copperledger.mjs kicad-drc`。KiCad 原生 JSON 与嘉立创判词格式不同，不能混用。示例按本次批量实验的走线设置采集。省略 `--all-track-errors` 沿用 KiCad 默认行为，可能少报同一走线上的其他问题。指定了该参数但本机版本不支持时，命令报错，不会静默回退。
+
+`--keep-report` 保存 `drc.json` 和 `receipt.json`，请将回放示例中的两个路径换为命令输出的实际路径。单板回放不接受 `--all-track-errors`。有凭据时校验板文件名、板与报告的 SHA-256、KiCad 版本、单位、参数格式和报告已声明的严重级别范围。无凭据时可省略 `--receipt`，只能凭文件名核对板的来源。批量回放另核对清单和预期采集参数。凭据没有覆盖工程设置和规则文件，也没有验证签发人。
 
 普通模式返回 0 只表示对账完成。严格模式 `--fail-on-mismatch` 默认要求原生报告覆盖错误和警告，分歧返回 1。只核对错误时须显式传 `--severity error`。报告级别不足或疑似截断时单板严格模式返回 2。批量严格模式遇到疑似截断、或跳过的板存在有效接触或间距判词时返回 3。遇到范围问题时先查验报告，再解读数字。
 
@@ -44,6 +46,20 @@ if ($retry.Count) {
   node tools/kicad-batch.mjs --main --out out/native/preview --all-track-errors @retry
 }
 ```
+
+## F186 单板复现与走线参数
+
+8 块涉及原始 51 对分歧的板分别复制到独立目录，不带工程文件。按原版本进行 20 次现场采集。对 ext-c1 做三轮，分别先运行默认、扩展、默认，再按相反设置重复。固定板字节、毫米单位与 `--severity-all`，仅改变走线开关。下表统计未排除的原生判词。
+
+| 样板及版本 | 默认接触 | 加 `--all-track-errors` 后接触 | 默认间距 | 加参数后间距 |
+|---|---:|---:|---:|---:|
+| ext-c1 · 10.0.9，每轮 | 6 | 10 | 499 | 499 |
+| OpenAir · 10.0.9 | 0 | 0 | 265 | 368 |
+| odbpp-pad-backdrill · 11 候选版 | 0 | 0 | 24 | 26 |
+
+ext-c1 每次多出的均为相同的四组走线和焊盘，涉及 R6.1、R9.1、R12.1、R12.2。加开关后 10 对原生接触的 UUID 与原批次一致，铜账记录 21 对，严格匹配 10 对。该板原始的 11 对单方接触仍保留。间距条数风险仍由 `cmp.reportLimits` 标出。旧格式 ext-evb 的对象编号与判词分类会变动，不能用两次的数量之差推断缺了哪些走线。
+
+查看对账 JSON 的 `capture.mode` 和 `capture.allTrackErrors`。现场采集标记为 `live`，配有凭据的回放为 `receipt`，没有凭据时为 `unverified`，走线参数记为 `null`。回放中指定 `--severity error` 仅缩小本次对照范围，不会改写凭据里的原始参数。旧报告没有声明严重级别时仍不能按指定范围严格放行。单板现场采集若发现板文件已在采集期间改变，或显式提供的凭据校验失败，退出 2。
 
 ## F185 桥接图形外的公共铜
 

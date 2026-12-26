@@ -135,6 +135,21 @@ test('KiCad 批量凭据绑定参数、板、版本、原文哈希和报告范�
   assert.match(read(runBatch(input).file).results[0].error,/输入哈希/);
 });
 
+test('F186 批量回放向单板对账传递原凭据，走线参数与归档保持一致', t => {
+  const input=archive(t);
+  const dir=join(input.out,input.sources[0].id),proof=join(dir,'receipt.json');
+  const p=read(proof);
+  for(const allTracks of [false,true]) {
+    const args=allTracks?[...p.args,'--all-track-errors']:p.args;
+    write(proof,{...p,args});
+    const run=runBatch({...input,allTracks});
+    assert.equal(run.exitCode,0);
+    const {capture}=read(join(dir,'comparison.json'));
+    assert.deepEqual(capture,{...p,args,mode:'receipt',allTrackErrors:allTracks});
+    assert.deepEqual(read(run.file).args,args);
+  }
+});
+
 test('KiCad 批量回放半途失败保留旧汇总和已有各板明细，另写错误记录',t=>{
   const input=archive(t,[sample,sample]);
   const previous=runBatch(input);

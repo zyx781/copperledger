@@ -16,6 +16,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { existsSync, linkSync, mkdirSync, mkdtempSync, readFileSync, statSync, writeFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
@@ -187,6 +188,117 @@ test('KiCad 对账：采集非零退出即使留下有效报告也不采用', t 
   const good = invoke(args, process.execPath);
   assert.equal(good.status, 0, good.stderr);
   assert.equal(JSON.parse(readFileSync(join(dir, output))).cmp.clearance.ours, 0);
+});
+
+test('F186 单板采集按需转交走线开关，保留的报告和凭据可以一起回放', t => {
+  const { dir, board, report, output, invoke } = kicadFixture(t);
+  const file = join(dir, output);
+  writeFileSync(join(dir, 'pcb'), `
+    const fs = require('node:fs'), pos = process.argv.indexOf('--output');
+    fs.writeFileSync('flags.json', JSON.stringify(process.argv.slice(2, pos)));
+    fs.copyFileSync('${report}', process.argv[pos + 1]);`);
+  const base = [board, '--json', output];
+  const normal = invoke(base, process.execPath);
+  assert.equal(normal.status, 0, normal.stderr);
+  const { capture, warnings } = JSON.parse(readFileSync(file));
+  assert.equal(capture.allTrackErrors, false);
+  assert.ok(!capture.files);
+  assert.match(warnings.join(' '), /未使用 --all-track-errors/);
+  assert.deepEqual(JSON.parse(readFileSync(join(dir, 'flags.json'))), capture.args.slice(1));
+  const live = invoke([...base, '--all-track-errors', '--keep-report'], process.execPath);
+  assert.equal(live.status, 0, live.stderr);
+  const result = JSON.parse(readFileSync(file));
+  const { files, args, mode, allTrackErrors } = result.capture;
+  const folder = dirname(files.report);
+  assert.equal(dirname(files.receipt), folder);
+  assert.ok(folder.startsWith(join(tmpdir(), 'cl-kicad-drc-')));
+  t.after(() => rmSync(folder, { recursive: true, force: true }));
+  assert.equal(mode, 'live');
+  assert.equal(allTrackErrors, true);
+  assert.deepEqual(args, ['pcb','drc','--format','json','--units','mm','--severity-all','--all-track-errors']);
+  assert.deepEqual(JSON.parse(readFileSync(join(dir, 'flags.json'))), args.slice(1));
+  const proof = JSON.parse(readFileSync(files.receipt));
+  assert.deepEqual(proof.args, args);
+  assert.equal(proof.id, '123 demo');
+  assert.equal(proof.sha256, createHash('sha256').update(readFileSync(join(dir, board))).digest('hex'));
+  assert.equal(proof.drcSha256, createHash('sha256').update(readFileSync(join(dir, report))).digest('hex'));
+  const replay = invoke([...base, '--report', files.report, '--receipt', files.receipt]);
+  assert.equal(replay.status, 0, replay.stderr);
+  const copy = JSON.parse(readFileSync(file));
+  assert.deepEqual(copy.cmp, result.cmp);
+  assert.equal(copy.capture.mode, 'receipt');
+  assert.equal(copy.capture.allTrackErrors, true);
+  assert.deepEqual(copy.capture.args, args);
+  assert.equal(invoke([...base, '--report', files.report]).status, 0);
+  const unverified = JSON.parse(readFileSync(file)).capture;
+  assert.equal(unverified.mode, 'unverified');
+  assert.equal(unverified.args, null);
+  assert.equal(unverified.allTrackErrors, null);
+});
+
+test('F186 回放拒绝错版板、报告、凭据、参数和范围，保护凭据及其别名', t => {
+  const { dir, board, report, output, invoke, setBoard, setReport } = kicadFixture(t);
+  const receipt = 'receipt.json', proof = join(dir, receipt);
+  const hash = name => createHash('sha256').update(readFileSync(join(dir, name))).digest('hex');
+  const args = ['pcb','drc','--format','json','--units','mm','--severity-all'];
+  const identity = { args, id: '123 demo', version: '10.0.8', sha256: hash(board), drcSha256: hash(report) };
+  const put = changes => writeFileSync(proof, JSON.stringify({ ...identity, ...changes }));
+  const base = [board, '--report', report, '--receipt', receipt];
+  for (const flags of [[board, '--receipt', receipt], [...base, '--all-track-errors'],
+    [board, '--all-track-errors', '--all-track-errors'], [...base, '--receipt', receipt]]) {
+    const result = invoke(flags);
+    assert.equal(result.status, 2);
+    assert.match(result.stderr, /重复|只用于现场采集|需要同时指定/);
+  }
+  const reject = (change, reason) => {
+    put(change);
+    const r = invoke([...base, '--json', output]);
+    assert.equal(r.status, 2, r.stderr);
+    assert.match(r.stderr, reason);
+    assert.equal(existsSync(join(dir, output)), false);
+  };
+  for (const field of ['version', 'id', 'sha256', 'drcSha256']) reject({ [field]: 'wrong' }, new RegExp(field));
+  for (const value of [undefined, null, 'all', [...args, '--other'], [...args, '--all-track-errors', '--all-track-errors']]) {
+    reject({ args: value }, /采集凭据参数/);
+  }
+  setBoard(0.31);
+  reject({}, /sha256/);
+  setBoard(0.4);
+  setReport({ date: 'changed' });
+  reject({}, /drcSha256/);
+  setReport({ coordinate_units: 'mils' });
+  reject({ drcSha256: hash(report) }, /--units mm/);
+  setReport({ included_severities: ['error'] });
+  reject({ drcSha256: hash(report) }, /范围与采集参数不符/);
+  const onlyErrors = [...args.slice(0, -1), '--severity-error'];
+  put({ drcSha256: hash(report), args: onlyErrors });
+  assert.equal(invoke([...base, '--severity', 'error']).status, 0);
+  setReport({});
+  reject({ args: onlyErrors }, /范围与采集参数不符/);
+  put({});
+  linkSync(proof, join(dir, 'alias.json'));
+  for (const file of [receipt, 'alias.json']) {
+    const r = invoke([...base, '--json', file]);
+    assert.equal(r.status, 2);
+    assert.match(r.stderr, /输出不能覆盖输入/);
+  }
+  assert.deepEqual(JSON.parse(readFileSync(proof)), identity);
+  assert.equal(invoke([...base, '--severity', 'error', '--json', output]).status, 0);
+  const result = JSON.parse(readFileSync(join(dir, output)));
+  assert.deepEqual(result.capture.args, args);
+  assert.equal(result.capture.allTrackErrors, false);
+});
+
+test('F186 现场采集时板文件发生变化，停止比较，不复用旧报告', t => {
+  const { dir, board, report, output, invoke } = kicadFixture(t);
+  writeFileSync(join(dir, 'pcb'), `
+    const fs = require('node:fs');
+    fs.copyFileSync('${report}', process.argv[process.argv.indexOf('--output') + 1]);
+    fs.appendFileSync(process.argv.at(-1), ' ');`);
+  const result = invoke([board, '--json', output], process.execPath);
+  assert.equal(result.status, 2, result.stderr);
+  assert.match(result.stderr, /采集期间板文件发生变化/);
+  assert.equal(existsSync(join(dir, output)), false);
 });
 
 test('编辑器导出：ir 参数解析可用，工程与输出同名时在打开编辑器前停止', () => {
