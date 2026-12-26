@@ -25,6 +25,8 @@ jobs:
         run: node --test
       - name: 核心自检
         run: node bin/copperledger.js selftest
+      - name: 独立技能包构建、解压和离线复核
+        run: node tools/build-skill.mjs
       - name: Chrome 工作台交互与控制台检查
         if: matrix.os == 'ubuntu-latest' && matrix.node == '24'
         run: node tools/ui-probe.mjs

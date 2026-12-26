@@ -7,6 +7,19 @@
 
 **零依赖 · 零构建 · 离线分析不改动原始 PCB**
 
+### 用 Codex 复核一块板
+
+在 Git 克隆目录中用 Node.js 20 或更高版本运行以下命令。第一条演示如何生成单文件报告，第二条创建可离线使用的技能包。
+
+```bash
+node skills/copperledger/scripts/copperledger.mjs review --demo
+node tools/build-skill.mjs
+```
+
+将 `out/copperledger-skill.zip` 中的整个 `copperledger` 目录解压到 `~/.codex/skills/`，自定义了 `CODEX_HOME` 时放入其 `skills/` 子目录。新开会话后试用「用 $copperledger 复核这份 PCB，给我短路、断网和需要人工确认的项目，附 HTML 报告」。
+
+[技能说明](skills/copperledger/SKILL.md)包含单板复核、双版本对照和证据复算方法。技能包自带程序及公开案例，运行只需 Node.js。构建时从 Git 的当前提交提取程序和案例，另外读取本地技能入口。不会打包工程缓存或工作台上传记录。
+
 ### 电源工作台
 
 Windows 可双击 `打开电源工作台.cmd`，或在本目录运行 `node bin/copperledger.js ui --power --open`。
@@ -75,7 +88,7 @@ node bin/copperledger.js cases        # 全部案例与断言，全部离线
 <!-- 本块由 tools/facts.mjs 生成，请勿手改 -->
 - 版本 v0.1.0
 - 命令 23/23 已实现
-- 单元测试 **677** 项（67 个文件；通过与否由 CI 的 node --test 保证）
+- 单元测试 **681** 项（68 个文件；通过与否由 CI 的 node --test 保证）
 - 自检 **22/22** 通过
 - 案例 **10** 个、断言 **178/178** 通过
 - DRC 基准单位 0.254000365 mm（残差 0.000001437）

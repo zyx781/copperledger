@@ -1,0 +1,119 @@
+#!/usr/bin/env node
+// 直接在源码树或独立技能包内运行，所有用户路径均以调用目录为准。
+import { spawnSync } from 'node:child_process';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { dirname, extname, join, resolve } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { parseArgs } from 'node:util';
+
+const here = dirname(fileURLToPath(import.meta.url));
+const source = resolve(here, '../../..');
+const bundle = join(here, 'runtime');
+const root = !existsSync(bundle) && join(source, 'skills', 'copperledger', 'scripts') === here
+  ? source : bundle;
+const cli = join(root, 'bin', 'copperledger.js');
+const cases = join(root, 'cases');
+const read = file => JSON.parse(readFileSync(file, 'utf8'));
+const usage = 'review <板.epro2|板.epru|板.kicad_pcb|ir.json> [--doc UUID] [--drc DRC.json] [--out 新目录]，或 review --demo [--out 新目录]';
+
+function run(args, allowed = [0]) {
+  const p = spawnSync(process.execPath, [cli, ...args], { encoding: 'utf8', maxBuffer: 16 * 1024 * 1024 });
+  if (p.error) throw p.error;
+  if (!allowed.includes(p.status)) throw new Error(p.stderr.trim() || p.stdout.trim() || `${args[0]} 未完成`);
+  if (p.stderr) process.stderr.write(p.stderr);
+  return p.stdout;
+}
+
+function review(args) {
+  const { values: opt, positionals } = parseArgs({
+    args, allowPositionals: true, options: {
+      demo: { type: 'boolean' }, help: { type: 'boolean' },
+      drc: { type: 'string' }, doc: { type: 'string' }, out: { type: 'string' },
+    },
+  });
+  if (opt.help) return console.log(usage);
+  if (Object.values(opt).includes('') ||
+      (opt.demo ? positionals.length || opt.doc || opt.drc : positionals.length !== 1)) {
+    throw new Error(usage);
+  }
+  const demo = join(cases, 'case3-seeded');
+  const input = opt.demo ? join(demo, 'ir.json') : resolve(positionals[0]);
+  const drc = opt.demo ? join(demo, 'drc.json') : opt.drc && resolve(opt.drc);
+  const ext = extname(input).toLowerCase();
+  const project = ['.epro2', '.epru'].includes(ext);
+  if ((!project && !['.json', '.kicad_pcb'].includes(ext)) || (opt.doc && !project)) throw new Error(usage);
+  if (!existsSync(input) || (drc && !existsSync(drc))) throw new Error('找不到输入文件，请核对板文件和 DRC 路径。');
+
+  let doc = opt.doc;
+  if (project) {
+    const { boards } = JSON.parse(run(['import', input, '--list', '--json']));
+    if (!doc && boards.length === 1) doc = boards[0].uuid;
+    if (!doc || !boards.some(b => b.uuid === doc)) {
+      throw new Error('请用 --doc 指定板号。可选 PCB ' + boards.map(b => `${b.title} (${b.uuid})`).join('、'));
+    }
+  }
+
+  // 输出目录只能新建，避免复用旧报告或误覆盖设计文件。
+  let out;
+  if (opt.out) {
+    out = resolve(opt.out);
+    mkdirSync(dirname(out), { recursive: true });
+    mkdirSync(out);
+  } else {
+    out = mkdtempSync(resolve('copperledger-'));
+  }
+  const file = name => join(out, name);
+  const ir = ext === '.json' ? input : file('ir.json');
+  let imported;
+  if (ir !== input) {
+    const cmd = project ? ['import', input, '--doc', doc] : ['kicad', input];
+    imported = JSON.parse(run([...cmd, '--out', ir, '--json']));
+    writeFileSync(file('import.json'), JSON.stringify(imported, null, 2));
+  }
+  const board = read(ir);
+  if (!Array.isArray(board?.prims) || !board.prims.length) throw new Error('无法复核空板。没进 IR，不是没有。');
+  const uuid = board.exportMeta?.docUuid ?? board.exportMeta?.pcb?.uuid;
+  const drcId = drc && read(drc)?.pcb?.uuid;
+  if (drcId && uuid && uuid !== drcId) throw new Error(`PCB 板号不符，IR 为 ${uuid}，DRC 为 ${drcId}。请提供同板同版的报告。`);
+
+  const conn = file('conn.json');
+  const verdict = file('verdict.json');
+  const html = file('report.html');
+  // conn 退出 1 表示有发现，报告仍须交付。其余异常在此停止。
+  run(['conn', ir, '--out', conn], [0, 1]);
+  const summary = read(conn).summary;
+  if (!summary.realized) throw new Error('没有可用于重建连通性的图元。没进 IR，不是没有。');
+  if (drc) run(['verdict', ir, '--drc', drc, '--out', verdict]);
+  const v = drc ? read(verdict) : null;
+  run(['report', ir, '--conn', conn, ...(drc ? ['--verdict', verdict] : []), '--out', html]);
+  const result = {
+    demo: !!opt.demo, project: board.project, uuid: uuid ?? null, input, ir, drc: drc ?? null,
+    report: html, conn, verdict: v ? verdict : null, connectivity: summary,
+    judgement: v ? { total: v.items.length, real: v.realCount, counts: v.counts } : null,
+    warnings: [
+      ...(board.exportMeta?.warnings ?? []), ...(imported?.warnings ?? []), ...(v?.warnings ?? []),
+      ...(!v ? ['未提供 DRC，仅复核连通性。'] : []),
+      ...(v && !(uuid && drcId) ? ['缺少可比板号，请核对 IR 与 DRC 的来源和版本。'] : []),
+      ...(summary.unrealized ? [`${summary.unrealized} 个图元未参与连通重建。`] : []),
+    ],
+  };
+  const json = JSON.stringify(result, null, 2);
+  writeFileSync(file('summary.json'), json);
+  console.log(json);
+}
+
+try {
+  if (!existsSync(cli)) throw new Error('缺少铜账运行文件，请解压完整技能包或从仓库内运行。');
+  const [cmd, ...args] = process.argv.slice(2);
+  if (cmd === 'review') review(args);
+  else if (cmd === 'examples') console.log(cases);
+  else {
+    if (['cases', 'site', 'ui'].includes(cmd) && !args.some(s => s === '--dir' || s.startsWith('--dir='))) {
+      process.argv.splice(3, 0, '--dir', cases);
+    }
+    await import(pathToFileURL(cli).href);
+  }
+} catch (e) {
+  console.error(`铜账未完成检查。${e.message}`);
+  process.exitCode = 2;
+}
