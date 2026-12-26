@@ -16,6 +16,8 @@ import { existsSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { startServer } from '../web/server.js';
+import { powerSamples } from '../web/power-samples.js';
+import { resolveCasesDir } from './cases.js';
 import { clearUploads, usage as uploadUsage } from '../web/uploads.js';
 import { readArgs } from './args.js';
 
@@ -59,9 +61,9 @@ export async function cmdUi(argv) {
   const a = p.a;
 
   const port = Number(a.port ?? 4318);
-  const casesDir = a.dir ? resolve(String(a.dir)) : resolve('cases');
+  const casesDir = resolveCasesDir(a.dir);
   if (!existsSync(casesDir)) {
-    console.error(`案例目录不存在：${casesDir}（用 --dir 指定，或先跑一遍 cases）`);
+    console.error(`案例目录不存在：${casesDir}（用 --dir 指定案例库）`);
     return 2;
   }
 
@@ -75,6 +77,16 @@ export async function cmdUi(argv) {
     return 0;
   }
 
+  let powerId;
+  if (a.power) {
+    const samples = powerSamples(ROOT);
+    if (!samples.length) {
+      console.error('没有可用的本地电源样本。请先按 docs/power-review.md 准备样本，或用 copperledger ui 打开内置案例。');
+      return 2;
+    }
+    powerId = (samples.find(s => s.id === 'oshwhub-sw3538-pd') ?? samples[0]).id;
+  }
+
   let started;
   try {
     started = await startServer({ port, casesDir });
@@ -84,7 +96,7 @@ export async function cmdUi(argv) {
   }
   const { server, url } = started;
 
-  const landing = a.power ? url + '/?case=power-oshwhub-sw3538-pd' : url;
+  const landing = powerId ? url + '/?case=power-' + encodeURIComponent(powerId) : url;
   console.log(`CopperLedger 工作台  ${landing}`);
   console.log(`  案例目录  ${casesDir}`);
   console.log('  只读 · 只绑 127.0.0.1 · 上传文件落在 .cl-ui/');

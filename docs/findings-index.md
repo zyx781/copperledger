@@ -1,7 +1,7 @@
 # Findings 索引（自动生成，勿手改）
 
 > 由 `node tools/findings-index.mjs` 从 [`findings.md`](findings.md) 的 `## F…` 标题与 `**状态：…**` 行生成；
-> `node tools/findings-index.mjs --check` 只比对不写。共 161 条。
+> `node tools/findings-index.mjs --check` 只比对不写。共 162 条。
 
 | # | 标题 | 状态 |
 |---|---|---|
@@ -166,3 +166,4 @@
 | **F159** | PFC 制造对账的采样点数随实测结果核对 | 已验证。 |
 | **F160** | 连通性检查拒绝错传、单边和不完整的输入 | 已验证。 |
 | **F161** | 内置跨案例回归同时核对判词和连通变化 | 已验证。 |
+| **F162** | 从工程外使用随包案例，缺少电源样本时明确提示 | 已验证。 |

@@ -817,6 +817,10 @@ node bin/copperledger.js ui --port 8080 --dir cases
 node bin/copperledger.js ui --clean    # 清空本机上传目录 .cl-ui/（默认 7 天后自动清过期会话）
 ```
 
+`cases`、`site` 和 `ui` 先使用 `--dir` 指定的目录。省略时优先读当前目录下的 `cases/`，若不存在则使用随包案例。
+相对输入与输出路径始终相对调用目录。指定了错误路径或本地案例库为空时，工具会报错。
+`ui --power` 需要另行准备[电源样本](power-review.md)。没有样本时会提示并退出 2。
+
 工作台能做四件事（每件都对应一条 CLI 能力，界面不重算判定）：
 
 | 界面动作 | 背后发生什么 | 等价命令 |
@@ -864,7 +868,7 @@ GET  /api/export/:id/report.html|verdict.json|model.json|opens.csv
 最小门禁（离线，无客户端）：
 
 ```yaml
-- run: node --test                                                   # 674 条单测（67 个文件）
+- run: node --test                                                   # 675 条单测（67 个文件）
 - run: node bin/copperledger.js selftest
 - run: node bin/copperledger.js cases
 - run: node bin/copperledger.js site --out site                # 静态站点能生成（页数/零外链在 CI 里另查）

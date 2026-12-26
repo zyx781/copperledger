@@ -13,6 +13,7 @@
 import { pendingCount } from '../verdict/categories.js';
 import { readFileSync, existsSync, readdirSync, statSync, rmSync } from 'node:fs';
 import { resolve, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { tmpdir } from 'node:os';
 import { classifyViolations } from '../verdict/classify.js';
 import { regress } from '../verdict/regress.js';
@@ -174,10 +175,13 @@ function nearSeed(item, segs, tolMm) {
   return segs.some((s) => pointSegDist(p.x, p.y, s.x1, s.y1, s.x2, s.y2) <= tolMm);
 }
 
-/**
- * @param {string[]} argv
- * @returns {number}
- */
+/** 用户指定的目录或本地案例库优先。只有未指定且本地不存在时才用随包案例。 */
+export function resolveCasesDir(dir) {
+  if (dir !== undefined) return resolve(String(dir));
+  const local = resolve('cases');
+  return existsSync(local) ? local : fileURLToPath(new URL('../../cases', import.meta.url));
+}
+
 /**
  * 跑全部案例，返回结构化结果（不打印）。
  *
@@ -188,8 +192,7 @@ function nearSeed(item, segs, tolMm) {
  * @returns {{root:string, results:any[], reports:Record<string,any>, allOk:boolean, passed:number, total:number}}
  */
 export function evaluateCases(opts = {}) {
-  const a = { dir: opts.dir };
-  const root = resolve(String(a.dir ?? 'cases'));
+  const root = resolveCasesDir(opts.dir);
   if (!existsSync(root)) throw new Error(`案例目录不存在：${root}`);
 
   const dirs = readdirSync(root)

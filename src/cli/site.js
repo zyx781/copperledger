@@ -70,18 +70,17 @@ export function cmdSite(argv) {
   if (!p.ok) return p.code;
   const a = p.a;
 
-  const dir = resolve(String(a.dir ?? 'cases'));
   const outDir = resolve(String(a.out ?? 'site'));
 
   let ev;
   try {
-    ev = evaluateCases({ dir });
+    ev = evaluateCases({ dir: a.dir ? String(a.dir) : undefined });
   } catch (e) {
     console.error(`跑案例失败：${e?.message ?? e}`);
     return 2;
   }
 
-  const dirs = caseDirs(dir);
+  const dirs = caseDirs(ev.root);
   const items = [];
 
   for (const r of ev.results) {

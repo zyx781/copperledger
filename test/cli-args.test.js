@@ -17,7 +17,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -234,6 +234,26 @@ test('cases：文档里写的 `-v` 真的生效了（旧版把它当位置参数
   assert.match(verbose.stdout, /回归 连通 shorts.*实际 2 → 0/);
   assert.match(verbose.stdout, /回归 连通 openNets.*实际 91 → 91/);
   assert.match(verbose.stdout, /断言 178\/178/);
+});
+
+test('从外部目录生成站点使用随包案例，输出相对调用方，指定的目录有误时不回退', t => {
+  const cwd = mkdtempSync(join(tmpdir(), '铜账 外部-'));
+  t.after(() => rmSync(cwd, { recursive: true, force: true }));
+  const call = (...args) => spawnSync(process.execPath, [BIN, ...args], { encoding: 'utf8', cwd });
+  const site = call('site', '--out', '演示 结果', '--json');
+  assert.equal(site.status, 0, site.stderr);
+  const result = JSON.parse(site.stdout);
+  assert.equal(result.cases, 9);
+  assert.ok(existsSync(join(cwd, '演示 结果', 'case3-seeded.html')));
+  for (const cmd of ['cases', 'site', 'ui']) {
+    const invalid = call(cmd, '--dir', '未找到');
+    assert.equal(invalid.status, 2, invalid.stderr);
+    assert.match(invalid.stderr, /未找到/);
+  }
+  mkdirSync(join(cwd, 'cases'));
+  const local = call('cases');
+  assert.equal(local.status, 2);
+  assert.match(local.stderr, /没找到任何 case.json/);
 });
 
 test('conn：`--topn`（拼错）退出 2 并建议 `--top`；合法 `--top` 照旧能跑', () => {

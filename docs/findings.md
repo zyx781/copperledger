@@ -5809,3 +5809,9 @@ Case 5 仍有文档写作 27 图元、14 网络。当前 IR 有 29 图元、15 �
 运行 `node bin/copperledger.js cases -v`。从 case3-seeded 回到 case1-driver，真实违规减少 4 条，新增 0 条，短路从 2 处减至 0 处，未连接网络仍有 91 个。回归通过只说明这些指标没有恶化，该板仍未布通。
 
 离线总览曾停留在 175 条断言。现将 `site/index.html` 的总数和通过数纳入 `node tools/facts.mjs --check`，并用 `node bin/copperledger.js site` 刷新全部案例页。
+
+## F162 · 从工程外使用随包案例，缺少电源样本时明确提示
+
+**状态：已验证。** 过去从其他目录运行 `cases`、`site` 或 `ui` 会在调用目录查找案例库，导致安装后无法直接演示。现在仅当未指定 `--dir` 且本地没有 `cases/` 时使用随包案例，保留用户输入和输出的相对路径。
+
+运行 `node --test test/cli-args.test.js` 可复查外部目录和错误路径。`ui --power` 按本地可用样本选择入口，缺少全部电源样本时退出 2，避免悄悄改为普通板。
