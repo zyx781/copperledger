@@ -339,7 +339,7 @@ export function buildHtmlReport(ir, verdict, conn, opts = {}) {
 <main>
   ${risks.length?`<section style="border-left:4px solid #cd8618;background:#fff8e8;padding:12px 18px">
     <b>制造铜层待复核</b>
-    ${risks.map(w=>`<p>${esc(w)}</p>`).join('')}<span class="note">以上记录未计为短路连通体。请先核对这些位置。</span></section>`:''}
+    ${risks.map(w=>`<p>${esc(w)}</p>`).join('')}<span class="note">这些提示不另增短路连通体计数。请先核对这些位置。</span></section>`:''}
   ${warnings.map(w => `<p class="note">${esc(w)}</p>`).join('\n')}
   <section>
     <h2>${verdict ? '板图与判词分布' : '板图'}<span class="hint">悬停标记看坐标与证据</span></h2>

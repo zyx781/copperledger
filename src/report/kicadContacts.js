@@ -16,7 +16,7 @@ function draw(s) {
 
 // 直接使用判定器实化的形状，不能用中心距或包围盒冒充铜。仅画所列对象。
 // 大覆铜整片可能有数万点，不能把同一片在几十行内反复铺开。
-export function contactSvg(ir, a, b, extra=[], budget=2600) {
+export function contactSvg(ir, a, b, extra=[], budget=2600, witness=null) {
   if (!a || !b || !Array.isArray(ir.copperLayers)) return '';
   const groups=[a,b,...extra].map(p=>{
     if (p?.kind!=='fp_poly') return realizePrim(p,ir.copperLayers).shapes;
@@ -45,7 +45,9 @@ export function contactSvg(ir, a, b, extra=[], budget=2600) {
   const small=bounds[0].span<=bounds[1].span ? 0 : 1;
   const [one,two]=bounds;
   const near=one.x<=two.X && one.y<=two.Y && two.x<=one.X && two.y<=one.Y;
-  const focus=!near ? -1 : a.kind==='pour' && b.kind!=='pour' ? 1 : b.kind==='pour' && a.kind!=='pour' ? 0 :
+  const marked=Number.isFinite(witness?.x) && Number.isFinite(witness?.y) &&
+    bounds.every(b=>witness.x>=b.x && witness.x<=b.X && witness.y>=b.y && witness.y<=b.Y);
+  const focus=!near ? -1 : marked ? small : a.kind==='pour' && b.kind!=='pour' ? 1 : b.kind==='pour' && a.kind!=='pour' ? 0 :
     bounds[small].span*6<bounds[1-small].span ? small : -1;
   if (focus>=0) ({x,y,X,Y}=bounds[focus]);
   const pad=Math.max(X-x,Y-y)*(focus>=0?0.42:0.10);
@@ -59,15 +61,17 @@ export function contactSvg(ir, a, b, extra=[], budget=2600) {
   const length=Number((([5,2,1].find(n=>n*step<=48*unit) ?? 1)*step).toPrecision(8));
   const bar=length/unit;
   const zoom=focus<0?'全貌':'局部放大';
+  const marker=marked ? `<g aria-label="桥接图形外的公共铜取样点">
+    <circle cx="${witness.x}" cy="${witness.y}" r="${unit*2.8}" fill="#c62834" stroke="white" stroke-width="${unit*1.3}"/></g>` : '';
   const ruler=`<g transform="translate(${left} ${top}) scale(${unit})" fill="#31435a">
     <rect y="76" width="166" height="16" fill="#edf2f5"/>
     <path d="M8 81v6m0 -3h${bar}m0 -3v6" stroke="#31435a" stroke-width="1.5" fill="none"/>
     <text x="${13+bar}" y="87.5" font-size="10" font-family="sans-serif">${length} mm</text>
     <text x="159" y="87.5" text-anchor="end" font-size="10" font-family="sans-serif">${zoom}</text></g>`;
   const paint=(parts,color,opacity)=>`<g fill="${color}" color="${color}" opacity="${opacity}">${parts.map(draw).join('')}</g>`;
-  return `<svg role="img" aria-label="局部铜形对照" xmlns="http://www.w3.org/2000/svg" width="166" height="92" viewBox="${view}" style="background:#f5f8fa;border-radius:8px;height:92px;overflow:hidden;isolation:isolate">
+  return `<svg role="img" aria-label="局部铜形对照" xmlns="http://www.w3.org/2000/svg" width="166" height="92" viewBox="${view}" style="background:#f5f8fa;border-radius:8px;max-width:none;height:92px;overflow:hidden;isolation:isolate">
     ${groups.slice(2).map(g=>paint(g,'#886abb',0.45)).join('')}
-    ${paint(groups[1],'#db6d19',0.72)}${paint(groups[0],'#087580',0.76)}${ruler}</svg>`;
+    ${paint(groups[1],'#db6d19',0.72)}${paint(groups[0],'#087580',0.76)}${marker}${ruler}</svg>`;
 }
 
 export function contactPanels(ir,conn,esc) {
@@ -84,8 +88,8 @@ export function contactPanels(ir,conn,esc) {
       '<br><span class="mono muted">'+esc(point(pos))+' mm</span>'+
       (p.raw?.value?'<br><span class="muted">封装值 '+esc(p.raw.value)+'</span>':'');
   };
-  const render=(a,b,title,layers,note,extra=[],budget)=>{
-    const svg=contactSvg(ir,a,b,extra,budget);
+  const render=(a,b,title,layers,note,extra=[],budget,witness)=>{
+    const svg=contactSvg(ir,a,b,extra,budget,witness);
     return `<tr><td>${svg||'详见 IR'}</td><td>${esc(title)}<br>${esc(layers.map(layer).join(' / '))}</td>
       <td>${name(a)}</td><td>${name(b)}</td><td>${esc(note)}</td></tr>`;
   };
@@ -94,12 +98,15 @@ export function contactPanels(ir,conn,esc) {
     <div style="overflow-x:auto"><table><thead><tr><th>局部铜形</th><th>复核线索与层</th>
     <th style="color:#087580">对象 A</th><th style="color:#aa4b0b">对象 B</th><th>核对项</th></tr></thead>
     <tbody>${contents}</tbody></table></div></details></section>`:'';
-  const detail=rows.slice(0,60).map(r=>{
+  const ordered=[...rows].sort((a,b)=>Number(!!b.outsideGraphic)-Number(!!a.outsideGraphic));
+  const detail=ordered.slice(0,60).map(r=>{
     const a=prims.get(r.aUid),b=prims.get(r.bUid);
     const common=r.layers??(ir.copperLayers??[]).filter(l=>[a,b].every(p=>p?.layerIds?.includes(l)||p?.layerIds?.includes(12)));
-    const note=r.kind==='ncPad'?'核对 '+r.ref+'.'+r.pad+' 功能 '+r.pinFunction+' 及网表':
+    const witness=r.outsideGraphic;
+    const note=witness ? `${r.ref} 桥接图形外仍有公共铜，取样点 (${point(witness)}) mm。请核对许可范围。` :
+      r.kind==='ncPad'?'核对 '+r.ref+'.'+r.pad+' 功能 '+r.pinFunction+' 及网表':
       r.kind==='netTie'||r.kind==='tieNeighbor'?'核对 '+r.ref+' 桥脚 '+r.members.join('、')+' 和接触区域':'核对异网相接原因';
-    return render(a,b,LABELS[r.kind]??'待核',common,note,(r.graphicUids??[]).map(uid=>prims.get(uid)).filter(Boolean));
+    return render(a,b,LABELS[r.kind]??'待核',common,note,(r.graphicUids??[]).map(uid=>prims.get(uid)).filter(Boolean),undefined,witness);
   }).join('');
   const rank=g=>g.multiNetRisk?2:g.contacts.some(unnamedPadContact)?1:0;
   const priority=[...arts].sort((a,b)=>rank(b)-rank(a));
@@ -109,6 +116,6 @@ export function contactPanels(ir,conn,esc) {
   const fills=pending.slice(0,60).map((p,i)=>render(prims.get(p.aUid),prims.get(p.bUid),
     '填充待核',p.layers,'核对原始填充和重填副本',[],i<8?12000:2600)).join('');
   return section('覆铜待核',pending.length,fills,'图中为原文件的几何接触，未计入短路。接触小图元时局部放大。')+
-    section('异网直接接触',rows.length,detail,'一处短路连通体可能含多对接触。紫色为关联的封装铜图形。所有线索均未豁免。')+
+    section('异网直接接触',rows.length,detail,'一处短路连通体可能含多对接触。紫色为关联的封装铜图形。红点标示在已建模桥接图形外找到的公共铜，未标点不能证明全部位于图形内。所有线索均未豁免。')+
     section('无网名封装铜图形',ir.footprintContacts?.pairs,graphic,'独立核对几何，未将图形归网。与异网直接接触可能重合。');
 }

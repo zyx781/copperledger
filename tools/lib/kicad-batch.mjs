@@ -30,6 +30,8 @@ function compare(row,board,raw,file) {
   row.unnamedPadContacts=conn.summary.unnamedPadContacts;
   row.contactReview=cmp.contactReview.counts;
   row.bridgePadChecks=cmp.bridgePadChecks.length;
+  row.outsideGraphic=cmp.bridgePadChecks.filter(p=>p.outsideGraphic).length;
+  row.outsideGraphicMatched=cmp.bridgePadChecks.filter(p=>p.outsideGraphic && p.matched).length;
   row.bridgePadMatched=cmp.bridgePadChecks.filter(p=>p.matched).length;
   const {pairs,contact,clearance,uuid,position,ambiguous}=cmp.footprintCopper;
   row.footprintCopper={pairs,contact,clearance,uuid,position,ambiguous};
@@ -60,6 +62,8 @@ function summarize(results,collectOnly) {
     stats.pendingPour=checked.reduce((n,r)=>n+r.pendingPour,0);
     stats.multiNetGraphics=checked.reduce((n,r)=>n+r.multiNetGraphics,0);
     stats.unnamedPadContacts=checked.reduce((n,r)=>n+r.unnamedPadContacts,0);
+    stats.outsideGraphic=checked.reduce((n,r)=>n+r.outsideGraphic,0);
+    stats.outsideGraphicMatched=checked.reduce((n,r)=>n+r.outsideGraphicMatched,0);
     stats.uncomparedWithFindings=results.filter(r=>r.uncomparedInScope>0).length;
     stats.footprintCopper=Object.fromEntries(['pairs','contact','clearance','uuid','position','ambiguous']
       .map(k=>[k,checked.reduce((n,r)=>n+r.footprintCopper[k],0)]));

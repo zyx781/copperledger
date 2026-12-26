@@ -26,5 +26,10 @@ export function contactWarnings(conn) {
     const refs=[...new Set((conn.unnamedPadContacts??[]).map(x=>[x.padRef,x.pad].filter(Boolean).join('.')).filter(Boolean))].slice(0,8);
     notes.push(`封装铜与有脚号的无网名焊盘接触 ${u} 对${refs.length?'（'+refs.join('、')+'）':''}。请核对网络、封装和制造铜层。`);
   }
+  const found=conn?.contactReview?.rows?.filter(r=>r.outsideGraphic) ?? [];
+  if (found.length) {
+    const refs=[...new Set(found.map(r=>r.ref))].slice(0,8);
+    notes.push(`有 ${found.length} 对焊盘在已建模的桥接图形外仍有公共铜（${refs.join('、')}）。查看离线报告局部图的红点，核对设计许可范围。`);
+  }
   return notes;
 }

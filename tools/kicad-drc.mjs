@@ -128,6 +128,11 @@ function main() {
     const n=cmp.bridgePadChecks.filter(p=>p.matched).length;
     warnings.push(`桥外焊盘接触 ${cmp.bridgePadChecks.length} 对，含严格匹配 ${n} 对。样板实验中曾仅交换两端 UUID 就改变原生告警。请按板上铜形与桥接意图复核，见 cmp.bridgePadChecks。`);
   }
+  const beyond=cmp.bridgePadChecks.filter(p=>p.outsideGraphic);
+  if (beyond.length) {
+    const matched=beyond.filter(p=>p.matched).length;
+    warnings.push(`有 ${beyond.length} 对焊盘在桥接图形外仍有公共铜，其中 ${matched} 对已严格匹配。查 cmp.bridgePadChecks 的 outsideGraphic 坐标，图形边界不代表设计许可范围。`);
+  }
   if (cmp.objectConflicts.length) warnings.push(`${cmp.objectConflicts.length} 条 UUID 对存在层或坐标冲突，已拒绝严格配对。请核对输入版本与 cmp.objectConflicts。`);
   for (const {net,uid} of cmp.isolatedCopper.candidates.slice(0, 8)) {
     warnings.push(`网络 ${net} 的图元 #${uid} 与原生孤立覆铜警告指向同一区域。核对实际铜层，原生警告可能未指定层。详见 cmp.isolatedCopper。`);

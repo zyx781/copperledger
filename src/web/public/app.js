@@ -906,6 +906,7 @@ function renderKpis() {
     ...(risks?.pendingPourContacts ? [kpi('待核覆铜接触',risks.pendingPourContacts,{tone:'danger',kpi:'opens',unit:'对'})] : []),
     ...(risks?.multiNetGraphics ? [kpi('跨网封装铜待核',risks.multiNetGraphics,{tone:'danger',kpi:'opens',unit:'个'})] : []),
     ...(risks?.unnamedPadContacts ? [kpi('无网名焊盘接触',risks.unnamedPadContacts,{tone:'danger',kpi:'opens',unit:'对'})] : []),
+    ...(m.conn?.outsideGraphic ? [kpi('桥接图形外重叠',m.conn.outsideGraphic,{tone:'danger',kpi:'opens',unit:'对'})] : []),
     kpi('引擎判词', v ? v.engine?.violations ?? '—' : '—', { muted: true, kpi: 'all' }),
     kpi('几何判词', v ? geo : '—', { kpi: 'geo' }),
     kpi('真实违规', v ? v.realCount : '—', { tone: v && v.realCount ? 'danger' : 'ok', color: '#dc2626', kpi: 'real' }),

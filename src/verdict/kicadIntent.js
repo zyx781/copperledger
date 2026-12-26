@@ -1,5 +1,5 @@
-import { CONTACT_TOL, primApproxErrMm, realizePrim, shapeDist } from './shapes.js';
-import { footprintContacts, footprintSummary, groupOf } from './kicadContacts.js';
+import { circle, CONTACT_TOL, primApproxErrMm, realizePrim, shapeDist } from './shapes.js';
+import { footprintContacts, footprintSummary, groupOf, graphicShapes } from './kicadContacts.js';
 
 // 只描述有几何证据的接触场景，不决定豁免，不修改连通体和原始判词。
 export const reviewKinds = ['netTie','tieNeighbor','ncPad','pendingPour','graphicUuid','graphicPosition','unknown'];
@@ -31,6 +31,44 @@ function ncGroup(pad,pads,uses) {
     p.raw.pinType==='passive+no_connect' && !p.raw.netTieGroups?.length && uses.get(p.net)===1 &&
     typeof p.net==='string' && p.net.startsWith(prefix) && /^(?:_[1-9]\d*)?$/.test(p.net.slice(prefix.length)));
   return valid && group.length>1 ? group : null;
+}
+
+// 只输出能复算的正证据。对外部贴片焊盘与桥脚寻找同一内点，
+// 且该点必须在本封装同层所有已建模铜图形的填充和描边之外。
+// 找不到点不代表被完全覆盖，更不能推断设计许可。过孔和带孔焊盘另查制造铜。
+function beyondBridge(pad, other, layer, art, copper) {
+  if (![pad,other].every(p=>p.kind==='pad' && p.padType==='smd' &&
+      Number.isFinite(p.approxErrMm) && p.approxErrMm>=0)) return null;
+  const graphics=art.filter(g=>g.raw?.component===pad.raw.component && g.layerIds?.includes(layer));
+  if (!graphics.length || graphics.some(g=>g.layerIds.length!==1 ||
+      (g.kind!=='fp_poly' && g.kind!=='track') || !g.points?.length ||
+      !Number.isFinite(g.width) || g.width<0)) return null;
+  // 大型、多分块图元不做穷举，控制每对的取样成本。
+  const parts=[pad,other].map(p=>copper(p).shapes);
+  if (parts.some(arr=>arr.length!==1) || graphics.reduce((n,g)=>n+g.points.length,0)>512) return null;
+  const [a,b]=parts.map(arr=>arr[0]);
+  if (![a,b].every(s=>['circle','poly','capsule'].includes(s.type) && !(s.pts?.length>512))) return null;
+  const outline=graphics.flatMap(graphicShapes);
+  if (!outline.length) return null;
+  const x0=Math.max(a.bbox.minX,b.bbox.minX),x1=Math.min(a.bbox.maxX,b.bbox.maxX);
+  const y0=Math.max(a.bbox.minY,b.bbox.minY),y1=Math.min(a.bbox.maxY,b.bbox.maxY);
+  if (!(x1>x0 && y1>y0)) return null;
+  const da=primApproxErrMm(pad),db=primApproxErrMm(other);
+  let best=null;
+  for (let i=1;i<18;i++) for (let j=1;j<18;j++) {
+    const x=+(x0+(x1-x0)*i/18).toFixed(6), y=+(y0+(y1-y0)*j/18).toFixed(6);
+    const point=circle({x,y},0);
+    let margin=Math.min(-shapeDist(a,point)-da,-shapeDist(b,point)-db);
+    const limit=best?.marginMm ?? CONTACT_TOL;
+    if (!(margin>limit)) continue;
+    for (const s of outline) {
+      margin=Math.min(margin,shapeDist(s,point));
+      if (!(margin>limit)) break;
+    }
+    const marginMm=Math.floor(margin*1e6)/1e6;
+    if (marginMm>limit) best={x,y,layer,marginMm};
+  }
+  return best;
 }
 
 export function contactReviewer(ir, graphics) {
@@ -86,9 +124,11 @@ export function contactReviewer(ir, graphics) {
     });
     // 外部铜既要实际触及同网桥脚，还要与两桥脚接触同一封装铜图形。
     if (!common.length) return null;
+    const layers=[...new Set(common.map(g=>g.layer))];
+    const witness=!direct && layers.length===1 && beyondBridge(pad,other,layers[0],art,copper);
     return {kind:direct?'netTie':'tieNeighbor',component:pad.raw.component,ref:pad.raw.designator,
       padUid:pad.uid,peerUid:peer.uid,peerNet:peer.net,members:group.map(p=>p.padNumber),
-      graphicUids:common.map(g=>g.uid),...proof,layers:[...new Set(common.map(g=>g.layer))]};
+      graphicUids:common.map(g=>g.uid),...proof,layers,...(witness?{outsideGraphic:witness}:{})};
   }
   return (aUid,bUid)=>{
     const a=byUid.get(aUid),b=byUid.get(bUid);

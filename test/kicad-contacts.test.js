@@ -545,3 +545,64 @@ test('F184 无脚号焊盘只保留几何证据，有网名焊盘不混入，无
   after.summary.unnamedPadContacts=0;
   assert.throws(()=>regress(v,v,c,after),/unnamedPadContacts/);
 });
+
+const bridgePad = (x=0.7,y=1.5)=>tie.split('(segment')[0]+`
+  (footprint Load (layer F.Cu) (at ${x} 0) (property Reference R6)
+    (pad 1 smd rect (at 0 0) (size 1 ${y}) (layers F.Cu) (net 2) (uuid outside)))`;
+
+test('F185 两个焊盘在桥接图形以外有可复算公共点，位置和原判词互相独立',()=>{
+  const ir=annotateKicadBoard(parse(bridgePad()));
+  const outside=inspect(ir,'one','outside'),pt=outside.outsideGraphic;
+  assert.equal(outside.kind,'tieNeighbor');
+  assert.deepEqual(pt,inspect(ir,'outside','one').outsideGraphic);
+  assert.equal(pt.layer,1);
+  assert.ok(pt.marginMm>0);
+  assert.ok(Math.hypot(pt.x,pt.y)+pt.marginMm<=0.5);
+  assert.ok(Math.abs(pt.x-0.7)+pt.marginMm<=0.5 && Math.abs(pt.y)+pt.marginMm<=0.75);
+  assert.ok(Math.abs(pt.y)>=0.15+pt.marginMm);
+  assert.equal(inspect(ir,'one','two').outsideGraphic,undefined);
+  const raw=finding([item('one',0,0),item('outside',0.7,0)]);
+  for(const violations of [[raw],[]]){
+    const c=review(ir,[['outside','one']],violations);
+    assert.equal(c.contact.matched,violations.length);
+    assert.equal(c.contactReview.counts.total,1-violations.length);
+    assert.deepEqual(c.bridgePadChecks[0].outsideGraphic,pt);
+    if (!violations.length) assert.deepEqual(c.contactReview.rows[0].outsideGraphic,pt);
+  }
+  const conn=buildConnectivity(ir);
+  assert.equal(conn.summary.shorts,1);
+  assert.equal(buildViewModel({ir,conn}).conn.outsideGraphic,1);
+  const html=buildHtmlReport(ir,null,conn);
+  assert.ok(html.includes('桥接图形外的公共铜取样点'));
+  assert.match(html,/局部铜形对照"[^>]+max-width:none/);
+  assert.ok(html.includes('取样点 ('+pt.x+','+pt.y+') mm'));
+});
+
+test('F185 相切、覆盖、误差界和带孔结构不给出桥外点，同层其他图形也要避开',()=>{
+  for(const text of [bridgePad(1),bridgePad(0.7,0.1),
+    bridgePad().replace('(fill yes)','(fill yes) (stroke (width 1) (type solid))'),
+    bridgePad().replace('(pad 1 smd circle','(fp_line (start 0 0) (end 1 0) (width 1.2) (layer F.Cu) (uuid cover)) (pad 1 smd circle')]){
+    const e=inspect(parse(text).ir,'one','outside');
+    assert.equal(e.kind,'tieNeighbor');
+    assert.equal(e.outsideGraphic,undefined);
+  }
+  for(const attr of [{approxErrMm:1},{approxErrMm:null},{padType:'thru_hole'}]){
+    const {ir}=parse(bridgePad());
+    Object.assign(get(ir,'outside'),attr);
+    assert.equal(inspect(ir,'one','outside').outsideGraphic,undefined);
+  }
+  const otherLayer=bridgePad().replace('(pad 1 smd circle','(fp_line (start 0 0) (end 1 0) (width 1.2) (layer B.Cu) (uuid lower)) (pad 1 smd circle');
+  assert.ok(inspect(parse(otherLayer).ir,'one','outside').outsideGraphic);
+});
+
+test('F185 取样点不接受非数值和框外坐标，缺少见证点也保留接触',()=>{
+  const {ir}=parse(bridgePad());
+  for(const p of [{x:'0" onload="bad',y:0},{x:20,y:0},{x:NaN,y:0}]){
+    const image=contactSvg(ir,get(ir,'one'),get(ir,'outside'),[],2600,p);
+    assert.doesNotMatch(image,/onload|取样点|NaN/);
+    assert.match(image,/局部铜形对照/);
+  }
+  const c=review(parse(bridgePad(1)).ir,[['one','outside']]);
+  assert.equal(c.bridgePadChecks[0].outsideGraphic,undefined);
+  assert.equal(c.contact.onlyOurs.length,1);
+});

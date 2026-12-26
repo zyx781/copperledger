@@ -305,6 +305,7 @@ export function buildViewModel({ ir, verdict = null, conn = null, meta = {}, lim
       ? {
         summary: conn.summary ?? null,
         contactWarnings:contactWarnings(conn),
+        outsideGraphic:conn.contactReview?.rows?.filter(r=>r.outsideGraphic).length ?? 0,
         assumptions: conn.assumptions ?? [],
         opens,
         // 注意：`conn.opens` 只保留前 topN 条（按规模排序），真正的"未连接网络数"在 summary 里。

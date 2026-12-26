@@ -87,6 +87,7 @@ function review(args) {
   // conn 退出 1 表示有发现，报告仍须交付。其余异常在此停止。
   run(['conn', ir, '--out', conn], [0, 1]);
   const {summary,contactReview,pourInteraction} = read(conn);
+  const outsideGraphic=contactReview?.rows?.filter(r=>r.outsideGraphic).length ?? 0;
   if (!summary.realized) throw new Error('没有可用于重建连通性的图元。没进 IR，不是没有。');
   if (drc) run(['verdict', ir, '--drc', drc, '--out', verdict]);
   const v = drc ? read(verdict) : null;
@@ -97,12 +98,13 @@ function review(args) {
     ...(contactReview ? {
       contactReview:contactReview.counts,pendingPourPairs:pourInteraction.pendingPairs.length,
       footprintPairs:board.footprintContacts?.pairs ?? 0,
-      copperReviewRequired:!!(summary.pendingPourContacts || summary.multiNetGraphics || summary.unnamedPadContacts),
+      outsideGraphic, copperReviewRequired:!!(summary.pendingPourContacts || summary.multiNetGraphics || summary.unnamedPadContacts || outsideGraphic),
     } : {}),
     judgement: v ? { total: v.items.length, real: v.realCount, counts: v.counts } : null,
     warnings: [
       ...(summary.pendingPourContacts ? [`待核覆铜接触 ${summary.pendingPourContacts} 对，副本重填后请核对最终 Gerber。`] : []),
       ...(summary.multiNetGraphics ? [`有 ${summary.multiNetGraphics} 个无法由同组桥脚解释的跨网封装铜图形，请核对制造铜层。`] : []),
+      ...(outsideGraphic ? [`有 ${outsideGraphic} 对焊盘在桥接图形外仍有公共铜。请核对图中红点和设计意图。`] : []),
       ...(board.exportMeta?.warnings ?? []), ...(v?.warnings ?? []),
       ...(!v ? ['未提供 DRC，仅复核连通性。'] : []),
       ...(v && !(uuid && drcId) ? ['缺少可比板号，请核对 IR 与 DRC 的来源和版本。'] : []),

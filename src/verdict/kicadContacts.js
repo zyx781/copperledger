@@ -1,6 +1,6 @@
 import { capsule, poly, realizePrim, shapeDist, CONTACT_TOL, primApproxErrMm } from './shapes.js';
 
-function shapeParts(graphic) {
+export function graphicShapes(graphic) {
   if (graphic.kind === 'track') return realizePrim(graphic, graphic.layerIds).shapes;
   const {points, width, filled} = graphic;
   const parts = filled ? [poly(points)] : [];
@@ -41,7 +41,7 @@ export function footprintContacts(ir) {
   const hits=[];
   if (!art.length) return hits;
   const shapes=art.map(graphic=>{
-    const parts=shapeParts(graphic);
+    const parts=graphicShapes(graphic);
     return {graphic, parts, bbox:box(parts)};
   });
   for (const prim of ir.prims) {

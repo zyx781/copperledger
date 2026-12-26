@@ -376,7 +376,8 @@ export function compareWithKiCadDrc(parsed, ours) {
     const evidence=review(a.uid,b.uid);
     if (evidence?.kind!=='tieNeighbor') continue;
     bridgePadChecks.push({key,matched:!!used,ref:evidence.ref,layers:evidence.layers,
-      padUid:evidence.padUid,externalUid:evidence.padUid===a.uid?b.uid:a.uid});
+      padUid:evidence.padUid,externalUid:evidence.padUid===a.uid?b.uid:a.uid,
+      ...(evidence.outsideGraphic?{outsideGraphic:evidence.outsideGraphic}:{})});
   }
   const assumptions = [
     `间距违规那条轴假设要求值 ${assumedRequiredMm} mm（KiCad 默认网络类 0.2 mm）；`
