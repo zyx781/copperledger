@@ -13,6 +13,35 @@
  */
 
 import { createHash } from 'node:crypto';
+import { CLASSES, NON_GEOMETRIC, REAL } from './categories.js';
+
+const verdictClasses = new Set([...CLASSES, ...NON_GEOMETRIC]);
+
+/** report 与 regress 共用。报告缺行、错列时不能把差额当作修复。 */
+export function assertVerdictReport(doc, label) {
+  const invalid = (reason) => {
+    throw new Error(`${label} 不是 verdict 报告（${reason}），请用 copperledger verdict 重新生成。`);
+  };
+  if (!Array.isArray(doc?.items)) invalid('缺少 items 数组');
+  const bad = doc.items.findIndex(it => !verdictClasses.has(it?.cls));
+  if (bad >= 0) invalid(`items[${bad}].cls 缺失或未知`);
+  if (doc.engine?.violations !== undefined && doc.engine.violations !== doc.items.length) {
+    invalid('engine.violations 与 items 条数不符');
+  }
+  if (doc.realCount !== undefined && doc.realCount !== doc.items.filter(it => REAL.includes(it.cls)).length) {
+    invalid('realCount 与真实违规条数不符');
+  }
+}
+
+/** 四项都要实际读到。缺失的短路数不能参与前后比较。 */
+export function assertConnReport(doc, label) {
+  for (const key of ['shorts', 'openNets', 'floating', 'components']) {
+    const n = doc?.summary?.[key];
+    if (!Number.isSafeInteger(n) || n < 0) {
+      throw new Error(`${label} 不是 conn 报告（summary.${key} 必须是非负整数），请用 copperledger conn 重新生成。`);
+    }
+  }
+}
 
 /** 明确表示"采集没完成"的状态值（小写比较）。出现即视为未完成。 */
 const INCOMPLETE_STATES = new Set([

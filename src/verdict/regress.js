@@ -23,7 +23,7 @@
  *   pass        以上都没有；同时写明"本次 PASS 覆盖了哪些通道"
  */
 
-import { fingerprint } from './inputs.js';
+import { assertConnReport, assertVerdictReport, fingerprint } from './inputs.js';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
@@ -103,19 +103,13 @@ export function regress(before, after, connBefore, connAfter, opts = {}) {
   const strict = opts.strict !== false;
   const requireConn = opts.requireConn === true;
 
-  // 输入形状是硬要求：拿 drc.json / ir.json 进来时，"items" 不存在，
-  // 旧版会安静地得出「修好 0 / 新增 0 / PASS」——一个以诚实为前提的工具
-  // 绝不能在最关键的门禁上对错误输入说 PASS。所以这里直接抛。
-  const needItems = (doc, label) => {
-    if (!doc || !Array.isArray(doc.items)) {
-      throw new Error(
-        `${label} 不像 verdict 报告：缺少 items 数组。` +
-        'regress 的输入必须是 `copperledger verdict` 的产出，不是 drc.json / ir.json。',
-      );
-    }
-  };
-  needItems(before, '--before');
-  needItems(after, '--after');
+  assertVerdictReport(before, '--before');
+  assertVerdictReport(after, '--after');
+  const hasConn = connBefore != null || connAfter != null;
+  if (hasConn) {
+    assertConnReport(connBefore, '--conn-before');
+    assertConnReport(connAfter, '--conn-after');
+  }
 
   const bIdx = index(before.items ?? []);
   const aIdx = index(after.items ?? []);
@@ -166,13 +160,12 @@ export function regress(before, after, connBefore, connAfter, opts = {}) {
     row[x.to] = (row[x.to] ?? 0) + 1;
   }
 
-  const hasConn = !!(connBefore && connAfter);
   const connDiff = hasConn
     ? {
-      shorts: { before: connBefore.summary?.shorts ?? null, after: connAfter.summary?.shorts ?? null },
-      openNets: { before: connBefore.summary?.openNets ?? null, after: connAfter.summary?.openNets ?? null },
-      floating: { before: connBefore.summary?.floating ?? null, after: connAfter.summary?.floating ?? null },
-      components: { before: connBefore.summary?.components ?? null, after: connAfter.summary?.components ?? null },
+      shorts: { before: connBefore.summary.shorts, after: connAfter.summary.shorts },
+      openNets: { before: connBefore.summary.openNets, after: connAfter.summary.openNets },
+      floating: { before: connBefore.summary.floating, after: connAfter.summary.floating },
+      components: { before: connBefore.summary.components, after: connAfter.summary.components },
     }
     : null;
 

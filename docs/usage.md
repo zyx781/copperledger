@@ -556,7 +556,7 @@ node bin/copperledger.js regress --before v-before.json --after v-after.json \
 | 参数 | 作用 |
 |---|---|
 | `--before F` / `--after F` | 两个 `verdict` 报告（必需） |
-| `--conn-before F` / `--conn-after F` | 两个 `conn` 报告，成对给 |
+| `--conn-before F` / `--conn-after F` | 两份 `conn` 报告必须成对提供。单边、错传或缺少连通计数均退出 2，不生成对照报告 |
 | `--require-conn` | 缺连通通道 → `INCOMPLETE` + 退出码 2 |
 | `--loose` | 恢复旧宽松口径（真实→可豁免不算失败）；报告里会写明 `scope.strict=false` |
 | `--fail-on introduced` | `pass`→0 / `fail`→1 / `incomplete`→2 |
@@ -864,7 +864,7 @@ GET  /api/export/:id/report.html|verdict.json|model.json|opens.csv
 最小门禁（离线，无客户端）：
 
 ```yaml
-- run: node --test                                                   # 668 条单测（67 个文件）
+- run: node --test                                                   # 673 条单测（67 个文件）
 - run: node bin/copperledger.js selftest
 - run: node bin/copperledger.js cases
 - run: node bin/copperledger.js site --out site                # 静态站点能生成（页数/零外链在 CI 里另查）

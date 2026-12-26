@@ -125,6 +125,27 @@ test('没有连通报告时 connDiff 为 null，且结论必须声明只覆盖�
   assert.deepEqual(strictConn.scope.missing, ['connectivity']);
 });
 
+test('连通对照拒绝单边报告、缺失字段和非法计数，即使没开 requireConn', () => {
+  const v = report([]);
+  const c = { summary: { shorts: 0, openNets: 0, floating: 0, components: 1 } };
+  assert.throws(() => regress(v, v, c), /--conn-after/);
+  assert.throws(() => regress(v, v, null, c), /--conn-before/);
+  for (const field of Object.keys(c.summary)) {
+    for (const bad of [undefined, null, -1, '0', 0.5, Infinity, NaN]) {
+      const partial = { summary: { ...c.summary, [field]: bad } };
+      assert.throws(() => regress(v, v, c, partial), new RegExp('summary.' + field));
+    }
+  }
+});
+
+test('未知分类和被截断的判词不能计为修复', () => {
+  const v = report([item('real-short', 'Safe Spacing', 1, 2)]);
+  assert.throws(() => regress(v, { items: [{}] }), /cls/);
+  assert.throws(() => regress(v, { items: [{ cls: 'unknown' }] }), /cls/);
+  assert.throws(() => regress(v, { ...v, items: [] }), /realCount/);
+  assert.throws(() => regress(v, { engine: { violations: 1 }, items: [] }), /engine.violations/);
+});
+
 test('输入不是 verdict 报告时必须报错，不能安静地判 PASS（F25）', () => {
   // 旧版把 drc.json / ir.json 传进来时，items 不存在 → 得出「修好 0 / 新增 0 / PASS」。
   // 一个以诚实为前提的工具，绝不能在最关键的门禁上对错误输入说 PASS。

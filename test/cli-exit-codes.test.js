@@ -16,7 +16,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, writeFileSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, writeFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -29,6 +29,50 @@ const DRC = join(ROOT, 'cases', 'case3-seeded', 'drc.json');
 
 /** @param {string[]} args */
 const run = (args) => spawnSync(process.execPath, [BIN, ...args], { encoding: 'utf8', cwd: ROOT });
+
+test('conn：误传 DRC 退出 2，不得输出全零连通报告', () => {
+  const p = run(['conn', DRC, '--json']);
+  assert.equal(p.status, 2);
+  assert.match(p.stderr, /IR 校验失败/);
+  assert.equal(p.stdout, '');
+});
+
+test('regress：单边、错传和空连通报告都退出 2，双通道有效才输出报告', t => {
+  const dir = mkdtempSync(join(tmpdir(), 'cl-regress-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const [v, c, empty, out] = ['v', 'c', 'null', 'out'].map(name => join(dir, name + '.json'));
+  writeFileSync(empty, 'null');
+  assert.equal(run(['verdict', IR, '--drc', DRC, '--out', v]).status, 0);
+  assert.equal(run(['conn', IR, '--out', c]).status, 1);
+  const args = ['regress', '--before', v, '--after', v, '--fail-on', 'introduced', '--json', '--out', out];
+  const pair = (b, a) => ['--require-conn', '--conn-before', b, '--conn-after', a];
+  for (const flags of [['--conn-after', c], ['--conn-before', c], pair(v, v), pair(c, v), pair(empty, empty)]) {
+    const p = run([...args, ...flags]);
+    assert.equal(p.status, 2, p.stdout + p.stderr);
+    assert.match(p.stderr, /--conn-(before|after)/);
+    assert.equal(p.stdout, '');
+    assert.equal(existsSync(out), false);
+  }
+  const p = run([...args, ...pair(c, c)]);
+  assert.equal(p.status, 0, p.stderr);
+  const result = JSON.parse(p.stdout);
+  assert.equal(result.scope.connectivity, true);
+  assert.deepEqual(result.connDiff.shorts, { before: 2, after: 2 });
+  assert.ok(existsSync(out));
+});
+
+test('report：显式传入 null 或缺计数的连通报告不能静默出图', t => {
+  const dir = mkdtempSync(join(tmpdir(), 'cl-missing-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const input = join(dir, 'input.json');
+  const out = join(dir, 'report.html');
+  for (const [flag, doc] of [['--verdict', null], ['--conn', null], ['--conn', { summary: {} }]]) {
+    writeFileSync(input, JSON.stringify(doc));
+    const p = run(['report', IR, flag, input, '--out', out]);
+    assert.equal(p.status, 2, p.stdout + p.stderr);
+    assert.equal(existsSync(out), false);
+  }
+});
 
 test('report：把 drc.json 当 --verdict 传 → 退出 2（旧行为：TypeError、退出 1，与"不通过"同码）', () => {
   const p = run(['report', IR, '--verdict', DRC, '--out', join(tmpdir(), 'cl-never.html')]);

@@ -8,6 +8,7 @@
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { buildConnectivity } from '../verdict/connect.js';
+import { validateIR } from '../ir/schema.js';
 import { readArgs } from './args.js';
 
 const SPEC = {
@@ -36,6 +37,13 @@ export function cmdConn(argv) {
     ir = JSON.parse(readFileSync(resolve(inPath), 'utf8'));
   } catch (e) {
     console.error(`读不到 IR：${inPath}（${e.message}）`);
+    return 2;
+  }
+
+  const issues = validateIR(ir);
+  if (issues.length) {
+    console.error('IR 校验失败，无法重建连通性。没进 IR，不是没有。');
+    for (const issue of issues.slice(0, 20)) console.error(`  ${issue}`);
     return 2;
   }
 

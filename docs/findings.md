@@ -5795,3 +5795,9 @@ Case 5 仍有文档写作 27 图元、14 网络。当前 IR 有 29 图元、15 �
 **状态：已验证。** 五处材料仍写 53946 个采样点。用当前代码复算，2393 个图元共 54083 个采样点，覆盖率仍为 100%。这项指标仅描述采样点的覆盖情况。
 
 运行 `node bin/copperledger.js reconcile cases/case4-pfc/ir.json --gerber cases/case4-pfc/gerber.zip --json`，查看 crossCheck.coverage。facts --check 现将结果与项目首页、案例说明、用法、实证及参赛简述逐一核对。
+
+## F160 · 连通性检查拒绝错传、单边和不完整的输入
+
+**状态：已验证。** 曾把 `drc.json` 传给 `conn` 得到零短路且退出 0。只给 `regress` 一份修后连通报告会静默跳过连通检查，两份都错填为判词报告甚至会显示双通道通过。
+
+现在 `conn` 先校验 IR，`report` 和 `regress` 共用报告校验。显式传入无效报告时退出 2，不写结果。两份都没传时仍可只比较判词，要求连通时不判通过。运行 `node --test test/cli-exit-codes.test.js test/regress.test.js` 可复现错误输入和有效双通道对照。

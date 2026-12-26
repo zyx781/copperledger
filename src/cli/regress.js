@@ -48,6 +48,11 @@ export function cmdRegress(argv) {
     return 2;
   }
 
+  if (!!a['conn-before'] !== !!a['conn-after']) {
+    console.error('请成对提供 --conn-before 和 --conn-after，连通对照不完整。');
+    return 2;
+  }
+
   let before;
   let after;
   try {
@@ -64,6 +69,10 @@ export function cmdRegress(argv) {
     try {
       connBefore = readJson(String(a['conn-before']));
       connAfter = readJson(String(a['conn-after']));
+      // API 用 null 表示未指定通道，但显式传入内容为 null 的文件属于输入错误。
+      if (connBefore === null || connAfter === null) {
+        throw new Error(`${connBefore === null ? '--conn-before' : '--conn-after'} 内容为 null，请用 copperledger conn 重新生成。`);
+      }
     } catch (e) {
       console.error(`读不到连通报告：${e.message}`);
       return 2;
@@ -82,11 +91,6 @@ export function cmdRegress(argv) {
     }
   })();
   if (!report) return 2;
-
-  if (a['conn-before'] && !a['conn-after']) {
-    console.error('给了 --conn-before 却没有 --conn-after：连通对照不完整，按输入错误处理');
-    return 2;
-  }
 
   const outPath = a.out ? resolve(String(a.out)) : null;
   if (outPath) {

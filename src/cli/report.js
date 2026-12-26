@@ -9,6 +9,7 @@ import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { buildHtmlReport } from '../report/html.js';
 import { validateIR } from '../ir/schema.js';
+import { assertConnReport, assertVerdictReport } from '../verdict/inputs.js';
 import { readArgs } from './args.js';
 
 const SPEC = {
@@ -50,14 +51,11 @@ export function cmdReport(argv) {
     for (const m of irIssues.slice(0, 20)) console.error(`  ${m}`);
     return 2;
   }
-  if (verdict && !Array.isArray(verdict.items)) {
-    console.error(`--verdict 指向的文件不是 verdict 报告（缺 items 数组）：${String(a.verdict)}`);
-    console.error('  先跑 `copperledger verdict <ir.json> --drc drc.json --out verdict.json`。退出码 2：输入不对，不是"有违规"。');
-    return 2;
-  }
-  if (conn && !conn.summary) {
-    console.error(`--conn 指向的文件不是 conn 报告（缺 summary）：${String(a.conn)}`);
-    console.error('  先跑 `copperledger conn <ir.json> --out conn.json`。退出码 2：输入不对，不是"有短路"。');
+  try {
+    if (a.verdict) assertVerdictReport(verdict, `--verdict ${a.verdict}`);
+    if (a.conn) assertConnReport(conn, `--conn ${a.conn}`);
+  } catch (e) {
+    console.error(e.message);
     return 2;
   }
 
