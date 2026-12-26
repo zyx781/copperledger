@@ -76,6 +76,15 @@ if (!(await eda.dmt_EditorControl.waitForDocumentReady(tabId, A.readyTimeoutMs ?
   return { ok: false, error: 'PCB 文档未就绪' };
 }
 out.pcb = { uuid: target.uuid, name: target.name, tabId };
+// 引擎按当前画布读取。读前和读后核对焦点，避免把另一块板的结果标成目标板。
+const checkFocus = async () => {
+  if (typeof eda.dmt_SelectControl?.getCurrentDocumentInfo !== 'function') return true;
+  try {
+    const active = await eda.dmt_SelectControl.getCurrentDocumentInfo();
+    return active?.uuid === target.uuid && active.tabId === tabId;
+  } catch { return false; }
+};
+if (!await checkFocus()) return { ok: false, error: '当前画布与目标 PCB 不一致或无法确认，停止采集' };
 
 // 1) DRC 判词
 let drc = null;
@@ -134,5 +143,6 @@ out.samples = out.violations.slice(0, 8).map((v) => ({
   keys: Object.keys(v),
 }));
 
+if (!await checkFocus()) return { ok: false, error: '采集期间画布发生变化或无法确认目标 PCB，丢弃本次结果' };
 out.ok = true;
 return out;

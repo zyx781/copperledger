@@ -17,9 +17,74 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { decodeBoardExport } from '../src/cli/ir.js';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const read = (rel) => readFileSync(join(ROOT, rel), 'utf8');
+
+const exportBoard = new ((async () => {}).constructor)('eda', '__CLI__', 'args', read('src/eda/exporter.entry.js'));
+function editor(rules = {}) {
+  const calls = [];
+  let active;
+  const eda = {
+    dmt_Project: {
+      getCurrentProjectInfo: () => ({ uuid: 'demo' }),
+      waitForReady(uuid, ms) { calls.push([uuid, ms]); return true; },
+    },
+    dmt_Pcb: { getAllPcbsInfo: () => [{uuid:'A', name:'前板'}, {uuid:'B', name:'后板'}] },
+    dmt_EditorControl: {
+      openDocument(uuid) { active = uuid; calls.push(uuid); return 'tab'; },
+      waitForDocumentReady: () => true,
+    },
+    dmt_SelectControl: { getCurrentDocumentInfo: () => ({uuid:active, tabId:'tab', parentProjectUuid:'demo'}) },
+    pcb_Layer: { getAllLayers: () => [], getTheNumberOfCopperLayers: () => 2 },
+    pcb_Net: { getAllNets: () => [{name:'GND'}] },
+    pcb_PrimitiveLine: { getAll: () => [{primitiveId:'L1', net:'GND', layer:1, lineWidth:10}] },
+    pcb_Drc: { getCurrentRuleConfiguration: () => rules },
+  };
+  return {eda, calls};
+}
+
+test('编辑器选板：优先读取 __CLI__.args，指定的板号、项目名和等待时间都要生效', async () => {
+  const {eda, calls} = editor();
+  const args = {pcbUuid:'B', projectName:'后板复查', projectWaitMs:1234, compressLarge:true};
+  const result = await exportBoard(eda, {args}, {pcbUuid:'A'});
+  assert.equal(result.ok, true);
+  assert.equal(result.ir.project, args.projectName);
+  assert.deepEqual(calls, [['demo', 1234], 'B']);
+  assert.equal(decodeBoardExport(result, 'B').pcb.uuid, 'B');
+  assert.throws(() => decodeBoardExport(result, 'A'), /板号不一致/);
+  assert.equal((await exportBoard(eda, {args:{pcbUuid:'C'}})).ok, false);
+  assert.equal((await exportBoard(eda, undefined, {pcbUuid:'A'})).pcb.uuid, 'A');
+});
+
+test('大板导出：超过 8 MiB 的中文 JSON 可无损往返，损坏和长度异常不能写入', async () => {
+  const rules = { note: '板层复核'.repeat(750000) };
+  const {eda} = editor(rules);
+  const zipped = await exportBoard(eda, {args:{pcbUuid:'B', compressLarge:true}});
+  assert.equal(zipped.encoding, 'gzip-base64');
+  assert.ok(zipped.bytes > 8 * 1024 * 1024);
+  const result = decodeBoardExport(zipped, 'B');
+  assert.deepEqual(result.ir.rules, rules);
+  assert.equal(result.ir.prims[0].net, 'GND');
+  assert.throws(() => decodeBoardExport({...zipped, bytes:zipped.bytes + 1}), /长度不符/);
+  assert.throws(() => decodeBoardExport({...zipped, data:zipped.data.slice(0, -100)}));
+});
+
+test('读图元或采集 DRC 时切走 PCB，不能把结果标到原板上', async () => {
+  for (const file of ['exporter', 'drc']) {
+    const {eda} = editor();
+    let reads = 0;
+    eda.dmt_SelectControl.getCurrentDocumentInfo = () => ({ uuid: reads++ ? 'A' : 'B', tabId:'tab' });
+    eda.pcb_Drc.checkDetailed = () => ({state:'passed', totalCount:0, violations:[]});
+    const collect = new ((async () => {}).constructor)('eda', '__CLI__', read(`src/eda/${file}.entry.js`));
+    const result = await collect(eda, {args:{pcbUuid:'B'}});
+    assert.equal(result.ok, false, file);
+    assert.match(result.error, /采集期间画布/);
+    assert.equal(result.ir, undefined);
+    assert.equal(result.violations, undefined);
+  }
+});
 
 test('DRC 采集器对无明细与明确的空数组作出不同判断', async () => {
   const AsyncFunction = (async () => {}).constructor;

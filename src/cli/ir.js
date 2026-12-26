@@ -13,6 +13,7 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { gunzipSync } from 'node:zlib';
 
 import { listSessions, pickSession, openProject, invoke } from '../eda/session.js';
 import { parsePolySrc } from '../ir/polysrc.js';
@@ -22,6 +23,22 @@ import { canWriteOutputs } from './output.js';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const EXPORTER = resolve(HERE, '..', 'eda', 'exporter.entry.js');
+
+export function decodeBoardExport(result, expectedPcb) {
+  if (result?.encoding === 'gzip-base64') {
+    const { data, bytes } = result;
+    if (!Number.isSafeInteger(bytes) || bytes < 1 || bytes > 512 * 1024 * 1024 || typeof data !== 'string') {
+      throw new Error('导出结果长度无效或超过 512 MiB');
+    }
+    const payload = gunzipSync(Buffer.from(data, 'base64'), { maxOutputLength: bytes });
+    if (payload.length !== bytes) throw new Error('导出结果长度不符');
+    result = JSON.parse(payload.toString('utf8'));
+  }
+  if (result?.ok && expectedPcb && result.pcb?.uuid !== expectedPcb) {
+    throw new Error('编辑器返回的 PCB 与 --pcb 指定板号不一致');
+  }
+  return result;
+}
 
 const MIL = 0.0254;
 
@@ -125,11 +142,20 @@ export async function cmdIr(argv) {
   }
 
   // 2) 注入导出器
-  const value = invoke(sessionId, EXPORTER, {
+  const received = invoke(sessionId, EXPORTER, {
+    compressLarge: true,
     pcbUuid: a.pcb ? String(a.pcb) : undefined,
     projectName: a.name ? String(a.name) : undefined,
     projectWaitMs: a['project-wait'] ? Number(a['project-wait']) : undefined,
   }, Number(a.timeout ?? 300_000));
+
+  let value;
+  try {
+    value = decodeBoardExport(received, a.pcb);
+  } catch (err) {
+    console.error('无法确认完整版图，未写入 IR。' + err.message);
+    return 3;
+  }
 
   if (!value || value.ok !== true) {
     console.error(`导出失败：${JSON.stringify(value?.error ?? value, null, 2)}`);

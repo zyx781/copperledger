@@ -123,8 +123,12 @@ node bin/copperledger.js drc --session <id> --out 报错.json
 
 **参数**：`--pcb UUID` 指定板子（多板工程）、`--name 显示名`、`--timeout 毫秒`、
 `--headless`（不显示窗口）、`--project-wait 毫秒`（等工程树就绪的时长，默认 30000）、
-`--close`（把自己开的会话关掉）。
+`drc --close`（关掉这条命令自己打开的会话）。
 默认 `--open` 留下的会话不会自动关闭，用完按提示 `lceda-pro session close --session <id> --destroy`。
+
+采集期间请保持目标板激活。支持读取画布标识的客户端会在采集前后核对板号和标签页。
+大板的 `ir` 导出结果自动无损压缩传输，磁盘上仍为普通 JSON。若客户端缺少压缩功能或压缩后仍超过
+单次返回上限，请导出 `.epro2` 再用 `import` 读取。离线结果需另配同板、同版的 DRC 才能做判词归因。
 
 **工程文件必须是 `.eprj` / `.eprj2` / `.eprj3`**（F86 实测）：`.epro2` 导出包编辑器"能打开"，
 但 `dmt_*` 系列 API 一律返回空、工程树等 60 s 也不就绪——它不是慢，是**没有工程上下文**。
@@ -886,7 +890,7 @@ GET  /api/export/:id/report.html|verdict.json|model.json|opens.csv
 最小门禁（离线，无客户端）：
 
 ```yaml
-- run: node --test                                                   # 699 条单测（68 个文件）
+- run: node --test                                                   # 702 条单测（68 个文件）
 - run: node bin/copperledger.js selftest
 - run: node bin/copperledger.js cases
 - run: node bin/copperledger.js site --out site                # 静态站点能生成（页数/零外链在 CI 里另查）

@@ -8,7 +8,9 @@
 //   图元遍历 / 网表 / DRC 均只对"已打开且激活"的文档有效。
 //   因此必须先 dmt_EditorControl.openDocument + waitForDocumentReady。
 
-const A = typeof args !== 'undefined' && args ? args : {};
+const A = (typeof __CLI__ !== 'undefined' && __CLI__?.args)
+  ? __CLI__.args
+  : (typeof args !== 'undefined' && args ? args : {});
 const out = { ok: true, warnings: [] };
 
 const MIL = 0.0254; // mil → mm
@@ -60,6 +62,15 @@ if (!ready) {
   return { ok: false, error: 'PCB 文档未就绪: ' + st };
 }
 out.pcb = { uuid: target.uuid, name: target.name, tabId };
+// 引擎按当前画布读取。读前和读后核对焦点，避免把另一块板的结果标成目标板。
+const checkFocus = async () => {
+  if (typeof eda.dmt_SelectControl?.getCurrentDocumentInfo !== 'function') return true;
+  try {
+    const active = await eda.dmt_SelectControl.getCurrentDocumentInfo();
+    return active?.uuid === target.uuid && active.tabId === tabId;
+  } catch { return false; }
+};
+if (!await checkFocus()) return { ok: false, error: '当前画布与目标 PCB 不一致或无法确认，停止采集' };
 
 // ---------- 工具 ----------
 const num = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : null);
@@ -306,5 +317,36 @@ out.ir = {
   rules,
 };
 
+if (!await checkFocus()) return { ok: false, error: '采集期间画布发生变化或无法确认目标 PCB，丢弃本次结果' };
 out.ok = true;
+// 客户端的单次返回上限是 8 MiB。只在调用方支持且大板确有需要时压缩。
+// 整份数据取自同一次读取，不能丢弃图元或分多次重新读一块可能在变化的板。
+if (A.compressLarge && typeof TextEncoder === 'function') {
+  const bytes = new TextEncoder().encode(JSON.stringify(out));
+  if (bytes.length > 7 * 1024 * 1024) {
+    if (typeof CompressionStream !== 'function' || typeof btoa !== 'function') {
+      if (bytes.length < 8 * 1024 * 1024 - 4096) return out;
+      return { ok: false, error: '客户端无法压缩过大的导出结果。请从编辑器导出 .epro2，用 import 离线复核。' };
+    }
+    const gzip = new CompressionStream('gzip');
+    const writer = gzip.writable.getWriter();
+    const reader = gzip.readable.getReader();
+    const write = writer.write(bytes).then(() => writer.close());
+    const chunks = [];
+    let compressed = 0;
+    while (true) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      compressed += value.length;
+      for (let i = 0; i < value.length; i += 24576) {
+        chunks.push(String.fromCharCode(...value.subarray(i, i + 24576)));
+      }
+    }
+    await write;
+    if (compressed > 6 * 1024 * 1024 - 4096) {
+      return { ok: false, error: '完整板数据压缩后仍超过客户端返回上限。请导出 .epro2，用 import 离线复核。' };
+    }
+    return { encoding: 'gzip-base64', bytes: bytes.length, data: btoa(chunks.join('')) };
+  }
+}
 return out;
