@@ -82,7 +82,11 @@ const nums = (node) => (node ?? []).slice(1).filter((x) => typeof x === 'string'
  */
 const uuidOf = (node) => {
   const u = child(node, 'uuid');
-  return u && typeof u[1] === 'string' ? u[1] : '';
+  if (u) return typeof u[1] === 'string' ? u[1] : '';
+  // KiCad 6/7 可把完整 UUID 写在 tstamp。更老的短时间戳不能当跨报告身份。
+  const stamp = child(node, 'tstamp')?.[1];
+  return typeof stamp === 'string' && /^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i.test(stamp)
+    && !/^0+(?:-0+)*$/.test(stamp) ? stamp.toLowerCase() : '';
 };
 
 /* ───────────────────────── 层映射 ───────────────────────── */
@@ -693,8 +697,8 @@ export function kicadPcbToIr(text, opts = {}) {
       const shape = String(pad[3] ?? '');
       const at = nums(child(pad, 'at'));
       const [px, py] = at;
-      // 旧 module 的 pad 角度已经包含器件旋转，后续几何变换需要相对角度。
-      const pro = Number(at[2] ?? 0) - (fp[0] === 'module' ? fro : 0);
+      // KiCad 写入封装相对位置和板上绝对朝向。角度省略表示板上 0°。
+      const angle = Number(at[2] ?? 0);
       const size = nums(child(pad, 'size'));
       const net = netOf(pad);
       const layerNames = (child(pad, 'layers') ?? []).slice(1).filter(x => typeof x === 'string').map(canonicalLayer);
@@ -712,14 +716,10 @@ export function kicadPcbToIr(text, opts = {}) {
       const w = rot(px, py);
       const wx = fx + w.x;
       const wy = fy + w.y;
-      /** 焊盘自身坐标 → 板坐标：先乘焊盘角（同一套 KiCad 旋转约定），再乘器件变换 */
-      const padToAbs = (q) => {
-        const pr = (pro * Math.PI) / 180;
-        const lx = px + (q.x * Math.cos(pr) + q.y * Math.sin(pr));
-        const ly = py + (-q.x * Math.sin(pr) + q.y * Math.cos(pr));
-        const f = rot(lx, ly);
-        return { x: fx + f.x, y: fy + f.y };
-      };
+      // 焊盘局部轮廓只绕板上中心旋转一次。shapes.js 用数学正方向，与 KiCad 相反。
+      const pr = (-angle * Math.PI) / 180;
+      const cs = Math.cos(pr), sn = Math.sin(pr);
+      const padToAbs = ({x,y}) => ({x: wx + x*cs - y*sn, y: wy + x*sn + y*cs});
 
       let shapeMm = null;
       /** @type {{x:number,y:number}[]|null} custom 焊盘的绝对多边形（单部件时的兼容字段） */
@@ -728,7 +728,13 @@ export function kicadPcbToIr(text, opts = {}) {
       let partsAbs = null;
       let padErr = 0;
       if (shape === 'circle') shapeMm = ['ELLIPSE', size[0], size[0], 0];
-      else if (shape === 'oval') shapeMm = ['ELLIPSE', size[0], size[1], 0];
+      else if (shape === 'oval') {
+        // KiCad oval 是直边加两段半圆。显式给出胶囊，避免椭圆近似漏算两肩的铜。
+        const [width,height] = size;
+        const x = Math.max(0,width-height)/2, y = Math.max(0,height-width)/2;
+        shapeMm = ['OVAL',width,height,0];
+        partsAbs = [{type:'capsule',a:padToAbs({x:-x,y:-y}),b:padToAbs({x,y}),r:Math.min(width,height)/2}];
+      }
       else if (shape === 'rect') shapeMm = ['RECT', size[0], size[1], 0];
       else if (shape === 'roundrect') {
         const ratio = Number(nums(child(pad, 'roundrect_rratio'))[0] ?? 0.25);
@@ -779,21 +785,11 @@ export function kicadPcbToIr(text, opts = {}) {
           for (const why of g.rejected) stats.customPartRejected[why] = (stats.customPartRejected[why] ?? 0) + 1;
         }
         padErr = g.approxErrMm;
-        // 全部部件都在**焊盘自身**坐标系里：先乘焊盘角（同一套 KiCad 旋转约定），
-        // 再乘器件变换。圆心/线段端点与多边形顶点走同一套变换，不许只对多边形生效。
-        const pr = (pro * Math.PI) / 180;
-        const pcos = Math.cos(pr);
-        const psin = Math.sin(pr);
-        const toAbs = (q) => {
-          const lx = px + (q.x * pcos + q.y * psin);
-          const ly = py + (-q.x * psin + q.y * pcos);
-          const f = rot(lx, ly);
-          return { x: fx + f.x, y: fy + f.y };
-        };
+        // 圆心、线段端点与多边形顶点走同一套变换。
         partsAbs = g.parts.map((part) => {
-          if (part.t === 'circle') return { type: 'circle', c: toAbs(part.c), r: part.r };
-          if (part.t === 'seg') return { type: 'capsule', a: toAbs(part.a), b: toAbs(part.b), r: part.r };
-          return { type: 'poly', pts: part.pts.map(toAbs) };
+          if (part.t === 'circle') return { type: 'circle', c: padToAbs(part.c), r: part.r };
+          if (part.t === 'seg') return { type: 'capsule', a: padToAbs(part.a), b: padToAbs(part.b), r: part.r };
+          return { type: 'poly', pts: part.pts.map(padToAbs) };
         });
         // 单部件多边形时仍写 polyAbsoluteMm：老 IR 消费方（报告、离线工具）只认这个字段
         if (partsAbs.length === 1 && partsAbs[0].type === 'poly') polyAbs = partsAbs[0].pts;
@@ -822,7 +818,7 @@ export function kicadPcbToIr(text, opts = {}) {
       stats.padsModeled++;
       push({
         id: `pad${uid + 1}`, kind: 'pad', net, layerIds: through ? [12] : [lid], locked: false,
-        x: wx, y: wy, rotation: pro + fro, padNumber: String(padName), padType: type,
+        x: wx, y: wy, rotation: (180 - angle % 180) % 180, padNumber: String(padName), padType: type,
         shape: shapeMm, shapeMm, polyAbsoluteMm: polyAbs, partsAbsMm: partsAbs,
         approxErrMm: padErr,
         raw: { from: 'kicad:pad', shape, unit: 'mm', uuid: uuidOf(pad), ...part,

@@ -30,6 +30,104 @@ const DRC = join(ROOT, 'cases', 'case3-seeded', 'drc.json');
 /** @param {string[]} args */
 const run = (args) => spawnSync(process.execPath, [BIN, ...args], { encoding: 'utf8', cwd: ROOT });
 
+// 全部使用合成板、离线报告或本地 Node 替身，不查找或调用真实 KiCad。
+function kicadFixture(t) {
+  const dir = mkdtempSync(join(tmpdir(), 'cl-kicad-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const board = '123 demo.kicad_pcb', report = 'drc.json', output = 'comparison.json';
+  const native = { source: board, coordinate_units: 'mm', kicad_version: '10.0.8',
+    included_severities: ['error', 'warning'], violations: [], unconnected_items: [] };
+  const setBoard = gap => writeFileSync(join(dir, board), `(kicad_pcb (version 20241229)
+    (layers (0 "F.Cu" signal) (2 "B.Cu" signal)) (net 1 "GND") (net 2 "VCC")
+    (segment (start 0 0) (end 2 0) (width 0.2) (layer "F.Cu") (net 1) (uuid "a"))
+    (segment (start 0 ${gap + 0.2}) (end 2 ${gap + 0.2}) (width 0.2) (layer "F.Cu") (net 2) (uuid "b"))) `);
+  const setReport = changes => writeFileSync(join(dir, report), JSON.stringify({ ...native, ...changes }));
+  const invoke = (args, cli = join(dir, 'no-such-cli')) => spawnSync(process.execPath,
+    [join(ROOT, 'tools', 'kicad-drc.mjs'), ...args], { encoding: 'utf8', cwd: dir, env: { ...process.env, KICAD_CLI: cli } });
+  setBoard(0.4);
+  setReport({});
+  return { dir, board, report, output, setBoard, setReport, invoke };
+}
+
+test('KiCad 对账：默认及自定义间距覆盖扫描半径，只有接触和间距参与门禁', t => {
+  const { dir, board, report, output, setBoard, setReport, invoke } = kicadFixture(t);
+  const args = ['--report', report, board, '--json', output, '--fail-on-mismatch'];
+  for (const [gap, flags] of [[0.18, []], [0.27, ['--required=0.3']]]) {
+    setBoard(gap);
+    const r = invoke([...args, ...flags]);
+    assert.equal(r.status, 1, r.stdout + r.stderr);
+    const result = JSON.parse(readFileSync(join(dir, output)));
+    assert.equal(result.sweep.counts.violation, 1);
+    assert.equal(result.cmp.clearance.onlyOurs.length, 1);
+  }
+  const pair = { type: 'unconnected_items', severity: 'error', items: [{ uuid: 'a' }, { uuid: 'b' }] };
+  setReport({ source: 'C:\\demo\\' + board, unconnected_items: [pair] });
+  assert.equal(invoke(args).status, 0);
+  setReport({ violations: [{ ...pair, type: 'shorting_items', severity: 'warning' }] });
+  assert.equal(invoke(args).status, 1);
+  assert.equal(invoke([...args, '--severity', 'error']).status, 0);
+  assert.equal(invoke([board, '--report', report]).status, 0);
+});
+
+test('KiCad 对账：严格解析参数，输出不能覆盖板、报告及其硬链接', t => {
+  const { dir, board, report, invoke } = kicadFixture(t);
+  const before = [board, report].map(file => readFileSync(join(dir, file)));
+  linkSync(join(dir, report), join(dir, 'alias.json'));
+  const args = [board, '--report', report];
+  for (const flags of [['--fail-on-mismtach'], ['--required'], ['--json'], ['--required', '0'],
+    ['--severity', 'warn'], ['--report', report], ['--json='], ['--keep-report'], [board]]) {
+    const r = invoke([...args, ...flags]);
+    assert.equal(r.status, 2, flags.join(' ') + r.stderr);
+  }
+  for (const target of [board, report, 'alias.json']) {
+    const r = invoke([...args, '--json', target]);
+    assert.equal(r.status, 2);
+    assert.match(r.stderr, /输出不能覆盖输入/);
+  }
+  assert.deepEqual([board, report].map(file => readFileSync(join(dir, file))), before);
+});
+
+test('KiCad 对账：错误来源、残缺报告和空板不能当成零分歧', t => {
+  const { dir, board, report, output, setReport, invoke } = kicadFixture(t);
+  const args = [board, '--report', report, '--json', output, '--fail-on-mismatch'];
+  for (const bad of [{ source: 'other.kicad_pcb' }, { violations: [null] }, { violations: [{ items: [], severity: 'error' }] },
+      { ignored_checks: [{ key: 'clearance' }] }, { ignored_checks: [null] },
+      { violations: [{ type: 'clearance', severity: 'invalid', items: [] }] },
+      { included_severities: ['warning'] }, { coordinate_units: null }, { unconnected_items: undefined }]) {
+    setReport(bad);
+    const r = invoke(args);
+    assert.equal(r.status, 2, r.stdout + r.stderr);
+    assert.equal(existsSync(join(dir, output)), false);
+  }
+  setReport({ kicad_version: '8.0.0', included_severities: undefined });
+  assert.equal(invoke([board, '--report', report]).status, 0);
+  assert.equal(invoke(args).status, 2);
+  setReport({});
+  writeFileSync(join(dir, board), '(kicad_pcb (version 20241229) (layers (0 "F.Cu" signal)))');
+  const empty = invoke(args);
+  assert.equal(empty.status, 2);
+  assert.match(empty.stderr, /没进 IR，不是没有/);
+  assert.equal(existsSync(join(dir, output)), false);
+});
+
+test('KiCad 对账：采集非零退出即使留下有效报告也不采用', t => {
+  const { dir, board, report, output, invoke } = kicadFixture(t);
+  const args = [board, '--json', output];
+  assert.equal(invoke(args).status, 2);
+  // 把 Node 设为 KICAD_CLI，首个参数 pcb 是仅在临时目录内运行的测试脚本。
+  const fake = join(dir, 'pcb');
+  const script = `require('node:fs').copyFileSync('${report}', process.argv[process.argv.indexOf('--output') + 1]);`;
+  writeFileSync(fake, script + 'process.exitCode = 5;');
+  const failed = invoke(args, process.execPath);
+  assert.equal(failed.status, 2, failed.stdout + failed.stderr);
+  assert.match(failed.stderr, /kicad-cli 执行失败.*5/);
+  assert.equal(existsSync(join(dir, output)), false);
+  writeFileSync(fake, script);
+  const good = invoke(args, process.execPath);
+  assert.equal(good.status, 0, good.stderr);
+  assert.equal(JSON.parse(readFileSync(join(dir, output))).cmp.clearance.ours, 0);
+});
+
 test('编辑器导出：ir 参数解析可用，工程与输出同名时在打开编辑器前停止', () => {
   const help = run(['ir', '--help']);
   assert.equal(help.status, 0, help.stderr);

@@ -25,14 +25,13 @@ const UNIT_TO_MM = { mm: 1, in: 25.4, mils: 0.0254, mil: 0.0254 };
 
 const posOf = (node) => {
   if (!node || typeof node !== 'object') return null;
-  const x = Number(node.x);
-  const y = Number(node.y);
+  const { x, y } = node;
   return Number.isFinite(x) && Number.isFinite(y) ? { x, y } : null;
 };
 
 /**
  * @param {any} report `kicad-cli pcb drc --format json` 解析出来的对象
- * @returns {{source:string, kicadVersion:string, units:string, unitToMm:number,
+ * @returns {{source:string, kicadVersion:string, units:string, unitToMm:number|null,
  *            includedSeverities:string[], ignoredChecks:{key:string,description:string}[],
  *            violations:any[], unconnected:any[], schematicParity:any[], unknown:string[]}}
  */
@@ -48,9 +47,12 @@ export function parseKiCadDrcReport(report) {
   if (report.type !== undefined && String(report.type) !== 'drc') {
     throw new Error(`不是 kicad-cli 的 DRC 报告：type=${String(report.type)}（期望 drc）`);
   }
-  const units = String(report.coordinate_units ?? 'mm');
-  const unitToMm = UNIT_TO_MM[units.toLowerCase()];
-  if (!unitToMm) throw new Error(`认不出坐标单位 "${units}"：不许当 mm 用（只认 mm / in / mils）`);
+  const units = typeof report.coordinate_units === 'string' ? report.coordinate_units : '';
+  const key = units.toLowerCase();
+  const unitToMm = Object.hasOwn(UNIT_TO_MM, key) ? UNIT_TO_MM[key] : null;
+  if (report.coordinate_units !== undefined && !unitToMm) {
+    throw new Error(`认不出坐标单位 "${units}"：不许当 mm 用（只认 mm / in / mils）`);
+  }
 
   const unknown = [];
   for (const k of ['type', 'source', 'kicad_version', 'coordinate_units']) {
@@ -63,7 +65,7 @@ export function parseKiCadDrcReport(report) {
     const items = Array.isArray(v.items) ? v.items.map((it) => ({
       uuid: typeof it?.uuid === 'string' ? it.uuid : '',
       description: typeof it?.description === 'string' ? it.description : '',
-      pos: posOf(it?.pos),
+      pos: unitToMm ? posOf(it?.pos) : null,
     })) : [];
     if (!Array.isArray(v.items)) unknown.push('violation.items 不是数组');
     return {
@@ -72,7 +74,7 @@ export function parseKiCadDrcReport(report) {
       description: typeof v.description === 'string' ? v.description : '',
       excluded: v.excluded === true,
       layer: typeof v.layer === 'string' ? v.layer : '',
-      pos: posOf(v.pos),
+      pos: unitToMm ? posOf(v.pos) : null,
       items,
     };
   };

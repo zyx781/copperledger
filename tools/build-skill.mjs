@@ -10,7 +10,10 @@ import { makeZip } from './make-fixture-epro2.mjs';
 const root = fileURLToPath(new URL('../', import.meta.url));
 const output = join(root, 'out', 'copperledger-skill.zip');
 const git = (...args) => execFileSync('git', args, { cwd: root, maxBuffer: 32 * 1024 * 1024 });
-const paths = ['bin/copperledger.js', 'src', 'cases', 'package.json', 'LICENSE'];
+const paths = [
+  'bin/copperledger.js', 'src', 'cases', 'package.json', 'LICENSE',
+  'tools/kicad-drc.mjs', 'tools/lib/kicad-cli.mjs',
+];
 if (process.argv.length > 2) throw new Error('用法：node tools/build-skill.mjs');
 if (git('diff', '--name-only', 'HEAD', '--', ...paths).length) {
   throw new Error('运行文件有未提交的更改。请先核对版本再从 Git 构建。');
@@ -48,9 +51,22 @@ try {
   if (!demo.demo || !demo.judgement || !readFileSync(demo.report, 'utf8').includes('<svg')) {
     throw new Error('解压后未生成完整演示报告');
   }
+  // 从解压目录回放合成报告，同时检验对账工具及其依赖，不要求安装 KiCad。
+  const board = 'trace.kicad_pcb';
+  writeFileSync(join(tmp, board), '(kicad_pcb (version 20171130) (layers (0 F.Cu signal) (31 B.Cu signal)) ' +
+    '(net 1 GND) (segment (start 1 1) (end 2 1) (width 0.25) (layer F.Cu) (net 1)))');
+  writeFileSync(join(tmp, 'trace.drc.json'), JSON.stringify({
+    source: board, type: 'drc', kicad_version: '10.0.8', coordinate_units: 'mm',
+    included_severities: ['error', 'warning'], violations: [], unconnected_items: [],
+  }));
+  run('kicad-drc', board, '--report', 'trace.drc.json', '--json', 'compare.json', '--fail-on-mismatch');
+  const replay = JSON.parse(readFileSync(join(tmp, 'compare.json'), 'utf8'));
+  if (replay.cli !== '(replay)' || replay.conn.summary.realized !== 1 || replay.cmp.clearance.ours !== 0) {
+    throw new Error('解压后 KiCad DRC 回放自检失败');
+  }
   mkdirSync(dirname(output), { recursive: true });
   writeFileSync(output, zip);
-  console.log(`已验证 ${result.results.length} 个离线案例及 HTML 导出，写出 ${output}（${entries.length} 个文件，${zip.length} 字节）。`);
+  console.log(`已验证 ${result.results.length} 个离线案例、HTML 导出和 KiCad DRC 回放，写出 ${output}（${entries.length} 个文件，${zip.length} 字节）。`);
 } finally {
   rmSync(tmp, { recursive: true, force: true });
 }

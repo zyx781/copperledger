@@ -1,0 +1,130 @@
+import {readFileSync,writeFileSync,mkdirSync,existsSync,readdirSync,renameSync,rmSync} from 'node:fs';
+import {resolve,join,basename} from 'node:path';
+import {spawnSync,execFileSync} from 'node:child_process';
+import {createHash,randomUUID} from 'node:crypto';
+import {kicadPcbToIr} from '../../src/ir/kicadpcb.js';
+import {resolveKicadCli,validateDrcReport} from './kicad-cli.mjs';
+
+const hash=b=>createHash('sha256').update(b).digest('hex');
+const read=f=>JSON.parse(readFileSync(f,'utf8').replace(/^\uFEFF/,''));
+const save=(f,d)=>writeFileSync(f,JSON.stringify(d,null,2)+'\n',{flag:'wx'});
+const tool=resolve(import.meta.dirname,'../kicad-drc.mjs');
+
+function compare(row,board,raw,file) {
+  const run=spawnSync(process.execPath,[tool,board,'--report',raw,'--severity','all','--json',file],
+    {encoding:'utf8',timeout:300000});
+  if(run.error || run.status!==0) {
+    if(run.status===2 && !kicadPcbToIr(readFileSync(board,'utf8')).ir.prims.length) {
+      row.skip='没有可对照的铜图元。没进 IR，不是没有。';
+      return;
+    }
+    throw Error(run.error?.message || run.stderr || '单板对账失败');
+  }
+  const {cmp,sweep,requiredMm,stats}=read(file);
+  row.requiredMm=requiredMm;
+  row.unresolved=sweep.counts.unresolved;
+  row.coverage={realized:sweep.stats.realized,unrealized:sweep.stats.unrealized,
+    pads:stats.pads,padsModeled:stats.padsModeled,unresolvedPrims:sweep.stats.unresolvedPrims};
+  row.unmatched=0;
+  for(const key of ['contact','clearance']) {
+    const {onlyKiCad,onlyOurs,...axis}=cmp[key];
+    delete axis.axis;
+    row[key]={...axis,onlyKiCad:onlyKiCad.length,onlyOurs:onlyOurs.length};
+    row.unmatched+=axis.kicad+axis.ours-2*axis.matched;
+  }
+  row.compared=true;
+}
+
+function summarize(results,collectOnly) {
+  const raw=results.filter(r=>r.collected);
+  const checked=results.filter(r=>r.compared);
+  const sum=key=>raw.reduce((n,r)=>n+r[key],0);
+  const stats={selected:results.length,collected:raw.length,completed:results.filter(r=>r.ok).length,
+    skipped:results.filter(r=>r.skip).length,failed:results.filter(r=>r.error).length,
+    versions:[...new Set(raw.map(r=>r.version))],violations:sum('violations'),errors:sum('errors'),
+    warnings:sum('warnings'),exclusions:sum('exclusions'),unconnected:sum('unconnected')};
+  if(!collectOnly) {
+    stats.compared=checked.length;
+    stats.withDifferences=checked.filter(r=>r.unmatched>0).length;
+    for(const key of ['contact','clearance']) {
+      stats[key]=Object.fromEntries(['kicad','ours','matched','onlyKiCad','onlyOurs','ourWithoutUuid',
+        'kicadUnpaired','rescuedByPos','uuidEvidenceConflicts'].map(k=>[k,checked.reduce((n,r)=>n+r[key][k],0)]));
+    }
+  }
+  return stats;
+}
+
+export function runBatch({sources,cache,out,subset=false,replay=false,collectOnly=false,allTracks=false,failOnMismatch=false}) {
+  if(!sources.length || new Set(sources.map(s=>s.id)).size!==sources.length ||
+    sources.some(s=>!/^(?:kicad|ext|probe)-[a-z0-9-]+$/.test(s.id) || !/^[0-9a-f]{64}$/.test(s.sha256))) {
+    throw Error('清单无效');
+  }
+  if(!replay && existsSync(out) && readdirSync(out).length) throw Error('采集需要空目录，复算请指定 --replay');
+  if(replay && !existsSync(out)) throw Error('回放目录不存在');
+  const cli=replay?null:resolveKicadCli();
+  const version=replay?null:execFileSync(cli,['version'],{encoding:'utf8',timeout:30000}).trim();
+  const args=['pcb','drc','--format','json','--units','mm','--severity-all',...(allTracks?['--all-track-errors']:[])];
+  const results=[], staged=[], nonce=randomUUID();
+  mkdirSync(out,{recursive:true});
+  for(const {id,sha256} of sources) {
+    const row={id,sha256,ok:false};
+    results.push(row);
+    const dir=join(out,id),board=join(dir,id+'.kicad_pcb'),raw=join(dir,'drc.json'),proof=join(dir,'receipt.json');
+    try {
+      // 旧版从未为 ext-hall 保存板或报告。只承认清单中已钉住的空文件哈希。
+      if(id==='ext-hall' && replay && !existsSync(dir) &&
+        sha256==='3e491cd8085eff0d6c95f0a11a135421cbcfce4c5620e6356c3896e122f1772b') {
+        row.skip='空文件对照，旧版未采集'; continue;
+      }
+      const bytes=readFileSync(replay?board:join(cache,basename(board)));
+      if(hash(bytes)!==sha256) throw Error('输入哈希不符');
+      if(!replay) {
+        mkdirSync(dir);
+        writeFileSync(board,bytes,{flag:'wx'});
+      }
+      if(id==='ext-hall' && /^\(kicad_pcb\s+\(version \d+\)\s+\(generator [^)]+\)\s+\(generator_version [^)]+\)\s*\)$/.test(bytes.toString().trim())) {
+        row.skip='空文件对照，无待测图元'; continue;
+      }
+      if(!replay) {
+        const run=spawnSync(cli,[...args,'--output',raw,board],{encoding:'utf8',timeout:120000});
+        if(run.error || run.status!==0) throw Error(run.error?.message || run.stderr || run.stdout || 'CLI 失败');
+        if(hash(readFileSync(board))!==sha256) throw Error('临时输入变化');
+        save(proof,{id,sha256,version,at:new Date().toISOString(),args,
+          drcSha256:hash(readFileSync(raw)),log:[run.stdout,run.stderr].join('\n').trim()});
+      }
+      const p=read(proof),drc=read(raw);
+      if(p.id!==id || p.sha256!==sha256 || hash(readFileSync(raw))!==p.drcSha256 ||
+        !p.version || p.version!==drc.kicad_version || JSON.stringify(p.args)!==JSON.stringify(args)) {
+        throw Error('采集凭据与输入、版本、报告哈希或采集参数不符');
+      }
+      const parsed=validateDrcReport(drc,basename(board));
+      if(parsed.units!=='mm' || !parsed.includedSeverities.includes('warning')) throw Error('缺少毫米单位或警告范围');
+      const excluded=v=>v.excluded||v.severity==='exclusion';
+      Object.assign(row,{collected:true,version:p.version,violations:parsed.violations.length,unconnected:parsed.unconnected.length,
+        exclusions:parsed.violations.filter(excluded).length,errors:parsed.violations.filter(v=>v.severity==='error'&&!excluded(v)).length,
+        warnings:parsed.violations.filter(v=>v.severity==='warning'&&!excluded(v)).length,drcSha256:p.drcSha256});
+      if(!collectOnly) {
+        const tmp=join(dir,'.cl-'+nonce+'.json');
+        staged.push([tmp,join(dir,'comparison.json')]);
+        compare(row,board,raw,tmp);
+      }
+      row.ok=!row.skip;
+    }catch(e){row.error=e.message.trim().slice(0,600);}
+    finally{console.log(id,row.error || row.skip || row.violations+' 条 / 未连接 '+row.unconnected);}
+  }
+  const stats=summarize(results,collectOnly);
+  const incomplete=!stats.completed || stats.versions.length!==1 || stats.failed>0;
+  // 先完成整批验证。回放失败不覆盖原先的逐板数据或汇总。
+  const name=(collectOnly?'collection':'summary')+(subset?'-'+hash(sources.map(s=>s.id).join('/')).slice(0,12):'');
+  const failedReplay=replay && incomplete;
+  const file=join(out,failedReplay?'failed-'+nonce+'.json':name+'.json');
+  for(const [tmp,dest] of staged) {
+    if(!existsSync(tmp)) continue;
+    if(failedReplay) rmSync(tmp);
+    else renameSync(tmp,dest);
+  }
+  const pending=join(out,'.cl-'+nonce+'.json');
+  save(pending,{stats,args,results});
+  renameSync(pending,file);
+  return {stats,file,exitCode:incomplete?3:failOnMismatch && stats.withDifferences?1:0};
+}

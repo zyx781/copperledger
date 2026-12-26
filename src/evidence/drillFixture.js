@@ -3,6 +3,11 @@ import {createHash} from 'node:crypto';
 const mm=x=>{if(!Number.isFinite(x))throw Error('无效尺寸');return x.toFixed(6);};
 const key=ids=>ids.slice().sort().join('/');
 
+// 使用与落盘完全相同的平移、翻转和六位小数。不能直接对原始位移取整。
+function fixturePosition(i,a,p,shift){
+  return [mm(10+20*(i%10)+(p.x-a.x)+(shift?5:0)),mm(10+20*Math.floor(i/10)-(p.y-a.y))];
+}
+
 export function drillFixture(rows,control=false){
   const min=rows[0]?.required;
   if(!Number.isFinite(min)||min<=0||min>1||rows.some(r=>r.required!==min))throw Error('请按钻孔间距规则分组');
@@ -21,9 +26,8 @@ export function drillFixture(rows,control=false){
       const uuid=[h.slice(0,8),h.slice(8,12),'4'+h.slice(13,16),'8'+h.slice(17,20),h.slice(20,32)].join('-');
       if(ids.has(uuid))throw Error('UUID 冲突');
       ids.add(uuid);
-      const x=10+20*(i%10)+(p.x-a.x)+(j===1&&control?5:0);
-      const y=10+20*Math.floor(i/10)-(p.y-a.y);
-      lines.push('(via (at '+mm(x)+' '+mm(y)+') (size '+mm(p.diameter)+') (drill '+mm(p.hole)+
+      const [x,y]=fixturePosition(i,a,p,j===1&&control);
+      lines.push('(via (at '+x+' '+y+') (size '+mm(p.diameter)+') (drill '+mm(p.hole)+
         ') (layers "F.Cu" "B.Cu") (net '+(p.net===a.net?1:2)+') (uuid "'+uuid+'"))');
       return uuid;
     });
@@ -45,12 +49,20 @@ export function drillResults(report,rows,pairs,control=false){
     if(i===undefined || results[i].type || v.excluded || !['warning','error'].includes(v.severity))throw Error('额外、重复或被排除的钻孔对');
     const {a,b,required,jlc,local}=rows[i];
     if(!Number.isFinite(jlc)||!Number.isFinite(local))throw Error('缺少实测距离');
-    const coincident=Math.hypot(a.x-b.x,a.y-b.y)<1e-6;
+    const sourceCenterDistanceMm=Math.hypot(a.x-b.x,a.y-b.y);
+    const first=fixturePosition(i,a,a,false),second=fixturePosition(i,a,b,control);
+    const nm=s=>Number(s.replace('.','')); // 固定六位小数的毫米文本精确对应整数纳米
+    const fixtureDeltaNm=second.map((s,j)=>nm(s)-nm(first[j]));
+    const [dx,dy]=fixtureDeltaNm;
+    // 10.0.9 实测 499 nm 报同位、500 nm 报孔距。仅解释引擎类型，不改变源板几何或实测净距。
+    const expectCoLocated=report.kicad_version==='10.0.9'
+      ? dx*dx+dy*dy<500**2 : sourceCenterDistanceMm<1e-6;
     const [limit,actual]=[...v.description.matchAll(/(\d+[.,]\d+)\s*mm/g)].map(m=>Number(m[1].replace(',','.')));
-    const ok=coincident ? v.type==='holes_co_located' && jlc===0 && local<0 :
+    const ok=expectCoLocated ? v.type==='holes_co_located' && jlc===0 && local<0 :
       v.type==='hole_to_hole' && v.description.includes('CL-holes') &&
       Math.abs(limit-required)<0.000051 && Math.abs(actual-jlc)<=0.0001 && Math.abs(actual-Math.max(0,local))<=0.0001;
-    results[i]={ok:!control && ok,type:v.type,severity:v.severity,description:v.description,actual};
+    results[i]={ok:!control && ok,type:v.type,severity:v.severity,description:v.description,actual,
+      sourceCenterDistanceMm,fixtureDeltaNm};
   }
   return results;
 }

@@ -74,6 +74,42 @@ test('技能：KiCad 板生成 IR、导入记录和连通报告，保留源文�
   assert.equal(read(join(cwd, input)), board);
 });
 
+test('技能：KiCad 原生 DRC 可离线回放，保留对账参数、分歧与错误退出码', t => {
+  const { cwd, run } = workspace(t);
+  const input = '双线 测试.kicad_pcb';
+  const report = '同版 判词.json';
+  // 两条异网走线净距 0.18 mm，合成报告没有间距判词。
+  writeFileSync(join(cwd, input), [
+    '(kicad_pcb (version 20241229) (generator "pcbnew") (layers (0 "F.Cu" signal) (2 "B.Cu" signal))',
+    '(net 0 "") (net 1 "GND") (net 2 "VCC")',
+    '(segment (start 0 0) (end 2 0) (width 0.2) (layer "F.Cu") (net 1) (uuid "a"))',
+    '(segment (start 0 0.38) (end 2 0.38) (width 0.2) (layer "F.Cu") (net 2) (uuid "b")))',
+  ].join('\n'));
+  const raw = {
+    source: input, type: 'drc', kicad_version: '10.0.8', coordinate_units: 'mm',
+    included_severities: ['error', 'warning'], violations: [], unconnected_items: [],
+  };
+  writeFileSync(join(cwd, report), JSON.stringify(raw));
+  const args = ['kicad-drc', input, '--report', report, '--fail-on-mismatch'];
+  const equal = run(...args, '--required', '0.15', '--json', '一致.json');
+  assert.equal(equal.status, 0, equal.stderr);
+  assert.equal(JSON.parse(read(join(cwd, '一致.json'))).cmp.clearance.ours, 0);
+  const mismatch = run(...args, '--required', '0.2', '--json', '分歧 详情.json');
+  assert.equal(mismatch.status, 1, mismatch.stderr);
+  const { sweep, cmp } = JSON.parse(read(join(cwd, '分歧 详情.json')));
+  assert.equal(sweep.counts.violation, 1);
+  assert.equal(cmp.clearance.ours, 1);
+  assert.equal(cmp.clearance.onlyOurs.length, 1);
+
+  const mixed = run('review', input, '--drc', report, '--out', '混用');
+  assert.equal(mixed.status, 2);
+  assert.match(mixed.stderr, /kicad-drc.*--report/);
+  assert.equal(existsSync(join(cwd, '混用', 'report.html')), false);
+  writeFileSync(join(cwd, report), JSON.stringify({ ...raw, source: '另一板.kicad_pcb' }));
+  assert.equal(run(...args, '--json', '错板.json').status, 2);
+  assert.equal(existsSync(join(cwd, '错板.json')), false);
+});
+
 test('技能：混用不同板号的判词与 IR 时不生成报告，演示数据不能与用户文件混用', t => {
   const { cwd, run } = workspace(t);
   const ir = join(cases, 'case3-seeded', 'ir.json');

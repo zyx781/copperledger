@@ -118,7 +118,7 @@ export function requiredForNetPair(rules, netA, netB, fallbackMm = null) {
  *
  * @param {any} ir
  * @param {{requiredByNetPair:Map<string,number>}} rules
- * @param {{maxGapMm?:number, contactTolMm?:number, layerFilter?:number[]|null,
+ * @param {{maxGapMm?:number, assumedRequiredMm?:number, contactTolMm?:number, layerFilter?:number[]|null,
  *          irApproxMm?:number|null, limit?:number}} [opts]
  * @returns {{findings:SweepFinding[], counts:Record<string,number>, stats:any, rules:{executed:string[], uncovered:string[]}}}
  */
@@ -143,7 +143,8 @@ export function sweepClearance(ir, rules, opts = {}) {
     entries.push({ uid: p.uid, prim: p, shapes: r.shapes, layers: r.layers, bbox: bb, err: errOf(p) });
   }
 
-  const maxGap = opts.maxGapMm ?? maxRequiredOf(rules) + 0.05;
+  // 未命中网络对规则时仍会采用假设间距，粗筛半径必须覆盖这两种判定值。
+  const maxGap = opts.maxGapMm ?? Math.max(maxRequiredOf(rules), opts.assumedRequiredMm ?? 0) + 0.05;
   const contactTol = opts.contactTolMm ?? CONTACT_TOL;
 
   // 网格：把包围盒外扩 maxGap，这样能查到"间距 ≤ maxGap"但包围盒不相交的对象

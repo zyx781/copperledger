@@ -117,3 +117,25 @@ test('过孔复核拒绝遗漏警告级别、错规则、错项和重复项',()=
   assert.throws(()=>drillResults(drc([{...violation,items:[]}]),rows,fixture.pairs));
   assert.equal(drillResults(drc([{...violation,description:'CL-holes 0.4000 mm 0.2000 mm'}]),rows,fixture.pairs)[0].ok,false);
 });
+test('KiCad 10.0.9 近同位孔：按写入夹具后的二维中心距分型，保留原始距离和零净距证据',()=>{
+  const check=(dx,dy,{version='10.0.9',type='holes_co_located',jlc=0,local=-0.2999,control=false}={})=>{
+    const sample=[{a,b:{...b,x:dx/1e6,y:dy/1e6},required:0.3,jlc,local}];
+    const f=drillFixture(sample,control);
+    const description=type==='holes_co_located'?'Drilled holes co-located':'CL-holes 0.3000 mm 0.0000 mm';
+    const report={...drc([{type,severity:'warning',description,items:f.pairs[0].map(uuid=>({uuid}))}]),kicad_version:version};
+    return drillResults(report,sample,f.pairs,control)[0];
+  };
+  const near=check(-76.2,76.2);
+  assert.equal(near.ok,true);
+  assert.ok(Math.abs(near.sourceCenterDistanceMm-Math.hypot(76.2,76.2)/1e6)<1e-12);
+  assert.deepEqual(near.fixtureDeltaNm,[-76,-76]);
+  for(const [x,y] of [[499,0],[499,31],[353,353],[499.4,0]])assert.equal(check(x,y).ok,true);
+  for(const [x,y] of [[500,0],[300,400],[499,32],[499.6,0]]){
+    assert.equal(check(x,y).ok,false);
+    assert.equal(check(x,y,{type:'hole_to_hole'}).ok,true);
+  }
+  for(const opts of [{version:'10.0.8'},{version:'10.0.10'},{version:null},{local:0},{jlc:0.001},{control:true},{type:'hole_to_hole'}]){
+    assert.equal(check(76,76,opts).ok,false);
+  }
+  assert.equal(check(0,0,{version:'10.0.8'}).ok,true);
+});

@@ -419,6 +419,9 @@ export function primApproxErrMm(prim, irFallbackMm = null) {
     const type = String(s[0] ?? '').toUpperCase();
     const w = typeof s[1] === 'number' ? s[1] : 0;
     const h = typeof s[2] === 'number' ? s[2] : 0;
+    if (type === 'OVAL' && prim.partsAbsMm?.length === 1 && prim.partsAbsMm[0]?.type === 'capsule') {
+      return base; // KiCad 的直边与半圆端部已按精确胶囊实化
+    }
     if ((type === 'ELLIPSE' || type === 'OVAL') && w > 0 && h > 0 && Math.abs(w - h) > 1e-9) {
       const rx = w / 2;
       const ry = h / 2;

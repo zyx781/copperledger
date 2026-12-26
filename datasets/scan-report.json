@@ -1,5 +1,5 @@
 {
- "generatedAt": "2026-12-26T08:23:16.009Z",
+ "generatedAt": "2026-12-26T09:04:37.065Z",
  "corpus": {
   "manifest": "datasets/manifest.json",
   "boards": 87,
@@ -17,9 +17,9 @@
    "loader": "epro2",
    "docUuid": "c79c9d432c293f85",
    "bytes": 27011696,
-   "parseMs": 5337,
-   "connMs": 19460,
-   "sweepMs": 10362,
+   "parseMs": 5912,
+   "connMs": 20868,
+   "sweepMs": 13001,
    "sweepSkip": null,
    "copperLayers": 4,
    "prims": 48958,
@@ -118,9 +118,9 @@
    "loader": "epro2",
    "docUuid": "68c42f56805b0d99",
    "bytes": 2140556,
-   "parseMs": 343,
-   "connMs": 2511,
-   "sweepMs": 1384,
+   "parseMs": 369,
+   "connMs": 3677,
+   "sweepMs": 2088,
    "sweepSkip": null,
    "copperLayers": 6,
    "prims": 5619,
@@ -523,9 +523,9 @@
    "loader": "epro2",
    "docUuid": "21339f5bdd88441886f7ddfd0ae97f1c",
    "bytes": 7002211,
-   "parseMs": 2222,
-   "connMs": 90004,
-   "sweepMs": 42903,
+   "parseMs": 2919,
+   "connMs": 104148,
+   "sweepMs": 41459,
    "sweepSkip": null,
    "copperLayers": 6,
    "prims": 44550,
@@ -665,9 +665,9 @@
    "loader": "epro2",
    "docUuid": "dd88ba56c6a8406e84b9fe4562b25cde",
    "bytes": 1370446,
-   "parseMs": 47,
-   "connMs": 174,
-   "sweepMs": 138,
+   "parseMs": 46,
+   "connMs": 204,
+   "sweepMs": 147,
    "sweepSkip": null,
    "copperLayers": 2,
    "prims": 2361,
@@ -792,7 +792,7 @@
    "bytes": 1133264,
    "parseMs": 15,
    "connMs": 3,
-   "sweepMs": 1,
+   "sweepMs": 2,
    "sweepSkip": null,
    "copperLayers": 4,
    "prims": 185,
@@ -894,8 +894,8 @@
    "docUuid": "d49778642d5238d5",
    "bytes": 882158,
    "parseMs": 11,
-   "connMs": 1,
-   "sweepMs": 1,
+   "connMs": 2,
+   "sweepMs": 0,
    "sweepSkip": null,
    "copperLayers": 4,
    "prims": 184,
@@ -1011,9 +1011,9 @@
    "note": "单端胆机功放板，2 层，未布线为主，含覆铜",
    "loader": "kicadpcb",
    "bytes": 158878,
-   "parseMs": 7,
-   "connMs": 7,
-   "sweepMs": 6,
+   "parseMs": 10,
+   "connMs": 8,
+   "sweepMs": 7,
    "sweepSkip": null,
    "copperLayers": 2,
    "prims": 93,
@@ -1095,8 +1095,8 @@
    "loader": "kicadpcb",
    "bytes": 173660,
    "parseMs": 5,
-   "connMs": 10,
-   "sweepMs": 8,
+   "connMs": 9,
+   "sweepMs": 6,
    "sweepSkip": null,
    "copperLayers": 2,
    "prims": 88,
@@ -1135,7 +1135,7 @@
     "openNets": 0,
     "floating": 0,
     "unrealized": 0,
-    "contactPairs": 89,
+    "contactPairs": 91,
     "openMechanisms": {},
     "openFixes": {
      "actionable": 0,
@@ -1177,9 +1177,9 @@
    "note": "PIC 编程器，2 层，370 段走线 + 6 过孔 + GND 覆铜",
    "loader": "kicadpcb",
    "bytes": 643403,
-   "parseMs": 57,
-   "connMs": 519,
-   "sweepMs": 164,
+   "parseMs": 54,
+   "connMs": 562,
+   "sweepMs": 178,
    "sweepSkip": null,
    "copperLayers": 2,
    "prims": 626,
@@ -1218,7 +1218,7 @@
     "openNets": 0,
     "floating": 0,
     "unrealized": 0,
-    "contactPairs": 589,
+    "contactPairs": 593,
     "openMechanisms": {},
     "openFixes": {
      "actionable": 0,
@@ -1249,7 +1249,7 @@
    },
    "geometryContacts": {
     "contact": 0,
-    "unresolvedNoRule": 13,
+    "unresolvedNoRule": 0,
     "unresolvedPrims": 0
    },
    "warnings": []
@@ -1260,9 +1260,9 @@
    "note": "接口板，2 层",
    "loader": "kicadpcb",
    "bytes": 622284,
-   "parseMs": 65,
-   "connMs": 459,
-   "sweepMs": 122,
+   "parseMs": 71,
+   "connMs": 553,
+   "sweepMs": 164,
    "sweepSkip": null,
    "copperLayers": 2,
    "prims": 1217,
@@ -1343,9 +1343,9 @@
    "note": "层次原理图工程，器件较多",
    "loader": "kicadpcb",
    "bytes": 883812,
-   "parseMs": 44,
-   "connMs": 158,
-   "sweepMs": 154,
+   "parseMs": 60,
+   "connMs": 190,
+   "sweepMs": 168,
    "sweepSkip": null,
    "copperLayers": 2,
    "prims": 696,
@@ -1384,7 +1384,7 @@
     "openNets": 0,
     "floating": 0,
     "unrealized": 0,
-    "contactPairs": 1030,
+    "contactPairs": 1029,
     "openMechanisms": {},
     "openFixes": {
      "actionable": 0,
@@ -1415,7 +1415,7 @@
    },
    "geometryContacts": {
     "contact": 0,
-    "unresolvedNoRule": 33,
+    "unresolvedNoRule": 15,
     "unresolvedPrims": 0
    },
    "warnings": []
@@ -1426,9 +1426,9 @@
    "note": "Xilinx 下载线，2 层",
    "loader": "kicadpcb",
    "bytes": 336473,
-   "parseMs": 15,
-   "connMs": 165,
-   "sweepMs": 45,
+   "parseMs": 14,
+   "connMs": 176,
+   "sweepMs": 34,
    "sweepSkip": null,
    "copperLayers": 2,
    "prims": 326,
@@ -1462,12 +1462,12 @@
    },
    "boardAreaMm2": 0,
    "connectivity": {
-    "components": 18,
-    "shorts": 3,
+    "components": 42,
+    "shorts": 0,
     "openNets": 0,
     "floating": 0,
     "unrealized": 0,
-    "contactPairs": 370,
+    "contactPairs": 341,
     "openMechanisms": {},
     "openFixes": {
      "actionable": 0,
@@ -1476,19 +1476,19 @@
    },
    "designIntent": {
     "netsWithPads": 26,
-    "pourDependentNets": 2,
+    "pourDependentNets": 1,
     "netsSplit": 0,
     "netsWithDanglingCopper": 0,
     "netsSplitPourDependent": 0,
     "agreement": 1,
     "agreementRouted": 1,
-    "pourFreeNets": 24,
-    "routedPourFreeNets": 24,
+    "pourFreeNets": 25,
+    "routedPourFreeNets": 25,
     "netsRouted": 25,
     "netsUnrouted": 1,
     "splitsInRouted": 0,
     "splitsInUnrouted": 0,
-    "crossNetMerges": 3,
+    "crossNetMerges": 0,
     "orphanPads": 33,
     "countedPads": 108,
     "orphanRate": 0.3056,
@@ -1497,8 +1497,8 @@
     "splitsPourDependent": []
    },
    "geometryContacts": {
-    "contact": 28,
-    "unresolvedNoRule": 2,
+    "contact": 0,
+    "unresolvedNoRule": 0,
     "unresolvedPrims": 0
    },
    "warnings": []
@@ -1509,9 +1509,9 @@
    "note": "开发板，2 层，密度较高（2.7 MB）",
    "loader": "kicadpcb",
    "bytes": 2770404,
-   "parseMs": 97,
-   "connMs": 2086,
-   "sweepMs": 1351,
+   "parseMs": 104,
+   "connMs": 2078,
+   "sweepMs": 1301,
    "sweepSkip": null,
    "copperLayers": 4,
    "prims": 4034,
@@ -1545,163 +1545,43 @@
    },
    "boardAreaMm2": 0,
    "connectivity": {
-    "components": 142,
-    "shorts": 1,
-    "openNets": 40,
+    "components": 287,
+    "shorts": 0,
+    "openNets": 0,
     "floating": 0,
     "unrealized": 0,
-    "contactPairs": 5235,
-    "openMechanisms": {
-     "route-break": 9,
-     "track-endpoint": 22,
-     "track-via-gap": 7,
-     "track-interior": 2
-    },
+    "contactPairs": 4487,
+    "openMechanisms": {},
     "openFixes": {
-     "actionable": 40,
+     "actionable": 0,
      "micro": 0
     }
    },
    "designIntent": {
     "netsWithPads": 209,
-    "pourDependentNets": 124,
+    "pourDependentNets": 2,
     "netsSplit": 0,
     "netsWithDanglingCopper": 0,
-    "netsSplitPourDependent": 40,
+    "netsSplitPourDependent": 0,
     "agreement": 1,
     "agreementRouted": 1,
-    "pourFreeNets": 85,
-    "routedPourFreeNets": 82,
+    "pourFreeNets": 207,
+    "routedPourFreeNets": 201,
     "netsRouted": 201,
     "netsUnrouted": 8,
     "splitsInRouted": 0,
     "splitsInUnrouted": 0,
-    "crossNetMerges": 1,
+    "crossNetMerges": 0,
     "orphanPads": 98,
     "countedPads": 816,
     "orphanRate": 0.1201,
     "routed": "routed",
     "splits": [],
-    "splitsPourDependent": [
-     {
-      "net": "Net-(D201-K)",
-      "pads": 5,
-      "groups": 2,
-      "primGroups": 2,
-      "pourDependent": true,
-      "sample": [
-       {
-        "x": 88.9,
-        "y": 87.63,
-        "n": 4
-       },
-       {
-        "x": 81.51,
-        "y": 95.92,
-        "n": 1
-       }
-      ]
-     },
-     {
-      "net": "/xilinx/TMS",
-      "pads": 2,
-      "groups": 2,
-      "primGroups": 2,
-      "pourDependent": true,
-      "sample": [
-       {
-        "x": 223.52,
-        "y": 68.58,
-        "n": 1
-       },
-       {
-        "x": 201.18,
-        "y": 101.1,
-        "n": 1
-       }
-      ]
-     },
-     {
-      "net": "/xilinx/XIL_D0",
-      "pads": 2,
-      "groups": 2,
-      "primGroups": 2,
-      "pourDependent": true,
-      "sample": [
-       {
-        "x": 222.25,
-        "y": 88.9,
-        "n": 1
-       },
-       {
-        "x": 205.18,
-        "y": 101.1,
-        "n": 1
-       }
-      ]
-     },
-     {
-      "net": "/xilinx/XIL_D1",
-      "pads": 2,
-      "groups": 2,
-      "primGroups": 2,
-      "pourDependent": true,
-      "sample": [
-       {
-        "x": 222.25,
-        "y": 91.44,
-        "n": 1
-       },
-       {
-        "x": 205.68,
-        "y": 101.1,
-        "n": 1
-       }
-      ]
-     },
-     {
-      "net": "/xilinx/XIL_D20",
-      "pads": 2,
-      "groups": 2,
-      "primGroups": 2,
-      "pourDependent": true,
-      "sample": [
-       {
-        "x": 224.79,
-        "y": 91.44,
-        "n": 1
-       },
-       {
-        "x": 208.18,
-        "y": 101.1,
-        "n": 1
-       }
-      ]
-     },
-     {
-      "net": "/xilinx/XIL_D2",
-      "pads": 2,
-      "groups": 2,
-      "primGroups": 2,
-      "pourDependent": true,
-      "sample": [
-       {
-        "x": 222.25,
-        "y": 93.98,
-        "n": 1
-       },
-       {
-        "x": 207.68,
-        "y": 101.1,
-        "n": 1
-       }
-      ]
-     }
-    ]
+    "splitsPourDependent": []
    },
    "geometryContacts": {
-    "contact": 807,
-    "unresolvedNoRule": 511,
+    "contact": 0,
+    "unresolvedNoRule": 9,
     "unresolvedPrims": 0
    },
    "warnings": []
@@ -1713,8 +1593,8 @@
    "loader": "kicadpcb",
    "bytes": 1063630,
    "parseMs": 24,
-   "connMs": 588,
-   "sweepMs": 296,
+   "connMs": 531,
+   "sweepMs": 302,
    "sweepSkip": null,
    "copperLayers": 2,
    "prims": 1669,
@@ -1748,12 +1628,12 @@
    },
    "boardAreaMm2": 0,
    "connectivity": {
-    "components": 13,
-    "shorts": 2,
+    "components": 48,
+    "shorts": 0,
     "openNets": 0,
     "floating": 0,
     "unrealized": 0,
-    "contactPairs": 4196,
+    "contactPairs": 4090,
     "openMechanisms": {},
     "openFixes": {
      "actionable": 0,
@@ -1762,19 +1642,19 @@
    },
    "designIntent": {
     "netsWithPads": 45,
-    "pourDependentNets": 32,
+    "pourDependentNets": 3,
     "netsSplit": 0,
     "netsWithDanglingCopper": 0,
     "netsSplitPourDependent": 0,
     "agreement": 1,
     "agreementRouted": 1,
-    "pourFreeNets": 13,
-    "routedPourFreeNets": 12,
+    "pourFreeNets": 42,
+    "routedPourFreeNets": 40,
     "netsRouted": 42,
     "netsUnrouted": 3,
     "splitsInRouted": 0,
     "splitsInUnrouted": 0,
-    "crossNetMerges": 2,
+    "crossNetMerges": 0,
     "orphanPads": 23,
     "countedPads": 273,
     "orphanRate": 0.0842,
@@ -1783,8 +1663,8 @@
     "splitsPourDependent": []
    },
    "geometryContacts": {
-    "contact": 153,
-    "unresolvedNoRule": 933,
+    "contact": 0,
+    "unresolvedNoRule": 713,
     "unresolvedPrims": 0
    },
    "warnings": []
@@ -1795,9 +1675,9 @@
    "note": "多通道混音器，多通道原理图（2 MB）",
    "loader": "kicadpcb",
    "bytes": 2000139,
-   "parseMs": 100,
-   "connMs": 1311,
-   "sweepMs": 773,
+   "parseMs": 122,
+   "connMs": 1253,
+   "sweepMs": 763,
    "sweepSkip": null,
    "copperLayers": 2,
    "prims": 941,
@@ -1831,12 +1711,12 @@
    },
    "boardAreaMm2": 0,
    "connectivity": {
-    "components": 70,
-    "shorts": 1,
+    "components": 127,
+    "shorts": 0,
     "openNets": 0,
     "floating": 0,
     "unrealized": 0,
-    "contactPairs": 1169,
+    "contactPairs": 1073,
     "openMechanisms": {},
     "openFixes": {
      "actionable": 0,
@@ -1845,19 +1725,19 @@
    },
    "designIntent": {
     "netsWithPads": 79,
-    "pourDependentNets": 29,
+    "pourDependentNets": 2,
     "netsSplit": 0,
     "netsWithDanglingCopper": 0,
     "netsSplitPourDependent": 0,
     "agreement": 1,
     "agreementRouted": 1,
-    "pourFreeNets": 50,
-    "routedPourFreeNets": 50,
+    "pourFreeNets": 77,
+    "routedPourFreeNets": 75,
     "netsRouted": 75,
     "netsUnrouted": 4,
     "splitsInRouted": 0,
     "splitsInUnrouted": 0,
-    "crossNetMerges": 1,
+    "crossNetMerges": 0,
     "orphanPads": 15,
     "countedPads": 280,
     "orphanRate": 0.0536,
@@ -1866,8 +1746,8 @@
     "splitsPourDependent": []
    },
    "geometryContacts": {
-    "contact": 42,
-    "unresolvedNoRule": 8,
+    "contact": 0,
+    "unresolvedNoRule": 0,
     "unresolvedPrims": 0
    },
    "warnings": []
@@ -1878,9 +1758,9 @@
    "note": "视频板，2 层，5.8 MB（KiCad 语料里最大的一块）",
    "loader": "kicadpcb",
    "bytes": 5787523,
-   "parseMs": 388,
-   "connMs": 6388,
-   "sweepMs": 5733,
+   "parseMs": 347,
+   "connMs": 6650,
+   "sweepMs": 4739,
    "sweepSkip": null,
    "copperLayers": 4,
    "prims": 10866,
@@ -1914,164 +1794,43 @@
    },
    "boardAreaMm2": 0,
    "connectivity": {
-    "components": 328,
-    "shorts": 1,
-    "openNets": 90,
-    "floating": 1,
+    "components": 660,
+    "shorts": 0,
+    "openNets": 0,
+    "floating": 0,
     "unrealized": 0,
-    "contactPairs": 13806,
-    "openMechanisms": {
-     "track-interior": 3,
-     "track-via-gap": 7,
-     "track-endpoint": 10,
-     "route-break": 69,
-     "missing-via": 1
-    },
+    "contactPairs": 12055,
+    "openMechanisms": {},
     "openFixes": {
-     "actionable": 90,
+     "actionable": 0,
      "micro": 0
     }
    },
    "designIntent": {
     "netsWithPads": 371,
-    "pourDependentNets": 320,
+    "pourDependentNets": 2,
     "netsSplit": 0,
-    "netsWithDanglingCopper": 3,
-    "netsSplitPourDependent": 87,
+    "netsWithDanglingCopper": 0,
+    "netsSplitPourDependent": 0,
     "agreement": 1,
     "agreementRouted": 1,
-    "pourFreeNets": 51,
-    "routedPourFreeNets": 51,
+    "pourFreeNets": 369,
+    "routedPourFreeNets": 366,
     "netsRouted": 366,
     "netsUnrouted": 5,
     "splitsInRouted": 0,
     "splitsInUnrouted": 0,
-    "crossNetMerges": 1,
+    "crossNetMerges": 0,
     "orphanPads": 315,
     "countedPads": 2046,
     "orphanRate": 0.154,
     "routed": "routed",
     "splits": [],
-    "splitsPourDependent": [
-     {
-      "net": "/buspci.sch/P_GNT#",
-      "pads": 2,
-      "groups": 2,
-      "primGroups": 2,
-      "pourDependent": true,
-      "sample": [
-       {
-        "x": 115.57,
-        "y": 158.5,
-        "n": 1
-       },
-       {
-        "x": 126.48,
-        "y": 131.06,
-        "n": 1
-       }
-      ]
-     },
-     {
-      "net": "/buspci.sch/P_AD30",
-      "pads": 2,
-      "groups": 2,
-      "primGroups": 2,
-      "pourDependent": true,
-      "sample": [
-       {
-        "x": 119.38,
-        "y": 158.5,
-        "n": 1
-       },
-       {
-        "x": 126.48,
-        "y": 133.66,
-        "n": 1
-       }
-      ]
-     },
-     {
-      "net": "/buspci.sch/P_AD28",
-      "pads": 2,
-      "groups": 2,
-      "primGroups": 2,
-      "pourDependent": true,
-      "sample": [
-       {
-        "x": 121.92,
-        "y": 158.5,
-        "n": 1
-       },
-       {
-        "x": 126.48,
-        "y": 136.91,
-        "n": 1
-       }
-      ]
-     },
-     {
-      "net": "/buspci.sch/P_AD26",
-      "pads": 2,
-      "groups": 2,
-      "primGroups": 2,
-      "pourDependent": true,
-      "sample": [
-       {
-        "x": 123.19,
-        "y": 158.5,
-        "n": 1
-       },
-       {
-        "x": 126.48,
-        "y": 138.87,
-        "n": 1
-       }
-      ]
-     },
-     {
-      "net": "/buspci.sch/P_AD24",
-      "pads": 2,
-      "groups": 2,
-      "primGroups": 2,
-      "pourDependent": true,
-      "sample": [
-       {
-        "x": 125.73,
-        "y": 158.5,
-        "n": 1
-       },
-       {
-        "x": 126.48,
-        "y": 140.81,
-        "n": 1
-       }
-      ]
-     },
-     {
-      "net": "/buspci.sch/P_AD22",
-      "pads": 2,
-      "groups": 2,
-      "primGroups": 2,
-      "pourDependent": true,
-      "sample": [
-       {
-        "x": 129.54,
-        "y": 158.5,
-        "n": 1
-       },
-       {
-        "x": 130.23,
-        "y": 144.56,
-        "n": 1
-       }
-      ]
-     }
-    ]
+    "splitsPourDependent": []
    },
    "geometryContacts": {
-    "contact": 1922,
-    "unresolvedNoRule": 376,
+    "contact": 0,
+    "unresolvedNoRule": 0,
     "unresolvedPrims": 0
    },
    "warnings": []
@@ -2082,9 +1841,9 @@
    "note": "KiCad 官方 demo：cm5_minima/CM5_MINIMA_3.kicad_pcb",
    "loader": "kicadpcb",
    "bytes": 3382011,
-   "parseMs": 93,
-   "connMs": 4068,
-   "sweepMs": 3250,
+   "parseMs": 120,
+   "connMs": 3976,
+   "sweepMs": 2560,
    "sweepSkip": null,
    "copperLayers": 6,
    "prims": 3192,
@@ -2118,36 +1877,35 @@
    },
    "boardAreaMm2": 0,
    "connectivity": {
-    "components": 191,
-    "shorts": 1,
-    "openNets": 2,
-    "floating": 2,
+    "components": 239,
+    "shorts": 0,
+    "openNets": 1,
+    "floating": 1,
     "unrealized": 0,
-    "contactPairs": 5554,
+    "contactPairs": 5414,
     "openMechanisms": {
-     "pour-unreached:track": 1,
-     "route-break": 1
+     "pour-unreached:via": 1
     },
     "openFixes": {
-     "actionable": 1,
+     "actionable": 0,
      "micro": 0
     }
    },
    "designIntent": {
     "netsWithPads": 158,
-    "pourDependentNets": 44,
+    "pourDependentNets": 5,
     "netsSplit": 0,
-    "netsWithDanglingCopper": 2,
+    "netsWithDanglingCopper": 1,
     "netsSplitPourDependent": 0,
     "agreement": 1,
     "agreementRouted": 1,
-    "pourFreeNets": 114,
-    "routedPourFreeNets": 48,
+    "pourFreeNets": 153,
+    "routedPourFreeNets": 83,
     "netsRouted": 86,
     "netsUnrouted": 72,
     "splitsInRouted": 0,
     "splitsInUnrouted": 0,
-    "crossNetMerges": 1,
+    "crossNetMerges": 0,
     "orphanPads": 275,
     "countedPads": 611,
     "orphanRate": 0.4501,
@@ -2156,8 +1914,8 @@
     "splitsPourDependent": []
    },
    "geometryContacts": {
-    "contact": 183,
-    "unresolvedNoRule": 1852,
+    "contact": 0,
+    "unresolvedNoRule": 1826,
     "unresolvedPrims": 0
    },
    "warnings": []
@@ -2187,7 +1945,7 @@
    "bytes": 85718,
    "parseMs": 1,
    "connMs": 0,
-   "sweepMs": 1,
+   "sweepMs": 0,
    "sweepSkip": null,
    "copperLayers": 2,
    "prims": 8,
@@ -2268,9 +2026,9 @@
    "note": "KiCad 官方 demo：multichannel/multichannel_mixer-unrouted.kicad_pcb",
    "loader": "kicadpcb",
    "bytes": 1942567,
-   "parseMs": 122,
-   "connMs": 1004,
-   "sweepMs": 132,
+   "parseMs": 127,
+   "connMs": 669,
+   "sweepMs": 99,
    "sweepSkip": null,
    "copperLayers": 2,
    "prims": 494,
@@ -2304,43 +2062,62 @@
    },
    "boardAreaMm2": 0,
    "connectivity": {
-    "components": 209,
-    "shorts": 5,
+    "components": 275,
+    "shorts": 0,
     "openNets": 61,
     "floating": 5,
     "unrealized": 0,
-    "contactPairs": 379,
+    "contactPairs": 291,
     "openMechanisms": {
+     "pour-split": 1,
      "pad-to-pad": 1,
      "via-standoff": 1,
-     "pour-unreached:pad": 11,
-     "no-wire-on-net": 48
+     "no-wire-on-net": 58
     },
     "openFixes": {
-     "actionable": 49,
-     "micro": 1
+     "actionable": 60,
+     "micro": 0
     }
    },
    "designIntent": {
     "netsWithPads": 79,
-    "pourDependentNets": 19,
-    "netsSplit": 48,
+    "pourDependentNets": 1,
+    "netsSplit": 60,
     "netsWithDanglingCopper": 0,
-    "netsSplitPourDependent": 13,
-    "agreement": 0.2,
+    "netsSplitPourDependent": 1,
+    "agreement": 0.2308,
     "agreementRouted": 1,
-    "pourFreeNets": 60,
-    "routedPourFreeNets": 12,
+    "pourFreeNets": 78,
+    "routedPourFreeNets": 17,
     "netsRouted": 17,
     "netsUnrouted": 62,
     "splitsInRouted": 0,
-    "splitsInUnrouted": 48,
-    "crossNetMerges": 5,
+    "splitsInUnrouted": 60,
+    "crossNetMerges": 0,
     "orphanPads": 218,
     "countedPads": 280,
     "orphanRate": 0.7786,
     "routed": "partial",
     "splits": [
+     {
+      "net": "+12V",
+      "pads": 12,
+      "groups": 11,
+      "primGroups": 14,
+      "pourDependent": false,
+      "sample": [
+       {
+        "x": 100.46,
+        "y": 86.8,
+        "n": 2
+       },
+       {
+        "x": 185.09,
+        "y": 87.39,
+        "n": 1
+       }
+      ]
+     },
      {
       "net": "Net-(C16-Pad2)",
       "pads": 3,
@@ -2494,6 +2271,25 @@
       ]
      },
      {
+      "net": "vbias",
+      "pads": 12,
+      "groups": 12,
+      "primGroups": 16,
+      "pourDependent": false,
+      "sample": [
+       {
+        "x": 187.73,
+        "y": 101.73,
+        "n": 1
+       },
+       {
+        "x": 193.03,
+        "y": 108.88,
+        "n": 1
+       }
+      ]
+     },
+     {
       "net": "Net-(C14-Pad2)",
       "pads": 2,
       "groups": 2,
@@ -2530,77 +2326,20 @@
         "n": 1
        }
       ]
-     },
-     {
-      "net": "Net-(C23-Pad2)",
-      "pads": 2,
-      "groups": 2,
-      "primGroups": 2,
-      "pourDependent": false,
-      "sample": [
-       {
-        "x": 160.73,
-        "y": 79.9,
-        "n": 1
-       },
-       {
-        "x": 158.78,
-        "y": 65.64,
-        "n": 1
-       }
-      ]
-     },
-     {
-      "net": "Net-(C13-Pad1)",
-      "pads": 2,
-      "groups": 2,
-      "primGroups": 2,
-      "pourDependent": false,
-      "sample": [
-       {
-        "x": 150.5,
-        "y": 77.67,
-        "n": 1
-       },
-       {
-        "x": 144.95,
-        "y": 145.95,
-        "n": 1
-       }
-      ]
      }
     ],
     "splitsPourDependent": [
      {
-      "net": "+12V",
-      "pads": 12,
-      "groups": 10,
-      "primGroups": 11,
-      "pourDependent": true,
-      "sample": [
-       {
-        "x": 185.09,
-        "y": 87.39,
-        "n": 3
-       },
-       {
-        "x": 187.64,
-        "y": 106.33,
-        "n": 1
-       }
-      ]
-     },
-     {
       "net": "GND",
       "pads": 28,
-      "groups": 4,
-      "primGroups": 4,
+      "groups": 5,
+      "primGroups": 5,
       "pourDependent": true,
       "sample": [
        {
         "x": 188.19,
         "y": 82.39,
-        "n": 25
+        "n": 24
        },
        {
         "x": 43.62,
@@ -2608,88 +2347,12 @@
         "n": 1
        }
       ]
-     },
-     {
-      "net": "vbias",
-      "pads": 12,
-      "groups": 9,
-      "primGroups": 13,
-      "pourDependent": true,
-      "sample": [
-       {
-        "x": 103,
-        "y": 81.4,
-        "n": 4
-       },
-       {
-        "x": 187.73,
-        "y": 101.73,
-        "n": 1
-       }
-      ]
-     },
-     {
-      "net": "/CH1/OUT",
-      "pads": 6,
-      "groups": 6,
-      "primGroups": 6,
-      "pourDependent": true,
-      "sample": [
-       {
-        "x": 106.5,
-        "y": 75.13,
-        "n": 1
-       },
-       {
-        "x": 150.5,
-        "y": 75.13,
-        "n": 1
-       }
-      ]
-     },
-     {
-      "net": "Net-(IC1A-OUT)",
-      "pads": 3,
-      "groups": 3,
-      "primGroups": 3,
-      "pourDependent": true,
-      "sample": [
-       {
-        "x": 193.87,
-        "y": 103.18,
-        "n": 1
-       },
-       {
-        "x": 193.03,
-        "y": 106.33,
-        "n": 1
-       }
-      ]
-     },
-     {
-      "net": "Net-(R14-Pad1)",
-      "pads": 3,
-      "groups": 3,
-      "primGroups": 3,
-      "pourDependent": true,
-      "sample": [
-       {
-        "x": 142.5,
-        "y": 151.45,
-        "n": 1
-       },
-       {
-        "x": 145,
-        "y": 151.45,
-        "n": 1
-       }
-      ]
      }
     ]
    },
    "geometryContacts": {
-    "contact": 37,
-    "unresolvedNoRule": 6,
+    "contact": 0,
+    "unresolvedNoRule": 0,
     "unresolvedPrims": 0
    },
    "warnings": []
@@ -2700,9 +2363,9 @@
    "note": "KiCad 官方 demo：openair-max/One-Air-Max.kicad_pcb",
    "loader": "kicadpcb",
    "bytes": 2433726,
-   "parseMs": 161,
-   "connMs": 9160,
-   "sweepMs": 3994,
+   "parseMs": 159,
+   "connMs": 8373,
+   "sweepMs": 3943,
    "sweepSkip": null,
    "copperLayers": 4,
    "prims": 2805,
@@ -2740,12 +2403,12 @@
    },
    "boardAreaMm2": 0,
    "connectivity": {
-    "components": 100,
-    "shorts": 5,
+    "components": 163,
+    "shorts": 0,
     "openNets": 1,
     "floating": 0,
     "unrealized": 0,
-    "contactPairs": 4458,
+    "contactPairs": 4216,
     "openMechanisms": {
      "pad-to-pad": 1
     },
@@ -2756,19 +2419,19 @@
    },
    "designIntent": {
     "netsWithPads": 121,
-    "pourDependentNets": 66,
+    "pourDependentNets": 23,
     "netsSplit": 1,
     "netsWithDanglingCopper": 0,
     "netsSplitPourDependent": 0,
-    "agreement": 0.9818,
+    "agreement": 0.9898,
     "agreementRouted": 1,
-    "pourFreeNets": 55,
-    "routedPourFreeNets": 47,
+    "pourFreeNets": 98,
+    "routedPourFreeNets": 88,
     "netsRouted": 90,
     "netsUnrouted": 31,
     "splitsInRouted": 0,
     "splitsInUnrouted": 1,
-    "crossNetMerges": 5,
+    "crossNetMerges": 0,
     "orphanPads": 207,
     "countedPads": 648,
     "orphanRate": 0.3194,
@@ -2797,8 +2460,8 @@
     "splitsPourDependent": []
    },
    "geometryContacts": {
-    "contact": 217,
-    "unresolvedNoRule": 307,
+    "contact": 1,
+    "unresolvedNoRule": 246,
     "unresolvedPrims": 0
    },
    "warnings": [
@@ -2811,9 +2474,9 @@
    "note": "KiCad 官方 demo：royalblue54L_feather/RoyalBlue54L-Feather.kicad_pcb",
    "loader": "kicadpcb",
    "bytes": 3549654,
-   "parseMs": 178,
-   "connMs": 6448,
-   "sweepMs": 1449,
+   "parseMs": 175,
+   "connMs": 6770,
+   "sweepMs": 1405,
    "sweepSkip": null,
    "copperLayers": 8,
    "prims": 1852,
@@ -2847,12 +2510,12 @@
    },
    "boardAreaMm2": 0,
    "connectivity": {
-    "components": 70,
+    "components": 103,
     "shorts": 1,
     "openNets": 0,
     "floating": 0,
     "unrealized": 0,
-    "contactPairs": 3755,
+    "contactPairs": 3598,
     "openMechanisms": {},
     "openFixes": {
      "actionable": 0,
@@ -2861,14 +2524,14 @@
    },
    "designIntent": {
     "netsWithPads": 68,
-    "pourDependentNets": 65,
+    "pourDependentNets": 63,
     "netsSplit": 0,
     "netsWithDanglingCopper": 0,
     "netsSplitPourDependent": 0,
     "agreement": 1,
     "agreementRouted": 1,
-    "pourFreeNets": 3,
-    "routedPourFreeNets": 2,
+    "pourFreeNets": 5,
+    "routedPourFreeNets": 4,
     "netsRouted": 36,
     "netsUnrouted": 32,
     "splitsInRouted": 0,
@@ -2882,8 +2545,8 @@
     "splitsPourDependent": []
    },
    "geometryContacts": {
-    "contact": 397,
-    "unresolvedNoRule": 2131,
+    "contact": 31,
+    "unresolvedNoRule": 2333,
     "unresolvedPrims": 0
    },
    "warnings": []
@@ -2894,9 +2557,9 @@
    "note": "KiCad 官方 demo：royalblue54L_feather/nfc_antenna/RoyalBlue54L-NFC-Antenna/RoyalBlue54L-NFC-Antenna.kicad_pcb",
    "loader": "kicadpcb",
    "bytes": 147777,
-   "parseMs": 3,
-   "connMs": 1,
-   "sweepMs": 0,
+   "parseMs": 2,
+   "connMs": 0,
+   "sweepMs": 1,
    "sweepSkip": null,
    "copperLayers": 2,
    "prims": 164,
@@ -2984,9 +2647,9 @@
    "note": "KiCad 官方 demo：tiny_tapeout/tinytapeout-demo.kicad_pcb",
    "loader": "kicadpcb",
    "bytes": 4541774,
-   "parseMs": 306,
-   "connMs": 11881,
-   "sweepMs": 1666,
+   "parseMs": 298,
+   "connMs": 12685,
+   "sweepMs": 1974,
    "sweepSkip": null,
    "copperLayers": 4,
    "prims": 3409,
@@ -3020,31 +2683,30 @@
    },
    "boardAreaMm2": 0,
    "connectivity": {
-    "components": 57,
+    "components": 116,
     "shorts": 2,
-    "openNets": 2,
+    "openNets": 1,
     "floating": 0,
     "unrealized": 0,
-    "contactPairs": 5574,
+    "contactPairs": 5451,
     "openMechanisms": {
-     "track-via-gap": 1,
      "pad-to-pad": 1
     },
     "openFixes": {
-     "actionable": 2,
+     "actionable": 1,
      "micro": 0
     }
    },
    "designIntent": {
     "netsWithPads": 108,
-    "pourDependentNets": 58,
+    "pourDependentNets": 1,
     "netsSplit": 1,
     "netsWithDanglingCopper": 0,
-    "netsSplitPourDependent": 1,
-    "agreement": 0.98,
-    "agreementRouted": 0.9778,
-    "pourFreeNets": 50,
-    "routedPourFreeNets": 45,
+    "netsSplitPourDependent": 0,
+    "agreement": 0.9907,
+    "agreementRouted": 0.9895,
+    "pourFreeNets": 107,
+    "routedPourFreeNets": 95,
     "netsRouted": 95,
     "netsUnrouted": 13,
     "splitsInRouted": 1,
@@ -3075,31 +2737,11 @@
       ]
      }
     ],
-    "splitsPourDependent": [
-     {
-      "net": "/RP2040/QSPI_SD0",
-      "pads": 4,
-      "groups": 2,
-      "primGroups": 2,
-      "pourDependent": true,
-      "sample": [
-       {
-        "x": 78.1,
-        "y": 106.41,
-        "n": 3
-       },
-       {
-        "x": 71.83,
-        "y": 107.03,
-        "n": 1
-       }
-      ]
-     }
-    ]
+    "splitsPourDependent": []
    },
    "geometryContacts": {
-    "contact": 139,
-    "unresolvedNoRule": 49,
+    "contact": 3,
+    "unresolvedNoRule": 3,
     "unresolvedPrims": 0
    },
    "warnings": []
@@ -3237,7 +2879,7 @@
    "note": "KiCad 官方 QA 板：teardrop_arc_anchor.kicad_pcb",
    "loader": "kicadpcb",
    "bytes": 4109,
-   "parseMs": 0,
+   "parseMs": 1,
    "connMs": 0,
    "sweepMs": 0,
    "sweepSkip": null,
@@ -3516,7 +3158,7 @@
    "bytes": 10615,
    "parseMs": 0,
    "connMs": 0,
-   "sweepMs": 0,
+   "sweepMs": 1,
    "sweepSkip": null,
    "copperLayers": 2,
    "prims": 3,
@@ -3621,8 +3263,8 @@
    "loader": "kicadpcb",
    "bytes": 20223,
    "parseMs": 1,
-   "connMs": 0,
-   "sweepMs": 1,
+   "connMs": 1,
+   "sweepMs": 0,
    "sweepSkip": null,
    "copperLayers": 2,
    "prims": 22,
@@ -3703,9 +3345,9 @@
    "note": "KiCad 官方 QA 板：issue5750.kicad_pcb",
    "loader": "kicadpcb",
    "bytes": 23311,
-   "parseMs": 0,
-   "connMs": 0,
-   "sweepMs": 1,
+   "parseMs": 1,
+   "connMs": 1,
+   "sweepMs": 0,
    "sweepSkip": null,
    "copperLayers": 2,
    "prims": 5,
@@ -3957,8 +3599,8 @@
    "loader": "kicadpcb",
    "bytes": 34745,
    "parseMs": 1,
-   "connMs": 2,
-   "sweepMs": 1,
+   "connMs": 1,
+   "sweepMs": 2,
    "sweepSkip": null,
    "copperLayers": 2,
    "prims": 12,
@@ -3992,48 +3634,47 @@
    },
    "boardAreaMm2": 0,
    "connectivity": {
-    "components": 9,
-    "shorts": 1,
+    "components": 10,
+    "shorts": 0,
     "openNets": 2,
     "floating": 1,
     "unrealized": 0,
-    "contactPairs": 3,
+    "contactPairs": 2,
     "openMechanisms": {
      "other": 1,
-     "pour-unreached:pad": 1
+     "no-wire-on-net": 1
     },
     "openFixes": {
-     "actionable": 0,
+     "actionable": 1,
      "micro": 0
     }
    },
    "designIntent": {
     "netsWithPads": 2,
-    "pourDependentNets": 2,
-    "netsSplit": 0,
+    "pourDependentNets": 1,
+    "netsSplit": 1,
     "netsWithDanglingCopper": 1,
-    "netsSplitPourDependent": 1,
-    "agreement": null,
+    "netsSplitPourDependent": 0,
+    "agreement": 0,
     "agreementRouted": null,
-    "pourFreeNets": 0,
+    "pourFreeNets": 1,
     "routedPourFreeNets": 0,
     "netsRouted": 0,
     "netsUnrouted": 2,
     "splitsInRouted": 0,
-    "splitsInUnrouted": 0,
-    "crossNetMerges": 1,
+    "splitsInUnrouted": 1,
+    "crossNetMerges": 0,
     "orphanPads": 10,
     "countedPads": 10,
     "orphanRate": 1,
     "routed": "partial",
-    "splits": [],
-    "splitsPourDependent": [
+    "splits": [
      {
       "net": "Net-(U1Power-V+)",
       "pads": 2,
       "groups": 2,
       "primGroups": 2,
-      "pourDependent": true,
+      "pourDependent": false,
       "sample": [
        {
         "x": 99.2,
@@ -4047,10 +3688,11 @@
        }
       ]
      }
-    ]
+    ],
+    "splitsPourDependent": []
    },
    "geometryContacts": {
-    "contact": 1,
+    "contact": 0,
     "unresolvedNoRule": 0,
     "unresolvedPrims": 0
    },
@@ -4192,7 +3834,7 @@
     "openNets": 0,
     "floating": 0,
     "unrealized": 0,
-    "contactPairs": 14,
+    "contactPairs": 15,
     "openMechanisms": {},
     "openFixes": {
      "actionable": 0,
@@ -4319,9 +3961,9 @@
    "note": "KiCad 官方 QA 板：issue1358.kicad_pcb",
    "loader": "kicadpcb",
    "bytes": 61063,
-   "parseMs": 2,
-   "connMs": 7,
-   "sweepMs": 3,
+   "parseMs": 3,
+   "connMs": 4,
+   "sweepMs": 2,
    "sweepSkip": null,
    "copperLayers": 2,
    "prims": 52,
@@ -4355,12 +3997,12 @@
    },
    "boardAreaMm2": 0,
    "connectivity": {
-    "components": 15,
-    "shorts": 1,
+    "components": 19,
+    "shorts": 0,
     "openNets": 2,
     "floating": 0,
     "unrealized": 0,
-    "contactPairs": 49,
+    "contactPairs": 35,
     "openMechanisms": {
      "pour-unreached:pad": 1,
      "no-wire-on-net": 1
@@ -4372,19 +4014,19 @@
    },
    "designIntent": {
     "netsWithPads": 17,
-    "pourDependentNets": 5,
+    "pourDependentNets": 1,
     "netsSplit": 1,
     "netsWithDanglingCopper": 0,
     "netsSplitPourDependent": 1,
-    "agreement": 0.9167,
+    "agreement": 0.9375,
     "agreementRouted": 1,
-    "pourFreeNets": 12,
-    "routedPourFreeNets": 2,
+    "pourFreeNets": 16,
+    "routedPourFreeNets": 5,
     "netsRouted": 5,
     "netsUnrouted": 12,
     "splitsInRouted": 0,
     "splitsInUnrouted": 1,
-    "crossNetMerges": 1,
+    "crossNetMerges": 0,
     "orphanPads": 18,
     "countedPads": 23,
     "orphanRate": 0.7826,
@@ -4433,7 +4075,7 @@
     ]
    },
    "geometryContacts": {
-    "contact": 14,
+    "contact": 0,
     "unresolvedNoRule": 0,
     "unresolvedPrims": 0
    },
@@ -4445,7 +4087,7 @@
    "note": "KiCad 官方 QA 板：issue7975.kicad_pcb",
    "loader": "kicadpcb",
    "bytes": 67478,
-   "parseMs": 1,
+   "parseMs": 2,
    "connMs": 3,
    "sweepMs": 2,
    "sweepSkip": null,
@@ -4530,7 +4172,7 @@
    "bytes": 74531,
    "parseMs": 1,
    "connMs": 0,
-   "sweepMs": 0,
+   "sweepMs": 1,
    "sweepSkip": null,
    "copperLayers": 2,
    "prims": 75,
@@ -4613,8 +4255,8 @@
    "note": "KiCad 官方 QA 板：issue25580.kicad_pcb",
    "loader": "kicadpcb",
    "bytes": 84727,
-   "parseMs": 2,
-   "connMs": 39,
+   "parseMs": 1,
+   "connMs": 14,
    "sweepMs": 5,
    "sweepSkip": null,
    "copperLayers": 4,
@@ -4649,53 +4291,53 @@
    },
    "boardAreaMm2": 0,
    "connectivity": {
-    "components": 23,
-    "shorts": 1,
+    "components": 33,
+    "shorts": 0,
     "openNets": 7,
     "floating": 0,
     "unrealized": 0,
-    "contactPairs": 216,
+    "contactPairs": 206,
     "openMechanisms": {
-     "pour-unreached:pad": 4,
-     "pad-to-pad": 3
+     "pad-to-pad": 5,
+     "via-standoff": 1,
+     "pour-unreached:pad": 1
     },
     "openFixes": {
-     "actionable": 0,
-     "micro": 3
+     "actionable": 6,
+     "micro": 0
     }
    },
    "designIntent": {
     "netsWithPads": 7,
-    "pourDependentNets": 7,
-    "netsSplit": 0,
+    "pourDependentNets": 3,
+    "netsSplit": 4,
     "netsWithDanglingCopper": 0,
-    "netsSplitPourDependent": 7,
-    "agreement": null,
+    "netsSplitPourDependent": 3,
+    "agreement": 0,
     "agreementRouted": null,
-    "pourFreeNets": 0,
+    "pourFreeNets": 4,
     "routedPourFreeNets": 0,
     "netsRouted": 0,
     "netsUnrouted": 7,
     "splitsInRouted": 0,
-    "splitsInUnrouted": 0,
-    "crossNetMerges": 1,
+    "splitsInUnrouted": 4,
+    "crossNetMerges": 0,
     "orphanPads": 24,
     "countedPads": 32,
     "orphanRate": 0.75,
     "routed": "partial",
-    "splits": [],
-    "splitsPourDependent": [
+    "splits": [
      {
       "net": "/RS-485_Transceiver/ISO_RXD",
       "pads": 4,
-      "groups": 3,
-      "primGroups": 3,
-      "pourDependent": true,
+      "groups": 4,
+      "primGroups": 4,
+      "pourDependent": false,
       "sample": [
        {
         "x": 135.55,
         "y": 80.29,
-        "n": 2
+        "n": 1
        },
        {
         "x": 125.79,
@@ -4709,7 +4351,7 @@
       "pads": 8,
       "groups": 7,
       "primGroups": 7,
-      "pourDependent": true,
+      "pourDependent": false,
       "sample": [
        {
         "x": 126.86,
@@ -4724,49 +4366,11 @@
       ]
      },
      {
-      "net": "/RS-485_Transceiver/ISO_TXD",
-      "pads": 4,
-      "groups": 3,
-      "primGroups": 3,
-      "pourDependent": true,
-      "sample": [
-       {
-        "x": 139.31,
-        "y": 79.63,
-        "n": 2
-       },
-       {
-        "x": 129.25,
-        "y": 80.07,
-        "n": 1
-       }
-      ]
-     },
-     {
-      "net": "ISO_GND",
-      "pads": 4,
-      "groups": 3,
-      "primGroups": 3,
-      "pourDependent": true,
-      "sample": [
-       {
-        "x": 138.45,
-        "y": 74.76,
-        "n": 2
-       },
-       {
-        "x": 127.16,
-        "y": 75.59,
-        "n": 1
-       }
-      ]
-     },
-     {
       "net": "Net-(U5-A)",
       "pads": 4,
       "groups": 4,
       "primGroups": 4,
-      "pourDependent": true,
+      "pourDependent": false,
       "sample": [
        {
         "x": 137.2,
@@ -4785,7 +4389,7 @@
       "pads": 4,
       "groups": 4,
       "primGroups": 4,
-      "pourDependent": true,
+      "pourDependent": false,
       "sample": [
        {
         "x": 135.94,
@@ -4799,11 +4403,70 @@
        }
       ]
      }
+    ],
+    "splitsPourDependent": [
+     {
+      "net": "/RS-485_Transceiver/ISO_TXD",
+      "pads": 4,
+      "groups": 4,
+      "primGroups": 4,
+      "pourDependent": true,
+      "sample": [
+       {
+        "x": 139.31,
+        "y": 79.63,
+        "n": 1
+       },
+       {
+        "x": 129.25,
+        "y": 80.07,
+        "n": 1
+       }
+      ]
+     },
+     {
+      "net": "ISO_GND",
+      "pads": 4,
+      "groups": 4,
+      "primGroups": 4,
+      "pourDependent": true,
+      "sample": [
+       {
+        "x": 138.45,
+        "y": 74.76,
+        "n": 1
+       },
+       {
+        "x": 127.16,
+        "y": 75.59,
+        "n": 1
+       }
+      ]
+     },
+     {
+      "net": "ISO_5V",
+      "pads": 4,
+      "groups": 4,
+      "primGroups": 4,
+      "pourDependent": true,
+      "sample": [
+       {
+        "x": 134.69,
+        "y": 75.42,
+        "n": 1
+       },
+       {
+        "x": 123.7,
+        "y": 77.2,
+        "n": 1
+       }
+      ]
+     }
     ]
    },
    "geometryContacts": {
-    "contact": 11,
-    "unresolvedNoRule": 6,
+    "contact": 0,
+    "unresolvedNoRule": 0,
     "unresolvedPrims": 0
    },
    "warnings": []
@@ -4814,7 +4477,7 @@
    "note": "KiCad 官方 QA 板：issue20479/WE_IC_LED.kicad_pcb",
    "loader": "kicadpcb",
    "bytes": 95586,
-   "parseMs": 2,
+   "parseMs": 3,
    "connMs": 0,
    "sweepMs": 0,
    "sweepSkip": null,
@@ -4899,7 +4562,7 @@
    "bytes": 133935,
    "parseMs": 3,
    "connMs": 3,
-   "sweepMs": 2,
+   "sweepMs": 1,
    "sweepSkip": null,
    "copperLayers": 2,
    "prims": 74,
@@ -4980,8 +4643,8 @@
    "note": "KiCad 官方 QA 板：issue24835/issue24835-min.kicad_pcb",
    "loader": "kicadpcb",
    "bytes": 148627,
-   "parseMs": 2,
-   "connMs": 1,
+   "parseMs": 3,
+   "connMs": 2,
    "sweepMs": 2,
    "sweepSkip": null,
    "copperLayers": 6,
@@ -5186,9 +4849,9 @@
    "note": "KiCad 官方 QA 板：issue16182.kicad_pcb",
    "loader": "kicadpcb",
    "bytes": 175689,
-   "parseMs": 3,
-   "connMs": 92,
-   "sweepMs": 26,
+   "parseMs": 4,
+   "connMs": 103,
+   "sweepMs": 24,
    "sweepSkip": null,
    "copperLayers": 4,
    "prims": 185,
@@ -5227,7 +4890,7 @@
     "openNets": 7,
     "floating": 1,
     "unrealized": 0,
-    "contactPairs": 209,
+    "contactPairs": 210,
     "openMechanisms": {
      "pour-split": 1,
      "missing-via": 5,
@@ -5390,7 +5053,7 @@
    "loader": "kicadpcb",
    "bytes": 208150,
    "parseMs": 8,
-   "connMs": 6,
+   "connMs": 8,
    "sweepMs": 5,
    "sweepSkip": null,
    "copperLayers": 2,
@@ -5473,7 +5136,7 @@
    "loader": "kicadpcb",
    "bytes": 302968,
    "parseMs": 6,
-   "connMs": 58,
+   "connMs": 70,
    "sweepMs": 0,
    "sweepSkip": null,
    "copperLayers": 2,
@@ -5556,7 +5219,7 @@
    "loader": "kicadpcb",
    "bytes": 384036,
    "parseMs": 6,
-   "connMs": 1,
+   "connMs": 0,
    "sweepMs": 1,
    "sweepSkip": null,
    "copperLayers": 2,
@@ -5646,9 +5309,9 @@
    "note": "KiCad 官方 QA 板：pns_regressions/boards/pic_programmer.kicad_pcb",
    "loader": "kicadpcb",
    "bytes": 631181,
-   "parseMs": 42,
-   "connMs": 504,
-   "sweepMs": 159,
+   "parseMs": 53,
+   "connMs": 541,
+   "sweepMs": 168,
    "sweepSkip": null,
    "copperLayers": 2,
    "prims": 598,
@@ -5687,7 +5350,7 @@
     "openNets": 0,
     "floating": 0,
     "unrealized": 0,
-    "contactPairs": 582,
+    "contactPairs": 586,
     "openMechanisms": {},
     "openFixes": {
      "actionable": 0,
@@ -5718,7 +5381,7 @@
    },
    "geometryContacts": {
     "contact": 0,
-    "unresolvedNoRule": 13,
+    "unresolvedNoRule": 0,
     "unresolvedPrims": 0
    },
    "warnings": []
@@ -5729,9 +5392,9 @@
    "note": "KiCad 官方 QA 板：odbpp/pad_backdrill.kicad_pcb",
    "loader": "kicadpcb",
    "bytes": 867242,
-   "parseMs": 19,
-   "connMs": 83,
-   "sweepMs": 34,
+   "parseMs": 21,
+   "connMs": 87,
+   "sweepMs": 40,
    "sweepSkip": null,
    "copperLayers": 4,
    "prims": 1265,
@@ -5765,65 +5428,43 @@
    },
    "boardAreaMm2": 0,
    "connectivity": {
-    "components": 110,
-    "shorts": 9,
-    "openNets": 1,
+    "components": 127,
+    "shorts": 4,
+    "openNets": 0,
     "floating": 0,
     "unrealized": 0,
-    "contactPairs": 1878,
-    "openMechanisms": {
-     "track-interior": 1
-    },
+    "contactPairs": 1819,
+    "openMechanisms": {},
     "openFixes": {
-     "actionable": 1,
+     "actionable": 0,
      "micro": 0
     }
    },
    "designIntent": {
     "netsWithPads": 64,
-    "pourDependentNets": 19,
+    "pourDependentNets": 7,
     "netsSplit": 0,
     "netsWithDanglingCopper": 0,
-    "netsSplitPourDependent": 1,
+    "netsSplitPourDependent": 0,
     "agreement": 1,
     "agreementRouted": 1,
-    "pourFreeNets": 45,
-    "routedPourFreeNets": 36,
+    "pourFreeNets": 57,
+    "routedPourFreeNets": 47,
     "netsRouted": 47,
     "netsUnrouted": 17,
     "splitsInRouted": 0,
     "splitsInUnrouted": 0,
-    "crossNetMerges": 9,
+    "crossNetMerges": 4,
     "orphanPads": 137,
     "countedPads": 387,
     "orphanRate": 0.354,
     "routed": "partial",
     "splits": [],
-    "splitsPourDependent": [
-     {
-      "net": "GND",
-      "pads": 114,
-      "groups": 3,
-      "primGroups": 3,
-      "pourDependent": true,
-      "sample": [
-       {
-        "x": 119.95,
-        "y": 107.58,
-        "n": 111
-       },
-       {
-        "x": 80.95,
-        "y": 110.5,
-        "n": 2
-       }
-      ]
-     }
-    ]
+    "splitsPourDependent": []
    },
    "geometryContacts": {
-    "contact": 74,
-    "unresolvedNoRule": 181,
+    "contact": 28,
+    "unresolvedNoRule": 154,
     "unresolvedPrims": 0
    },
    "warnings": [
@@ -5836,9 +5477,9 @@
    "note": "KiCad 官方 QA 板：issue832.kicad_pcb",
    "loader": "kicadpcb",
    "bytes": 1019298,
-   "parseMs": 80,
-   "connMs": 1833,
-   "sweepMs": 511,
+   "parseMs": 121,
+   "connMs": 2446,
+   "sweepMs": 575,
    "sweepSkip": null,
    "copperLayers": 2,
    "prims": 2428,
@@ -5919,9 +5560,9 @@
    "note": "KiCad 官方 QA 板：issue7325.kicad_pcb",
    "loader": "kicadpcb",
    "bytes": 1836436,
-   "parseMs": 70,
-   "connMs": 2062,
-   "sweepMs": 737,
+   "parseMs": 66,
+   "connMs": 1129,
+   "sweepMs": 897,
    "sweepSkip": null,
    "copperLayers": 2,
    "prims": 1668,
@@ -5955,161 +5596,43 @@
    },
    "boardAreaMm2": 0,
    "connectivity": {
-    "components": 86,
-    "shorts": 2,
-    "openNets": 7,
+    "components": 128,
+    "shorts": 1,
+    "openNets": 0,
     "floating": 0,
     "unrealized": 0,
-    "contactPairs": 2498,
-    "openMechanisms": {
-     "route-break": 5,
-     "track-endpoint": 2
-    },
+    "contactPairs": 2338,
+    "openMechanisms": {},
     "openFixes": {
-     "actionable": 7,
+     "actionable": 0,
      "micro": 0
     }
    },
    "designIntent": {
     "netsWithPads": 114,
-    "pourDependentNets": 52,
+    "pourDependentNets": 4,
     "netsSplit": 0,
     "netsWithDanglingCopper": 0,
-    "netsSplitPourDependent": 7,
+    "netsSplitPourDependent": 0,
     "agreement": 1,
     "agreementRouted": 1,
-    "pourFreeNets": 62,
-    "routedPourFreeNets": 54,
+    "pourFreeNets": 110,
+    "routedPourFreeNets": 92,
     "netsRouted": 92,
     "netsUnrouted": 22,
     "splitsInRouted": 0,
     "splitsInUnrouted": 0,
-    "crossNetMerges": 2,
+    "crossNetMerges": 1,
     "orphanPads": 40,
     "countedPads": 465,
     "orphanRate": 0.086,
     "routed": "routed",
     "splits": [],
-    "splitsPourDependent": [
-     {
-      "net": "/230V & general interface/BTL6",
-      "pads": 3,
-      "groups": 2,
-      "primGroups": 2,
-      "pourDependent": true,
-      "sample": [
-       {
-        "x": 170.37,
-        "y": 100.47,
-        "n": 2
-       },
-       {
-        "x": 145.28,
-        "y": 94.27,
-        "n": 1
-       }
-      ]
-     },
-     {
-      "net": "/230V & general interface/BTL3",
-      "pads": 3,
-      "groups": 2,
-      "primGroups": 2,
-      "pourDependent": true,
-      "sample": [
-       {
-        "x": 175.45,
-        "y": 100.47,
-        "n": 2
-       },
-       {
-        "x": 145.93,
-        "y": 94.27,
-        "n": 1
-       }
-      ]
-     },
-     {
-      "net": "/230V & general interface/BTL1",
-      "pads": 3,
-      "groups": 2,
-      "primGroups": 2,
-      "pourDependent": true,
-      "sample": [
-       {
-        "x": 187.68,
-        "y": 103.48,
-        "n": 2
-       },
-       {
-        "x": 147.23,
-        "y": 94.27,
-        "n": 1
-       }
-      ]
-     },
-     {
-      "net": "/230V & general interface/BTL7",
-      "pads": 3,
-      "groups": 2,
-      "primGroups": 2,
-      "pourDependent": true,
-      "sample": [
-       {
-        "x": 195.01,
-        "y": 100.41,
-        "n": 2
-       },
-       {
-        "x": 147.88,
-        "y": 94.27,
-        "n": 1
-       }
-      ]
-     },
-     {
-      "net": "/230V & general interface/BTL5",
-      "pads": 3,
-      "groups": 2,
-      "primGroups": 2,
-      "pourDependent": true,
-      "sample": [
-       {
-        "x": 200.09,
-        "y": 100.41,
-        "n": 2
-       },
-       {
-        "x": 148.53,
-        "y": 94.27,
-        "n": 1
-       }
-      ]
-     },
-     {
-      "net": "/230V & general interface/BTL4",
-      "pads": 3,
-      "groups": 2,
-      "primGroups": 2,
-      "pourDependent": true,
-      "sample": [
-       {
-        "x": 182.6,
-        "y": 103.48,
-        "n": 2
-       },
-       {
-        "x": 146.58,
-        "y": 94.27,
-        "n": 1
-       }
-      ]
-     }
-    ]
+    "splitsPourDependent": []
    },
    "geometryContacts": {
-    "contact": 260,
-    "unresolvedNoRule": 36,
+    "contact": 0,
+    "unresolvedNoRule": 0,
     "unresolvedPrims": 0
    },
    "warnings": []
@@ -6120,9 +5643,9 @@
    "note": "KiCad 官方 QA 板：issue6284.kicad_pcb",
    "loader": "kicadpcb",
    "bytes": 3355770,
-   "parseMs": 473,
-   "connMs": 15168,
-   "sweepMs": 3201,
+   "parseMs": 471,
+   "connMs": 15399,
+   "sweepMs": 3338,
    "sweepSkip": null,
    "copperLayers": 2,
    "prims": 3378,
@@ -6161,7 +5684,7 @@
     "openNets": 0,
     "floating": 0,
     "unrealized": 0,
-    "contactPairs": 4381,
+    "contactPairs": 4379,
     "openMechanisms": {},
     "openFixes": {
      "actionable": 0,
@@ -6192,7 +5715,7 @@
    },
    "geometryContacts": {
     "contact": 0,
-    "unresolvedNoRule": 8,
+    "unresolvedNoRule": 0,
     "unresolvedPrims": 0
    },
    "warnings": []
@@ -6204,9 +5727,9 @@
    "loader": "epro2",
    "docUuid": "5dcea860a48dc051",
    "bytes": 15881581,
-   "parseMs": 4213,
-   "connMs": 22034,
-   "sweepMs": 10523,
+   "parseMs": 3784,
+   "connMs": 20291,
+   "sweepMs": 12264,
    "sweepSkip": null,
    "copperLayers": 10,
    "prims": 31169,
@@ -6324,9 +5847,9 @@
    "loader": "epro2",
    "docUuid": "ec385364f37c4c14b31eaa17f7bc5452",
    "bytes": 5217420,
-   "parseMs": 189,
-   "connMs": 695,
-   "sweepMs": 522,
+   "parseMs": 263,
+   "connMs": 794,
+   "sweepMs": 1008,
    "sweepSkip": null,
    "copperLayers": 2,
    "prims": 4079,
@@ -6504,9 +6027,9 @@
    "loader": "epro2",
    "docUuid": "8bf562b0aa26021a",
    "bytes": 3103178,
-   "parseMs": 97,
-   "connMs": 246,
-   "sweepMs": 137,
+   "parseMs": 206,
+   "connMs": 527,
+   "sweepMs": 225,
    "sweepSkip": null,
    "copperLayers": 2,
    "prims": 1669,
@@ -6665,9 +6188,9 @@
    "loader": "epro2",
    "docUuid": "d672864cbfd3b7eb",
    "bytes": 1579053,
-   "parseMs": 80,
-   "connMs": 46,
-   "sweepMs": 29,
+   "parseMs": 141,
+   "connMs": 78,
+   "sweepMs": 50,
    "sweepSkip": null,
    "copperLayers": 2,
    "prims": 686,
@@ -6743,9 +6266,9 @@
    "loader": "epro2",
    "docUuid": "89b901dc07fd43f1bb9cf763dbf1996d",
    "bytes": 2143857,
-   "parseMs": 91,
-   "connMs": 361,
-   "sweepMs": 132,
+   "parseMs": 123,
+   "connMs": 640,
+   "sweepMs": 223,
    "sweepSkip": null,
    "copperLayers": 2,
    "prims": 1235,
@@ -6841,9 +6364,9 @@
    "loader": "epro2",
    "docUuid": "8fdf89ba802948ecac98ac0eb4f88c15",
    "bytes": 1215919,
-   "parseMs": 50,
-   "connMs": 283,
-   "sweepMs": 238,
+   "parseMs": 81,
+   "connMs": 678,
+   "sweepMs": 682,
    "sweepSkip": null,
    "copperLayers": 4,
    "prims": 2204,
@@ -6930,9 +6453,9 @@
    "loader": "epro2",
    "docUuid": "e5f084ecc7bae6f6",
    "bytes": 1639798,
-   "parseMs": 114,
-   "connMs": 408,
-   "sweepMs": 302,
+   "parseMs": 214,
+   "connMs": 843,
+   "sweepMs": 455,
    "sweepSkip": null,
    "copperLayers": 4,
    "prims": 2481,
@@ -7006,9 +6529,9 @@
    "loader": "epro2",
    "docUuid": "0eb912d9f77e480d946c9681ccae1fc1",
    "bytes": 3126059,
-   "parseMs": 127,
-   "connMs": 293,
-   "sweepMs": 255,
+   "parseMs": 175,
+   "connMs": 585,
+   "sweepMs": 639,
    "sweepSkip": null,
    "copperLayers": 4,
    "prims": 7596,
@@ -7105,9 +6628,9 @@
    "loader": "epro2",
    "docUuid": "c074bb6aa155b4ed",
    "bytes": 3386929,
-   "parseMs": 143,
-   "connMs": 284,
-   "sweepMs": 79,
+   "parseMs": 340,
+   "connMs": 678,
+   "sweepMs": 125,
    "sweepSkip": null,
    "copperLayers": 4,
    "prims": 1805,
@@ -7204,9 +6727,9 @@
    "loader": "epro2",
    "docUuid": "6564dc61f5314c04a3bbea4c31a0d68e",
    "bytes": 2759036,
-   "parseMs": 148,
-   "connMs": 578,
-   "sweepMs": 227,
+   "parseMs": 197,
+   "connMs": 781,
+   "sweepMs": 424,
    "sweepSkip": null,
    "copperLayers": 4,
    "prims": 1753,
@@ -7278,9 +6801,9 @@
    "loader": "epro2",
    "docUuid": "21cd22d796919df2",
    "bytes": 9148967,
-   "parseMs": 252,
-   "connMs": 290,
-   "sweepMs": 140,
+   "parseMs": 546,
+   "connMs": 573,
+   "sweepMs": 275,
    "sweepSkip": null,
    "copperLayers": 3,
    "prims": 1394,
@@ -7417,9 +6940,9 @@
    "loader": "epro2",
    "docUuid": "eb429c87987bd667",
    "bytes": 1687132,
-   "parseMs": 116,
-   "connMs": 227,
-   "sweepMs": 78,
+   "parseMs": 189,
+   "connMs": 314,
+   "sweepMs": 95,
    "sweepSkip": null,
    "copperLayers": 4,
    "prims": 1746,
@@ -7513,9 +7036,9 @@
    "loader": "epro2",
    "docUuid": "bd5ce99d473441ed875c237544255e79",
    "bytes": 549578,
-   "parseMs": 63,
-   "connMs": 71,
-   "sweepMs": 27,
+   "parseMs": 69,
+   "connMs": 87,
+   "sweepMs": 30,
    "sweepSkip": null,
    "copperLayers": 2,
    "prims": 995,
@@ -7591,9 +7114,9 @@
    "loader": "epro2",
    "docUuid": "60bd3c5408ad4d339f3b7f5038472bf0",
    "bytes": 3335069,
-   "parseMs": 210,
-   "connMs": 784,
-   "sweepMs": 730,
+   "parseMs": 233,
+   "connMs": 698,
+   "sweepMs": 633,
    "sweepSkip": null,
    "copperLayers": 3,
    "prims": 3603,
@@ -7691,9 +7214,9 @@
    "loader": "epro2",
    "docUuid": "83fd793402ac43258ddf58fab1441572",
    "bytes": 631870,
-   "parseMs": 39,
-   "connMs": 200,
-   "sweepMs": 91,
+   "parseMs": 36,
+   "connMs": 203,
+   "sweepMs": 97,
    "sweepSkip": null,
    "copperLayers": 2,
    "prims": 1175,
@@ -7768,9 +7291,9 @@
    "loader": "epro2",
    "docUuid": "422d3b3d9a304faeadc181f039b1e613",
    "bytes": 1511711,
-   "parseMs": 85,
-   "connMs": 837,
-   "sweepMs": 90,
+   "parseMs": 89,
+   "connMs": 996,
+   "sweepMs": 128,
    "sweepSkip": null,
    "copperLayers": 2,
    "prims": 731,
@@ -7864,9 +7387,9 @@
    "loader": "epro2",
    "docUuid": "1f7c8f24dd7a497b949a3ba99981f299",
    "bytes": 6824260,
-   "parseMs": 667,
-   "connMs": 2010,
-   "sweepMs": 921,
+   "parseMs": 892,
+   "connMs": 2847,
+   "sweepMs": 1150,
    "sweepSkip": null,
    "copperLayers": 6,
    "prims": 6468,
@@ -7940,9 +7463,9 @@
    "loader": "epro2",
    "docUuid": "8ef18954225641e99be4d821aaa7fad2",
    "bytes": 3353698,
-   "parseMs": 189,
-   "connMs": 2095,
-   "sweepMs": 1235,
+   "parseMs": 250,
+   "connMs": 3226,
+   "sweepMs": 1723,
    "sweepSkip": null,
    "copperLayers": 4,
    "prims": 2992,
@@ -8059,9 +7582,9 @@
    "loader": "epro2",
    "docUuid": "8d2d2fc77d61e129",
    "bytes": 1398866,
-   "parseMs": 78,
-   "connMs": 308,
-   "sweepMs": 169,
+   "parseMs": 113,
+   "connMs": 402,
+   "sweepMs": 232,
    "sweepSkip": null,
    "copperLayers": 2,
    "prims": 1454,
@@ -8155,9 +7678,9 @@
    "loader": "epro2",
    "docUuid": "7b7fac8556ca45acbb1f5179a4bce793",
    "bytes": 2798530,
-   "parseMs": 259,
-   "connMs": 487,
-   "sweepMs": 277,
+   "parseMs": 334,
+   "connMs": 741,
+   "sweepMs": 356,
    "sweepSkip": null,
    "copperLayers": 4,
    "prims": 2397,
@@ -8234,9 +7757,9 @@
    "loader": "epro2",
    "docUuid": "a6dd56640ad746eca77217b97240ab2c",
    "bytes": 2852264,
-   "parseMs": 148,
-   "connMs": 1183,
-   "sweepMs": 150,
+   "parseMs": 181,
+   "connMs": 1524,
+   "sweepMs": 226,
    "sweepSkip": null,
    "copperLayers": 2,
    "prims": 1092,
@@ -8333,9 +7856,9 @@
    "loader": "epro2",
    "docUuid": "6bf86ad55ed74b8f9b213f5596c64919",
    "bytes": 1785572,
-   "parseMs": 58,
-   "connMs": 394,
-   "sweepMs": 262,
+   "parseMs": 78,
+   "connMs": 550,
+   "sweepMs": 365,
    "sweepSkip": null,
    "copperLayers": 2,
    "prims": 1571,
@@ -8429,9 +7952,9 @@
    "loader": "epro2",
    "docUuid": "603c593a006f4ee289dee53fb32a2681",
    "bytes": 898887,
-   "parseMs": 38,
-   "connMs": 555,
-   "sweepMs": 418,
+   "parseMs": 56,
+   "connMs": 761,
+   "sweepMs": 550,
    "sweepSkip": null,
    "copperLayers": 2,
    "prims": 1646,
@@ -8529,9 +8052,9 @@
    "loader": "epro2",
    "docUuid": "68b7c78d133d4288a4a7190440daa990",
    "bytes": 1868431,
-   "parseMs": 161,
-   "connMs": 1891,
-   "sweepMs": 770,
+   "parseMs": 214,
+   "connMs": 2594,
+   "sweepMs": 876,
    "sweepSkip": null,
    "copperLayers": 4,
    "prims": 4326,
@@ -8610,9 +8133,9 @@
    "loader": "epro2",
    "docUuid": "5b495382f9a34dc5bf8d85c0bb9f2eb1",
    "bytes": 520007,
-   "parseMs": 28,
-   "connMs": 214,
-   "sweepMs": 66,
+   "parseMs": 36,
+   "connMs": 273,
+   "sweepMs": 82,
    "sweepSkip": null,
    "copperLayers": 4,
    "prims": 883,
@@ -8688,9 +8211,9 @@
    "loader": "epro2",
    "docUuid": "3975df59c2cc4f099fda3afd834f3efe",
    "bytes": 1819649,
-   "parseMs": 59,
-   "connMs": 148,
-   "sweepMs": 101,
+   "parseMs": 65,
+   "connMs": 163,
+   "sweepMs": 129,
    "sweepSkip": null,
    "copperLayers": 2,
    "prims": 1202,
@@ -8767,9 +8290,9 @@
    "loader": "epro2",
    "docUuid": "f99de79250b44df99dd94acfc91de742",
    "bytes": 1371413,
-   "parseMs": 133,
-   "connMs": 678,
-   "sweepMs": 264,
+   "parseMs": 161,
+   "connMs": 897,
+   "sweepMs": 380,
    "sweepSkip": null,
    "copperLayers": 4,
    "prims": 2541,
@@ -8866,9 +8389,9 @@
    "loader": "epro2",
    "docUuid": "0f2df82f3f1342a2851ffdb8162ec194",
    "bytes": 441519,
-   "parseMs": 37,
-   "connMs": 447,
-   "sweepMs": 117,
+   "parseMs": 53,
+   "connMs": 787,
+   "sweepMs": 211,
    "sweepSkip": null,
    "copperLayers": 4,
    "prims": 879,
@@ -8965,9 +8488,9 @@
    "loader": "epro2",
    "docUuid": "6ff394b6685b4586a8fd2d23be7dae38",
    "bytes": 1404237,
-   "parseMs": 83,
-   "connMs": 480,
-   "sweepMs": 166,
+   "parseMs": 126,
+   "connMs": 914,
+   "sweepMs": 311,
    "sweepSkip": null,
    "copperLayers": 2,
    "prims": 906,
@@ -9065,9 +8588,9 @@
    "loader": "epro2",
    "docUuid": "644ba8574f2447b398472f55de465678",
    "bytes": 583996,
-   "parseMs": 16,
-   "connMs": 108,
-   "sweepMs": 49,
+   "parseMs": 32,
+   "connMs": 187,
+   "sweepMs": 86,
    "sweepSkip": null,
    "copperLayers": 4,
    "prims": 362,

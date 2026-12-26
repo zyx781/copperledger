@@ -181,14 +181,21 @@ test('对账：KiCad 报的接触对位置接近时，缺 uuid 的一对能被�
     ...REPORT,
     violations: [{
       type: 'shorting_items', severity: 'error', description: 'short',
-      pos: { x: 70, y: 70 },   // 正好落在 uid=7 那条走线的起点上
-      items: [{ uuid: '', description: 'a' }, { uuid: '', description: 'b' }],
+      pos: { x: 70, y: 70 },
+      items: [
+        { uuid: '', description: 'a', pos: { x: 70, y: 70 } },
+        { uuid: '', description: 'b', pos: { x: 71, y: 70.1 } },
+      ],
     }],
     unconnected_items: [],
   };
   const cmp = compareWithKiCadDrc(parseKiCadDrcReport(nearReport), { sweep, conn, ir });
   assert.equal(cmp.contact.kicadPairs, 0, '两边都没有 uuid → 配不成对');
   assert.equal(cmp.contact.rescuedByPos, 1, '但位置能兜底，且必须单独计数');
+  assert.equal(cmp.contact.matched, 0);
+  for (const item of nearReport.violations[0].items) delete item.pos;
+  const single = compareWithKiCadDrc(parseKiCadDrcReport(nearReport), { sweep, conn, ir });
+  assert.equal(single.contact.rescuedByPos, 0, '一处违规坐标不能替代两个对象的位置');
   assert.ok(POS_TOL_MM <= 0.01);
 });
 
@@ -213,4 +220,132 @@ test('汇总句：三行，且不许出现"通过"这种自动判定', () => {
   const text = lines.join('\n');
   assert.ok(text.includes('接触轴'));
   assert.ok(!/通过|PASS/i.test(text), '对账工具不许自己下"通过"的结论');
+});
+const NIL = '00000000-0000-0000-0000-000000000000';
+const pads = [
+  { uid: 1, kind: 'pad', x: 0, y: 0, layerIds: [1], raw: { uuid: 'a' }, net: 'A' },
+  { uid: 2, kind: 'pad', x: 1, y: 0, layerIds: [1], raw: { uuid: 'b' }, net: 'B' },
+];
+const located = { type: 'clearance', severity: 'error', layer: 'F.Cu',
+  items: [{ pos: { x: 0, y: 0 } }, { pos: { x: 1, y: 0 } }] };
+const exact = { ...located, items: [{ uuid: 'a' }, { uuid: 'b' }] };
+const finding = { state: 'violation', aUid: 1, bUid: 2 };
+test('只有本地报的接触对保留定位信息，明确网络桥也不自动免除', () => {
+  const parsed = parseKiCadDrcReport({...REPORT, violations:[], unconnected_items:[]});
+  const prims = pads.map(p=>({...p, padNumber:String(p.uid),
+    raw:{...p.raw, component:'fp1',designator:'NT1',netTieGroups:['1, 2']}}));
+  const run = () => compareWithKiCadDrc(parsed, {ir:{prims},sweep:{findings:[{...finding,state:'contact'}]}});
+  const cmp = run();
+  assert.deepEqual(cmp.contact.onlyOurs,['a|b']);
+  const [detail]=cmp.unmatchedContactDetails;
+  assert.deepEqual(detail.declaredTie.members,['1','2']);
+  assert.deepEqual(detail.items[0].anchor,{x:0,y:0});
+  prims[1].raw.component='fp2';
+  assert.equal(run().unmatchedContactDetails[0].declaredTie,null);
+  prims[1].raw.component='fp1';
+  prims[1].padNumber='3';
+  assert.equal(run().unmatchedContactDetails[0].declaredTie,null);
+});
+function comparePairs(violations, prims = pads, findings = [finding], fields = {}) {
+  const parsed = parseKiCadDrcReport({ ...REPORT, unconnected_items: [], violations, ...fields });
+  return compareWithKiCadDrc(parsed, { ir: { prims }, sweep: { findings } }).clearance;
+}
+
+test('位置补充：先消耗 UUID，双向支持单侧缺失、逆序和单位换算，独立于严格计数', () => {
+  const reversed = { ...located, items: [{ pos: { x: 1 / 25.4, y: 0 } }, located.items[0]] };
+  const result = comparePairs([reversed], pads, [finding], { coordinate_units: 'in' });
+  assert.equal(result.rescuedByPos, 1);
+  assert.equal(result.kicadUnpaired, 1);
+  assert.equal(result.matched, 0);
+  assert.deepEqual(result.onlyOurs, ['a|b']);
+  const missing = pads.map(p => ({ ...p, raw: {} }));
+  const withIds = { ...located, items: located.items.map((it, i) => ({ ...it, uuid: pads[i].raw.uuid })) };
+  assert.equal(comparePairs([withIds], missing).rescuedByPos, 1);
+  for (const rows of [[located, exact], [exact, located]]) {
+    const cmp = comparePairs(rows);
+    assert.equal(cmp.matched, 1);
+    assert.equal(cmp.rescuedByPos, 0);
+    assert.equal(cmp.kicadUnpaired, 1);
+  }
+});
+
+test('位置补充：单项、多项、空值、冲突 UUID、图层或另一端不符均不得救回', () => {
+  const [a, b] = located.items;
+  const cases = [
+    { items: [a] }, { items: [a, b, a] }, { items: [{ pos: { x: null, y: null } }, b] },
+    { items: [{ pos: { x: '', y: false } }, b] }, { items: [a, { pos: { x: 99, y: 99 } }] },
+    { items: [{ ...a, uuid: 'wrong' }, b] }, { layer: 'B.Cu' },
+    { items: [{ ...a, uuid: 'a' }, { ...b, uuid: 'a' }] },
+  ];
+  for (const extra of cases) {
+    assert.equal(comparePairs([{ ...located, ...extra }]).rescuedByPos, 0, JSON.stringify(extra));
+  }
+  assert.equal(comparePairs([located], pads, [finding], { coordinate_units: undefined }).rescuedByPos, 0);
+});
+
+test('位置补充：多对一和一对多都保留歧义，不依赖扫描顺序', () => {
+  const many = comparePairs([located, located, located]);
+  assert.equal(many.rescuedByPos, 0);
+  assert.equal(many.ambiguousByPos, 3);
+  const second = { ...finding, bUid: 3 };
+  const overlapping = [...pads, { ...pads[1], uid: 3, raw: {} }];
+  for (const findings of [[finding, second], [second, finding]]) {
+    const cmp = comparePairs([located], overlapping, findings);
+    assert.equal(cmp.rescuedByPos, 0);
+    assert.equal(cmp.ambiguousByPos, 1);
+  }
+});
+
+test('UUID 对照：确定层不符或原生直线坐标远离铜时拒配，未知层与封装锚点不硬判', () => {
+  const far = { ...exact, items: [{ uuid: 'a', pos: { x: 90, y: 70 } }, { uuid: 'b' }] };
+  const line = { ...pads[0], kind: 'track', raw: { uuid: 'a', from: 'kicad:segment' },
+    points: [{ x: 0, y: 0 }, { x: 2, y: 0 }], width: 0.25 };
+  for (const v of [{ ...exact, layer: 'B.Cu' }, far]) {
+    const cmp = comparePairs([v], [line, pads[1]]);
+    assert.equal(cmp.matched, 0);
+    assert.equal(cmp.onlyKiCad.length, 1);
+    assert.deepEqual(cmp.onlyOurs, ['a|b']);
+    assert.equal(cmp.uuidEvidenceConflicts, 1);
+    assert.equal(cmp.rescuedByPos, 0);
+  }
+  assert.equal(comparePairs([far]).matched, 1, '焊盘锚点可能使用封装坐标');
+  assert.equal(comparePairs([{ ...exact, layer: '未识别层' }]).matched, 1);
+  assert.equal(comparePairs([{ ...exact, layer: 'B.Cu' }], pads.map(p => ({ ...p, layerIds: [12] }))).matched, 1);
+});
+
+test('UUID 对照：重复对象对先分配有层限制的项，只消费一份对应证据', () => {
+  const both = [...pads, ...pads.map(p => ({ ...p, uid: p.uid + 2, layerIds: [2] }))];
+  const second = { ...finding, aUid: 3, bUid: 4 };
+  const unknown = { ...exact, layer: '' };
+  for (const rows of [[unknown, exact], [exact, unknown]]) {
+    const cmp = comparePairs(rows, both, [finding, second]);
+    assert.equal(cmp.matched, 2);
+    assert.equal(cmp.onlyKiCad.length, 0);
+  }
+  const dup = comparePairs([exact, exact], both, [finding, second]);
+  assert.equal(dup.matched, 1);
+  assert.equal(dup.onlyKiCad.length, 1);
+  assert.equal(dup.onlyOurs.length, 1);
+});
+
+test('未连接：无效板内 UUID、异网、单端及同一 UUID 跨网冲突均不能制造网络交集', () => {
+  function check(prims, ids) {
+    const parsed = parseKiCadDrcReport({ ...REPORT, violations: [], unconnected_items: [
+      { type: 'unconnected_items', severity: 'error', items: ids.map(uuid => ({ uuid })) },
+    ] });
+    return compareWithKiCadDrc(parsed, { ir: { prims }, conn: { opens: [{ net: 'B' }] } }).unconnected;
+  }
+  const aliased = { ...pads[0], uid: 3, raw: { uuid: 'b' } };
+  const named = { ...pads[1], uid: 4, raw: { uuid: 'c' } };
+  for (const [prims, ids] of [
+    [pads, ['a', 'b']], [pads, ['b']], [pads, ['missing', 'b']], [pads, ['b', 'b']],
+    [[...pads, { ...named, raw: { uuid: NIL } }], [NIL, 'b']],
+    [[...pads, aliased, named], ['b', 'c']], [[aliased, ...pads, named], ['b', 'c']],
+  ]) {
+    const result = check(prims, ids);
+    assert.equal(result.both, 0);
+    assert.equal(result.kicadNets, 0);
+    assert.equal(result.kicadItemsWithoutKnownNet, 1);
+  }
+  assert.equal(check([...pads, named, { ...aliased, net: 'B' }], ['b', 'c']).both, 1);
 });

@@ -14,7 +14,7 @@ const root = !existsSync(bundle) && join(source, 'skills', 'copperledger', 'scri
 const cli = join(root, 'bin', 'copperledger.js');
 const cases = join(root, 'cases');
 const read = file => JSON.parse(readFileSync(file, 'utf8'));
-const usage = 'review <板.epro2|板.epru|板.kicad_pcb|ir.json> [--doc UUID] [--drc DRC.json] [--out 新目录]，或 review --demo [--out 新目录]';
+const usage = 'review <板.epro2|板.epru|板.kicad_pcb|ir.json> [--doc UUID] [--drc 嘉立创判词.json] [--out 新目录]，或 review --demo [--out 新目录]';
 
 function run(args, allowed = [0]) {
   const p = spawnSync(process.execPath, [cli, ...args], { encoding: 'utf8', maxBuffer: 16 * 1024 * 1024 });
@@ -43,6 +43,11 @@ function review(args) {
   const project = ['.epro2', '.epru'].includes(ext);
   if ((!project && !['.json', '.kicad_pcb'].includes(ext)) || (opt.doc && !project)) throw new Error(usage);
   if (!existsSync(input) || (drc && !existsSync(drc))) throw new Error('找不到输入文件，请核对板文件和 DRC 路径。');
+  const report = drc && read(drc);
+  if (report?.kicad_version !== undefined || report?.unconnected_items !== undefined ||
+      (report?.type === 'drc' && report?.source)) {
+    throw new Error('KiCad 原生 DRC 请用 kicad-drc "板.kicad_pcb" --report "报告.json"。review --drc 仅接收嘉立创判词。');
+  }
 
   let doc = opt.doc;
   if (project) {
@@ -73,7 +78,7 @@ function review(args) {
   const board = read(ir);
   if (!Array.isArray(board?.prims) || !board.prims.length) throw new Error('无法复核空板。没进 IR，不是没有。');
   const uuid = board.exportMeta?.docUuid ?? board.exportMeta?.pcb?.uuid;
-  const drcId = drc && read(drc)?.pcb?.uuid;
+  const drcId = report?.pcb?.uuid;
   if (drcId && uuid && uuid !== drcId) throw new Error(`PCB 板号不符，IR 为 ${uuid}，DRC 为 ${drcId}。请提供同板同版的报告。`);
 
   const conn = file('conn.json');
@@ -107,11 +112,21 @@ try {
   const [cmd, ...args] = process.argv.slice(2);
   if (cmd === 'review') review(args);
   else if (cmd === 'examples') console.log(cases);
-  else {
+  else if (cmd === 'kicad-drc') {
+    const tool = join(root, 'tools', 'kicad-drc.mjs');
+    if (!existsSync(tool)) throw new Error('缺少 KiCad 对账工具，请解压完整技能包。');
+    const p = spawnSync(process.execPath, [tool, ...args], { stdio: 'inherit' });
+    if (p.error) throw p.error;
+    if (p.status === null) throw new Error(`KiCad 对账被中断（${p.signal}）。`);
+    process.exitCode = p.status;
+  } else {
     if (['cases', 'site', 'ui'].includes(cmd) && !args.some(s => s === '--dir' || s.startsWith('--dir='))) {
       process.argv.splice(3, 0, '--dir', cases);
     }
     await import(pathToFileURL(cli).href);
+    if (!cmd || ['help', '-h', '--help'].includes(cmd)) {
+      console.log('\n技能命令：review --help（复核板文件）、examples（案例目录）、kicad-drc --help（KiCad 原生 DRC 对账）');
+    }
   }
 } catch (e) {
   console.error(`铜账未完成检查。${e.message}`);

@@ -119,6 +119,9 @@ export function validateDrcInput(drc, ir) {
   if (!drc || typeof drc !== 'object' || Array.isArray(drc)) {
     return ['DRC 输入不是对象：需要 `copperledger drc` 或编辑器导出的判词报告 JSON'];
   }
+  if (Object.hasOwn(drc, 'kicad_version') || Object.hasOwn(drc, 'unconnected_items')) {
+    return ['这是 KiCad 报告，请用 kicad-drc 和同版 .kicad_pcb 对照。嘉立创判词命令不支持该格式。'];
+  }
   if (!Array.isArray(drc.violations)) {
     return [
       '输入缺少 violations 数组：这不像是判词报告' +

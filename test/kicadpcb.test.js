@@ -14,6 +14,46 @@ import assert from 'node:assert/strict';
 
 import { kicadPcbToIr, layerIdOf, arcThrough3Points, parseSexpr } from '../src/ir/kicadpcb.js';
 import { buildConnectivity } from '../src/verdict/connect.js';
+import { primApproxErrMm, realizePrim, shapeDist } from '../src/verdict/shapes.js';
+import { sweepClearance } from '../src/verdict/sweep.js';
+
+test('KiCad 焊盘中心跟随封装旋转，轮廓使用板上绝对角，斜向矩形也保持 0.8 mm 净距', () => {
+  for (const angle of [-90, 45, 67.5]) {
+    const forms = [`(at 10 10 ${angle})`, `(transform (translate 10 10) (rotate ${angle}) (scale 1 1))`];
+    for (const form of forms) {
+      const {ir} = kicadPcbToIr(`(kicad_pcb (layers (0 F.Cu signal) (2 B.Cu signal))
+        (net 1 A) (net 2 B) (footprint "SWD" (layer F.Cu) ${form}
+          (pad 1 smd rect (at -3.75 0 ${angle+360}) (size 0.7 2.5) (layers F.Cu) (net 1 A))
+          (pad 2 smd rect (at -2.25 0 ${angle}) (size 0.7 2.5) (layers F.Cu) (net 2 B))))`);
+      const [a,b] = ir.prims.map(p=>realizePrim(p,[1,2]).shapes[0]);
+      assert.ok(Math.abs(shapeDist(a,b)-0.8)<1e-9, form);
+      const scan = sweepClearance(ir,{}, {assumedRequiredMm:0.9});
+      assert.equal(scan.findings[0].gapMm,0.8);
+      assert.equal(scan.counts.violation,1);
+      assert.equal(sweepClearance(ir,{}, {assumedRequiredMm:0.2}).counts.contact,0);
+    }
+  }
+});
+
+test('KiCad oval 是带半圆端的直边，漏写 pad 角度时板上方向为 0°', () => {
+  const {ir}=kicadPcbToIr(`(kicad_pcb (layers (0 F.Cu signal) (2 B.Cu signal))
+    (footprint "rot" (layer F.Cu) (at 10 10 90)
+      (pad 1 smd oval (at 0 0) (size 4 2) (layers F.Cu))
+      (pad 2 smd circle (at -1.3 1) (size 0.4 0.4) (layers F.Cu))))`);
+  const [a,b]=ir.prims.map(p=>realizePrim(p,[1,2]).shapes[0]);
+  assert.equal(a.type,'capsule');
+  assert.ok(Math.abs(shapeDist(a,b)-0.1)<1e-9);
+  assert.equal(primApproxErrMm(ir.prims[0]),0);
+});
+
+test('KiCad 旧版完整 tstamp 可用于对照，短时间戳和全零不能充当 UUID', () => {
+  const id='901c8252-0123-402a-b123-1234567890ab';
+  const attrs=[`(tstamp ${id})`, '(tstamp 01234567)', '(tstamp 00000000-0000-0000-0000-000000000000)',
+    `(uuid direct) (tstamp ${id})`];
+  const {ir}=kicadPcbToIr(`(kicad_pcb (layers (0 F.Cu signal) (31 B.Cu signal))
+    ${attrs.map(s=>`(segment (start 1 1) (end 2 1) (width 0.2) (layer F.Cu) ${s})`).join('\n')})`);
+  assert.deepEqual(ir.prims.map(p=>p.raw.uuid),[id,'','','direct']);
+});
 
 test('F128 旧 module、数字开头的自定义层名与同名网络分别解析', () => {
   const { ir, stats } = kicadPcbToIr(`(kicad_pcb (version 20171130)

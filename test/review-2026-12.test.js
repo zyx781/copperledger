@@ -125,6 +125,9 @@ test('R05 无效 DRC 输入必须退出 2，不能当成"没有违规"', () => {
 test('R05b DRC 输入契约：截断、未完成采集、缺 position 都要被拒', () => {
   assert.ok(validateDrcInput({}).length > 0);
   assert.ok(validateDrcInput({ violations: 'x' }).length > 0);
+  for (const fields of [{ kicad_version: '10.0.9' }, { unconnected_items: [] }]) {
+    assert.match(validateDrcInput({ ...fields, violations: [] }).join(), /KiCad.*kicad-drc/);
+  }
   assert.ok(validateDrcInput({ violations: [], totalCount: 3 }).length > 0, '截断要拦');
   assert.ok(validateDrcInput({ violations: [], drcState: 'running' }).length > 0, '未完成采集要拦');
   assert.ok(validateDrcInput({ violations: [{ errorType: 'Safe Spacing', position: { x: null, y: 0 } }] }).length > 0);

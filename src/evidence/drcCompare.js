@@ -16,34 +16,102 @@
  */
 
 import { ptSegDist } from '../geom/dist.js';
+import { layerIdOf } from '../ir/kicadpcb.js';
 
 export const POS_TOL_MM = 1e-3;
 export const DEFAULT_ASSUMED_CLEARANCE_MM = 0.2;
 
-const pairKey = (a, b) => (a <= b ? `${a}|${b}` : `${b}|${a}`);
-const validUuid = u => typeof u === 'string' && !!u.trim() && !/^0{8}-0{4}-0{4}-0{4}-0{12}$/.test(u);
+// 旧版 KiCad 有短标识符。保留它们，但排除空值、全零标识和键分隔符。
+const uuidOf = u => typeof u === 'string' && !u.includes('|') && !/^0+(?:-0+)*$/.test(u.trim()) ? u.trim() : '';
+const pairKey = (a, b) => !a || !b || a === b ? null : (a < b ? `${a}|${b}` : `${b}|${a}`);
+
+// 仅标出同一封装明确声明的网络桥。不得凭器件名、接触位置或间接邻接豁免。
+function tieGroup(a, b) {
+  if (a?.kind !== 'pad' || b?.kind !== 'pad' || !a.raw?.component ||
+      a.raw.component !== b.raw?.component || !a.padNumber || !b.padNumber || a.padNumber === b.padNumber) return null;
+  for (const field of a.raw.netTieGroups ?? []) {
+    if (typeof field !== 'string' || !b.raw.netTieGroups?.includes(field)) continue;
+    const members = field.split(',').map(s=>s.trim());
+    if (members.includes(a.padNumber) && members.includes(b.padNumber)) {
+      return {component:a.raw.component, designator:a.raw.designator, members};
+    }
+  }
+  return null;
+}
 
 /** 图元 uid → uuid（导入时写进 raw.uuid；没有就是空串） */
 export function uuidByUidOf(ir) {
   const m = new Map();
-  for (const p of ir?.prims ?? []) m.set(p.uid, String(p.raw?.uuid ?? ''));
+  for (const p of ir?.prims ?? []) m.set(p.uid, uuidOf(p.raw?.uuid));
   return m;
 }
 
-/**
- * KiCad 判词 → 规范化的"对象对"。
- * 有些违规只有一个 item（例如 dangling track），这种对不成对，单独计数。
- */
-function pairsOf(violations) {
-  const pairs = [];
-  let unpaired = 0;
-  for (const v of violations) {
-    const uuids = v.items.map((it) => it.uuid).filter(validUuid).sort();
-    if (v.items.length === 2 && uuids.length === 2 && uuids[0] !== uuids[1])
-      pairs.push({ key: pairKey(uuids[0], uuids[1]), all: uuids, v });
-    else unpaired++;
+const finitePoint = p => Number.isFinite(p?.x) && Number.isFinite(p?.y);
+function distanceToAnchor(p, point) {
+  if (p?.kind === 'track' && p.points?.length >= 2) {
+    let d = Infinity;
+    for (let i = 1; i < p.points.length; i++) {
+      d = Math.min(d, ptSegDist(point, p.points[i - 1], p.points[i]));
+    }
+    return d;
   }
-  return { pairs, unpaired };
+  return finitePoint(p) ? Math.hypot(point.x - p.x, point.y - p.y) : Infinity;
+}
+
+// 仅在双方都能确定铜层时排除矛盾。12 是 IR 里的多层焊盘标识。
+const onLayer = (p, layer) => layer === null || !p?.layerIds?.length ||
+  p.layerIds.includes(12) || p.layerIds.includes(layer);
+
+function reportPair(v, scale) {
+  const items = v.items.map(({ uuid, pos }) => ({
+    uuid: uuidOf(uuid),
+    point: finitePoint(pos) && Number.isFinite(scale) && scale > 0
+      ? { x: pos.x * scale, y: pos.y * scale } : null,
+  }));
+  const key = items.length === 2 ? pairKey(items[0].uuid, items[1].uuid) : null;
+  return { v, items, key, layer: layerIdOf(v.layer) };
+}
+
+// 同 UUID 可能来自同名文件的另一个版本。仅原生直线的锚点位置明确：
+// 允许沿线选择锚点及线宽内的偏差，不拿封装/覆铜的库坐标反驳 UUID。
+function compatibleUuid(row, pair) {
+  if (!onLayer(pair.a, row.layer) || !onLayer(pair.b, row.layer)) return false;
+  return row.items.every(({ uuid, point }) => {
+    const p = uuid === pair.aId ? pair.a : pair.b;
+    if (!point || p.raw?.from !== 'kicad:segment' || p.points?.length !== 2 ||
+        !p.points.every(finitePoint) || !Number.isFinite(p.width)) return true;
+    return distanceToAnchor(p, point) <= p.width / 2 + POS_TOL_MM;
+  });
+}
+
+// 位置线索只对两条 item 各自的坐标有效。整条违规的 pos 不能替代任何一个对象。
+function rescuePositions(rows, remaining, knownIds) {
+  const noKey = remaining.filter(p => !p.key);
+  const fits = (item, p, id) => {
+    if (item.uuid && (id || knownIds.has(item.uuid)) && item.uuid !== id) return false;
+    return distanceToAnchor(p, item.point) <= POS_TOL_MM;
+  };
+  const unique = [];
+  let ambiguousByPos = 0;
+  for (const row of rows) {
+    const [x, y] = row.items;
+    if (row.items.length !== 2 || !x.point || !y.point || row.conflict || (x.uuid && x.uuid === y.uuid)) continue;
+    const candidates = [];
+    for (const p of row.key ? noKey : remaining) {
+      if (!p.a || !p.b || p.a === p.b || (p.aId && p.aId === p.bId)) continue;
+      if (!onLayer(p.a, row.layer) || !onLayer(p.b, row.layer)) continue;
+      if ((fits(x, p.a, p.aId) && fits(y, p.b, p.bId)) ||
+          (fits(y, p.a, p.aId) && fits(x, p.b, p.bId))) {
+        p.votes++;
+        candidates.push(p);
+      }
+    }
+    if (candidates.length === 1) unique.push(candidates[0]);
+    else if (candidates.length > 1) ambiguousByPos++;
+  }
+  // 双向唯一，一条我方判词不能被多条报告复用。歧义与输入顺序无关。
+  const rescuedByPos = unique.filter(p => p.votes === 1).length;
+  return { rescuedByPos, ambiguousByPos: ambiguousByPos + unique.length - rescuedByPos };
 }
 
 /**
@@ -65,121 +133,92 @@ export function compareWithKiCadDrc(parsed, ours) {
   const ourContacts = findings.filter((f) => f.state === 'contact');
   const ourViolations = findings.filter((f) => f.state === 'violation');
 
-  const toUuidPair = (f) => {
-    const a = uuidByUid.get(f.aUid) ?? '';
-    const b = uuidByUid.get(f.bUid) ?? '';
-    return validUuid(a) && validUuid(b) && a !== b ? pairKey(a, b) : null;
-  };
-  /**
-   * 位置匹配兜底：把 KiCad 给的候选点与**我们这一对图元的几何**比。
-   *
-   * 为什么比几何而不是比中心：KiCad 的 `items[].pos` 对走线是端点（`GetPosition()` 返回起点），
-   * 对焊盘/过孔是中心。拿中心去比端点会差半条线长，兜底就永远兜不住。
-   * 只在缺 uuid 时使用，并且单独计数。
-   */
-  const posMatch = (violation, f) => {
-    const cands = violation.pos ? [violation.pos, ...violation.items.map((it) => it.pos).filter(Boolean)]
-      : violation.items.map((it) => it.pos).filter(Boolean);
-    if (!cands.length) return false;
-    const geoms = [];
-    for (const uid of [f.aUid, f.bUid]) {
-      const p = primByUid.get(uid);
-      if (!p) continue;
-      if (p.kind === 'track' && p.points?.length >= 2) geoms.push({ seg: p.points });
-      else if (typeof p.x === 'number') geoms.push({ pt: { x: p.x, y: p.y } });
+  const knownIds = new Set(uuidByUid.values());
+  const contactDetails = [];
+  const compareAxis = (kicadList, ourList, label, recordContacts=false) => {
+    const rows = kicadList.map(v => reportPair(v, parsed.unitToMm));
+    const pairs = ourList.map(({ aUid, bUid }) => {
+      const aId = uuidByUid.get(aUid);
+      const bId = uuidByUid.get(bUid);
+      return { a: primByUid.get(aUid), b: primByUid.get(bUid), aId, bId, key: pairKey(aId, bId), votes: 0 };
+    });
+    const byKey = new Map();
+    for (const pair of pairs) {
+      if (!pair.key) continue;
+      if (!byKey.has(pair.key)) byKey.set(pair.key, []);
+      byKey.get(pair.key).push(pair);
     }
-    for (const pos of cands) {
-      const c = { x: pos.x * parsed.unitToMm, y: pos.y * parsed.unitToMm };
-      for (const g of geoms) {
-        if (g.pt) {
-          if (Math.hypot(c.x - g.pt.x, c.y - g.pt.y) <= POS_TOL_MM) return true;
-        } else {
-          for (let i = 0; i < g.seg.length - 1; i++) {
-            if (ptSegDist(c, g.seg[i], g.seg[i + 1]) <= POS_TOL_MM) return true;
-          }
-        }
+    // 逐条消耗对象对，不用 Set 吞掉重复记录。同一 UUID 对可横跨多层，
+    // 先匹配有明确层约束的判词，避免未知层先占用唯一可行的候选。
+    const ordered = rows.filter(r => r.key).sort((a, b) => Number(a.layer === null) - Number(b.layer === null));
+    let matched = 0;
+    for (const row of ordered) {
+      const candidates = byKey.get(row.key);
+      if (!candidates) continue;
+      const choice = candidates.find(p => !p.used && compatibleUuid(row, p));
+      if (choice) {
+        choice.used = row.used = true;
+        matched++;
+      } else if (!candidates.some(p => compatibleUuid(row, p))) {
+        row.conflict = true;
       }
     }
-    return false;
-  };
-
-  /**
-   * 一条轴的对账：`kicadList` 是 KiCad 那侧的相关判词，`ourList` 是我方判词。
-   */
-  const compareAxis = (kicadList, ourList, label) => {
-    const { pairs, unpaired } = pairsOf(kicadList);
-    const ourKeys = new Map();
-    let ourNoUuid = 0;
-    for (const f of ourList) {
-      const k = toUuidPair(f);
-      if (k) ourKeys.set(k, (ourKeys.get(k) ?? 0) + 1);
-      else ourNoUuid++;
-    }
-    const matched = [];
-    const onlyKiCad = [];
-    for (const p of pairs) {
-      if (ourKeys.get(p.key) > 0) {
-        matched.push({ key: p.key, type: p.v.type, severity: p.v.severity });
-        ourKeys.set(p.key, ourKeys.get(p.key)-1);
-      }
-      else onlyKiCad.push({ key: p.key, type: p.v.type, severity: p.v.severity, description: p.v.description });
-    }
-    // 我方有、KiCad 没有：要么是误报，要么是 KiCad 没查（例如被排除项 / 不同网络类）
-    const onlyOurs = [];
-    for (const [k, n] of ourKeys) {
-      for (let i = 0; i < n; i++) onlyOurs.push(k);
-    }
-    // 位置兜底：只用于把"缺 uuid"的那些捞回来，单独报数，不进 matched。
-    // 注意要按 **KiCad 判词**遍历，不能按 uuid 对遍历——两边都缺 uuid 时根本配不出对来。
-    let rescuedByPos = 0;
-    if (ourNoUuid) {
-      const matchedKeys = new Set(matched.map((m) => m.key));
-      for (const v of kicadList) {
-        const uuids = v.items.map((it) => it.uuid).filter(Boolean).sort();
-        const k = uuids.length >= 2 ? pairKey(uuids[0], uuids[1]) : null;
-        if (k && matchedKeys.has(k)) continue; // 已按 uuid 配上，别重复计数
-        if (ourList.some((f) => !toUuidPair(f) && posMatch(v, f))) rescuedByPos++;
+    const unmatched = rows.filter(r => !r.used);
+    const remaining = pairs.filter(p => !p.used);
+    if (recordContacts) {
+      for (const p of remaining) {
+        contactDetails.push({
+          key:p.key, declaredTie:tieGroup(p.a,p.b),
+          items:[p.a,p.b].map(prim=>({
+            uid:prim?.uid, kind:prim?.kind, net:prim?.net, ref:prim?.raw?.designator,
+            pad:prim?.padNumber, layers:prim?.layerIds, anchor:prim?.points?.[0] ??
+              (finitePoint(prim) ? {x:prim.x,y:prim.y} : null),
+          })),
+        });
       }
     }
+    const onlyKiCad = unmatched.filter(r => r.key).map(({ key, v }) => ({
+      key, type: v.type, severity: v.severity, description: v.description,
+    }));
+    const onlyOurs = remaining.filter(p => p.key).map(p => p.key);
     return {
       axis: label,
       kicad: kicadList.length,
       ours: ourList.length,
-      kicadPairs: pairs.length,
-      kicadUnpaired: unpaired,
-      matched: matched.length,
-      onlyKiCad,
-      onlyOurs,
-      ourWithoutUuid: ourNoUuid,
-      rescuedByPos,
+      kicadPairs: ordered.length,
+      kicadUnpaired: rows.length - ordered.length,
+      matched, onlyKiCad, onlyOurs,
+      ourWithoutUuid: remaining.length - onlyOurs.length,
+      uuidEvidenceConflicts: unmatched.filter(r => r.conflict).length,
+      ...rescuePositions(unmatched, remaining, knownIds),
     };
   };
 
   const active = parsed.violations.filter(v => !v.excluded && v.severity !== 'exclusion');
   const contactAxis = compareAxis(
     active.filter((v) => v.type === 'shorting_items' || v.type === 'tracks_crossing'),
-    ourContacts, 'contact（零假设）');
+    ourContacts, 'contact（零假设）', true);
   const clearanceAxis = compareAxis(
     active.filter((v) => v.type === 'clearance'),
     ourViolations, `clearance（假设要求值 ${assumedRequiredMm} mm）`);
 
   // ── 未连接：KiCad 是"哪两个对象之间少一条连接"，我们是"哪个网络被拆开"
-  const ourOpenNets = new Set((ours?.conn?.opens ?? []).map((o) => o.net));
+  const ourOpenNets = new Set((ours?.conn?.opens ?? []).map(o => o.net).filter(Boolean));
   const netOfUuid = new Map();
   for (const [uid, u] of uuidByUid) {
-    const p = primByUid.get(uid);
-    if (u && p?.net) netOfUuid.set(u, p.net);
+    if (!u) continue;
+    const net = primByUid.get(uid)?.net || null;
+    // 同一个区可能拆成多块同网铜。网络冲突时不得用最后一块铜覆盖前面的证据。
+    netOfUuid.set(u, netOfUuid.has(u) && netOfUuid.get(u) !== net ? null : net);
   }
   const kicadUnconnNets = new Set();
   let unconnNoNet = 0;
   const activeOpens = parsed.unconnected.filter(v => !v.excluded && v.severity !== 'exclusion');
   for (const v of activeOpens) {
-    let hit = false;
-    for (const it of v.items) {
-      const n = netOfUuid.get(it.uuid);
-      if (n) { kicadUnconnNets.add(n); hit = true; }
-    }
-    if (!hit) unconnNoNet++;
+    const [a, b] = v.items.map(it => uuidOf(it.uuid));
+    const net = netOfUuid.get(a);
+    if (v.items.length === 2 && pairKey(a, b) && net && net === netOfUuid.get(b)) kicadUnconnNets.add(net);
+    else unconnNoNet++;
   }
   const bothUnconn = [...kicadUnconnNets].filter((n) => ourOpenNets.has(n));
   const onlyKiCadUnconn = [...kicadUnconnNets].filter((n) => !ourOpenNets.has(n));
@@ -189,7 +228,7 @@ export function compareWithKiCadDrc(parsed, ours) {
     `间距违规那条轴假设要求值 ${assumedRequiredMm} mm（KiCad 默认网络类 0.2 mm）；`
     + '这个值**不是从板子里读出来的**——要求值在 .kicad_pro 的网络类里，单文件 .kicad_pcb 没有',
     'KiCad 判词里 type 不在 clearance/shorting_items/tracks_crossing 的，不参与对账，但逐类计数（outOfScope）',
-    `配对优先按 uuid；任一侧缺 uuid 时按位置（≤${POS_TOL_MM} mm）兜底，兜底命中的单独计数，不算进 matched`,
+    `配对优先按 uuid，不能据此证明同版。缺 uuid 时按两项位置双向唯一匹配（≤${POS_TOL_MM} mm）兜底，位置命中单列，不更改 UUID 对应的 matched 和单方计数`,
     'KiCad 的 unconnected_items 是"对象对"，我们的 opens 是"网络"：按网络名对齐，粒度不同，只作定性对照',
   ];
 
@@ -202,6 +241,7 @@ export function compareWithKiCadDrc(parsed, ours) {
     violationTypes: Object.fromEntries([...types.entries()].sort((a, b) => b[1] - a[1])),
     excludedViolations: parsed.violations.length - active.length,
     contact: contactAxis,
+    unmatchedContactDetails: contactDetails,
     clearance: clearanceAxis,
     unconnected: {
       kicadItems: activeOpens.length,
@@ -224,13 +264,14 @@ export function compareWithKiCadDrc(parsed, ours) {
  * 两条实现的分歧可能来自任何一侧，自动判定会把"需要人看"变成"已经看过"。
  */
 export function summarizeComparison(cmp) {
-  const c = cmp.contact;
-  const k = cmp.clearance;
+  const axis = (name, a) =>
+    `${name}：KiCad ${a.kicadPairs} 对 / 我们 ${a.ours - a.ourWithoutUuid} 对 → UUID 对上 ${a.matched}`
+    + `，只有 KiCad ${a.onlyKiCad.length}，只有我们 ${a.onlyOurs.length}，证据冲突 ${a.uuidEvidenceConflicts}`
+    + `，缺有效对象对 KiCad ${a.kicadUnpaired} / 我们 ${a.ourWithoutUuid}，位置补充 ${a.rescuedByPos}，位置歧义 ${a.ambiguousByPos}`;
+  const u = cmp.unconnected;
   return [
-    `接触轴（零假设）：KiCad ${c.kicadPairs} 对 / 我们 ${c.ours} 对 → 对上 ${c.matched}`
-    + `，只有 KiCad ${c.onlyKiCad.length}，只有我们 ${c.onlyOurs.length}`,
-    `间距轴（假设要求值）：KiCad ${k.kicadPairs} 对 / 我们 ${k.ours} 对 → 对上 ${k.matched}`
-    + `，只有 KiCad ${k.onlyKiCad.length}，只有我们 ${k.onlyOurs.length}`,
-    `未连接：KiCad ${cmp.unconnected.kicadNets} 网 / 我们 ${cmp.unconnected.ourOpenNets} 网 → 交集 ${cmp.unconnected.both}`,
+    axis('接触轴（零假设）', cmp.contact),
+    axis('间距轴（假设要求值）', cmp.clearance),
+    `未连接：KiCad ${u.kicadNets} 网 / 我们 ${u.ourOpenNets} 网 → 交集 ${u.both}，无法归网 ${u.kicadItemsWithoutKnownNet} 条`,
   ];
 }

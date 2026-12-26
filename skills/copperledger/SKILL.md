@@ -12,7 +12,7 @@ description: 用铜账 CopperLedger 离线复核 PCB。适用于嘉立创 EDA �
 使用 Node.js 20 以上版本。以下 `CL` 代表 `node "<此 SKILL.md 所在目录>/scripts/copperledger.mjs"`，执行时替换为绝对路径并保留引号。在用户的工作目录运行，无需安装 npm 包或切换目录。首次使用可运行 `CL selftest`。原生命令用 `CL --help` 和 `CL <命令> --help` 查询。
 
 - 用户要看演示时跑 `CL review --demo`，说明使用植入缺陷的 Case 3。全部离线案例用 `CL cases -v`，`CL examples` 输出案例根目录。用户指定了真实工程时，不用演示替代。
-- 定位输入文件。只有 DRC 时可先用 `CL rules "drc.json" --json` 检查规则自洽，说明还缺哪一版板文件。不要用相似文件名推断板号。
+- 只有嘉立创 DRC 时可先用 `CL rules "drc.json" --json` 检查规则自洽。KiCad 原生 DRC JSON 只给 `kicad-drc --report`，不要传给 `--drc` 或 `rules`。缺少同版板文件时说明缺项，不凭相似文件名推断板号。
 - 嘉立创多板工程先用 `CL import "工程.epro2" --list --json`。按 `selectableBoards` 列出板名和 UUID，`boards` 保留原始文档，可能含同一板号的多份记录。按用户指定的板号或可唯一匹配的名称选择。仍有歧义时列出候选请用户确定。
 - 报告中保留 `warnings` 的限制。区分整个工程未解析的行和所选板未建模的图形。即使已建模部分短路为零，也不能据此认定整板通过。
 - 对每个版本新建一份结果。以下示例中的名称要按实际输入替换。省略 `--out` 会自动创建不重名目录，指定时目录必须尚不存在。
@@ -23,7 +23,13 @@ CL review "板.kicad_pcb"
 CL review "ir.json" --drc "drc.json"
 ```
 
-`review` 接受 .epro2、.epru、.kicad_pcb 和铜账 IR JSON。没有同版 DRC 就省略 `--drc`，只做连通检查。命令输出与 `summary.json` 相同，含板号、源路径、警告、各类计数和结果路径。读 `conn.json`、可用时读 `verdict.json` 的逐条证据。导入工程还要看 `import.json` 中未建模项与覆盖情况。检查板号、版本和采集时间。若证据不足，写清受影响的结论。
+`review` 接受 .epro2、.epru、.kicad_pcb 和铜账 IR JSON。没有同版嘉立创判词就省略 `--drc`，只做连通检查。命令输出与 `summary.json` 相同，含板号、源路径、警告、各类计数和结果路径。读 `conn.json`、可用时读 `verdict.json` 的逐条证据。导入工程还要看 `import.json` 中未建模项与覆盖情况。检查板号、版本和采集时间。若证据不足，写清受影响的结论。
+
+## KiCad 原生 DRC 对账
+
+有同版报告时，用 `CL kicad-drc "板.kicad_pcb" --report "板.drc.json" --json "对账.json"` 离线回放。省略 `--report` 会调用本机 `kicad-cli` 重新采集。用 `--required` 指定铜账假设的统一间距（默认 0.2 mm），注明该值未从工程规则读取。
+
+分别看 `cmp` 的接触、间距、未连接网络和范围外判词。退出 0 表示完成对账。加 `--fail-on-mismatch` 时，接触或间距出现单方判词或无法配对会退出 1。未连接仅作定性对照。退出 2 表示未完成检查。
 
 ## 按需求追加
 
