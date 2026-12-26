@@ -97,8 +97,8 @@ ir.json + drc.json
 | 断口 CSV | `<项目>-opens.csv` | 每个未连接网络的断口机制、净间距、修复方向，拿去排期修板 |
 | 证据包 | `<项目>-evidence.json` | 内嵌规范化输入 + 参数 + 算法版本 + 结论 + 逐条证据 + 摘要，第三方 `copperledger verify` 可独立复算 |
 
-实测：`case3-seeded` 的证据包 729 KB，`verify` 结果 **完整性 10 段全部通过、独立复算 3 项一致**。
-工作台里点一下就能拿到"不用信我、你自己算"的那份东西。
+工作台导出的 `case3-seeded` 证据包经 `verify` 核对，完整性 10 项通过，独立复算 8 项一致。
+复算覆盖判词与全板扫描。修前修后的连通对照需要分别导出两版的判词和连通 JSON。
 
 顶栏「复现命令」给的是等价 CLI：`node bin/copperledger.js verdict cases/<slug>/ir.json --drc cases/<slug>/drc.json`。
 关掉网页，用这条命令能得到同一份判定。

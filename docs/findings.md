@@ -5845,3 +5845,9 @@ Case 5 仍有文档写作 27 图元、14 网络。当前 IR 有 29 图元、15 �
 **状态：已验证。** Case 3 与 Case 1 板号相同，但几何不同。旧版可以把前者判词和后者连通报告放在一起，甚至得到双通道通过。现在两侧分别核对来源。旧报告缺指纹时，能查出的工程名或图元数冲突仍会阻止生成，对未能核实的版本会单独提醒。
 
 工作台新增连通 JSON 导出，无 DRC 时禁用判词和证据包按钮。用 `node --test test/cli-exit-codes.test.js test/export-parity.test.js test/web.test.js` 和 `node tools/ui-probe.mjs` 复查。
+
+## F168 · 保存复算所需的板框与复核几何，核对全板扫描和实际修复方案
+
+**状态：已验证。** 在 `jlc-viewer-fulltest` 和 `jlc-full-objects` 两组同板输入上，原来的 `pack` 成功后立刻 `verify` 都退出 1。旧包没有保留板框、复核几何和用于匹配的板号。重新打包后两组都退出 0，四组内置案例及六组本地公开样本的 JSON 往返复算均通过。这只验证复现能力。
+
+运行 `node --test test/evidence.test.js test/cli-exit-codes.test.js`。复算区分未测量与实测数值，逐条比对判词证据，使用记录的对象关联容差重跑判定、全板扫描及可选修复规划。检查修复方法、验证记录及组合结果。若旧包缺少必要几何，需用原始 IR 和 DRC 重新打包。

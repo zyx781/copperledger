@@ -66,13 +66,19 @@ export function cmdPack(argv) {
   const pack = packEvidence(ir, drc, { withRepair: a['with-repair'] === true });
   const outPath = resolve(String(a.out ?? 'evidence.json'));
   mkdirSync(dirname(outPath), { recursive: true });
-  writeFileSync(outPath, JSON.stringify(pack, null, 1), 'utf8');
+  const data = JSON.stringify(pack, null, 1);
+  writeFileSync(outPath, data, 'utf8');
 
-  const bytes = Buffer.byteLength(JSON.stringify(pack), 'utf8');
+  const bytes = Buffer.byteLength(data, 'utf8');
+  if (a.json) {
+    console.log(JSON.stringify({ out: outPath, bytes, format: pack.format, inputDigest: pack.inputDigest,
+      parts: pack.manifest.parts.length, withRepair: !!pack.parts['results.repair'] }, null, 2));
+    return 0;
+  }
   console.log(`证据包已写出：${outPath}（${(bytes / 1024).toFixed(1)} KB）`);
   console.log(`  格式 ${pack.format}；输入指纹 ${pack.inputDigest.slice(0, 16)}…；清单 ${pack.manifest.parts.length} 段`);
   console.log(`  内含：判词 ${pack.parts['results.verdict'].items.length} 条、全板扫描 ${pack.parts['results.sweep'].findings ?? pack.parts['results.sweep'].counts.violation + pack.parts['results.sweep'].counts.contact} 处接触/违规、修复规划 ${pack.parts['results.repair'] ? pack.parts['results.repair'].planned + ' 条' : '未包含（加 --with-repair 才打）'}`);
-  console.log('  复算方式：copperledger verify ' + outPath);
+  console.log(`  复算方式：node "${process.argv[1]}" verify "${outPath}"`);
   return 0;
 }
 
@@ -111,11 +117,12 @@ export function cmdVerify(argv) {
   if (r.recomputation.skipped) {
     console.log('  ② 独立复算    已跳过（--no-recompute）——本次只验证完整性，不构成"结论可复算"的证据');
   } else if (r.recomputation.executed === false) {
-    console.log('  ② 独立复算    未执行（完整性未通过，先修好证据包再谈复算）');
+    console.log(`  ② 独立复算    未执行（${r.integrity.ok ? '算法版本不一致' : '完整性未通过'}）`);
   } else {
     console.log(`  ② 独立复算    ${r.recomputation.ok ? '一致' : '不一致'}（${r.recomputation.checks.length} 项比对）`);
     for (const c of r.recomputation.checks) {
-      if (c.ok === false) console.log(`     ✗ ${c.part}：期望 ${JSON.stringify(c.expected)} 实际 ${JSON.stringify(c.actual)}`);
+      if (c.ok === false) console.log(`     ✗ ${c.part}` + (c.changed ? ` 差异字段 ${c.changed.join('、')}`
+        : 'expected' in c ? ` 期望 ${JSON.stringify(c.expected)} 实际 ${JSON.stringify(c.actual)}` : ''));
     }
   }
   if (r.issues.length) {

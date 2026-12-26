@@ -23,7 +23,7 @@
  *     否则同输入不同参数会得出不同结论。
  */
 
-import { classifyViolations } from '../verdict/classify.js';
+import { classifyViolations, DEFAULT_ASSOC_TOL_MM } from '../verdict/classify.js';
 import { planRepairs, REPAIR_ALGORITHM_VERSION } from '../verdict/repair.js';
 import { sweepClearance, rulesFromItems } from '../verdict/sweep.js';
 import { supportMatrix } from '../verdict/support.js';
@@ -31,9 +31,49 @@ import { canonicalJson, digestOf, sha256Hex } from './hash.js';
 
 export const EVIDENCE_FORMAT = 'copperledger-evidence/1';
 export const CLASSIFIER_VERSION = 'classify-v4-net-identity';
+const SWEEP_VERSION = 'sweep-v1';
 
 /** 证据包里必须有的段落（缺一段就算不完整） */
-const REQUIRED_PARTS = ['inputs.ir', 'inputs.drc', 'params', 'results.verdict', 'algorithm'];
+const REQUIRED_PARTS = ['inputs.ir', 'inputs.drc', 'params', 'results.verdict', 'results.sweep', 'algorithm'];
+
+function verdictItem(it) {
+  return {
+    cls: it.cls,
+    errorType: it.errorType,
+    rule: it.rule,
+    positionMm: it.positionMm,
+    requiredMm: it.requiredMm,
+    measuredMm: it.measuredMm,
+    epsMm: it.epsMm ?? null,
+    decision: it.decision ?? null,
+    unresolvedReason: it.unresolvedReason ?? null,
+    primA: it.primA,
+    primB: it.primB,
+    evidence: it.evidence,
+  };
+}
+
+// 打包和复算都只向算法传入证据包明确支持的参数。
+function classify(ir, drc, params) {
+  if (!Number.isFinite(params.assocTolMm) || params.assocTolMm < 0) {
+    throw new Error('assocTolMm 必须是非负有限数值');
+  }
+  return classifyViolations(ir, drc, { tolMm: 0.002, assocTolMm: params.assocTolMm });
+}
+
+function repairPlan(ir, drc, params) {
+  const { assocTolMm, localRadiusMm, marginMm, maxTranslateMm, verifyConn } = params;
+  return planRepairs(ir, drc, { assocTolMm, localRadiusMm, marginMm, maxTranslateMm, verifyConn });
+}
+
+function repairRecord(plan) {
+  const { algorithm, planned, repairs, unrepairable, combination, final } = plan;
+  return {
+    algorithm, planned,
+    repairs: repairs.map(({ targetPair, fix, state, gates, proof }) => ({ targetPair, fix, state, gates, proof })),
+    unrepairable, combination, final,
+  };
+}
 
 /**
  * 打包。
@@ -44,28 +84,34 @@ const REQUIRED_PARTS = ['inputs.ir', 'inputs.drc', 'params', 'results.verdict', 
  */
 export function packEvidence(ir, drc, opts = {}) {
   const params = {
-    assocTolMm: 0.01,
+    assocTolMm: DEFAULT_ASSOC_TOL_MM,
     localRadiusMm: 8,
     marginMm: 0.002,
     maxTranslateMm: 5,
     verifyConn: true,
     ...(opts.params ?? {}),
   };
-  const verdict = classifyViolations(ir, drc, { tolMm: 0.002 });
+  const verdict = classify(ir, drc, params);
   const rules = rulesFromItems(verdict.items);
   const sweep = sweepClearance(ir, rules, {});
-  const repair = opts.withRepair
-    ? (opts.repair ?? planRepairs(ir, drc, {
-      localRadiusMm: params.localRadiusMm,
-      marginMm: params.marginMm,
-      maxTranslateMm: params.maxTranslateMm,
-      verifyConn: params.verifyConn,
-    }))
-    : null;
+  const repair = opts.withRepair ? (opts.repair ?? repairPlan(ir, drc, params)) : null;
 
+  // 同板对象核验依赖两侧板号，板边与槽区判词还依赖原始轮廓和变换。
+  // 只收录复算需要的导出信息，避免打包本地路径、日志或编辑器会话。
+  const { channel, docUuid, copperLayers, arcSense, transform, pcbOnlyComponents, componentFootprints } = ir.exportMeta ?? {};
   const parts = {
-    'inputs.ir': { project: ir.project ?? '', layers: ir.layers ?? [], prims: ir.prims ?? [], approx: ir.approx ?? null },
+    'inputs.ir': {
+      project: ir.project ?? '', layers: ir.layers ?? [], prims: ir.prims ?? [], approx: ir.approx ?? null,
+      ...(ir.outline && { outline: { poly: ir.outline.poly, polys: ir.outline.polys } }),
+      ...(ir.copperLayers && { copperLayers: ir.copperLayers }),
+      ...(ir.reviewGeometry && { reviewGeometry: ir.reviewGeometry }),
+      ...(ir.exportMeta && { exportMeta: {
+        channel, docUuid, copperLayers, arcSense, transform, pcbOnlyComponents, componentFootprints,
+        ...(ir.exportMeta.pcb?.uuid && { pcb: { uuid: ir.exportMeta.pcb.uuid } }),
+      } }),
+    },
     'inputs.drc': {
+      ...(drc.pcb?.uuid && { pcb: { uuid: drc.pcb.uuid } }),
       totalCount: drc.totalCount ?? null,
       drcState: drc.drcState ?? null,
       violations: drc.violations ?? [],
@@ -75,42 +121,14 @@ export function packEvidence(ir, drc, opts = {}) {
       counts: verdict.counts,
       realCount: verdict.realCount,
       waivableCount: verdict.waivableCount,
-      items: verdict.items.map((it) => ({
-        cls: it.cls,
-        errorType: it.errorType,
-        rule: it.rule,
-        positionMm: it.positionMm,
-        requiredMm: it.requiredMm,
-        measuredMm: it.measuredMm,
-        epsMm: it.epsMm ?? null,
-        decision: it.decision ?? null,
-        unresolvedReason: it.unresolvedReason ?? null,
-        primA: it.primA,
-        primB: it.primB,
-        evidence: it.evidence,
-      })),
+      items: verdict.items.map(verdictItem),
     },
     'results.sweep': { counts: sweep.counts, stats: sweep.stats, rules: sweep.rules },
-    'results.repair': repair
-      ? {
-        algorithm: repair.algorithm,
-        planned: repair.planned,
-        repairs: repair.repairs.map((r) => ({
-          targetPair: r.targetPair,
-          fix: r.fix,
-          state: r.state,
-          gates: r.gates,
-          proof: r.proof,
-        })),
-        unrepairable: repair.unrepairable,
-        combination: repair.combination,
-        final: repair.final,
-      }
-      : null,
+    'results.repair': repair ? repairRecord(repair) : null,
     algorithm: {
       classifier: CLASSIFIER_VERSION,
       repair: REPAIR_ALGORITHM_VERSION,
-      sweep: 'sweep-v1',
+      sweep: SWEEP_VERSION,
       node: process.version,
     },
     support: supportMatrix(),
@@ -139,6 +157,25 @@ export function packEvidence(ir, drc, opts = {}) {
   return pack;
 }
 
+/** 只记录首个差异，避免大板复算报告再复制全量判词。 */
+function checkItems(expected, items) {
+  const lengths = { part: 'verdict.items', expected: expected?.length, actual: items.length };
+  if (!Array.isArray(expected) || expected.length !== items.length) return { ...lengths, ok: false };
+  for (const [index, item] of items.entries()) {
+    const record = expected[index];
+    for (const [field, actual] of Object.entries(verdictItem(item))) {
+      const value = record?.[field];
+      // 未测量只能与未测量相符。仅有限数值之间允许原有的浮点误差。
+      const match = field === 'measuredMm'
+        ? (actual === null && value === null) ||
+          (Number.isFinite(actual) && Number.isFinite(value) && Math.abs(actual - value) < 1e-9)
+        : canonicalJson(actual) === canonicalJson(value);
+      if (!match) return { part: 'verdict.items', ok: false, index, field, expected: value, actual };
+    }
+  }
+  return { ...lengths, ok: true };
+}
+
 /**
  * 校验证据包。
  *
@@ -153,10 +190,12 @@ export function verifyEvidence(pack, opts = {}) {
 
   // ── ① 完整性 ──
   const integrity = { ok: true, checks, missingParts: [], tampered: [] };
-  if (!pack || pack.format !== EVIDENCE_FORMAT) {
+  if (!pack || pack.format !== EVIDENCE_FORMAT || !pack.parts || !Array.isArray(pack.manifest?.parts)) {
     integrity.ok = false;
-    issues.push(`格式不匹配：期望 ${EVIDENCE_FORMAT}，实际 ${pack?.format ?? '(空)'}`);
-    return { ok: false, integrity, recomputation: { ok: false, skipped: true, checks: [] }, issues };
+    issues.push(pack?.format !== EVIDENCE_FORMAT
+      ? `格式不匹配：期望 ${EVIDENCE_FORMAT}，实际 ${pack?.format ?? '(空)'}`
+      : '证据包缺少 parts 或 manifest.parts 清单');
+    return { ok: false, integrity, recomputation: { ok: false, executed: false, skipped: false, checks: [] }, issues };
   }
   for (const name of REQUIRED_PARTS) {
     const seg = getSeg(pack.parts ?? {}, name);
@@ -197,6 +236,7 @@ export function verifyEvidence(pack, opts = {}) {
   const rc = { skipped: false, executed: true, ok: true, checks: [], algorithm: pack.parts.algorithm };
   if (!recompute) {
     rc.skipped = true;
+    rc.executed = false;
     rc.ok = null; // 没跑就是没结论，不许写成通过
     checks.push({ part: 'recomputation', ok: null, note: '按调用方要求跳过复算（只做了完整性验证）' });
     return { ok: integrity.ok, integrity, recomputation: rc, issues };
@@ -204,10 +244,11 @@ export function verifyEvidence(pack, opts = {}) {
 
   // 版本一致性：算法变了就不该假装能复现旧结论
   const versionOk = pack.parts.algorithm?.classifier === CLASSIFIER_VERSION
-    && pack.parts.algorithm?.repair === REPAIR_ALGORITHM_VERSION;
+    && pack.parts.algorithm?.repair === REPAIR_ALGORITHM_VERSION
+    && pack.parts.algorithm?.sweep === SWEEP_VERSION;
   rc.checks.push({
     part: 'algorithm-version', ok: versionOk,
-    expected: { classifier: CLASSIFIER_VERSION, repair: REPAIR_ALGORITHM_VERSION },
+    expected: { classifier: CLASSIFIER_VERSION, repair: REPAIR_ALGORITHM_VERSION, sweep: SWEEP_VERSION },
     actual: pack.parts.algorithm,
   });
   if (!versionOk && !opts.allowVersionMismatch) {
@@ -220,31 +261,45 @@ export function verifyEvidence(pack, opts = {}) {
     const ir = pack.parts['inputs.ir'];
     const drc = pack.parts['inputs.drc'];
     try {
-      const verdict = classifyViolations(ir, drc, { tolMm: 0.002 });
+      const verdict = classify(ir, drc, pack.parts.params);
       const expected = pack.parts['results.verdict'];
-      const countsOk = canonicalJson(verdict.counts) === canonicalJson(expected.counts);
-      const itemsOk = verdict.items.length === expected.items.length
-        && verdict.items.every((it, i) => it.cls === expected.items[i].cls
-          && (it.measuredMm === null || expected.items[i].measuredMm === null
-            || Math.abs(it.measuredMm - expected.items[i].measuredMm) < 1e-9));
-      rc.checks.push({ part: 'verdict.counts', ok: countsOk, expected: expected.counts, actual: verdict.counts });
-      rc.checks.push({ part: 'verdict.items', ok: itemsOk, expected: expected.items.length, actual: verdict.items.length });
-      if (!countsOk || !itemsOk) { rc.ok = false; issues.push('复算结论与记录不一致（判词分类）'); }
+      const compare = (part, recorded, actual) => {
+        const ok = canonicalJson(recorded) === canonicalJson(actual);
+        rc.checks.push({ part, ok, expected: recorded, actual });
+        if (!ok) { rc.ok = false; issues.push(`复算结论与记录不一致（${part}）`); }
+      };
+      for (const field of ['counts', 'realCount', 'waivableCount']) {
+        compare('verdict.' + field, expected[field], verdict[field]);
+      }
+      const itemCheck = checkItems(expected.items, verdict.items);
+      rc.checks.push(itemCheck);
+      if (!itemCheck.ok) {
+        rc.ok = false;
+        const location = itemCheck.field ? `第 ${itemCheck.index + 1} 条的 ${itemCheck.field}` : '条数';
+        issues.push(`复算结论与记录不一致（判词${location}）`);
+      }
+
+      // 从本次复算的判词重建规则，不使用包内记录的扫描结果作为输入。
+      const sweep = sweepClearance(ir, rulesFromItems(verdict.items), {});
+      for (const field of ['counts', 'stats', 'rules']) {
+        compare('sweep.' + field, pack.parts['results.sweep'][field], sweep[field]);
+      }
 
       if (pack.parts['results.repair']) {
-        const rep = planRepairs(ir, drc, {
-          localRadiusMm: pack.parts.params.localRadiusMm,
-          marginMm: pack.parts.params.marginMm,
-          maxTranslateMm: pack.parts.params.maxTranslateMm,
-          verifyConn: pack.parts.params.verifyConn,
-        });
+        const rep = repairRecord(repairPlan(ir, drc, pack.parts.params));
         const expectedRep = pack.parts['results.repair'];
         const plannedOk = rep.planned === expectedRep.planned;
         const pairsOk = canonicalJson(rep.repairs.map((r) => r.targetPair).sort())
           === canonicalJson((expectedRep.repairs ?? []).map((r) => r.targetPair).sort());
         rc.checks.push({ part: 'repair.planned', ok: plannedOk, expected: expectedRep.planned, actual: rep.planned });
         rc.checks.push({ part: 'repair.targetPairs', ok: pairsOk });
-        if (!plannedOk || !pairsOk) { rc.ok = false; issues.push('复算结论与记录不一致（修复规划）'); }
+        // 相同的目标与条数也可对应不同的移动方案。核对改法、各步证据和组合结论。
+        const changed = Object.keys(rep).filter(k => canonicalJson(rep[k]) !== canonicalJson(expectedRep[k]));
+        rc.checks.push({ part: 'repair.details', ok: !changed.length, changed });
+        if (!plannedOk || !pairsOk || changed.length) {
+          rc.ok = false;
+          issues.push(`复算结论与记录不一致（修复规划 ${changed.join('、')}）`);
+        }
       }
     } catch (e) {
       rc.ok = false;

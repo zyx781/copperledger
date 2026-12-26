@@ -362,7 +362,7 @@ export function transitionMatrix(baseItems, patched, ctx) {
  * @param {any} ir
  * @param {any} drc
  * @param {{maxItems?:number, marginMm?:number, verifyConn?:boolean, maxTranslateMm?:number,
- *          allowWidthShrink?:boolean, localRadiusMm?:number, tolMm?:number}} [opts]
+ *          allowWidthShrink?:boolean, localRadiusMm?:number, tolMm?:number, assocTolMm?:number}} [opts]
  */
 export function planRepairs(ir, drc, opts = {}) {
   const marginMm = opts.marginMm ?? 0.002;
@@ -375,7 +375,7 @@ export function planRepairs(ir, drc, opts = {}) {
     ? ir.copperLayers
     : (ir.layers ?? []).filter((l) => l.kind === 'copper').map((l) => l.id);
 
-  const baseline = classifyViolations(ir, drc, { tolMm: opts.tolMm ?? 0.002 });
+  const baseline = classifyViolations(ir, drc, { tolMm: opts.tolMm ?? 0.002, assocTolMm: opts.assocTolMm });
   /** 规则表：只从已有判词的对象关联里学（学不到的网络对 → unresolved，不套默认值） */
   const rules = rulesFromItems(baseline.items);
   const baseSweep = sweepClearance(ir, rules, {});

@@ -76,6 +76,97 @@ test('打包 → 校验：完整性通过、复算一致，两块结论分开报
   // 两块必须是独立字段，不能只给一个布尔
   assert.ok(Array.isArray(r.integrity.checks) && Array.isArray(r.recomputation.checks));
   assert.ok(r.recomputation.checks.some((c) => c.part === 'verdict.counts'));
+  assert.ok(r.recomputation.checks.some((c) => c.part === 'sweep.counts' && c.ok));
+});
+
+test('板边与离线槽区复核：只靠序列化后的包也能恢复板框、同板对象及复核几何', () => {
+  const { ir, drc } = fixture();
+  ir.outline = { polys: [[{ x: -1, y: 0 }, { x: 6, y: 0 }, { x: 6, y: 4 }, { x: -1, y: 4 }]] };
+  ir.exportMeta = { channel: 'epro2-offline', docUuid: 'board', copperLayers: [1, 2] };
+  ir.reviewGeometry = [
+    { type: 'Board Outline', id: 'edge', layer: 11, path: [-30, 0, 'L', 30, 0] },
+    { type: 'Slot Region', id: 'slot', layer: 12, path: ['CIRCLE', -10, 0, 2] },
+  ];
+  drc.pcb = { uuid: 'board' };
+  drc.violations = [
+    { ...drc.violations[0], obj1Type: 'Board Outline', position: { x: 2 * MIL, y: 0 } },
+    { errorType: 'Safe Spacing', obj1: 'edge', obj1Type: 'Board Outline', obj2: 'slot', obj2Type: 'Slot Region',
+      position: { x: -10, y: 0 }, layerIds: [12], minDistance: 0, clearance: 0.5 },
+  ];
+  drc.totalCount = drc.violations.length;
+  const pack = JSON.parse(JSON.stringify(packEvidence(ir, drc)));
+  assert.deepEqual(pack.parts['results.verdict'].items.map((it) => it.cls), ['board-edge', 'spacing-review']);
+  const r = verifyEvidence(pack);
+  assert.equal(r.ok, true, r.issues.join('；'));
+});
+
+test('实测与引擎相差 0.005 mm：收紧对象关联容差后，判词和修复规划都应保留未裁定', () => {
+  const { ir, drc } = fixture();
+  drc.violations[0].minDistance = 0.205 / DRC_UNIT;
+  const normal = packEvidence(ir, drc, { withRepair: true });
+  assert.equal(normal.parts['results.verdict'].items[0].cls, 'real-clearance');
+  assert.equal(normal.parts['results.repair'].planned, 1);
+  const strict = packEvidence(ir, drc, { withRepair: true, params: { assocTolMm: 0.001 } });
+  assert.equal(strict.parts['results.verdict'].items[0].unresolvedReason, 'distance-mismatch');
+  assert.equal(strict.parts['results.repair'].planned, 0);
+  assert.equal(verifyEvidence(JSON.parse(JSON.stringify(strict))).ok, true);
+});
+
+test('逐条复算区分未测量与数值，核对规则阈值和真实违规总数', () => {
+  const { ir, drc } = fixture();
+  drc.violations.push({ ...drc.violations[0], errorType: 'No Connection' });
+  drc.totalCount++;
+  const pack = packEvidence(ir, drc);
+  assert.deepEqual(pack.parts['results.verdict'].items.map((it) => it.measuredMm), [0.2, null]);
+  assert.equal(verifyEvidence(pack).ok, true);
+  for (const [index, field, value] of [[0, 'measuredMm', null], [1, 'measuredMm', 0], [0, 'requiredMm', 0.31]]) {
+    const other = structuredClone(pack);
+    other.parts['results.verdict'].items[index][field] = value;
+    const r = verifyEvidence(forgeAndReseal(other));
+    assert.equal(r.integrity.ok, true);
+    assert.equal(r.ok, false, field);
+    assert.ok(r.recomputation.checks.some((c) => c.part === 'verdict.items' && !c.ok));
+  }
+  pack.parts['results.verdict'].realCount++;
+  assert.equal(verifyEvidence(forgeAndReseal(pack)).ok, false);
+});
+
+test('修复目标和条数相同，也要复核实际改法、验证记录和修后状态', () => {
+  const { ir, drc } = fixture();
+  const pack = JSON.parse(JSON.stringify(packEvidence(ir, drc, { withRepair: true })));
+  assert.equal(verifyEvidence(pack).ok, true);
+  assert.equal(pack.parts['results.repair'].planned, 1);
+  for (const change of [
+    r => { r.repairs[0].fix = '另一种改法'; },
+    r => { r.repairs[0].proof.afterGapMm = 999; },
+    r => { r.final.openNets = 999; },
+  ]) {
+    const alternative = structuredClone(pack);
+    change(alternative.parts['results.repair']);
+    const result = verifyEvidence(forgeAndReseal(alternative));
+    assert.equal(result.ok, false);
+    assert.ok(result.recomputation.checks.some(c => c.part === 'repair.details' && !c.ok));
+  }
+});
+
+test('全板扫描独立复算计数、扫描范围、规则覆盖和版本', () => {
+  const { ir, drc } = fixture();
+  const pack = packEvidence(ir, drc);
+  for (const field of ['counts', 'stats', 'rules']) {
+    const other = structuredClone(pack);
+    const sweep = other.parts['results.sweep'];
+    if (field === 'counts') sweep.counts.violation++;
+    if (field === 'stats') sweep.stats.pairsChecked++;
+    if (field === 'rules') sweep.rules.uncovered = [];
+    const r = verifyEvidence(forgeAndReseal(other));
+    assert.equal(r.integrity.ok, true);
+    assert.equal(r.ok, false, field);
+    assert.ok(r.recomputation.checks.some((c) => c.part === 'sweep.' + field && !c.ok));
+  }
+  pack.parts.algorithm.sweep = 'sweep-v0';
+  const old = forgeAndReseal(pack);
+  assert.equal(verifyEvidence(old).ok, false);
+  assert.equal(verifyEvidence(old, { allowVersionMismatch: true }).ok, true);
 });
 
 test('只改结论里的数字（不动摘要）→ 完整性验证必须红', () => {
@@ -140,6 +231,7 @@ test('--no-recompute → 必须报"已跳过"，不许写成通过', () => {
   const pack = packEvidence(ir, drc, {});
   const r = verifyEvidence(pack, { recompute: false });
   assert.equal(r.recomputation.skipped, true);
+  assert.equal(r.recomputation.executed, false);
   assert.equal(r.recomputation.ok, null, '跳过时不能给"通过"');
   assert.equal(r.integrity.ok, true);
   assert.equal(r.ok, true, '整体结论只表示完整性通过');

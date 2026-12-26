@@ -614,12 +614,15 @@ node bin/copperledger.js verify ev.json
 证据包：ev.json
   格式          copperledger-evidence/1
   ① 完整性验证  通过（10 段比对）
-  ② 独立复算    一致（5 项比对）
+  ② 独立复算    一致（11 项比对）
   结论          通过
 ```
 
-两种能力**永远分开报**：只验证完整性时（`--no-recompute`）会写"已跳过"，不会写"通过"。
-改了包里任何一个数字，完整性就会红；把摘要一起重算（伪造），复算会抓出"结论与输入不符"。
+普通证据包复算 8 项，核对算法版本、分类计数、逐条判词、全板扫描统计与规则范围。
+加 `--with-repair` 还会对照规划数量、目标对象对和修复细节，包括改法、验证记录与组合结果。
+`--no-recompute` 只验证完整性，独立复算显示“已跳过”。校验结论仅针对包内输入，仍需核实来源与版本。
+若旧包因缺少板框或复核几何而无法复算，需用原始 IR 和 DRC 重新打包。
+`pack --json` 输出含完整路径和实际文件字节数的回执，完整证据仍写入 `--out` 指定的文件。
 算法版本不一致时默认拒绝（`--allow-version-mismatch` 才继续）。
 
 ---
@@ -874,7 +877,7 @@ GET  /api/export/:id/report.html|verdict.json|model.json|opens.csv
 最小门禁（离线，无客户端）：
 
 ```yaml
-- run: node --test                                                   # 686 条单测（68 个文件）
+- run: node --test                                                   # 692 条单测（68 个文件）
 - run: node bin/copperledger.js selftest
 - run: node bin/copperledger.js cases
 - run: node bin/copperledger.js site --out site                # 静态站点能生成（页数/零外链在 CI 里另查）

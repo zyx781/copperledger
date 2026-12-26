@@ -16,7 +16,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdtempSync, readFileSync, writeFileSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, statSync, writeFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -29,6 +29,25 @@ const DRC = join(ROOT, 'cases', 'case3-seeded', 'drc.json');
 
 /** @param {string[]} args */
 const run = (args) => spawnSync(process.execPath, [BIN, ...args], { encoding: 'utf8', cwd: ROOT });
+
+test('pack --json 输出可读的文件回执，verify 对缺少段落的输入给出结构化结果', t => {
+  const dir = mkdtempSync(join(tmpdir(), 'cl-evidence-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const out = join(dir, '现场 复算.json');
+  const p = run(['pack', IR, '--drc', DRC, '--out', out, '--json']);
+  assert.equal(p.status, 0, p.stderr);
+  const receipt = JSON.parse(p.stdout);
+  assert.equal(receipt.out, out);
+  assert.equal(receipt.bytes, statSync(out).size);
+  const result = run(['verify', out, '--json']);
+  assert.equal(result.status, 0, result.stderr);
+  assert.equal(JSON.parse(result.stdout).recomputation.checks.length, 8);
+  const missing = join(dir, 'missing.json');
+  writeFileSync(missing, JSON.stringify({ format: receipt.format }));
+  const bad = run(['verify', missing, '--json']);
+  assert.equal(bad.status, 1);
+  assert.equal(JSON.parse(bad.stdout).recomputation.executed, false);
+});
 
 test('归因、量化、修复、打包都拒绝另一块板的 DRC 以及失败的采集', t => {
   const dir = mkdtempSync(join(tmpdir(), 'cl-identity-'));

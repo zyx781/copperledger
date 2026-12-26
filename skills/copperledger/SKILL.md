@@ -37,7 +37,7 @@ CL review "ir.json" --drc "drc.json"
 | 修前修后对照 | `CL regress --before "修前/verdict.json" --after "修后/verdict.json" --conn-before "修前/conn.json" --conn-after "修后/conn.json" --require-conn --fail-on introduced --out "对照.json"` |
 | 修复建议 | `CL repair "ir.json" --drc "drc.json" --out "建议.json"`，建议仍需回到设计工具实测 |
 | Gerber 对账 | `CL reconcile "ir.json" --gerber "生产文件.zip" --out "制造对账.json"`，报告覆盖范围、未支持项及差异 |
-| 交付证据 | `CL pack "ir.json" --drc "drc.json" --out "证据.json"` 后执行 `CL verify "证据.json"`，分别核对完整性和判词复算。连通和跨版回归结果要单独交付。证据包含设计数据，保留在本地 |
+| 交付证据 | `CL pack "ir.json" --drc "drc.json" --out "证据.json"` 后执行 `CL verify "证据.json"`，分别核对完整性、判词和全板扫描。需要复算修复方案时打包加 `--with-repair`。连通和跨版回归结果单独交付。证据包含设计数据，保留在本地 |
 | 离线案例网页或交互工作台 | `CL site --out "案例站"` 或 `CL ui --port 4318`，工作台只监听本机。额外电源样本不随技能分发 |
 
 只有连通报告时直接比较两份 `summary`，说明没有做 DRC 对照。只有两份判词时可省略两份连通参数和 `--require-conn`，明确仅覆盖判词。不能在输入报错后删去失败通道来获取通过结论。
