@@ -79,7 +79,8 @@ function distanceToAnchor(p, point) {
     }
     return d;
   }
-  return finitePoint(p) ? Math.hypot(point.x - p.x, point.y - p.y) : Infinity;
+  const anchor = p?.raw?.from === 'kicad:pad' ? p.raw.drillCenter ?? p : p;
+  return finitePoint(anchor) ? Math.hypot(point.x - anchor.x, point.y - anchor.y) : Infinity;
 }
 
 // 仅在双方都能确定铜层时排除矛盾。12 是 IR 里的多层焊盘标识。
@@ -96,12 +97,15 @@ function reportPair(v, scale) {
   return { v, items, key, layer: layerIdOf(v.layer) };
 }
 
-// 同 UUID 可能来自同名文件的另一个版本。仅原生直线的锚点位置明确：
-// 允许沿线选择锚点及线宽内的偏差，不拿封装/覆铜的库坐标反驳 UUID。
+// 同名副本交换焊盘 UUID 后，无序 UUID 对不变，必须按各自的锚点核对。
+// KiCad 偏心焊盘使用钻孔锚点。走线允许在线宽内，不推断覆铜或其他格式的库坐标。
 function compatibleUuid(row, pair) {
   if (!onLayer(pair.a, row.layer) || !onLayer(pair.b, row.layer)) return false;
   return row.items.every(({ uuid, point }) => {
     const p = uuid === pair.aId ? pair.a : pair.b;
+    if (point && p.raw?.from === 'kicad:pad' && finitePoint(p.raw.drillCenter ?? p)) {
+      return distanceToAnchor(p,point) <= POS_TOL_MM;
+    }
     if (!point || p.raw?.from !== 'kicad:segment' || p.points?.length !== 2 ||
         !p.points.every(finitePoint) || !Number.isFinite(p.width)) return true;
     return distanceToAnchor(p, point) <= p.width / 2 + POS_TOL_MM;
@@ -140,7 +144,7 @@ function rescuePositions(rows, remaining, knownIds) {
 
 // 每条未配对的接触判词都占一行，包括没有有效 UUID 对的记录。
 // 以报告下标区分重复判词。关联间距的图形不能混入接触复核。
-function reviewContacts(ir,details,unpaired,art,pending) {
+function reviewContacts(review,details,unpaired,art,pending) {
   const rows=[];
   const graphics=new Map(art.matched.filter(m=>m.type!=='clearance').map(m=>[m.index,m]));
   for (const {v,index,key} of unpaired) {
@@ -151,7 +155,6 @@ function reviewContacts(ir,details,unpaired,art,pending) {
       graphicUid:match.graphicUid,primUid:match.primUid,layers:[match.layer],
     } : {kind:'unknown'})});
   }
-  const review=details.length && contactReviewer(ir,art.graphics);
   const pours=new Map(pending.filter(p=>p.geometryState==='contact').map(p=>[JSON.stringify([p.aUid,p.bUid]),p]));
   for (const {key,items} of details) {
     const [aUid,bUid]=items.map(it=>it.uid);
@@ -190,7 +193,7 @@ export function compareWithKiCadDrc(parsed, ours) {
 
   const knownIds = new Set(uuidByUid.values());
   const contactDetails = [];
-  const unpairedNative=[];
+  const unpairedNative=[], objectConflicts=[], bridgeCandidates=[];
   const indices=new Map(parsed.violations.map((v,i)=>[v,i]));
   const bridgePads = new Map();
   for (const p of primByUid.values()) {
@@ -224,12 +227,18 @@ export function compareWithKiCadDrc(parsed, ours) {
         matched++;
       } else if (!candidates.some(p => compatibleUuid(row, p))) {
         row.conflict = true;
+        objectConflicts.push({index:row.v.sourceIndex ?? indices.get(row.v),key:row.key,
+          type:row.v.type,layer:row.layer,items:row.items});
       }
     }
     const unmatched = rows.filter(r => !r.used);
     for (const row of unmatched) unpairedNative.push({...row,index:row.v.sourceIndex ?? indices.get(row.v)});
     const remaining = pairs.filter(p => !p.used);
     if (recordContacts) {
+      for (const p of pairs) {
+        if (p.a?.kind==='pad' && p.b?.kind==='pad' &&
+            Boolean(p.a.raw?.netTieGroups?.length)!==Boolean(p.b.raw?.netTieGroups?.length)) bridgeCandidates.push(p);
+      }
       for (const p of remaining) {
         contactDetails.push({
           key:p.key, ...contactContext(p.a,p.b,bridgePads),
@@ -318,6 +327,14 @@ export function compareWithKiCadDrc(parsed, ours) {
   const onlyOurOpen = [...ourOpenNets].filter((n) => !kicadUnconnNets.has(n));
 
   const footprintCopper=matchFootprintCopper(ours?.ir ?? {},unpairedNative);
+  const review=(contactDetails.length || bridgeCandidates.length) && contactReviewer(ours?.ir ?? {},footprintCopper.graphics);
+  const bridgePadChecks=[];
+  for (const {a,b,key,used} of bridgeCandidates) {
+    const evidence=review(a.uid,b.uid);
+    if (evidence?.kind!=='tieNeighbor') continue;
+    bridgePadChecks.push({key,matched:!!used,ref:evidence.ref,layers:evidence.layers,
+      padUid:evidence.padUid,externalUid:evidence.padUid===a.uid?b.uid:a.uid});
+  }
   const assumptions = [
     `间距违规那条轴假设要求值 ${assumedRequiredMm} mm（KiCad 默认网络类 0.2 mm）；`
     + '这个值**不是从板子里读出来的**——要求值在 .kicad_pro 的网络类里，单文件 .kicad_pcb 没有',
@@ -339,7 +356,9 @@ export function compareWithKiCadDrc(parsed, ours) {
     contact: contactAxis,
     unmatchedContactDetails: contactDetails,
     footprintCopper,
-    contactReview:reviewContacts(ours?.ir ?? {},contactDetails,unpairedNative,footprintCopper,pendingPour),
+    contactReview:reviewContacts(review,contactDetails,unpairedNative,footprintCopper,pendingPour),
+    objectConflicts,
+    bridgePadChecks,
     clearance: clearanceAxis,
     unconnected: {
       kicadItems: activeOpens.length,

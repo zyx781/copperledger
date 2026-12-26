@@ -1,6 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {kicadPcbToIr} from '../src/ir/kicadpcb.js';
+import {bridgeBoard,bridgeCases,bridgeInput,target} from '../tools/lib/kicad-bridge.mjs';
 import {buildConnectivity} from '../src/verdict/connect.js';
 import {contactReviewer} from '../src/verdict/kicadIntent.js';
 import {buildHtmlReport} from '../src/report/html.js';
@@ -274,4 +275,66 @@ test('F179 千点多边形在局部图仍有连续圆角描边，空心部分不
   const html=buildHtmlReport(ir,null,buildConnectivity(ir));
   assert.match(html,/<polygon [^>]+fill="none"[^>]+stroke-linejoin="round"/);
   assert.equal(html.match(/局部铜形对照/g).length,2);
+});
+
+test('F180 三焊盘夹具仅交换两编号，几何预期和图元身份集合不变',()=>{
+  const [one,two]=target.split('|');
+  assert.equal(bridgeCases.length,8);
+  for(const c of bridgeCases) {
+    const normal=bridgeInput(c),alt=bridgeInput({...c,swapped:true});
+    assert.equal(alt.text,normal.text.replace(one,'<tmp>').replace(two,one).replace('<tmp>',two));
+    assert.equal(bridgeBoard(c),normal.text);
+    assert.deepEqual(alt.sweep.findings,normal.sweep.findings);
+    assert.equal(normal.gapUm,alt.gapUm);
+    assert.deepEqual(normal.ir.prims.map(p=>p.raw.uuid).sort(),alt.ir.prims.map(p=>p.raw.uuid).sort());
+    assert.equal(normal.ir.reviewPolygons.length,1);
+  }
+});
+
+test('F180 UUID 对相同但两端身份已交换时，接触和间距都拒配，原版、逆序和英寸单位仍可核对',()=>{
+  for(const c of bridgeCases.filter(x=>x.delta===0.1 || x.delta===0.101)) {
+    const [first,third]=target.split('|');
+    const same=bridgeInput(c),foreign=bridgeInput({...c,swapped:true});
+    const axis=same.expected==='contact'?'contact':'clearance';
+    for (const [unit,k] of [['mm',1],['in',25.4]]) {
+      const objects=[item(third,(10.6+c.delta)/k,10/k),item(first,10/k,10/k)];
+      const v=finding(objects,axis==='contact'?'shorting_items':'clearance');
+      const parsed=parseKiCadDrcReport({coordinate_units:unit,violations:[{...v,excluded:true},v]});
+      const match=compareWithKiCadDrc(parsed,same),conflict=compareWithKiCadDrc(parsed,foreign);
+      assert.equal(match[axis].matched,1);
+      assert.equal(match.objectConflicts.length,0);
+      assert.equal(conflict[axis].matched,0);
+      assert.equal(conflict[axis].rescuedByPos,0);
+      assert.equal(conflict[axis].uuidEvidenceConflicts,1);
+      assert.equal(conflict.objectConflicts[0].index,1);
+      assert.equal(conflict.objectConflicts[0].key,target);
+      assert.equal(conflict[axis].onlyKiCad[0].key,target);
+      assert.ok(conflict[axis].onlyOurs.includes(target));
+    }
+  }
+});
+
+test('F180 偏心焊盘使用钻孔锚点，1 微米以内的报告舍入不改变结论',()=>{
+  const {ir}=parse(tie);
+  const p=get(ir,'one');
+  p.raw.drillCenter={x:0.23,y:0};
+  const compare=x=>review(ir,[['one','two']],[finding([item('one',x,0),item('two',1,0)])]);
+  assert.equal(compare(0.2309).contact.matched,1);
+  assert.equal(compare(0).contact.matched,0);
+  assert.equal(compare(0.232).objectConflicts.length,1);
+  assert.equal(compare(undefined).contact.matched,1);
+});
+
+test('F180 桥外焊盘的复核提示覆盖已匹配与单方记录，不把走线或无声明的焊盘纳入',()=>{
+  const probe=bridgeInput(bridgeCases[0]);
+  const [one,two]=target.split('|');
+  const row=finding([item(one,10,10),item(two,10.7,10)]);
+  const run=(input,violations)=>compareWithKiCadDrc(parseKiCadDrcReport({coordinate_units:'mm',violations}),input);
+  const a=run(probe,[row]),b=run(probe,[]);
+  assert.deepEqual(a.bridgePadChecks.map(x=>[x.ref,x.matched]),[['NT1',true]]);
+  assert.deepEqual(b.bridgePadChecks.map(x=>[x.ref,x.matched]),[['NT1',false]]);
+  assert.equal(a.contactReview.counts.tieNeighbor,0);
+  assert.equal(b.contactReview.counts.tieNeighbor,1);
+  assert.equal(run(bridgeInput({...bridgeCases[0],declared:false}),[row]).bridgePadChecks.length,0);
+  assert.equal(review(parse(tie).ir,[['one','external']]).bridgePadChecks.length,0);
 });

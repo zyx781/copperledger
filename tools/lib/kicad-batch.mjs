@@ -27,6 +27,8 @@ function compare(row,board,raw,file) {
   row.reportLimits=cmp.reportLimits;
   row.pendingPour=cmp.pendingPour.length;
   row.contactReview=cmp.contactReview.counts;
+  row.bridgePadChecks=cmp.bridgePadChecks.length;
+  row.bridgePadMatched=cmp.bridgePadChecks.filter(p=>p.matched).length;
   const {pairs,contact,clearance,uuid,position,ambiguous}=cmp.footprintCopper;
   row.footprintCopper={pairs,contact,clearance,uuid,position,ambiguous};
   row.unresolved=sweep.counts.unresolved;
@@ -57,6 +59,8 @@ function summarize(results,collectOnly) {
     stats.uncomparedWithFindings=results.filter(r=>r.uncomparedInScope>0).length;
     stats.footprintCopper=Object.fromEntries(['pairs','contact','clearance','uuid','position','ambiguous']
       .map(k=>[k,checked.reduce((n,r)=>n+r.footprintCopper[k],0)]));
+    stats.bridgePadChecks=checked.reduce((n,r)=>n+r.bridgePadChecks,0);
+    stats.bridgePadMatched=checked.reduce((n,r)=>n+r.bridgePadMatched,0);
     stats.contactReview=Object.fromEntries(['total',...reviewKinds]
       .map(k=>[k,checked.reduce((n,r)=>n+r.contactReview[k],0)]));
     stats.withDifferences=checked.filter(r=>r.unmatched>0).length;

@@ -124,6 +124,11 @@ function main() {
   if (tieCount) warnings.push(`单方接触中有 ${tieCount} 对位于同一封装声明的网络桥内。保留分歧，未自动豁免。`);
   if (relatedCount) warnings.push(`${relatedCount} 对接触涉及网络桥焊盘，外部铜与同组其他脚同网。需核对接触范围，未自动豁免。`);
   if (pinCount) warnings.push(`${pinCount} 对同封装同脚号焊盘标有不同网络。请核对脚号和网表，未自动合并。`);
+  if (cmp.bridgePadChecks.length) {
+    const n=cmp.bridgePadChecks.filter(p=>p.matched).length;
+    warnings.push(`桥外焊盘接触 ${cmp.bridgePadChecks.length} 对，含严格匹配 ${n} 对。样板实验中曾仅交换两端 UUID 就改变原生告警。请按板上铜形与桥接意图复核，见 cmp.bridgePadChecks。`);
+  }
+  if (cmp.objectConflicts.length) warnings.push(`${cmp.objectConflicts.length} 条 UUID 对存在层或坐标冲突，已拒绝严格配对。请核对输入版本与 cmp.objectConflicts。`);
   const artNote=footprintWarning(cmp.footprintCopper);
   if (artNote) warnings.push(artNote);
 
