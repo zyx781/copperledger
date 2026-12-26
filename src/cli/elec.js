@@ -15,6 +15,7 @@ import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { checkIsolation } from '../verdict/elec.js';
 import { readArgs } from './args.js';
+import { canWriteOutputs } from './output.js';
 
 /** 本命令认识的参数（`args.js` 白名单） */
 const SPEC = {
@@ -34,6 +35,7 @@ export function cmdElec(argv) {
   const a = p.a;
 
   const irPath = String(a._[0] ?? a.ir ?? 'ir.json');
+  if (!canWriteOutputs([irPath, a.config], a.out)) return 2;
   if (!a.config) {
     console.error('用法: copperledger elec <ir.json> --config <elec.json> [--out F] [--fail-on breach]');
     return 2;

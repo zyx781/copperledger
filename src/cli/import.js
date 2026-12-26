@@ -21,6 +21,7 @@ import { boardStats, validateIR } from '../ir/schema.js';
 import { buildConnectivity } from '../verdict/connect.js';
 import { annotateProjectBoard, getProjectWarnings } from '../report/import-warnings.js';
 import { readArgs } from './args.js';
+import { canWriteOutputs } from './output.js';
 
 // 同一 PCB 可能被拆为标题、空壳和带图元的多份文档。清单沿用 --doc
 // 的选取规则，只允许用唯一的非空标题补全展示名称，不拼接不同版本的图元。
@@ -68,6 +69,8 @@ export function cmdImport(argv) {
     console.error('--netlist 仅支持单板关联导入');
     return 2;
   }
+  const outPath = a.out ? resolve(String(a.out)) : resolve('ir.json');
+  if (!a.list && !a.all && !canWriteOutputs([file, a.netlist], outPath)) return 2;
 
   let proj;
   try {
@@ -172,13 +175,8 @@ export function cmdImport(argv) {
     return 3;
   }
 
-  const outPath = a.out ? resolve(String(a.out)) : resolve('ir.json');
   const t0 = Date.now();
   const arcSense = a['arc-sense'] ? (Number(a['arc-sense']) >= 0 ? 1 : -1) : 1;
-  if ([file,a.netlist].filter(Boolean).some(x=>resolve(x).toLowerCase()===outPath.toLowerCase())) {
-    console.error('输出不能覆盖输入文件');
-    return 2;
-  }
   const opts = {
     project: proj.title,
     arcSense,

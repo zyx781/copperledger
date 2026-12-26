@@ -11,6 +11,7 @@ import { fileURLToPath } from 'node:url';
 
 import { listSessions, pickSession, openProject, invoke, closeSession } from '../eda/session.js';
 import { readArgs } from './args.js';
+import { canWriteOutputs } from './output.js';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ENTRY = resolve(HERE, '..', 'eda', 'drc.entry.js');
@@ -19,7 +20,7 @@ const SPEC = {
   bool: ['--json', '--headless', '--close'],
   value: ['--session', '--open', '--pcb', '--project-wait', '--timeout', '--out'],
 };
-const USAGE = 'copperledger drc (--session S | --open 工程.epro2) [--pcb UUID] [--headless] [--close] ' +
+const USAGE = 'copperledger drc (--session S | --open 工程.eprj3) [--pcb UUID] [--headless] [--close] ' +
   '[--timeout 600000] [--out drc.json] [--json]';
 
 /**
@@ -30,6 +31,12 @@ export function cmdDrc(argv) {
   const p = readArgs(argv, SPEC, { cmd: 'drc', usage: USAGE });
   if (!p.ok) return p.code;
   const a = p.a;
+  const outPath = resolve(String(a.out ?? join(process.cwd(), 'drc.json')));
+  if (!canWriteOutputs([a.open], outPath)) return 2;
+  if (/\.(epro2|epru)$/i.test(a.open)) {
+    console.error('导出包需先导入编辑器。--open 需要 .eprj、.eprj2 或 .eprj3 工程。');
+    return 2;
+  }
 
   let sessionId = a.session ? String(a.session) : null;
   let openedHere = null;
@@ -65,7 +72,6 @@ export function cmdDrc(argv) {
     return finish(3);
   }
 
-  const outPath = resolve(String(a.out ?? join(process.cwd(), 'drc.json')));
   mkdirSync(dirname(outPath), { recursive: true });
   writeFileSync(outPath, JSON.stringify(value, null, 1), 'utf8');
 

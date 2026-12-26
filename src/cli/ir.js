@@ -17,6 +17,8 @@ import { fileURLToPath } from 'node:url';
 import { listSessions, pickSession, openProject, invoke } from '../eda/session.js';
 import { parsePolySrc } from '../ir/polysrc.js';
 import { createBoard, validateIR, boardStats } from '../ir/schema.js';
+import { readArgs } from './args.js';
+import { canWriteOutputs } from './output.js';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const EXPORTER = resolve(HERE, '..', 'eda', 'exporter.entry.js');
@@ -27,7 +29,7 @@ const SPEC = {
   bool: ['--json', '--headless', '--close'],
   value: ['--session', '--open', '--pcb', '--name', '--project-wait', '--timeout', '--out'],
 };
-const USAGE = 'copperledger ir (--session S | --open 工程.epro2) [--pcb UUID] [--name N] [--headless] ' +
+const USAGE = 'copperledger ir (--session S | --open 工程.eprj3) [--pcb UUID] [--name N] [--headless] ' +
   '[--timeout 300000] [--out ir.json] [--json]';
 
 /** 由焊盘坐标推包围盒（mm）。 */
@@ -103,6 +105,11 @@ export async function cmdIr(argv) {
   const a = p.a;
   const asJson = !!a.json;
   const outPath = a.out ? resolve(String(a.out)) : resolve('ir.json');
+  if (!canWriteOutputs([a.open], outPath)) return 2;
+  if (/\.(epro2|epru)$/i.test(a.open)) {
+    console.error('导出包请用 copperledger import 离线读取。--open 需要 .eprj、.eprj2 或 .eprj3 工程。');
+    return 2;
+  }
 
   // 1) 会话
   let sessionId = a.session ? String(a.session) : null;

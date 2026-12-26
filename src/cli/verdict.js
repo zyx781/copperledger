@@ -14,6 +14,7 @@ import { CLASSES, NON_GEOMETRIC, pendingCount } from '../verdict/categories.js';
 import { validateIR } from '../ir/schema.js';
 import { validateDrcInput, identityWarnings, fingerprint, irSource } from '../verdict/inputs.js';
 import { readArgs } from './args.js';
+import { canWriteOutputs } from './output.js';
 
 /** 本命令认识的参数（`args.js` 的白名单，未知参数与非法枚举值都是退出码 2） */
 const SPEC = {
@@ -34,6 +35,7 @@ export function cmdVerdict(argv) {
 
   const irPath = String(a._[0] ?? a.ir ?? 'ir.json');
   const drcPath = a.drc ? String(a.drc) : 'drc.json';
+  if (!canWriteOutputs([irPath, drcPath], a.out)) return 2;
 
   let ir;
   let drc;

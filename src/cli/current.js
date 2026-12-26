@@ -16,6 +16,7 @@ import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { checkCurrent } from '../verdict/current.js';
 import { readArgs } from './args.js';
+import { canWriteOutputs } from './output.js';
 
 /** 本命令认识的参数（`args.js` 白名单） */
 const SPEC = {
@@ -35,6 +36,7 @@ export function cmdCurrent(argv) {
   const a = p.a;
 
   const irPath = String(a._[0] ?? a.ir ?? 'ir.json');
+  if (!canWriteOutputs([irPath, a.config], a.out)) return 2;
   if (!a.config) {
     console.error('用法: copperledger current <ir.json> --config <current.json> [--out F] [--fail-on over]');
     return 2;

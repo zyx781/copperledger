@@ -16,6 +16,7 @@ import { parseGerber } from '../gerber/parse.js';
 import { summarizeGerber } from '../gerber/measure.js';
 import { layerOfFile, reconcile } from '../gerber/reconcile.js';
 import { readArgs } from './args.js';
+import { canWriteOutputs } from './output.js';
 
 /** 常见铜层与板框扩展名 */
 const GERBER_RE = /\.(GTL|GBL|GKO|G\d+|GPT|GBP|GTS|GBS|GTO|GBO)$/i;
@@ -67,11 +68,14 @@ export function cmdReconcile(argv) {
     return 2;
   }
   const asJson = !!a.json;
+  if (!canWriteOutputs([irPath, a.gerber], a.out)) return 2;
   const ir = JSON.parse(readFileSync(resolve(String(irPath)), 'utf8'));
 
   let files;
   try {
     files = readGerberSource(String(a.gerber));
+    if (a.out && statSync(a.gerber).isDirectory() &&
+        !canWriteOutputs(files.map(f => join(a.gerber, f.name)), a.out)) return 2;
   } catch (e) {
     console.error(`读取 Gerber 失败: ${e?.message ?? e}`);
     return 2;

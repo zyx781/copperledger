@@ -16,7 +16,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdtempSync, readFileSync, statSync, writeFileSync, rmSync } from 'node:fs';
+import { existsSync, linkSync, mkdirSync, mkdtempSync, readFileSync, statSync, writeFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -29,6 +29,76 @@ const DRC = join(ROOT, 'cases', 'case3-seeded', 'drc.json');
 
 /** @param {string[]} args */
 const run = (args) => spawnSync(process.execPath, [BIN, ...args], { encoding: 'utf8', cwd: ROOT });
+
+test('编辑器导出：ir 参数解析可用，工程与输出同名时在打开编辑器前停止', () => {
+  const help = run(['ir', '--help']);
+  assert.equal(help.status, 0, help.stderr);
+  assert.match(help.stdout, /copperledger ir .*--session/);
+  for (const cmd of ['ir', 'drc']) {
+    const p = run([cmd, '--open', 'no-such-project.eprj3', '--out', './no-such-project.eprj3']);
+    assert.equal(p.status, 2);
+    assert.match(p.stderr, /输出不能覆盖输入/);
+    const archive = run([cmd, '--open', 'board.epro2']);
+    assert.equal(archive.status, 2);
+    assert.match(archive.stderr, /导出包.*eprj3/);
+  }
+});
+
+test('文件输出：板、DRC、配置、网表及对照资料不能被报告覆盖，包括默认路径与硬链接', t => {
+  const dir = mkdtempSync(join(tmpdir(), 'cl-inputs-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const board = readFileSync(IR);
+  const drc = readFileSync(DRC);
+  const irFile = join(dir, 'ir.json');
+  const drcFile = join(dir, 'drc.json');
+  writeFileSync(irFile, board);
+  writeFileSync(drcFile, drc);
+  linkSync(irFile, join(dir, '别名.json'));
+  for (const args of [
+    ['conn', '--out', '别名.json'],
+    ['verdict', '--out', 'drc.json'],
+    ['drcstats', '--out', 'ir.json'],
+    ['pack', '--out', './drc.json'],
+    ['report', 'ir.json', '--verdict', 'drc.json', '--out', 'drc.json'],
+    ['report', '--conn', 'report.html'],
+    ['import', 'demo.epru', '--netlist', 'drc.json', '--out', 'drc.json'],
+    ['kicad', 'demo.kicad_pcb', '--out', 'demo.kicad_pcb'],
+    ['schematic', 'demo.epru', '--out', 'demo.epru'],
+    ['current', '--config', 'drc.json', '--out', 'drc.json'],
+    ['elec', '--config', 'drc.json', '--out', 'drc.json'],
+    ['keepout', 'ir.json', '--out', 'ir.json'],
+    ['regress', '--before', 'a', '--after', 'b', '--conn-before', 'c', '--conn-after', 'd', '--out', 'c'],
+  ]) {
+    const p = spawnSync(process.execPath, [BIN, ...args], { encoding: 'utf8', cwd: dir });
+    assert.equal(p.status, 2, args.join(' ') + p.stderr);
+    assert.match(p.stderr, /输出不能覆盖输入/, args.join(' ') + p.stderr);
+  }
+  assert.deepEqual(readFileSync(irFile), board);
+  assert.deepEqual(readFileSync(drcFile), drc);
+});
+
+test('修复方案与修后 IR 一起预检，制造对账保护目录里的铜层原文件', t => {
+  const dir = mkdtempSync(join(tmpdir(), 'cl-apply-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const patched = join(dir, '修后.json');
+  const board = join(dir, 'board.json');
+  writeFileSync(board, readFileSync(IR));
+  const repair = target => run(['repair', board, '--drc', DRC, '--out', patched, '--apply', target]);
+  const same = repair(patched);
+  assert.equal(same.status, 2);
+  assert.match(same.stderr, /多个输出/);
+  assert.equal(repair(board).status, 2);
+  assert.equal(existsSync(patched), false);
+  assert.deepEqual(readFileSync(board), readFileSync(IR));
+  const layers = join(dir, 'gerber');
+  mkdirSync(layers);
+  const top = join(layers, 'board.GTL');
+  writeFileSync(top, 'G04 input*');
+  const p = run(['reconcile', IR, '--gerber', layers, '--out', top]);
+  assert.equal(p.status, 2);
+  assert.match(p.stderr, /输出不能覆盖输入/);
+  assert.equal(readFileSync(top, 'utf8'), 'G04 input*');
+});
 
 test('pack --json 输出可读的文件回执，verify 对缺少段落的输入给出结构化结果', t => {
   const dir = mkdtempSync(join(tmpdir(), 'cl-evidence-'));

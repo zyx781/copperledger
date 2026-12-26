@@ -17,6 +17,7 @@ import { validateIR } from '../ir/schema.js';
 import { validateDrcInput } from '../verdict/inputs.js';
 import { planRepairs, formatRepairReport } from '../verdict/repair.js';
 import { readArgs } from './args.js';
+import { canWriteOutputs } from './output.js';
 
 const SPEC = {
   bool: ['--json', '--no-conn'],
@@ -36,6 +37,7 @@ export function cmdRepair(argv) {
 
   const irPath = String(a._[0] ?? a.ir ?? 'ir.json');
   const drcPath = a.drc ? String(a.drc) : 'drc.json';
+  if (!canWriteOutputs([irPath, drcPath], a.out, a.apply)) return 2;
 
   let ir;
   let drc;

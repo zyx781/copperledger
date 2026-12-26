@@ -10,6 +10,7 @@ import { dirname, resolve } from 'node:path';
 
 import { checkKeepouts } from '../verdict/keepout.js';
 import { readArgs } from './args.js';
+import { canWriteOutputs } from './output.js';
 
 const SPEC = {
   bool: ['--json'],
@@ -27,6 +28,7 @@ export function cmdKeepout(argv) {
   if (!p.ok) return p.code;
   const a = p.a;
   const file = a._[0];
+  if (!canWriteOutputs([file], a.json ? null : a.out)) return 2;
   if (!file) {
     console.error('用法: copperledger keepout <ir.json> [--scope pour|all] [--step 0.05] [--out F] [--json]');
     return 2;

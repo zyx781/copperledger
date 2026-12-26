@@ -19,6 +19,7 @@ import { extractSchParts, extractSymbolPins } from '../ir/schdoc.js';
 import { buildProjectNets } from '../ir/schnet.js';
 import { compareDesignators, comparePinNumbers, comparePinNets, comparePinConnectivity } from '../verdict/schematic.js';
 import { readArgs } from './args.js';
+import { canWriteOutputs } from './output.js';
 
 /** 本命令认识的参数（`args.js` 白名单） */
 const SPEC = {
@@ -89,6 +90,7 @@ export function cmdSchematic(argv) {
   const a = p.a;
 
   const file = String(a._[0] ?? '');
+  if (!canWriteOutputs([file], a.out)) return 2;
   if (!file) {
     console.error('用法：copperledger schematic <工程.epro2|.epru> [--doc UUID] [--json] [--fail-on mismatch]');
     return 2;

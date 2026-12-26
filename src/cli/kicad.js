@@ -17,6 +17,7 @@ import { validateIR } from '../ir/schema.js';
 import { kicadPcbToIr } from '../ir/kicadpcb.js';
 import { annotateKicadBoard } from '../report/import-warnings.js';
 import { readArgs } from './args.js';
+import { canWriteOutputs } from './output.js';
 
 const SPEC = { bool: ['--json'], value: ['--out'] };
 const USAGE = 'copperledger kicad <board.kicad_pcb> [--out ir.json] [--json]';
@@ -30,6 +31,7 @@ export function cmdKicad(argv) {
   if (!p.ok) return p.code;
   const a = p.a;
   const inPath = String(a._[0] ?? '');
+  if (!canWriteOutputs([inPath], a.out)) return 2;
   if (!inPath) {
     console.error('用法：copperledger kicad <board.kicad_pcb> [--out ir.json] [--json]');
     return 2;

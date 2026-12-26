@@ -11,6 +11,7 @@ import { buildConnectivity } from '../verdict/connect.js';
 import { validateIR } from '../ir/schema.js';
 import { irSource } from '../verdict/inputs.js';
 import { readArgs } from './args.js';
+import { canWriteOutputs } from './output.js';
 
 const SPEC = {
   bool: ['--json', '--full'],
@@ -28,6 +29,7 @@ export function cmdConn(argv) {
   const a = p.a;
 
   const inPath = String(a._[0] ?? a.in ?? 'ir.json');
+  if (!canWriteOutputs([inPath], a.out)) return 2;
   if (!/\.json$/i.test(inPath)) {
     console.error('用法: copperledger conn <ir.json> [--out conn.json] [--full] [--top N]');
     return 2;

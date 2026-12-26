@@ -18,6 +18,7 @@ import { validateIR } from '../ir/schema.js';
 import { validateDrcInput } from '../verdict/inputs.js';
 import { packEvidence, verifyEvidence } from '../evidence/pack.js';
 import { readArgs } from './args.js';
+import { canWriteOutputs } from './output.js';
 
 const PACK_SPEC = {
   bool: ['--json', '--with-repair'],
@@ -41,6 +42,8 @@ export function cmdPack(argv) {
   const a = p.a;
   const irPath = String(a._[0] ?? a.ir ?? 'ir.json');
   const drcPath = a.drc ? String(a.drc) : 'drc.json';
+  const outPath = resolve(String(a.out ?? 'evidence.json'));
+  if (!canWriteOutputs([irPath, drcPath], outPath)) return 2;
 
   let ir;
   let drc;
@@ -64,7 +67,6 @@ export function cmdPack(argv) {
   }
 
   const pack = packEvidence(ir, drc, { withRepair: a['with-repair'] === true });
-  const outPath = resolve(String(a.out ?? 'evidence.json'));
   mkdirSync(dirname(outPath), { recursive: true });
   const data = JSON.stringify(pack, null, 1);
   writeFileSync(outPath, data, 'utf8');

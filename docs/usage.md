@@ -51,6 +51,10 @@ node bin/copperledger.js cases             # 九个案例 + 跨案例回归
 判定系统吃两样东西：**IR**（版图规范化中间表示：图元 + 网络 + 叠层 + 规则）和 **DRC 报告**（引擎原始判词）。
 IR 有两条来源，DRC 只有一条。
 
+为输出选择独立文件名。命令会检查输入与输出是否指向同一文件，包含硬链接和默认路径。
+冲突时退出 2，原文件保留。`repair --out` 写方案，`--apply` 写修后 IR，两者也要分开。
+已有的普通输出文件仍可能被更新。若要保留历次结果，请为每次复核新建目录。
+
 ### 2.1 编辑器通道（有客户端时）：手把手
 
 **前置**：命令行能调到客户端，且有一个窗口在跑。
@@ -882,7 +886,7 @@ GET  /api/export/:id/report.html|verdict.json|model.json|opens.csv
 最小门禁（离线，无客户端）：
 
 ```yaml
-- run: node --test                                                   # 696 条单测（68 个文件）
+- run: node --test                                                   # 699 条单测（68 个文件）
 - run: node bin/copperledger.js selftest
 - run: node bin/copperledger.js cases
 - run: node bin/copperledger.js site --out site                # 静态站点能生成（页数/零外链在 CI 里另查）

@@ -11,6 +11,7 @@ import { buildHtmlReport } from '../report/html.js';
 import { validateIR } from '../ir/schema.js';
 import { assertConnReport, assertVerdictReport, checkSameIr, irSource, reportSource } from '../verdict/inputs.js';
 import { readArgs } from './args.js';
+import { canWriteOutputs } from './output.js';
 
 const SPEC = {
   bool: ['--json'],
@@ -28,6 +29,8 @@ export function cmdReport(argv) {
   const a = p.a;
 
   const irPath = String(a._[0] ?? a.ir ?? 'ir.json');
+  const outPath = resolve(String(a.out ?? 'report.html'));
+  if (!canWriteOutputs([irPath, a.verdict, a.conn], outPath)) return 2;
   let ir;
   let verdict = null;
   let conn = null;
@@ -72,7 +75,6 @@ export function cmdReport(argv) {
     title: a.title ? String(a.title) : undefined,
   });
 
-  const outPath = resolve(String(a.out ?? 'report.html'));
   mkdirSync(dirname(outPath), { recursive: true });
   writeFileSync(outPath, html, 'utf8');
 
