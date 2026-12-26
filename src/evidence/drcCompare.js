@@ -152,8 +152,15 @@ export function compareWithKiCadDrc(parsed, ours) {
 
   // ── 我方两类判词：contact（零假设）与 violation（带假设）
   const findings = ours?.sweep?.findings ?? [];
-  const ourContacts = findings.filter((f) => f.state === 'contact');
-  const ourViolations = findings.filter((f) => f.state === 'violation');
+  // 对账保留原始几何轨迹。尚未确认的覆铜另列，不能靠改成未裁定让单方判词消失。
+  const geometryState = f => f.geometryState ?? f.state;
+  const ourContacts = findings.filter(f => geometryState(f) === 'contact');
+  const ourViolations = findings.filter(f => geometryState(f) === 'violation');
+  const pendingPour = findings.filter(f => f.unresolvedKind === 'pour-geometry' &&
+    ['contact','violation'].includes(f.geometryState)).map(f => ({
+      key:pairKey(uuidByUid.get(f.aUid),uuidByUid.get(f.bUid)), aUid:f.aUid, bUid:f.bUid,
+      geometryState:f.geometryState, gapMm:f.gapMm, requiredMm:f.requiredMm,
+    }));
 
   const knownIds = new Set(uuidByUid.values());
   const contactDetails = [];
@@ -240,6 +247,14 @@ export function compareWithKiCadDrc(parsed, ours) {
   const clearanceAxis = compareAxis(
     active.filter((v) => v.type === 'clearance'),
     ourViolations, `clearance（假设要求值 ${assumedRequiredMm} mm）`);
+  // 同一个填充对象在原生报告中可能归为 clearance。仅关联未配对的同 UUID 记录，
+  // 保留原文和两条轴的独立计数，避免把有间隔的间距告警也改成短路。
+  const relatedByKey = new Map();
+  for (const row of clearanceAxis.onlyKiCad) {
+    if (!relatedByKey.has(row.key)) relatedByKey.set(row.key, []);
+    relatedByKey.get(row.key).push(row.description);
+  }
+  for (const p of pendingPour) p.relatedClearance = relatedByKey.get(p.key) ?? [];
   const reportLimits = [];
   // 10.0.9 本机实测：498/499/500/501/510 对独立违规分别输出 498/499/499/499/499 条。
   // 恰有 499 条也可能完整，故只提示风险，不替其它版本、类别或单块板推断漏报数。
@@ -284,6 +299,7 @@ export function compareWithKiCadDrc(parsed, ours) {
   return {
     kicadVersion: parsed.kicadVersion,
     reportLimits,
+    pendingPour,
     units: parsed.units,
     coordinateUnits: parsed.units,
     includedSeverities: parsed.includedSeverities,
@@ -322,6 +338,7 @@ export function summarizeComparison(cmp) {
   const u = cmp.unconnected;
   return [
     axis('接触轴（零假设）', cmp.contact),
+    ...(cmp.pendingPour?.length ? [`以上接触和下列间距按原文件几何计数，其中 ${cmp.pendingPour.length} 对填充未确认，需在副本重填或核对制造铜层。`] : []),
     [axis('间距轴（假设要求值）', cmp.clearance), ...(cmp.reportLimits ?? []).map(r => r.message)].join('。'),
     `未连接：KiCad ${u.kicadNets} 网 / 我们 ${u.ourOpenNets} 网 → 交集 ${u.both}，无法归网 ${u.kicadItemsWithoutKnownNet} 条`,
   ];

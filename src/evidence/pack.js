@@ -31,7 +31,7 @@ import { canonicalJson, digestOf, sha256Hex } from './hash.js';
 
 export const EVIDENCE_FORMAT = 'copperledger-evidence/1';
 export const CLASSIFIER_VERSION = 'classify-v4-net-identity';
-const SWEEP_VERSION = 'sweep-v1';
+const SWEEP_VERSION = 'sweep-v2-pour';
 
 /** 证据包里必须有的段落（缺一段就算不完整） */
 const REQUIRED_PARTS = ['inputs.ir', 'inputs.drc', 'params', 'results.verdict', 'results.sweep', 'algorithm'];

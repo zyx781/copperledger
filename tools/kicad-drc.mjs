@@ -114,6 +114,9 @@ function main() {
   }
   const conn = buildConnectivity(ir, { topN: 999 });
   const cmp = compareWithKiCadDrc(parsed, { sweep, conn, ir, assumedRequiredMm: requiredMm });
+  if (cmp.pendingPour.some(p => p.relatedClearance.length)) {
+    warnings.push('未确认填充的对象对在原生间距判词中也有记录，见 cmp.pendingPour 的 relatedClearance。两轴分列保留。');
+  }
   const tieCount = cmp.unmatchedContactDetails.filter(p=>p.declaredTie).length;
   const relatedCount = cmp.unmatchedContactDetails.filter(p=>p.relatedTies?.length).length;
   const pinCount = cmp.unmatchedContactDetails.filter(p=>p.samePin).length;
@@ -128,7 +131,7 @@ function main() {
     + `，severity ${parsed.includedSeverities.join('/') || '?'}`
     + `，违例 ${parsed.violations.length} 条 / 未连接 ${parsed.unconnected.length} 条`);
   console.log(`  我方         IR 图元 ${ir.prims.length}（焊盘 ${stats.padsModeled}/${stats.pads}）`
-    + `，间距判词 接触 ${sweep.counts.contact} / 违规 ${sweep.counts.violation} / 未裁定 ${sweep.counts.unresolved}`);
+    + `，全板扫描 已判接触 ${sweep.counts.contact} / 违规 ${sweep.counts.violation} / 未裁定 ${sweep.counts.unresolved}`);
   console.log(`  扫描范围     未实化 ${sweep.stats.unrealized} / 误差界未知 ${sweep.stats.unresolvedPrims}`
     + ` / 未建模铜图形 ${stats.copperGraphics.total} / 未填充区域 ${stats.zonesWithoutFill}`);
   for (const warning of warnings) console.log('  复核提示     ' + warning);
@@ -161,6 +164,10 @@ function main() {
 
   if (a['fail-on-mismatch'] && cmp.reportLimits?.length) {
     console.error('引擎报告可能受限，不能据此判定门禁。' + cmp.reportLimits.map(r => r.message).join('；'));
+    return 2;
+  }
+  if (a['fail-on-mismatch'] && cmp.pendingPour.length) {
+    console.error('覆铜填充状态未确认，严格检查不完整。原始几何记录已保留。');
     return 2;
   }
   const mismatch = [cmp.contact, cmp.clearance].reduce((n, c) =>

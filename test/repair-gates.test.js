@@ -236,3 +236,11 @@ test('接口兼容：translatePrim / resizeWidth 仍是纯函数，不改入参'
   assert.equal(p.points[0].x, 0);
   assert.equal(moved.points[0].x, 1);
 });
+test('F177 未确认覆铜新增邻接或由间距变为接触时，G3 仍阻止放行', () => {
+  const pending=geometryState=>({pairKey:'1|2',state:'unresolved',unresolvedKind:'pour-geometry',geometryState});
+  const a={findings:[pending('violation')]}, b={findings:[pending('contact')]};
+  assert.equal(fullBoardDiff({findings:[]},b).ok,false);
+  assert.equal(fullBoardDiff(a,b).newPour.length,1);
+  assert.equal(fullBoardDiff(b,b).ok,true);
+  assert.equal(fullBoardDiff(b,{findings:[{pairKey:'1|2',state:'contact'}]}).ok,false);
+});

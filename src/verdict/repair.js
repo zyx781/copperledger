@@ -26,7 +26,7 @@ import { sweepClearance, rulesFromItems, requiredForNetPair } from './sweep.js';
 import { realizePrim, shapeDist, CONTACT_TOL, primLayers } from './shapes.js';
 import { digestOf } from '../evidence/hash.js';
 
-export const REPAIR_ALGORITHM_VERSION = 'v3-gates-1';
+export const REPAIR_ALGORITHM_VERSION = 'v3-gates-2';
 export const CANDIDATE_STATES = ['generated', 'locally_validated', 'globally_validated', 'accepted', 'rejected'];
 export const GATES = ['G1', 'G2', 'G3', 'G4', 'G5', 'G6', 'G7'];
 
@@ -239,6 +239,7 @@ export function localScan(patched, ctx) {
  * 判据（任何一个成立即拒绝候选）：
  *   · 修补后出现基线没有的 violation（含接触）
  *   · 修补后出现基线没有的、**规则已知**的跨阈 unresolved（证据不足不许当通过）
+ *   · 出现新的未确认覆铜邻接，或原有未确认覆铜的几何判定改变
  * 规则缺失导致的 unresolved（no-rule）单独统计为覆盖缺口，不算候选的错。
  *
  * @param {{findings:any[]}} baseSweep
@@ -250,23 +251,29 @@ export function fullBoardDiff(baseSweep, afterSweep, opts = {}) {
   const keyOf = (f) => f.pairKey;
   const baseViol = new Set(baseSweep.findings.filter((f) => f.state === 'violation' || f.state === 'contact').map(keyOf));
   const baseInterval = new Set(baseSweep.findings.filter((f) => f.state === 'unresolved' && f.unresolvedKind === 'interval').map(keyOf));
+  const pendingPour = f => f.unresolvedKind === 'pour-geometry';
+  const pourKey = f => keyOf(f) + ':' + f.geometryState;
+  const basePour = new Set(baseSweep.findings.filter(pendingPour).map(pourKey));
 
   const newViolations = afterSweep.findings
     .filter((f) => (f.state === 'violation' || f.state === 'contact') && !baseViol.has(keyOf(f)) && !ignore.has(keyOf(f)));
   const newInterval = afterSweep.findings
     .filter((f) => f.state === 'unresolved' && f.unresolvedKind === 'interval' && !baseInterval.has(keyOf(f)) && !ignore.has(keyOf(f)));
+  const newPour = afterSweep.findings
+    .filter(f => pendingPour(f) && !basePour.has(pourKey(f)) && !ignore.has(keyOf(f)));
   const disappeared = baseSweep.findings
     .filter((f) => (f.state === 'violation' || f.state === 'contact') && !afterSweep.findings.some((g) => keyOf(g) === keyOf(f)));
 
   return {
     newViolations,
     newInterval,
+    newPour,
     disappeared,
     coverage: {
       afterFindings: afterSweep.findings.length,
       noRuleUnresolved: afterSweep.findings.filter((f) => f.unresolvedKind === 'no-rule').length,
     },
-    ok: newViolations.length === 0 && newInterval.length === 0,
+    ok: newViolations.length === 0 && newInterval.length === 0 && newPour.length === 0,
   };
 }
 
@@ -555,7 +562,8 @@ export function planRepairs(ir, drc, opts = {}) {
       combined = {
         attempt,
         candidates: chain.map((r) => r.label),
-        sweep: { counts: sweep.counts, newViolations: diff.newViolations.length, newInterval: diff.newInterval.length },
+        sweep: { counts: sweep.counts, newViolations: diff.newViolations.length, newInterval: diff.newInterval.length,
+          newPour: diff.newPour.length },
         connection: { lost: sd.lostConnections.length, crossNet: sd.crossNetMerges.length },
         effectiveness: { stillFixed, ineffective: ineffective.length, transitionsOk: tm2.ok },
         ok: ok && ineffective.length === 0 && tm2.ok,
@@ -569,6 +577,7 @@ export function planRepairs(ir, drc, opts = {}) {
         detail: {
           newViolations: diff.newViolations.length,
           newInterval: diff.newInterval.length,
+          newPour: diff.newPour.length,
           lost: sd.lostConnections.length,
           crossNet: sd.crossNetMerges.length,
           ineffective: ineffective.map((x) => `${x.targetPair}→${x.to}`),
@@ -720,11 +729,13 @@ function evaluateCandidate(ctx) {
     ok: g3diff.ok,
     newViolations: g3diff.newViolations.length,
     newInterval: g3diff.newInterval.length,
+    newPour: g3diff.newPour.length,
     disappeared: g3diff.disappeared.length,
     coverage: g3diff.coverage,
     samples: {
       newViolations: g3diff.newViolations.slice(0, 3),
       newInterval: g3diff.newInterval.slice(0, 3),
+      newPour: g3diff.newPour.slice(0, 3),
     },
   };
   rec.evidence.G3 = gates.G3;
@@ -733,6 +744,7 @@ function evaluateCandidate(ctx) {
     rec.failedAt = 'G3';
     if (g3diff.newViolations.length) reasons.push(`全板复检出现 ${g3diff.newViolations.length} 条新违规`);
     if (g3diff.newInterval.length) reasons.push(`全板复检出现 ${g3diff.newInterval.length} 条新的跨阈未裁定`);
+    if (g3diff.newPour.length) reasons.push(`全板复检有 ${g3diff.newPour.length} 对涉及未确认覆铜的几何变化`);
     return rec;
   }
 
@@ -857,12 +869,12 @@ export function formatRepairReport(report) {
   const lines = [];
   lines.push(`修复规划：${report.project}（算法 ${report.algorithm.version}）`);
   lines.push(`  基线   真实违规 ${report.baseline.realCount}（${report.baseline.counts['real-short'] ?? 0} 短路 / ${report.baseline.counts['real-clearance'] ?? 0} 间距）`);
-  lines.push(`         全板扫描 接触 ${report.baseline.sweep.contact} / 违规 ${report.baseline.sweep.violation} / 未裁定 ${report.baseline.sweep.unresolved}（其中无规则 ${report.baseline.sweep.unresolved - 0}）`);
+  lines.push(`         全板扫描 接触 ${report.baseline.sweep.contact} / 违规 ${report.baseline.sweep.violation} / 未裁定 ${report.baseline.sweep.unresolved}（其中无规则 ${report.rules.sweep.noRule}、填充未确认 ${report.rules.sweep.pourUnresolved}）`);
   lines.push(`  规则   ${report.rules.learnedNetPairs} 个网络对学到要求值；未覆盖：${report.rules.uncovered.join('、')}`);
   lines.push(`  候选   generated ${report.stateMachine.generated} / locally ${report.stateMachine.locally_validated} / globally ${report.stateMachine.globally_validated} / rejected ${report.stateMachine.rejected}`);
   lines.push(`  规划   ${report.planned} 条通过全部闸门，${report.unrepairable.length} 条在搜索空间内未找到方案`);
   if (report.combination) {
-    lines.push(`  组合   第 ${report.combination.attempt + 1} 次${report.combination.ok ? '通过' : '仍未通过'}：新违规 ${report.combination.sweep.newViolations}、新跨阈未裁定 ${report.combination.sweep.newInterval}、新断连 ${report.combination.connection.lost}、新跨网 ${report.combination.connection.crossNet}`);
+    lines.push(`  组合   第 ${report.combination.attempt + 1} 次${report.combination.ok ? '通过' : '仍未通过'}：新违规 ${report.combination.sweep.newViolations}、新跨阈未裁定 ${report.combination.sweep.newInterval}、新覆铜待核 ${report.combination.sweep.newPour}、新断连 ${report.combination.connection.lost}、新跨网 ${report.combination.connection.crossNet}`);
   }
   lines.push(`  修后   真实违规 ${report.final.realCount}${report.final.shorts !== null ? `，短路 ${report.final.shorts}，未连接网络 ${report.final.openNets}` : ''}`);
   for (const r of report.repairs) {

@@ -11,12 +11,13 @@
  *        floating   —— 孤立单图元（走线/过孔/覆铜），即死端
  *
  * 已知假设（同时写进报告，不藏在代码里）：
- *   - 覆铜分两种几何来源，处理规则不同（findings F15 / F22 / R07）：
+ *   - 覆铜区分几何来源，处理规则不同（findings F15 / F22 / R07）：
  *       filled  （POURED/FILL 的实际填充结果）→ **就是厂里会做出来的铜**，
  *               与异网铜接触即真短路，按真实几何合并；
  *       outline （只是覆铜范围轮廓）→ 实际填铜会留反焊盘，轮廓无法区分
  *               "异网铜落在反焊盘里"和"铜皮桥接"，因此保守地不合并、不给结论。
- *   - 过孔视为贯通全部铜层（不区分盲埋孔）。
+ *       unknown（几何来源未确认）不判反焊盘，也不与异网合并。
+ *   - 过孔按 IR 声明的参与铜层处理。
  *   - 丝印 / 阻焊 / 钢网不参与连通。
  */
 
@@ -312,6 +313,8 @@ export function buildConnectivity(ir, opts = {}) {
   const pourFallback = boardPourSource(ir);
   /** @type {Map<number, string>} uid → 覆铜几何来源 */
   const pourSrcByUid = new Map();
+  const confidence = {unknown: 0, outline: 1, filled: 2};
+  const rank = p => confidence[pourSrcByUid.get(p.uid) ?? pourFallback];
 
   for (const p of prims) {
     const r = realizePrim(p, copperLayers);
@@ -358,7 +361,7 @@ export function buildConnectivity(ir, opts = {}) {
    */
   const microCandidates = [];
   /** 覆铜与异网铜的关系统计 */
-  const pourStats = { insideAntipad: 0, crossing: 0, bridged: 0, byPair: {} };
+  const pourStats = { insideAntipad: 0, crossing: 0, uncertain: 0, bridged: 0, byPair: {} };
   const intrusions = [];
 
   for (let i = 0; i < entries.length; i++) {
@@ -417,8 +420,11 @@ export function buildConnectivity(ir, opts = {}) {
       const aIsPour = a.kind === 'pour';
       const bIsPour = b.kind === 'pour';
       if ((aIsPour || bIsPour) && a.net && b.net && a.net !== b.net) {
-        const pourEntry = aIsPour ? a : b;
-        const otherEntry = aIsPour ? b : a;
+        // 两片覆铜相交时应同时核对两者的来源。先取证据较弱的一方作为报告主体，
+        // 避免 filled 在文件里排第一就把 unknown / outline 当成实铜合并。
+        const first = !bIsPour || (aIsPour &&
+          (rank(a) < rank(b) || (rank(a) === rank(b) && a.uid < b.uid)));
+        const [pourEntry, otherEntry] = first ? [a,b] : [b,a];
         const src = pourSrcByUid.get(pourEntry.uid) ?? pourFallback;
         const key = `${pourEntry.net} → ${otherEntry.net}`;
         pourStats.byPair[key] = (pourStats.byPair[key] ?? 0) + 1;
@@ -440,6 +446,17 @@ export function buildConnectivity(ir, opts = {}) {
           continue;
         }
 
+        if (src === 'unknown') {
+          pourStats.uncertain++;
+          if (intrusions.length < 40) intrusions.push({
+            pourNet: pourEntry.net, pourUid: pourEntry.uid, otherNet: otherEntry.net,
+            otherKind: otherEntry.kind, otherUid: otherEntry.uid,
+            mode: 'unresolved', geometrySource: src,
+            position: { x: +centerOf(otherEntry.bbox).x.toFixed(4), y: +centerOf(otherEntry.bbox).y.toFixed(4) },
+            note: '填充状态未确认，保留几何接触。请在副本上重填或复核制造铜层。',
+          });
+          continue;
+        }
         // 轮廓：无法区分反焊盘与桥接，只记信息、不合并、不给结论
         const pourShape = pourEntry.shapes.find((s) => s.type === 'poly' || s.type === 'region');
         let mode = 'crossing';
@@ -461,7 +478,7 @@ export function buildConnectivity(ir, opts = {}) {
             mode, geometrySource: src,
             position: { x: +centerOf(otherEntry.bbox).x.toFixed(4), y: +centerOf(otherEntry.bbox).y.toFixed(4) },
             note: mode === 'inside'
-              ? '异网对象整体落在覆铜区内 → 反焊盘，正常'
+              ? '异网对象整体落在覆铜轮廓内，可能为反焊盘，需核对填充结果'
               : '异网对象跨越覆铜轮廓 → 轮廓无法代表填充结果，需用 Gerber 复核',
           });
         }
@@ -605,9 +622,10 @@ export function buildConnectivity(ir, opts = {}) {
     assumptions: [
       '覆铜分几何来源：filled（POURED/FILL 填充结果）按真实铜合并，与异网接触即短路（R07）',
       'outline（只有范围轮廓）不与异网铜合并：填铜会留反焊盘，轮廓无法区分"反焊盘"与"桥接"（F15）',
+      'unknown（填充状态未确认）涉及异网时仅保留几何线索。覆铜之间必须双方都为 filled 才按实铜合并。',
       '覆铜填充结果里的内环按反焊盘（洞）处理，洞内的点不算铜（F22）',
       '反焊盘用"整体在内"判定；洞的实际直径不从 API 读取，直接用填充路径（离线通道实测值）',
-      '过孔视为贯通全部铜层，未区分盲孔/埋孔',
+      '过孔按 IR 声明的铜层参与连通，孔壁间距需另查',
       '多点走线按每对相邻点实化为胶囊，不再用首尾弦线代替（R08）',
       '丝印 / 阻焊 / 钢网不参与连通',
       '焊盘 RECT 的第三参数按圆角半径处理；椭圆按 24 边形近似',
@@ -617,6 +635,7 @@ export function buildConnectivity(ir, opts = {}) {
     pourInteraction: {
       insideAntipad: pourStats.insideAntipad,
       crossing: pourStats.crossing,
+      uncertain: pourStats.uncertain,
       bridged: pourStats.bridged,
       geometrySources: pourSources,
       topPairs: Object.entries(pourStats.byPair).sort((x, y) => y[1] - x[1]).slice(0, 12)

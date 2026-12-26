@@ -9,8 +9,8 @@
  *
  * 支持边界（必须一起看 docs/support-matrix.md）：
  *   支持   同层、异网的铜—铜净间距；接触判定
- *   不支持 跨层/孔壁/板边/丝印/阻焊规则；盲埋孔；覆铜轮廓语义（只按几何算）
- *   未裁定 规则要求值未知的网络对（不猜默认值，直接记 unresolved）
+ *   不支持 跨层/孔壁/板边/丝印/阻焊规则；盲埋孔；覆铜重填
+ *   未裁定 缺规则、跨阈值或覆铜填充状态未确认。原始几何判定另存 geometryState。
  *
  * 要求值从哪里来：只从 **DRC 报告**里学（同一网络对出现过的 clearance 值）。
  * 报告里没有的网络对 → `required=null` → 该对只能判接触/未裁定，绝不套默认间距。
@@ -18,7 +18,7 @@
  */
 
 import { UniformGrid, suggestCellSize } from '../geom/grid.js';
-import { primApproxErrMm, realizePrim, shapeDist, CONTACT_TOL } from '../verdict/shapes.js';
+import { boardPourSource, pourGeometrySource, primApproxErrMm, realizePrim, shapeDist, CONTACT_TOL } from '../verdict/shapes.js';
 import { decideClearance, decisionToClass } from '../verdict/decision.js';
 import { primLayers } from '../verdict/shapes.js';
 
@@ -109,6 +109,7 @@ export function requiredForNetPair(rules, netA, netB, fallbackMm = null) {
  * @property {number} epsMm
  * @property {number|null} requiredMm
  * @property {'contact'|'safe'|'violation'|'unresolved'} state
+ * @property {string} [geometryState] 未确认填充时，单独保留只按几何计算的结果
  * @property {string} cls   映射后的五类（unresolved → unexplained）
  * @property {string} pairKey
  */
@@ -127,7 +128,8 @@ export function sweepClearance(ir, rules, opts = {}) {
   const irApprox = typeof ir.approx?.errMm === 'number' ? ir.approx.errMm : (opts.irApproxMm ?? null);
   const errOf = (prim) => primApproxErrMm(prim, irApprox);
 
-  /** @type {{uid:number, prim:any, shapes:any[], layers:number[], bbox:any, err:number|null}[]} */
+  const pourFallback = boardPourSource(ir);
+  /** @type {{uid:number, prim:any, shapes:any[], layers:number[], bbox:any, err:number|null, uncertainPour:boolean}[]} */
   const entries = [];
   const unrealized = [];
   for (const p of ir.prims ?? []) {
@@ -140,7 +142,8 @@ export function sweepClearance(ir, rules, opts = {}) {
         maxX: Math.max(bb.maxX, s.bbox.maxX), maxY: Math.max(bb.maxY, s.bbox.maxY),
       };
     }
-    entries.push({ uid: p.uid, prim: p, shapes: r.shapes, layers: r.layers, bbox: bb, err: errOf(p) });
+    const uncertainPour = p.kind === 'pour' && pourGeometrySource(p, pourFallback) !== 'filled';
+    entries.push({ uid: p.uid, prim: p, shapes: r.shapes, layers: r.layers, bbox: bb, err: errOf(p), uncertainPour });
   }
 
   // 未命中网络对规则时仍会采用假设间距，粗筛半径必须覆盖这两种判定值。
@@ -189,15 +192,16 @@ export function sweepClearance(ir, rules, opts = {}) {
       const eps = (A.err ?? 0) + (B.err ?? 0) + 1e-9;
       const required = requiredForNetPair(rules, A.prim.net, B.prim.net, opts.assumedRequiredMm ?? null);
       const dec = decideClearance({ dHatMm: d, epsMm: eps, requiredMm: required, contactTolMm: contactTol });
+      const pending = A.uncertainPour || B.uncertainPour;
       findings.push({
         aUid: A.prim.uid, bUid: B.prim.uid,
         netA: A.prim.net, netB: B.prim.net,
         gapMm: +d.toFixed(6), epsMm: eps, requiredMm: required,
-        state: dec.state, cls: decisionToClass(dec),
+        state: pending ? 'unresolved' : dec.state, cls: pending ? 'unexplained' : decisionToClass(dec),
+        ...(pending ? {geometryState: dec.state, geometryReason: dec.reason} : {}),
         pairKey: `${A.prim.uid}|${B.prim.uid}`,
-        reason: dec.reason,
-        // 未裁定要分两种：规则缺失（覆盖缺口）与区间跨阈（证据不足）
-        unresolvedKind: dec.state === 'unresolved'
+        reason: pending ? 'unconfirmed-pour' : dec.reason,
+        unresolvedKind: pending ? 'pour-geometry' : dec.state === 'unresolved'
           ? (dec.reason === 'no-required' ? 'no-rule' : 'interval')
           : null,
       });
@@ -222,6 +226,7 @@ export function sweepClearance(ir, rules, opts = {}) {
       unresolvedPrims: entries.filter((e) => e.err === null).length,
       noRule,
       intervalUnresolved: interval,
+      pourUnresolved: findings.filter(f => f.unresolvedKind === 'pour-geometry').length,
       irApproxMm: irApprox,
     },
     rules: {

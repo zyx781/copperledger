@@ -429,3 +429,18 @@ test('同对多报：两轴分别统计，每条未匹配项最多标记一次�
   assert.equal(cmp.clearance.onlyKiCad.length, 2);
   assert.equal(cmp.clearance.repeatedAfterMatch, 0);
 });
+
+test('F177 挂接相同 UUID 的间距原文，保留原始几何、排除项及单方计数边界', () => {
+  const parsed=parseKiCadDrcReport({...REPORT,unconnected_items:[],violations:[
+    {...exact,description:'clearance 0.0000 mm'}, {...exact,excluded:true,description:'excluded'},
+    {...exact,items:[{uuid:'a'},{uuid:'c'}],description:'another pair'},
+  ]});
+  const pending={...finding,state:'unresolved',unresolvedKind:'pour-geometry',geometryState:'contact'};
+  const run=rows=>compareWithKiCadDrc(parsed,{ir:{prims:pads},sweep:{findings:rows}});
+  const cmp=run([pending]);
+  assert.deepEqual(cmp.contact.onlyOurs,['a|b']);
+  assert.deepEqual(cmp.pendingPour[0].relatedClearance,['clearance 0.0000 mm']);
+  assert.equal(cmp.clearance.onlyKiCad.length,2);
+  assert.deepEqual(run([{...pending,geometryState:'safe'}]).pendingPour,[]);
+  assert.deepEqual(run([pending,finding]).pendingPour[0].relatedClearance,[]);
+});

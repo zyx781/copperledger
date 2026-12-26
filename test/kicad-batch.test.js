@@ -151,3 +151,22 @@ test('KiCad 批量回放半途失败保留旧汇总和已有各板明细，另�
   assert.deepEqual(readFileSync(previous.file),before);
   assert.deepEqual(read(file),{previous:true});
 });
+
+test('F177 覆铜几何接触即使与报告的对象完全相符，填充未确认仍阻止严格放行',t=>{
+  const input=archive(t,[`(kicad_pcb (layers (0 F.Cu signal) (31 B.Cu signal))
+    (net 1 A) (net 2 B)
+    (zone (layer F.Cu) (net 1) (uuid a)
+      (filled_polygon (pts (xy 0 0) (xy 3 0) (xy 3 2) (xy 0 2))))
+    (footprint X (layer F.Cu) (at 1 1)
+      (pad 1 smd rect (at 0 0) (size 1 1) (layers F.Cu) (net 2 B) (uuid b))))`]);
+  setViolations(input,0,[finding('shorting_items')]);
+  const plain=runBatch(input);
+  assert.equal(plain.stats.contact.matched,1);
+  assert.equal(plain.stats.withDifferences,0);
+  assert.equal(plain.stats.pendingPour,1);
+  const {cmp,sweep}=read(join(input.out,input.sources[0].id,'comparison.json'));
+  assert.equal(cmp.pendingPour[0].key,'a|b');
+  assert.equal(sweep.counts.contact,0);
+  assert.equal(sweep.counts.unresolved,1);
+  assert.equal(runBatch({...input,failOnMismatch:true}).exitCode,3);
+});

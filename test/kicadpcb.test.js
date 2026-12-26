@@ -442,3 +442,33 @@ test('KiCad 异面铜与纯开窗都不会降级本层填充，异网通孔仍�
   assert.equal(run('B.Cu').stats.pourSemanticsUnresolved,0);
   assert.equal(run('*.Cu').stats.pourSemanticsUnresolved,1);
 });
+
+test('F177 两片覆铜必须都确认填充才合并，正逆序输出相同的未裁定证据', () => {
+  const zone=(net,x)=>`(zone (net ${net}) (layer B.Cu)
+    (filled_polygon (pts (xy ${x} 0) (xy ${x+3} 0) (xy ${x+3} 3) (xy ${x} 3))))`;
+  const {ir}=fourLayers(zone(2,0)+zone(1,2)+`(footprint X (layer B.Cu) (at 4 1)
+    (pad 1 smd circle (size 0.4 0.4) (at 0 0) (layers B.Cu) (net 2 B)))`);
+  assert.deepEqual(ir.prims.slice(0,2).map(p=>p.geometrySource),['filled','unknown']);
+  for(const prims of [ir.prims,ir.prims.slice().reverse()]){
+    const board={...ir,prims};
+    const c=buildConnectivity(board);
+    assert.equal(c.summary.shorts,0);
+    assert.equal(c.pourInteraction.bridged,0);
+    assert.equal(c.pourInteraction.uncertain,2);
+    assert.equal(c.pourInteraction.insideAntipad,0);
+    assert.ok(c.pourInteraction.samples.every(s=>s.mode==='unresolved' && s.pourNet==='A'));
+    const s=sweepClearance(board,{}, {assumedRequiredMm:0.2});
+    assert.equal(s.counts.contact,0);
+    assert.equal(s.stats.pourUnresolved,2);
+    assert.ok(s.findings.every(f=>f.state==='unresolved'&&f.geometryState==='contact'&&f.cls==='unexplained'));
+  }
+  const pair=ir.prims.slice(0,2);
+  for (const second of ['outline','filled']){
+    pair[1].geometrySource=second;
+    for (const prims of [pair,pair.slice().reverse()]){
+      const board={...ir,prims};
+      assert.equal(buildConnectivity(board).summary.shorts,Number(second==='filled'));
+      assert.equal(sweepClearance(board,{}).counts.contact,Number(second==='filled'));
+    }
+  }
+});
