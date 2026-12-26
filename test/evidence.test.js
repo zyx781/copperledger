@@ -10,6 +10,11 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { mkdtempSync, rmdirSync, unlinkSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 import { packEvidence, verifyEvidence, EVIDENCE_FORMAT, CLASSIFIER_VERSION } from '../src/evidence/pack.js';
 import { digestOf, sha256Hex, canonicalJson } from '../src/evidence/hash.js';
@@ -209,6 +214,68 @@ test('缺段落 → 明确列出缺了哪几段', () => {
   assert.ok(r.integrity.missingParts.includes('inputs.drc'));
 });
 
+test('证据包转交后仍能看到导入时的覆盖限制', () => {
+  const { ir, drc } = fixture();
+  ir.exportMeta = { warnings:['有 1 个铜层图形未建模。没进 IR，不是没有。'], projectBadLines:2 };
+  const pack = JSON.parse(JSON.stringify(packEvidence(ir, drc)));
+  assert.deepEqual(pack.parts['inputs.ir'].exportMeta, ir.exportMeta);
+  assert.equal(verifyEvidence(pack).ok, true);
+});
+
+test('清单与实际段一一对应，每项字节数必须相符；失败时不执行复算', () => {
+  const { ir, drc } = fixture();
+  const pack = packEvidence(ir, drc);
+  assert.equal(pack.parts['results.repair'], null); // 合法的空段，仍在清单中
+  assert.equal(verifyEvidence(JSON.parse(JSON.stringify(pack))).ok, true);
+  for (const [change, reason] of [
+    [(p) => { p.parts.extra = {}; }, /清单漏登.*extra/],
+    [(p) => { delete p.parts.support; }, /缺少.*support/],
+    [(p) => { p.manifest.parts.push(p.manifest.parts[0]); }, /重复.*inputs.ir/],
+    [(p) => { p.manifest.parts[0].bytes++; }, /字节数.*inputs.ir/],
+    [(p) => { delete p.manifest.parts[0].bytes; }, /字节数.*inputs.ir/],
+    [(p) => { p.manifest.parts[0] = null; }, /清单第 1 项/],
+    [(p) => { p.manifest.parts[0].name = {}; }, /清单第 1 项/],
+    [(p) => { p.parts = []; }, /parts/],
+  ]) {
+    const bad = structuredClone(pack);
+    change(bad);
+    const r = verifyEvidence(bad);
+    assert.equal(r.ok, false);
+    assert.equal(r.integrity.ok, false);
+    assert.equal(r.recomputation.executed, false);
+    assert.equal(r.recomputation.skipped, false);
+    assert.match(r.issues.join('；'), reason);
+    const only = verifyEvidence(bad, { recompute: false });
+    assert.equal(only.ok, false);
+    assert.equal(only.recomputation.skipped, true);
+    assert.equal(only.recomputation.ok, null);
+  }
+});
+
+test('verify：JSON null 和空清单项报告校验失败，不打印内部异常', (t) => {
+  const dir = mkdtempSync(join(tmpdir(), 'cl-verify-'));
+  const path = join(dir, 'evidence.json');
+  t.after(() => { unlinkSync(path); rmdirSync(dir); });
+  const run = (...args) => spawnSync(process.execPath,
+    [fileURLToPath(new URL('../bin/copperledger.js', import.meta.url)), 'verify', path, ...args], { encoding: 'utf8' });
+  writeFileSync(path, 'null');
+  const text = run();
+  assert.equal(text.status, 1, text.stderr);
+  assert.match(text.stdout, /未执行（完整性未通过）/);
+  assert.match(text.stdout, /格式不匹配/);
+  const { ir, drc } = fixture();
+  const pack = packEvidence(ir, drc);
+  writeFileSync(path, JSON.stringify(pack));
+  const only = run('--no-recompute');
+  assert.equal(only.status, 0);
+  assert.match(only.stdout, /仅完整性通过/);
+  pack.manifest.parts[0] = null;
+  writeFileSync(path, JSON.stringify(pack));
+  const json = run('--json');
+  assert.equal(json.status, 1, json.stderr);
+  assert.equal(JSON.parse(json.stdout).recomputation.executed, false);
+});
+
 test('算法版本不一致 → 不许声称"可复算当前结论"', () => {
   const { ir, drc } = fixture();
   const pack = packEvidence(ir, drc, {});
@@ -218,12 +285,14 @@ test('算法版本不一致 → 不许声称"可复算当前结论"', () => {
   });
   const r = verifyEvidence(old);
   assert.equal(r.recomputation.ok, false);
+  assert.equal(r.recomputation.executed, false);
   assert.ok(r.issues.some((m) => m.includes('算法版本不一致')));
   assert.equal(r.ok, false);
 
   // 明确允许版本差异时才继续算（并留下记录）
   const r2 = verifyEvidence(old, { allowVersionMismatch: true });
   assert.equal(r2.integrity.ok, true);
+  assert.equal(r2.recomputation.executed, true);
 });
 
 test('--no-recompute → 必须报"已跳过"，不许写成通过', () => {

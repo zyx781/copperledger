@@ -112,7 +112,7 @@ export function cmdVerify(argv) {
   }
 
   console.log(`证据包：${packPath}`);
-  console.log(`  格式          ${pack.format ?? '(未知)'}`);
+  console.log(`  格式          ${typeof pack?.format === 'string' ? pack.format : '(未知)'}`);
   console.log(`  ① 完整性验证  ${r.integrity.ok ? '通过' : '失败'}（${r.integrity.checks.length} 段比对）`);
   if (r.integrity.tampered.length) console.log(`     被改动：${r.integrity.tampered.join('、')}`);
   if (r.integrity.missingParts.length) console.log(`     缺失：${r.integrity.missingParts.join('、')}`);
@@ -131,6 +131,6 @@ export function cmdVerify(argv) {
     console.log('  问题：');
     for (const m of r.issues) console.log(`    - ${m}`);
   }
-  console.log(`  结论          ${r.ok ? '通过' : '未通过'}`);
+  console.log(`  结论          ${!r.ok ? '未通过' : r.recomputation.skipped ? '仅完整性通过' : '通过'}`);
   return r.ok ? 0 : 1;
 }

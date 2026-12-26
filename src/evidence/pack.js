@@ -107,6 +107,8 @@ export function packEvidence(ir, drc, opts = {}) {
       ...(ir.reviewGeometry && { reviewGeometry: ir.reviewGeometry }),
       ...(ir.exportMeta && { exportMeta: {
         channel, docUuid, copperLayers, arcSense, transform, pcbOnlyComponents, componentFootprints,
+        ...(Array.isArray(ir.exportMeta.warnings) && { warnings: ir.exportMeta.warnings }),
+        ...(ir.exportMeta.projectBadLines != null && { projectBadLines: ir.exportMeta.projectBadLines }),
         ...(ir.exportMeta.pcb?.uuid && { pcb: { uuid: ir.exportMeta.pcb.uuid } }),
       } }),
     },
@@ -190,38 +192,69 @@ export function verifyEvidence(pack, opts = {}) {
 
   // ── ① 完整性 ──
   const integrity = { ok: true, checks, missingParts: [], tampered: [] };
-  if (!pack || pack.format !== EVIDENCE_FORMAT || !pack.parts || !Array.isArray(pack.manifest?.parts)) {
+  const rc = { skipped: !recompute, executed: false, ok: recompute ? false : null, checks: [], algorithm: pack?.parts?.algorithm };
+  if (pack?.format !== EVIDENCE_FORMAT || !pack.parts || typeof pack.parts !== 'object'
+      || Array.isArray(pack.parts) || !Array.isArray(pack.manifest?.parts)) {
     integrity.ok = false;
     issues.push(pack?.format !== EVIDENCE_FORMAT
-      ? `格式不匹配：期望 ${EVIDENCE_FORMAT}，实际 ${pack?.format ?? '(空)'}`
-      : '证据包缺少 parts 或 manifest.parts 清单');
-    return { ok: false, integrity, recomputation: { ok: false, executed: false, skipped: false, checks: [] }, issues };
+      ? `格式不匹配：期望 ${EVIDENCE_FORMAT}，实际 ${typeof pack?.format === 'string' ? pack.format : '(空或无效)'}`
+      : '证据包需要 parts 对象及 manifest.parts 清单数组');
+    return { ok: false, integrity, recomputation: rc, issues };
   }
   for (const name of REQUIRED_PARTS) {
-    const seg = getSeg(pack.parts ?? {}, name);
-    if (seg === undefined || seg === null) {
+    if (pack.parts[name] == null) {
       integrity.missingParts.push(name);
       integrity.ok = false;
       issues.push(`缺少必需段落：${name}`);
     }
   }
-  for (const p of pack.manifest?.parts ?? []) {
-    const actual = digestOf(getSeg(pack.parts, p.name));
-    const match = actual.digest === p.digest;
-    checks.push({ part: p.name, ok: match, expected: p.digest, actual: actual.digest });
+  // 段名是带点的完整键。包括值为 null 的可选段在内，每个实际段都须恰好登记一次。
+  const seen = new Set();
+  const rows = [];
+  for (const [index, p] of pack.manifest.parts.entries()) {
+    if (typeof p?.name !== 'string' || !p.name.trim() || typeof p.digest !== 'string') {
+      integrity.ok = false;
+      issues.push(`清单第 ${index + 1} 项无效：需要段名和摘要`);
+      continue;
+    }
+    rows.push(`${p.name}:${p.digest}`);
+    if (seen.has(p.name)) {
+      integrity.ok = false;
+      issues.push(`清单重复登记段落：${p.name}`);
+      continue;
+    }
+    seen.add(p.name);
+    if (!Object.hasOwn(pack.parts, p.name)) {
+      integrity.ok = false;
+      if (!integrity.missingParts.includes(p.name)) {
+        integrity.missingParts.push(p.name);
+        issues.push(`缺少清单登记的段落：${p.name}`);
+      }
+      continue;
+    }
+    const actual = digestOf(pack.parts[p.name]);
+    const match = actual.digest === p.digest && actual.bytes === p.bytes;
+    checks.push({ part: p.name, ok: match, expected: p.digest, actual: actual.digest,
+      expectedBytes: p.bytes, actualBytes: actual.bytes });
     if (!match) {
       integrity.ok = false;
       integrity.tampered.push(p.name);
-      issues.push(`段落被篡改或损坏：${p.name}`);
+      if (actual.digest !== p.digest) issues.push(`段落被篡改或损坏：${p.name}`);
+      if (actual.bytes !== p.bytes) issues.push(`清单字节数不符：${p.name}，实际 ${actual.bytes} 字节`);
     }
   }
-  const manifestDigest = sha256Hex((pack.manifest?.parts ?? []).map((p) => `${p.name}:${p.digest}`).join('\n'));
-  const manifestOk = manifestDigest === pack.manifest?.digest;
+  for (const name of Object.keys(pack.parts)) {
+    if (seen.has(name)) continue;
+    integrity.ok = false;
+    issues.push(`清单漏登段落：${name}`);
+  }
+  const manifestDigest = rows.length === pack.manifest.parts.length ? sha256Hex(rows.join('\n')) : null;
+  const manifestOk = manifestDigest !== null && manifestDigest === pack.manifest.digest;
   checks.push({ part: 'manifest', ok: manifestOk, expected: pack.manifest?.digest, actual: manifestDigest });
   if (!manifestOk) {
     integrity.ok = false;
     integrity.tampered.push('manifest');
-    issues.push('清单自身摘要不符（清单被改过）');
+    if (manifestDigest !== null) issues.push('清单自身摘要不符');
   }
   // 输入指纹：内嵌输入必须与记录的指纹一致（防止"换了输入但沿用旧结论"）
   const inputDigest = digestOf({ ir: pack.parts['inputs.ir'], drc: pack.parts['inputs.drc'] }).digest;
@@ -233,13 +266,10 @@ export function verifyEvidence(pack, opts = {}) {
   }
 
   // ── ② 独立复算 ──
-  const rc = { skipped: false, executed: true, ok: true, checks: [], algorithm: pack.parts.algorithm };
-  if (!recompute) {
-    rc.skipped = true;
-    rc.executed = false;
-    rc.ok = null; // 没跑就是没结论，不许写成通过
-    checks.push({ part: 'recomputation', ok: null, note: '按调用方要求跳过复算（只做了完整性验证）' });
-    return { ok: integrity.ok, integrity, recomputation: rc, issues };
+  if (!recompute) return { ok: integrity.ok, integrity, recomputation: rc, issues };
+  if (!integrity.ok) {
+    issues.push('完整性未通过，未进行复算');
+    return { ok: false, integrity, recomputation: rc, issues };
   }
 
   // 版本一致性：算法变了就不该假装能复现旧结论
@@ -252,11 +282,10 @@ export function verifyEvidence(pack, opts = {}) {
     actual: pack.parts.algorithm,
   });
   if (!versionOk && !opts.allowVersionMismatch) {
-    rc.ok = false;
     issues.push('算法版本不一致：证据包由旧版本生成，不能声称可复算当前结论');
-  }
-
-  if (integrity.ok && (versionOk || opts.allowVersionMismatch)) {
+  } else {
+    rc.executed = true;
+    rc.ok = true;
     // 用**内嵌**的输入重新算一遍（不读原始工程文件）
     const ir = pack.parts['inputs.ir'];
     const drc = pack.parts['inputs.drc'];
@@ -305,18 +334,7 @@ export function verifyEvidence(pack, opts = {}) {
       rc.ok = false;
       issues.push(`复算过程出错：${e?.message ?? e}`);
     }
-  } else {
-    rc.ok = false;
-    rc.executed = false;
-    if (!integrity.ok) issues.push('完整性未通过，未进行复算');
   }
 
   return { ok: integrity.ok && rc.ok === true, integrity, recomputation: rc, issues };
-}
-
-function getSeg(obj, path) {
-  // 段落名本身带点（'inputs.ir'、'results.verdict'），所以先用整名直取，
-  // 取不到才按层级路径下钻。写成纯下钻会把所有带点的段落全判成"缺失"。
-  if (obj != null && Object.prototype.hasOwnProperty.call(obj, path)) return obj[path];
-  return String(path).split('.').reduce((o, k) => (o == null ? undefined : o[k]), obj);
 }
