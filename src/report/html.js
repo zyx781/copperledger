@@ -173,18 +173,15 @@ export function classCounts(verdict) {
 export function statsRow(verdict, conn) {
   const n = classCounts(verdict);
   const stat = (label, value, color) => `<div class="stat"><span class="dot" style="background:${color}"></span><b>${value}</b> ${esc(label)}</div>`;
-  return [
-    stat('真实短路', n['real-short'], CLASS_COLOR['real-short']),
-    stat('间距不足', n['real-clearance'], CLASS_COLOR['real-clearance']),
-    stat('孔间距不足', n['hole-spacing'], CLASS_COLOR['hole-spacing']),
-    stat('板边间距不足', n['board-edge'], CLASS_COLOR['board-edge']),
-    stat('同网接触（可豁免）', n['same-net-contact'], CLASS_COLOR['same-net-contact']),
-    stat('引擎噪声（可豁免）', n['engine-noise'], CLASS_COLOR['engine-noise']),
-    stat('差分对或长度待核对', n['constraint-review'], CLASS_COLOR['constraint-review']),
-    stat(CLASS_LABEL['spacing-review'], n['spacing-review'], CLASS_COLOR['spacing-review']),
-    stat('未裁定', n.unexplained, CLASS_COLOR.unexplained),
-    stat('未连接网络', conn?.summary?.openNets ?? 0, CLASS_COLOR.connectivity),
-  ].join('\n    ');
+  const stats = verdict
+    ? [...CLASSES, 'constraint-review'].map(key => stat(CLASS_LABEL[key], n[key], CLASS_COLOR[key]))
+    : [];
+  if (conn) {
+    stats.push(stat('连通重建短路', conn.summary.shorts, CLASS_COLOR['real-short']));
+    stats.push(stat('未连接网络', conn.summary.openNets, CLASS_COLOR.connectivity));
+    if (conn.summary.floating != null) stats.push(stat('悬空图元', conn.summary.floating, CLASS_COLOR.connectivity));
+  }
+  return stats.join('\n    ');
 }
 
 /**
@@ -304,40 +301,47 @@ ${body}
  * @returns {string} 完整 HTML
  */
 export function buildHtmlReport(ir, verdict, conn, opts = {}) {
-  const title = opts.title ?? `${ir.project ?? 'PCB'} · 判词归因报告`;
+  const kind = verdict ? '判词归因报告' : conn ? '连通性报告' : '板图预览';
+  const title = opts.title ?? `${ir.project ?? 'PCB'} · ${kind}`;
   const subtitle = [
     `工程 ${esc(ir.project ?? '')}`,
     `图元 ${(ir.prims ?? []).length}`,
     `网络 ${(ir.nets ?? []).length}`,
-    `判词 ${(verdict?.items ?? []).length}`,
-    verdict ? `真实违规 <b>${verdict.realCount}</b>` : '',
-    conn ? `连通体 ${conn.summary.components} · 短路 ${conn.summary.shorts}` : '',
+    verdict ? `判词 ${verdict.items.length}` : '未提供 DRC 判词报告',
+    verdict?.realCount != null ? `真实违规 <b>${verdict.realCount}</b>` : '',
+    conn ? `连通体 ${conn.summary.components} · 短路 ${conn.summary.shorts}` : '未提供连通报告',
   ].filter(Boolean).join(' · ');
+  const opens = conn?.opens ?? [];
+  const openCount = conn?.summary?.openNets;
+  const limited = opens.length < openCount;
+  const warnings = [...(verdict?.warnings ?? []), ...(ir.exportMeta?.warnings ?? [])];
 
   const body = `<div class="stats" style="display:flex;flex-wrap:wrap;gap:18px;padding:12px 32px 4px">
     ${statsRow(verdict, conn)}
   </div>
 <main>
+  ${warnings.map(w => `<p class="note">${esc(w)}</p>`).join('\n')}
   <section>
-    <h2>板图与判词分布<span class="hint">悬停标记看坐标与证据</span></h2>
+    <h2>${verdict ? '板图与判词分布' : '板图'}<span class="hint">悬停标记看坐标与证据</span></h2>
     <div class="svgbox">${boardSvg(ir, verdict, conn, opts)}</div>
   </section>
-  <section>
-    <details${(conn?.opens?.length ?? 0) ? ' open' : ''}>
-      <summary>未连接网络与断口机制（${(conn?.opens ?? []).length} 条）</summary>
+  ${conn ? `<section>
+    <details${openCount ? ' open' : ''}>
+      <summary>未连接网络与断口机制（共 ${openCount} 个网络）</summary>
+      ${limited ? `<p class="note">连通报告仅附 ${opens.length} 条明细。可增大 conn --top 的值后重新生成。</p>` : ''}
       ${mechanismSummary(conn)}
-      ${opensTable(conn?.opens ?? [])}
+      ${limited && !opens.length ? '' : opensTable(opens)}
     </details>
-  </section>
-  <section>
+  </section>` : ''}
+  ${verdict ? `<section>
     <details>
-      <summary>逐条明细（${(verdict?.items ?? []).length} 条，按严重度排序）</summary>
-      ${itemsTable(verdict?.items ?? [])}
+      <summary>逐条明细（${verdict.items.length} 条，按严重度排序）</summary>
+      ${itemsTable(verdict.items)}
     </details>
-  </section>
+  </section>` : ''}
   <section>
     <p class="note">本报告由 <code>copperledger report</code> 生成，单文件、零外部依赖。
-    灰点为可豁免项（同网接触 / 引擎噪声），红点为真实违规，黄点为未裁定。</p>
+    ${verdict ? '灰点为可豁免项（同网接触 / 引擎噪声），红点为真实违规，黄点为未裁定。' : '未复核引擎判词，不能据此排除间距等几何违规。'}</p>
   </section>
 </main>
 <footer>copperledger · 判词归因与对账</footer>`;

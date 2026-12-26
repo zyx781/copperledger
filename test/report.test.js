@@ -101,6 +101,29 @@ test('没有 verdict / conn 时也能出图（只画板）', () => {
   const html = buildHtmlReport(IR, null, null);
   assert.match(html, /<svg/);
   assert.equal((html.match(/<circle/g) ?? []).length, 0);
+  assert.match(html, /未提供 DRC 判词报告.*未提供连通报告/);
+  assert.doesNotMatch(html, /判词 0|没有未连接网络|没有判词条目|<b>0<\/b>/);
+});
+
+test('单通道报告区分缺少数据和实测为零，并保留来源提醒', () => {
+  const html = buildHtmlReport(IR, null, CONN);
+  assert.match(html, /未提供 DRC 判词报告/);
+  assert.match(html, /<b>0<\/b> 连通重建短路/);
+  assert.doesNotMatch(html, /真实短路|没有判词条目/);
+  const v = buildHtmlReport(IR, { ...VERDICT, warnings: ['请核对<版本>'] }, null);
+  assert.match(v, /未提供连通报告/);
+  assert.match(v, /请核对&lt;版本&gt;/);
+  assert.doesNotMatch(v, /没有未连接网络|<b>0<\/b> 未连接网络/);
+});
+
+test('未连接总数取自摘要，明细被截断时不报告为零', () => {
+  const summary = { ...CONN.summary, openNets: 91 };
+  for (const opens of [CONN.opens, []]) {
+    const html = buildHtmlReport(IR, null, { summary, opens });
+    assert.match(html, /共 91 个网络/);
+    assert.ok(html.includes(`仅附 ${opens.length} 条明细`));
+    assert.doesNotMatch(html, /没有未连接网络/);
+  }
 });
 
 test('HTML 特殊字符被转义（工程名里的尖括号不会破坏结构）', () => {
