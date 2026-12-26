@@ -1,6 +1,6 @@
 # KiCad 原生 DRC 独立验证
 
-2026-12-26 · F186。68 份固定样本中取得 67 份原生报告，63 份可对照接触和间距，29 份有单方或未配对记录。余下 4 份缺少可比铜图元，另 1 份为空文件。两边都没有报出某类违规，仍须检查图元覆盖、规则和网络身份。
+2026-12-26 · F187。68 份固定样本中取得 67 份原生报告，63 份可对照接触和间距，29 份有单方或未配对记录。余下 4 份缺少可比铜图元，另 1 份为空文件。两边都没有报出某类违规，仍须检查图元覆盖、规则和网络身份。
 
 ## 如何运行
 
@@ -16,7 +16,7 @@ node tools/kicad-controls.mjs --probe-bridge --out out/bridge-new
 
 单板命令已随铜账技能分发，入口为 `node scripts/copperledger.mjs kicad-drc`。KiCad 原生 JSON 与嘉立创判词格式不同，不能混用。示例按本次批量实验的走线设置采集。省略 `--all-track-errors` 沿用 KiCad 默认行为，可能少报同一走线上的其他问题。指定了该参数但本机版本不支持时，命令报错，不会静默回退。
 
-`--keep-report` 保存 `drc.json` 和 `receipt.json`，请将回放示例中的两个路径换为命令输出的实际路径。单板回放不接受 `--all-track-errors`。有凭据时校验板文件名、板与报告的 SHA-256、KiCad 版本、单位、参数格式和报告已声明的严重级别范围。无凭据时可省略 `--receipt`，只能凭文件名核对板的来源。批量回放另核对清单和预期采集参数。凭据没有覆盖工程设置和规则文件，也没有验证签发人。
+`--keep-report` 保存 `drc.json` 和 `receipt.json`，请将回放示例中的两个路径换为命令输出的实际路径。单板回放不接受 `--all-track-errors`。有凭据时校验板文件名、板与报告的 SHA-256、KiCad 版本、单位、参数格式和报告已声明的严重级别范围。无凭据时可省略 `--receipt`，只能凭文件名核对板的来源。批量回放另核对清单和预期采集参数。版本 2 凭据还检查相邻同名工程和规则文件，不能验证签发人。旧凭据没有记录这些文件。
 
 普通模式返回 0 只表示对账完成。严格模式 `--fail-on-mismatch` 默认要求原生报告覆盖错误和警告，分歧返回 1。只核对错误时须显式传 `--severity error`。报告级别不足或疑似截断时单板严格模式返回 2。批量严格模式遇到疑似截断、或跳过的板存在有效接触或间距判词时返回 3。遇到范围问题时先查验报告，再解读数字。
 
@@ -47,9 +47,36 @@ if ($retry.Count) {
 }
 ```
 
+## F187 原工程与独立 PCB 对照
+
+固定 8 块输入，逐字节核对同一提交下的 PCB 与原始清单，均相符。使用各自原名复制到新目录，保留原始数据。6 块有同名工程文件，另两份 QA 样板 issue5750 和 pad_backdrill 在所查目录未附同名工程。以下计数来自 KiCad 10.0.9，沿用 F186 的毫米、全部级别和走线开关。A 组只读 PCB，B 组增加同名工程文件，不带原理图。另在带配套文件的目录重新采集。
+
+| 样板 | A 组未排除间距 | B 组未排除间距 | A 组未排除接触 | B 组未排除接触 | B 组已排除接触 |
+|---|---:|---:|---:|---:|---:|
+| Microwave | 2 | 2 | 6 | 6 | 0 |
+| OpenAir | 368 | 14 | 0 | 0 | 0 |
+| ext-c1 | 499 | 0 | 10 | 10 | 0 |
+| ext-r5 | 499 | 2 | 3 | 1 | 2 |
+| ext-x1 | 499 | 0 | 1 | 1 | 0 |
+
+ext-evb 的旧版输入中，接触与间距的分类在重复运行时变动，不能把差异归因于工程文件，未纳入上表。其余 5 份在带配套文件的目录中接触对象、类型及计数保持一致。KiCad 的上述三项规则均未列在忽略清单中。499 条仍有截断风险，不能相减后推断消除了多少间距问题。铜账使用统一间距假设，对照时需核对原工程的网络类和局部规则。
+
+单板与批量新采集的凭据标记 `captureVersion: 2`。在调用 KiCad 前后核对 PCB、同名 `.kicad_pro`、`.pro` 和 `.kicad_dru`，不使用易变的界面状态 `.kicad_prl`。文件名、位置类别和文件哈希写入 `projectFiles`，空数组表示未发现上述相邻文件。采集与回放均以实际板路径为准，不会按照凭据里的路径寻找文件。增、删、改任一文件都使带凭据回放停止。旧凭据未记录时保留未知提示。无法由此断言每条规则均已应用，也未覆盖环境变量、全局首选项、库或其他外部依赖。
+
+下列工程文件与对应板位于同一目录。复算时按文件名一起复制。原始材料的使用和再分发依照各来源许可。
+
+| 样板 | 同版工程 | SHA-256 |
+|---|---|---|
+| Microwave | [microwave.kicad_pro](https://raw.githubusercontent.com/KiCad/kicad-source-mirror/1ed62b5336bb1915348f6e3bf1c2b564a0921b46/demos/microwave/microwave.kicad_pro) | `ea9d9b756ae3b51d485c2dcb904f09aaee0190e4b584f038c3094536e7a9334a` |
+| OpenAir | [One-Air-Max.kicad_pro](https://raw.githubusercontent.com/KiCad/kicad-source-mirror/1ed62b5336bb1915348f6e3bf1c2b564a0921b46/demos/openair-max/One-Air-Max.kicad_pro) | `d64469625e0a2d874a7073dd13145a37ab1d33218cc2150fb55fe6f424911fa5` |
+| ext-evb | [ESP32-EVB_Rev_K1.pro](https://raw.githubusercontent.com/OLIMEX/ESP32-EVB/a3ec2f448109cb8f35ce7cb21a027bb7c837ab61/HARDWARE/REV-K1/ESP32-EVB_Rev_K1.pro) | `f8d027dcb539c15979f8c288273803d7457c0e8758078620379a38481287184d` |
+| ext-c1 | [moteus_c1.kicad_pro](https://raw.githubusercontent.com/mjbots/moteus/dfd74db65ce33b8e8a7bd9c37afc32e2ed7a1fe5/hw/c1/moteus_c1.kicad_pro) | `40d3e528c2a5c13836a4ba8d54548ae08aba098644a6109c91eda99925df0926` |
+| ext-r5 | [moteus_r5.kicad_pro](https://raw.githubusercontent.com/mjbots/moteus/dfd74db65ce33b8e8a7bd9c37afc32e2ed7a1fe5/hw/r5/moteus_r5.kicad_pro) | `43de984c12ed1cb8f41ae6accc94467a37d1d8a3d13a0498198cac2b33aea172` |
+| ext-x1 | [moteus_x1.kicad_pro](https://raw.githubusercontent.com/mjbots/moteus/dfd74db65ce33b8e8a7bd9c37afc32e2ed7a1fe5/hw/x1/moteus_x1.kicad_pro) | `0fad3a17c2a634e554db5050afaabc9f78049e5ab64da5e4c8ddcf354cb7a0b0` |
+
 ## F186 单板复现与走线参数
 
-8 块涉及原始 51 对分歧的板分别复制到独立目录，不带工程文件。按原版本进行 20 次现场采集。对 ext-c1 做三轮，分别先运行默认、扩展、默认，再按相反设置重复。固定板字节、毫米单位与 `--severity-all`，仅改变走线开关。下表统计未排除的原生判词。
+8 块涉及原始 51 对分歧的板分别复制到独立目录，不带工程文件。按原版本进行 20 次现场采集。对 ext-c1 做三轮，顺序依次为默认后加开关、加开关后默认、默认后加开关。固定板字节、毫米单位与 `--severity-all`，仅改变走线开关。下表统计未排除的原生判词。
 
 | 样板及版本 | 默认接触 | 加 `--all-track-errors` 后接触 | 默认间距 | 加参数后间距 |
 |---|---:|---:|---:|---:|

@@ -5,7 +5,7 @@ import {createHash,randomUUID} from 'node:crypto';
 import {reviewKinds} from '../../src/verdict/kicadIntent.js';
 import {kicadPcbToIr} from '../../src/ir/kicadpcb.js';
 import {KICAD_CLEARANCE_TYPES} from '../../src/evidence/kicadDrc.js';
-import {drcArgs,resolveKicadCli,validateDrcReport} from './kicad-cli.mjs';
+import {checkProjectSnapshot,drcArgs,projectSnapshot,resolveKicadCli,validateDrcReport} from './kicad-cli.mjs';
 
 const hash=b=>createHash('sha256').update(b).digest('hex');
 const read=f=>JSON.parse(readFileSync(f,'utf8').replace(/^\uFEFF/,''));
@@ -112,10 +112,12 @@ export function runBatch({sources,cache,out,subset=false,replay=false,collectOnl
         row.skip='空文件对照，无待测图元'; continue;
       }
       if(!replay) {
+        const snapshot=projectSnapshot(board);
         const run=spawnSync(cli,[...args,'--output',raw,board],{encoding:'utf8',timeout:120000});
         if(run.error || run.status!==0) throw Error(run.error?.message || run.stderr || run.stdout || 'CLI 失败');
         if(hash(readFileSync(board))!==sha256) throw Error('临时输入变化');
-        save(proof,{id,sha256,version,at:new Date().toISOString(),args,
+        checkProjectSnapshot(board,snapshot);
+        save(proof,{id,sha256,version,...snapshot,at:new Date().toISOString(),args,
           drcSha256:hash(readFileSync(raw)),log:[run.stdout,run.stderr].join('\n').trim()});
       }
       const p=read(proof),drc=read(raw);
@@ -123,6 +125,7 @@ export function runBatch({sources,cache,out,subset=false,replay=false,collectOnl
         !p.version || p.version!==drc.kicad_version || JSON.stringify(p.args)!==JSON.stringify(args)) {
         throw Error('采集凭据与输入、版本、报告哈希或采集参数不符');
       }
+      checkProjectSnapshot(board,p);
       const parsed=validateDrcReport(drc,basename(board));
       if(parsed.units!=='mm' || !parsed.includedSeverities.includes('warning')) throw Error('缺少毫米单位或警告范围');
       const excluded=v=>v.excluded||v.severity==='exclusion';

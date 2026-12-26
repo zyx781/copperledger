@@ -1,11 +1,51 @@
-import { accessSync, constants, statSync } from 'node:fs';
-import { basename, delimiter, join, resolve } from 'node:path';
+import { accessSync, constants, readFileSync, realpathSync, statSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { isDeepStrictEqual } from 'node:util';
+import { basename, delimiter, join, parse, resolve } from 'node:path';
 import { KICAD_CLEARANCE_TYPES, parseKiCadDrcReport } from '../../src/evidence/kicadDrc.js';
 
 // 单板与批量归档共用参数顺序。板路径和输出位置另传，归档移动后仍可回放。
 export function drcArgs(severity, allTracks) {
   return ['pcb', 'drc', '--format', 'json', '--units', 'mm', '--severity-' + severity,
     ...(allTracks ? ['--all-track-errors'] : [])];
+}
+
+// .kicad_prl 为界面状态，只防误写。工程与自定义规则按入口名及真实板名都检查。
+// 仅记录固定位置的内容摘要。回放绝不按凭据中的文件名读取外部文件。
+export function projectInputs(board) {
+  const paths = new Set([resolve(board), realpathSync.native(board)]);
+  return [...paths].flatMap((path, index) => {
+    const { dir, name } = parse(path);
+    return ['.kicad_pro', '.kicad_dru', '.pro', '.kicad_prl'].map(ext => ({
+      path: join(dir, name + ext), location: index ? 'target' : 'board', ext,
+    }));
+  });
+}
+
+export function projectSnapshot(board) {
+  const files = [];
+  for (const { path, location, ext } of projectInputs(board)) {
+    if (ext === '.kicad_prl') continue;
+    let data;
+    try {
+      data = readFileSync(path);
+    } catch (error) {
+      if (error.code === 'ENOENT') continue;
+      throw new Error(`无法核对工程或规则文件 ${path}：${error.message}`);
+    }
+    files.push({ location, name: basename(path), sha256: createHash('sha256').update(data).digest('hex') });
+  }
+  return { captureVersion: 2, projectFiles: files };
+}
+
+export function checkProjectSnapshot(board, proof) {
+  if (proof.captureVersion === undefined && proof.projectFiles === undefined) return null;
+  if (proof.captureVersion !== 2 || !Array.isArray(proof.projectFiles)) throw new Error('采集凭据的工程文件清单或版本无效');
+  const current = projectSnapshot(board);
+  if (!isDeepStrictEqual(proof.projectFiles, current.projectFiles)) {
+    throw new Error('工程或规则文件与采集时不一致，请还原同版相邻文件或重新采集');
+  }
+  return current;
 }
 
 function executable(file) {

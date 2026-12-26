@@ -29,7 +29,7 @@ CL review "ir.json" --drc "drc.json"
 
 有同版报告时，用 `CL kicad-drc "板.kicad_pcb" --report "板.drc.json" --json "对账.json"` 离线回放。省略 `--report` 会调用本机 `kicad-cli` 重新采集。用 `--required` 指定铜账假设的统一间距（默认 0.2 mm），注明该值未从工程规则读取。
 
-复现批量实验时，现场采集加 `--all-track-errors --keep-report`，一起留存命令打印的原生报告和凭据。回放时用 `--report "drc.json" --receipt "receipt.json"`，不能在回放时补加走线开关。检查 `capture.allTrackErrors`，缺凭据时该值为 `null`，不得按已启用解读。凭据核对板、报告字节、版本与参数格式，不包含工程规则。
+复现批量实验时，现场采集加 `--all-track-errors --keep-report`，一起留存命令打印的原生报告和凭据。回放时用 `--report "drc.json" --receipt "receipt.json"`，不能在回放时补加走线开关。检查 `capture.allTrackErrors`，缺凭据时该值为 `null`，不得按已启用解读。凭据核对板、报告字节、版本与参数格式。版本 2 还核对同名工程及规则文件的哈希。`capture.projectFiles` 为空数组表示采集时未见这些文件，缺字段表示未知。按采集时的目录关系保留文件。发现不一致时查明改版内容，不要去掉凭据强行通过。铜账没有自动应用工程规则。
 
 分别看 `cmp` 的接触、间距、未连接网络和范围外判词。普通模式退出 0 仅表示完成对账。加 `--fail-on-mismatch` 时默认要求报告覆盖错误和警告，接触或间距出现单方判词或无法配对会退出 1。退出 2 表示检查不完整，包括 `cmp.reportLimits` 标记的疑似截断。只有明确缩小到错误级别时才用 `--severity error`。未连接仅作定性对照。
 

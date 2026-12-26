@@ -301,6 +301,66 @@ test('F186 现场采集时板文件发生变化，停止比较，不复用旧报
   assert.equal(existsSync(join(dir, output)), false);
 });
 
+test('F187 采集凭据区分相邻工程、规则与界面状态，同名同字节的 PCB 不能替代它们', t => {
+  const { dir, board, report, output, invoke } = kicadFixture(t);
+  const name = board.replace(/\.kicad_pcb$/, '');
+  const pro = name + '.kicad_pro', dru = name + '.kicad_dru', old = name + '.pro', prl = name + '.kicad_prl';
+  const put = (file, content) => writeFileSync(join(dir, file), content);
+  put(pro, '{"board":{}}');
+  put(dru, '(version 1)');
+  put(prl, 'before');
+  put('another.kicad_pro', 'ignore');
+  put('pcb', `require('node:fs').copyFileSync('${report}', process.argv[process.argv.indexOf('--output') + 1]);`);
+  const live = invoke([board, '--keep-report', '--json', output], process.execPath);
+  assert.equal(live.status, 0, live.stderr);
+  const { capture } = JSON.parse(readFileSync(join(dir, output)));
+  const folder = dirname(capture.files.receipt);
+  assert.ok(folder.startsWith(join(tmpdir(), 'cl-kicad-drc-')));
+  t.after(() => rmSync(folder, { recursive: true, force: true }));
+  const proof = JSON.parse(readFileSync(capture.files.receipt));
+  assert.equal(proof.captureVersion, 2);
+  assert.deepEqual(capture.projectFiles, [pro, dru].map(file => ({
+    name: file, location: 'board', sha256: createHash('sha256').update(readFileSync(join(dir, file))).digest('hex'),
+  })));
+  assert.deepEqual(proof.projectFiles, capture.projectFiles);
+  const replay = () => invoke([board, '--report', report, '--receipt', capture.files.receipt, '--json', output]);
+  put(prl, 'after');
+  assert.equal(replay().status, 0);
+  const previous = readFileSync(join(dir, output));
+  const reject = () => {
+    const r = replay();
+    assert.equal(r.status, 2, r.stdout);
+    assert.match(r.stderr, /工程或规则文件与采集时不一致/);
+    assert.deepEqual(readFileSync(join(dir, output)), previous);
+  };
+  put(pro, '{"board":{}} ');
+  reject();
+  put(pro, '{"board":{}}');
+  rmSync(join(dir, dru));
+  reject();
+  put(dru, '(version 1)');
+  put(old, 'legacy');
+  reject();
+  rmSync(join(dir, old));
+  assert.equal(replay().status, 0);
+  writeFileSync(capture.files.receipt, JSON.stringify({ ...proof, projectFiles: undefined }));
+  assert.match(replay().stderr, /工程文件清单或版本无效/);
+  writeFileSync(capture.files.receipt, JSON.stringify({ ...proof, captureVersion: 9 }));
+  assert.equal(replay().status, 2);
+});
+
+test('F187 采集中途出现新工程文件时不能签发原环境的凭据', t => {
+  const { dir, board, report, output, invoke } = kicadFixture(t);
+  writeFileSync(join(dir, 'pcb'), `
+    const fs = require('node:fs');
+    fs.copyFileSync('${report}', process.argv[process.argv.indexOf('--output') + 1]);
+    fs.writeFileSync('123 demo.kicad_pro', '{}');`);
+  const r = invoke([board, '--json', output], process.execPath);
+  assert.equal(r.status, 2, r.stdout);
+  assert.match(r.stderr, /工程或规则文件与采集时不一致/);
+  assert.equal(existsSync(join(dir, output)), false);
+});
+
 test('编辑器导出：ir 参数解析可用，工程与输出同名时在打开编辑器前停止', () => {
   const help = run(['ir', '--help']);
   assert.equal(help.status, 0, help.stderr);

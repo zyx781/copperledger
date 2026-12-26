@@ -111,6 +111,28 @@ test('KiCad 批量回放只依赖归档，区分采集、可比板、空板和�
   assert.throws(()=>runBatch({...input,replay:false}),/空目录/);
 });
 
+test('F187 批量旧凭据保留未知提示，新凭据连只采集模式也不能遗漏新增的工程设置', t => {
+  const input=archive(t);
+  const dir=join(input.out,input.sources[0].id),file=join(dir,'receipt.json');
+  const proof=read(file);
+  assert.equal(runBatch(input).exitCode,0);
+  const result=read(join(dir,'comparison.json'));
+  assert.match(result.warnings.join(' '),/旧凭据未记录/);
+  write(file,{...proof,captureVersion:2,projectFiles:[]});
+  assert.equal(runBatch(input).exitCode,0);
+  const previous=read(join(dir,'comparison.json'));
+  assert.deepEqual(previous.capture.projectFiles,[]);
+  assert.doesNotMatch(previous.warnings.join(' '),/旧凭据未记录/);
+  write(join(dir,proof.id+'.kicad_pro'),{});
+  for (const collectOnly of [true,false]) {
+    const run=runBatch({...input,collectOnly});
+    assert.equal(run.exitCode,3);
+    assert.equal(run.stats.collected,0);
+    assert.match(read(run.file).results[0].error,/工程或规则文件/);
+    assert.deepEqual(read(join(dir,'comparison.json')),previous);
+  }
+});
+
 test('KiCad 批量凭据绑定参数、板、版本、原文哈希和报告范围',t=>{
   const input=archive(t);
   const dir=join(input.out,input.sources[0].id),p=join(dir,'receipt.json'),d=join(dir,'drc.json');
