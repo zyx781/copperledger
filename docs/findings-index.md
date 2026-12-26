@@ -1,7 +1,7 @@
 # Findings 索引（自动生成，勿手改）
 
 > 由 `node tools/findings-index.mjs` 从 [`findings.md`](findings.md) 的 `## F…` 标题与 `**状态：…**` 行生成；
-> `node tools/findings-index.mjs --check` 只比对不写。共 175 条。
+> `node tools/findings-index.mjs --check` 只比对不写。共 176 条。
 
 | # | 标题 | 状态 |
 |---|---|---|
@@ -180,3 +180,4 @@
 | **F173** | 编辑器板框解析保留圆弧，避免角度被当作坐标 | 已验证。 |
 | **F174** | 更新外部板扫描表并按样本组核对 README | 已验证。 |
 | **F175** | 用 KiCad 原生报告核对搜索半径、焊盘朝向和近同位孔 | 已验证，整板分歧待逐项归因。 |
+| **F176** | 用 Gerber 复核切角、偏心和去环，并识别 KiCad 间距报告的截断风险 | 已验证。 |

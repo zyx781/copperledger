@@ -336,7 +336,7 @@ export function rotatedEllipse(cx, cy, rx, ry, rotationDeg) {
  *
  * 语义：
  *  - 焊盘 layer=12（MULTI）→ 全部铜层（插件焊盘）
- *  - 过孔 → 全部铜层（当前不区分盲埋孔，写在假设里）
+ *  - 过孔 → 导入器给出的有效铜层，可能为部分层
  *  - 走线/覆铜 → 自身层
  *  - 非铜层（丝印/阻焊等）→ 空集，不参与连通
  *

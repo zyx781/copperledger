@@ -12,9 +12,10 @@ import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { KICAD_CLEARANCE_TYPES, KICAD_CONTACT_TYPES } from '../src/evidence/kicadDrc.js';
 import { resolveKicadCli, validateDrcReport } from './lib/kicad-cli.mjs';
+import { probeLimit } from './lib/kicad-limit.mjs';
 
 const replay = fileURLToPath(new URL('./kicad-drc.mjs', import.meta.url));
-const usage = '用法 node tools/kicad-controls.mjs --out <新目录>';
+const usage = '用法 node tools/kicad-controls.mjs --out <新目录> [--probe-limit]';
 const write = (file, data) => writeFileSync(file, data, { flag: 'wx' });
 const json = obj => JSON.stringify(obj, null, 2) + '\n';
 const read = file => JSON.parse(readFileSync(file, 'utf8').replace(/^\uFEFF/, ''));
@@ -171,7 +172,9 @@ function collectCase(c, dir, cli) {
 }
 
 function main() {
-  const { values } = parseArgs({ options: { out: { type: 'string', multiple: true }, help: { type: 'boolean' } } });
+  const { values } = parseArgs({ options: {
+    out: { type: 'string', multiple: true }, help: { type: 'boolean' }, 'probe-limit': { type: 'boolean' },
+  } });
   if (values.help) { console.log(usage); return 0; }
   if (values.out?.length !== 1 || !values.out[0].trim()) throw new Error(usage);
   const dir = resolve(values.out[0]);
@@ -179,6 +182,7 @@ function main() {
   const cli = resolveKicadCli();
   mkdirSync(dirname(dir), { recursive: true });
   mkdirSync(dir);
+  if (values['probe-limit']) return probeLimit(dir, cli);
   const rows = [];
   for (const c of controlCases()) {
     const row = collectCase(c, dir, cli);

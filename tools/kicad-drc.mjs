@@ -5,9 +5,9 @@
  */
 
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join, resolve, dirname, basename } from 'node:path';
+import { join, resolve, dirname, basename, parse } from 'node:path';
 import { parseArgs } from 'node:util';
 
 import { canWriteOutputs } from '../src/cli/output.js';
@@ -18,7 +18,17 @@ import { compareWithKiCadDrc, summarizeComparison, DEFAULT_ASSUMED_CLEARANCE_MM 
 import { resolveKicadCli, validateDrcReport } from './lib/kicad-cli.mjs';
 
 const usage = '用法: node tools/kicad-drc.mjs <board.kicad_pcb> [--required 0.2] [--json out.json]\n'
-  + '      [--report drc.json | --keep-report] [--severity all|error] [--fail-on-mismatch]';
+  + '      [--report drc.json | --keep-report] [--severity all|error] [--fail-on-mismatch]\n'
+  + '      门禁默认要求报告包含 error 和 warning。仅核对错误时显式指定 --severity error。';
+
+// 现场 DRC 会读取同名工程和规则。回放也不应覆盖这些文件或其文件别名。
+function projectInputs(board) {
+  const paths = new Set([resolve(board), realpathSync.native(board)]);
+  return [...paths].flatMap(path => {
+    const { dir, name } = parse(path);
+    return ['.kicad_pro', '.kicad_dru', '.kicad_prl', '.pro'].map(ext => join(dir, name + ext));
+  });
+}
 
 function readReport(file, board) {
   let report;
@@ -75,7 +85,7 @@ function main() {
   if (!Number.isFinite(requiredMm) || requiredMm <= 0 || !['all', 'error'].includes(a.severity ?? 'all')) {
     throw new Error('要求值应为正数，严重级别仅支持 all 或 error');
   }
-  if (!canWriteOutputs([board, a.report], a.json)) return 2;
+  if (a.json && !canWriteOutputs([board, a.report, ...projectInputs(board)], a.json)) return 2;
 
   const { ir, stats, warnings } = kicadPcbToIr(readFileSync(board, 'utf8'), {
     project: basename(board, '.kicad_pcb'), withReferences:true, reviewLines:true,
@@ -87,21 +97,29 @@ function main() {
 
   const cli = a.report ? '(replay)' : resolveKicadCli();
   const parsed = a.report ? readReport(a.report, board) : collect(cli, board, a.severity ?? 'all', a['keep-report']);
+  if (a.report) warnings.push('回放按板文件名核对来源，不能证明板文件、工程规则与报告属于同一版本。');
   if (!parsed.includedSeverities.length) {
     if (a['fail-on-mismatch'] || a.severity) throw new Error('旧版报告未声明严重级别范围，无法按指定口径执行门禁');
-    console.warn('旧版报告未声明严重级别范围，仅按已有记录对照。');
-  } else if ((a.severity === 'all' || (!a.report && !a.severity)) && !parsed.includedSeverities.includes('warning')) {
-    throw new Error('要求全严重级别，报告未包含 warning');
-  }
-  if (a.severity === 'error') {
+    warnings.push('旧版报告未声明严重级别范围，仅按已有记录对照。');
+  } else if (a.severity === 'error') {
     parsed.violations = parsed.violations.filter(v => v.severity === 'error');
     parsed.unconnected = parsed.unconnected.filter(v => v.severity === 'error');
     parsed.includedSeverities = ['error'];
+    warnings.push('已指定 --severity error，仅核对错误级别，不含警告。');
+  } else if (!parsed.includedSeverities.includes('warning')) {
+    if (!a.report || a.severity === 'all' || a['fail-on-mismatch']) {
+      throw new Error('报告未包含 warning，无法执行完整对照。仅核对错误时请显式指定 --severity error');
+    }
+    warnings.push('回放报告未包含 warning，无法检查警告级别的分歧。');
   }
   const conn = buildConnectivity(ir, { topN: 999 });
   const cmp = compareWithKiCadDrc(parsed, { sweep, conn, ir, assumedRequiredMm: requiredMm });
   const tieCount = cmp.unmatchedContactDetails.filter(p=>p.declaredTie).length;
+  const relatedCount = cmp.unmatchedContactDetails.filter(p=>p.relatedTies?.length).length;
+  const pinCount = cmp.unmatchedContactDetails.filter(p=>p.samePin).length;
   if (tieCount) warnings.push(`单方接触中有 ${tieCount} 对位于同一封装声明的网络桥内。保留分歧，未自动豁免。`);
+  if (relatedCount) warnings.push(`${relatedCount} 对接触涉及网络桥焊盘，外部铜与同组其他脚同网。需核对接触范围，未自动豁免。`);
+  if (pinCount) warnings.push(`${pinCount} 对同封装同脚号焊盘标有不同网络。请核对脚号和网表，未自动合并。`);
   if (ir.reviewLines.length) warnings.push(`${ir.reviewLines.length} 条封装铜线没有参与异网间距扫描。需复核无网名铜与焊盘、走线的接触。`);
 
   console.log(`KiCad DRC 对账：${basename(board)}`);
@@ -113,7 +131,7 @@ function main() {
     + `，间距判词 接触 ${sweep.counts.contact} / 违规 ${sweep.counts.violation} / 未裁定 ${sweep.counts.unresolved}`);
   console.log(`  扫描范围     未实化 ${sweep.stats.unrealized} / 误差界未知 ${sweep.stats.unresolvedPrims}`
     + ` / 未建模铜图形 ${stats.copperGraphics.total} / 未填充区域 ${stats.zonesWithoutFill}`);
-  for (const warning of warnings) console.log('  导入提示     ' + warning);
+  for (const warning of warnings) console.log('  复核提示     ' + warning);
   if (parsed.unknown.length) console.log(`  报告里认不出的字段  ${parsed.unknown.join('；')}`);
   for (const line of summarizeComparison(cmp)) console.log(`  ${line}`);
   if (Object.keys(cmp.outOfScope).length) {
@@ -125,7 +143,7 @@ function main() {
   }
   if (cmp.clearance.onlyOurs.length) {
     console.log(`  只有我们报的间距违规 ${cmp.clearance.onlyOurs.length} 对`
-      + `（可能是误报，也可能是 KiCad 按网络类/排除项没查）——按 --required=${requiredMm} 口径`);
+      + `（需核对规则、排除项和报告完整性），按 --required=${requiredMm} 口径`);
   }
   console.log('  假设：' + cmp.assumptions[0]);
   if (cmp.unconnected.onlyKiCad.length) {
@@ -141,6 +159,10 @@ function main() {
     console.log(`  对账明细已写出：${a.json}`);
   }
 
+  if (a['fail-on-mismatch'] && cmp.reportLimits?.length) {
+    console.error('引擎报告可能受限，不能据此判定门禁。' + cmp.reportLimits.map(r => r.message).join('；'));
+    return 2;
+  }
   const mismatch = [cmp.contact, cmp.clearance].reduce((n, c) =>
     n + c.onlyKiCad.length + c.onlyOurs.length + c.ourWithoutUuid + c.kicadUnpaired, 0);
   if (a['fail-on-mismatch'] && mismatch > 0) {

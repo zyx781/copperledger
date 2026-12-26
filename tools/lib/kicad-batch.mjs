@@ -3,6 +3,7 @@ import {resolve,join,basename} from 'node:path';
 import {spawnSync,execFileSync} from 'node:child_process';
 import {createHash,randomUUID} from 'node:crypto';
 import {kicadPcbToIr} from '../../src/ir/kicadpcb.js';
+import {KICAD_CLEARANCE_TYPES} from '../../src/evidence/kicadDrc.js';
 import {resolveKicadCli,validateDrcReport} from './kicad-cli.mjs';
 
 const hash=b=>createHash('sha256').update(b).digest('hex');
@@ -22,6 +23,7 @@ function compare(row,board,raw,file) {
   }
   const {cmp,sweep,requiredMm,stats}=read(file);
   row.requiredMm=requiredMm;
+  row.reportLimits=cmp.reportLimits;
   row.unresolved=sweep.counts.unresolved;
   row.coverage={realized:sweep.stats.realized,unrealized:sweep.stats.unrealized,
     pads:stats.pads,padsModeled:stats.padsModeled,unresolvedPrims:sweep.stats.unresolvedPrims};
@@ -45,10 +47,12 @@ function summarize(results,collectOnly) {
     warnings:sum('warnings'),exclusions:sum('exclusions'),unconnected:sum('unconnected')};
   if(!collectOnly) {
     stats.compared=checked.length;
+    stats.limited=checked.filter(r=>r.reportLimits.length>0).length;
+    stats.uncomparedWithFindings=results.filter(r=>r.uncomparedInScope>0).length;
     stats.withDifferences=checked.filter(r=>r.unmatched>0).length;
     for(const key of ['contact','clearance']) {
       stats[key]=Object.fromEntries(['kicad','ours','matched','onlyKiCad','onlyOurs','ourWithoutUuid',
-        'kicadUnpaired','rescuedByPos','uuidEvidenceConflicts'].map(k=>[k,checked.reduce((n,r)=>n+r[key][k],0)]));
+        'kicadUnpaired','rescuedByPos','uuidEvidenceConflicts','repeatedAfterMatch'].map(k=>[k,checked.reduce((n,r)=>n+r[key][k],0)]));
     }
   }
   return stats;
@@ -107,13 +111,19 @@ export function runBatch({sources,cache,out,subset=false,replay=false,collectOnl
         const tmp=join(dir,'.cl-'+nonce+'.json');
         staged.push([tmp,join(dir,'comparison.json')]);
         compare(row,board,raw,tmp);
+        if(row.skip) {
+          row.uncomparedInScope=parsed.violations.filter(v=>!excluded(v)&&KICAD_CLEARANCE_TYPES.has(v.type)).length;
+          if(row.uncomparedInScope)row.skip+=`原生报告有 ${row.uncomparedInScope} 条有效接触或间距判词未对照。`;
+        }
       }
       row.ok=!row.skip;
     }catch(e){row.error=e.message.trim().slice(0,600);}
     finally{console.log(id,row.error || row.skip || row.violations+' 条 / 未连接 '+row.unconnected);}
   }
   const stats=summarize(results,collectOnly);
-  const incomplete=!stats.completed || stats.versions.length!==1 || stats.failed>0;
+  // 非严格模式仍可查阅部分结果。严格门禁优先报告未完整检查，不以分歧数代替覆盖范围。
+  const incomplete=!stats.completed || stats.versions.length!==1 || stats.failed>0 ||
+    (failOnMismatch && (stats.limited>0 || stats.uncomparedWithFindings>0));
   // 先完成整批验证。回放失败不覆盖原先的逐板数据或汇总。
   const name=(collectOnly?'collection':'summary')+(subset?'-'+hash(sources.map(s=>s.id).join('/')).slice(0,12):'');
   const failedReplay=replay && incomplete;

@@ -68,7 +68,7 @@ export function parseKiCadDrcReport(report) {
       pos: unitToMm ? posOf(it?.pos) : null,
     })) : [];
     if (!Array.isArray(v.items)) unknown.push('violation.items 不是数组');
-    return {
+    const record = {
       type: String(v.type ?? ''),
       severity: String(v.severity ?? ''),
       description: typeof v.description === 'string' ? v.description : '',
@@ -77,6 +77,8 @@ export function parseKiCadDrcReport(report) {
       pos: unitToMm ? posOf(v.pos) : null,
       items,
     };
+    // 比较重复记录时保留注释和扩展字段。常规序列化仍只输出规范化字段。
+    return Object.defineProperty(record, 'raw', {value:v});
   };
 
   const take = (arr, label) => {

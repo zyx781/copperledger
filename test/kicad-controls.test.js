@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { controlCases, controlFiles, checkControl } from '../tools/kicad-controls.mjs';
+import { limitCases, limitFixture, checkLimitReport } from '../tools/lib/kicad-limit.mjs';
 import { validateDrcReport } from '../tools/lib/kicad-cli.mjs';
 import { kicadPcbToIr } from '../src/ir/kicadpcb.js';
 import { sweepClearance } from '../src/verdict/sweep.js';
@@ -13,6 +14,37 @@ import { compareWithKiCadDrc } from '../src/evidence/drcCompare.js';
 
 // 全部测试使用合成判词，不解析或运行本机的 kicad-cli。
 const cases = controlCases();
+test('KiCad 条数实验：独立违规对的几何与 UUID 已知，两个半板恰好拼回整板', () => {
+  assert.equal(cases.length, 18);
+  const panels = limitCases.map(limitFixture);
+  assert.deepEqual(panels.map(p => p.expected.size), [498, 499, 500, 501, 510, 510, 255, 255]);
+  const [full, defaults, a, b] = panels.slice(-4);
+  assert.equal(defaults.pcb, full.pcb);
+  assert.deepEqual(new Set([...a.expected, ...b.expected]), full.expected);
+  for (const p of [full, a, b]) {
+    const {ir} = kicadPcbToIr(p.pcb);
+    const scan = sweepClearance(ir, {requiredByNetPair:new Map()}, {assumedRequiredMm:0.2});
+    const ids = new Map(ir.prims.map(prim => [prim.uid, prim.raw.uuid]));
+    const hits = scan.findings.filter(f => f.state === 'violation');
+    assert.equal(ir.prims.length, 1020);
+    assert.ok(hits.every(f => f.gapMm === 0.14));
+    assert.deepEqual(new Set(hits.map(f => [ids.get(f.aUid), ids.get(f.bUid)].sort().join('|'))), p.expected);
+  }
+});
+
+test('KiCad 条数实验：原生记录按双 UUID 核验，不预设其他版本的报告上限', () => {
+  const {expected} = limitFixture(limitCases[4]);
+  const violations = [...expected].map(key => ({type:'clearance', severity:'error',
+    items:key.split('|').reverse().map(uuid => ({uuid}))}));
+  const report = {source:'independent.kicad_pcb', kicad_version:'test', coordinate_units:'mm',
+    included_severities:['error','warning'], violations, unconnected_items:[]};
+  const check = changes => checkLimitReport({...report, ...changes}, 'test', expected);
+  assert.deepEqual(check({}), expected);
+  assert.equal(check({violations:violations.slice(0, 499)}).size, 499);
+  for (const changes of [{source:'other.kicad_pcb'}, {kicad_version:'other'}, {included_severities:['error']},
+    {violations:[]}, {violations:[violations[0], violations[0]]}, {violations:[{...violations[0], excluded:true}]},
+    {violations:[{...violations[0], items:[{uuid:'x'}, {uuid:'y'}]}]}]) assert.throws(() => check(changes));
+});
 const fixture = id => cases.find(c => c.id === id);
 function scan(c) {
   const { ir, warnings } = kicadPcbToIr(controlFiles(c).kicad_pcb);

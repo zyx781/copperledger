@@ -246,6 +246,28 @@ test('只有本地报的接触对保留定位信息，明确网络桥也不自�
   prims[1].padNumber='3';
   assert.equal(run().unmatchedContactDetails[0].declaredTie,null);
 });
+test('网络桥邻接要有组内同网脚，外部走线与同脚号异网都保持单方接触', () => {
+  const parsed = parseKiCadDrcReport({...REPORT,violations:[],unconnected_items:[]});
+  const prims = pads.map(p=>({...p, padNumber:String(p.uid),
+    raw:{...p.raw, component:'fp1',designator:'NT1',netTieGroups:['1, 2']}}));
+  prims.push({uid:3,kind:'track',net:'B',raw:{uuid:'c'}});
+  const run=()=>compareWithKiCadDrc(parsed,{ir:{prims},sweep:{
+    findings:[{aUid:3,bUid:1,state:'contact'},{aUid:1,bUid:2,state:'contact'}]}});
+  const c=run(), [ext,inner]=c.unmatchedContactDetails;
+  assert.deepEqual(c.contact.onlyOurs,['a|c','a|b']);
+  assert.equal(ext.declaredTie,null);
+  assert.equal(ext.relatedTies[0].peerUid,2);
+  assert.ok(inner.declaredTie);
+  prims[2].net='C';
+  assert.equal(run().unmatchedContactDetails[0].relatedTies,undefined);
+  prims[1].padNumber='1';
+  const r=run();
+  assert.deepEqual(r.unmatchedContactDetails[1].samePin,{component:'fp1',pad:'1'});
+  assert.equal(r.unmatchedContactDetails[1].declaredTie,null);
+  assert.equal(r.contact.onlyOurs.length,2);
+  prims[1].raw.component='fp2';
+  assert.equal(run().unmatchedContactDetails[1].samePin,undefined);
+});
 function comparePairs(violations, prims = pads, findings = [finding], fields = {}) {
   const parsed = parseKiCadDrcReport({ ...REPORT, unconnected_items: [], violations, ...fields });
   return compareWithKiCadDrc(parsed, { ir: { prims }, sweep: { findings } }).clearance;
@@ -348,4 +370,62 @@ test('未连接：无效板内 UUID、异网、单端及同一 UUID 跨网冲突
     assert.equal(result.kicadItemsWithoutKnownNet, 1);
   }
   assert.equal(check([...pads, named, { ...aliased, net: 'B' }], ['b', 'c']).both, 1);
+});
+
+test('报告边界：仅 10.0.9 的有效间距记录达到 499 条时提示疑似截断，计数不变', () => {
+  function run(n, version = '10.0.9') {
+    const violations = [
+      ...Array(n).fill(exact), { ...exact, excluded: true }, { ...exact, severity: 'exclusion' },
+      { ...exact, type: 'shorting_items' },
+    ];
+    return compareWithKiCadDrc(parseKiCadDrcReport({ ...REPORT, kicad_version: version, violations }),
+      { ir: { prims: pads }, sweep: { findings: [finding] } });
+  }
+  assert.deepEqual(run(498).reportLimits, []);
+  assert.deepEqual(run(499, '10.0.8').reportLimits, []);
+  assert.deepEqual(run(510, '10.0.10').reportLimits, []);
+  for (const n of [499, 500]) {
+    const cmp = run(n);
+    assert.equal(cmp.reportLimits.length, 1);
+    assert.equal(cmp.reportLimits[0].name, 'clearance');
+    assert.equal(cmp.reportLimits[0].observed, n);
+    assert.match(cmp.reportLimits[0].message, /10\.0\.9.*疑似截断.*499/);
+    assert.equal(cmp.clearance.kicad, n);
+    assert.equal(cmp.clearance.matched, 1);
+    assert.equal(cmp.clearance.onlyKiCad.length, n - 1);
+    assert.equal(cmp.clearance.repeatedAfterMatch, n - 1);
+    const lines = summarizeComparison(cmp);
+    assert.equal(lines.length, 3);
+    assert.match(lines[1], /完全相同.*疑似截断/);
+  }
+});
+
+test('同对多报：整条原始记录一致才计入 repeatedAfterMatch，字段顺序无关', () => {
+  const row = { ...exact, description: '间距', comment: '原始注释', pos: { x: 10, y: 5 },
+    items: [{ uuid: 'a', description: 'A', pos: { x: 0, y: 0 } }, { uuid: 'b' }] };
+  const { items, ...fields } = row;
+  const records = [
+    row, structuredClone(row), { items, ...fields },
+    { ...row, layer: '另一层' }, { ...row, description: '其它间距' }, { ...row, pos: { x: 10, y: 6 } },
+    { ...row, comment: '另一条注释' }, { ...row, items: [...items].reverse() },
+    { ...row, items: [{ ...items[0], pos: { x: 0.1, y: 0 } }, items[1]] },
+    { ...row, items: [{ ...items[0], description: '坐标相同，说明不同' }, items[1]] },
+  ];
+  const cmp = comparePairs(records);
+  assert.equal(cmp.matched, 1);
+  assert.equal(cmp.onlyKiCad.length, records.length - 1);
+  assert.equal(cmp.repeatedAfterMatch, 2);
+  assert.equal(comparePairs(records, pads, []).repeatedAfterMatch, 0, '没有严格匹配时不计入');
+});
+
+test('同对多报：两轴分别统计，每条未匹配项最多标记一次，不免除单方判词', () => {
+  const contact = { ...exact, type: 'shorting_items' };
+  const parsed = parseKiCadDrcReport({ ...REPORT, violations: [contact, contact, contact, exact, exact] });
+  const hit = { ...finding, state: 'contact' };
+  const cmp = compareWithKiCadDrc(parsed, { ir: { prims: pads }, sweep: { findings: [hit, hit] } });
+  assert.equal(cmp.contact.matched, 2);
+  assert.equal(cmp.contact.onlyKiCad.length, 1);
+  assert.equal(cmp.contact.repeatedAfterMatch, 1);
+  assert.equal(cmp.clearance.onlyKiCad.length, 2);
+  assert.equal(cmp.clearance.repeatedAfterMatch, 0);
 });

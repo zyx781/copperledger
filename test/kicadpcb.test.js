@@ -321,3 +321,124 @@ test('梯形焊盘：两根轴同时非零时拒绝（文档说只有一根轴�
   assert.equal(stats.padsUnsupported, 1);
   assert.equal(stats.customRejected['trapezoid-both-axis'], 1);
 });
+
+// F176 以铜层为准，分开描述实际铜形、钻孔和非铜开窗。
+function fourLayers(body) {
+  return kicadPcbToIr(`(kicad_pcb
+    (layers (0 F.Cu signal) (2 B.Cu signal) (4 In1.Cu signal) (6 In2.Cu signal))
+    (net 1 A) (net 2 B) ${body})`);
+}
+
+test('KiCad 纯开窗不生成铜，混合层取实际铜层，无法判定的焊盘仍计入分母', () => {
+  const {ir,stats,warnings}=fourLayers(`(footprint X (layer B.Cu) (at 0 0)
+    (pad 1 smd rect (at 0 0) (size 1 1) (layers F.Paste F.Mask))
+    (pad 2 smd rect (at 2 0) (size 1 1) (layers *.Mask))
+    (pad 3 smd rect (at 4 0) (size 1 1) (layers F.Paste B.Cu))
+    (pad 4 smd rect (at 6 0) (size 1 1) (layers F&B.Cu *.Mask))
+    (pad 5 smd rect (at 8 0) (size 1 1) (layers In3.Cu)))`);
+  assert.deepEqual(ir.prims.map(p=>p.layerIds),[[2],[1,2]]);
+  assert.equal(stats.nonCopperPads,2);
+  assert.equal(stats.pads,3);
+  assert.equal(stats.padsModeled,2);
+  assert.equal(stats.padsUnsupported,1);
+  assert.equal(stats.invalidLayers,1);
+  assert.ok(warnings.some(s=>s.includes('没进 IR，不是没有')));
+});
+
+test('KiCad 盲埋孔按铜层次序取闭区间，非法端层不扩展为通孔', () => {
+  const {ir,stats}=fourLayers(`(via blind (at 0 0) (size 1) (drill 0.3) (layers In2.Cu F.Cu))
+    (via micro (at 2 0) (size 1) (drill 0.3) (layers In2.Cu B.Cu))
+    (via buried (at 4 0) (size 1) (drill 0.3) (layers In1.Cu In2.Cu))
+    (via blind (at 6 0) (size 1) (drill 0.3) (layers F.Cu In3.Cu))
+    (via micro (at 8 0) (size 1) (drill 0.3))`);
+  assert.deepEqual(ir.prims.map(p=>p.layerIds),[[1,101,102],[102,2],[101,102]]);
+  assert.equal(stats.partialVias,3);
+  assert.equal(stats.invalidLayers,2);
+  const old=kicadPcbToIr(`(kicad_pcb (version 20171130) (layers (0 Top signal) (1 Inner power) (31 Bottom signal))
+    (via blind (at 0 0) (size 1) (drill 0.3) (layers Bottom Inner)))`);
+  assert.deepEqual(old.ir.prims[0].layerIds,[101,2]);
+});
+
+test('KiCad 四角切去 0.425 mm 后角落仍报间距不足，不再报铜接触', () => {
+  const {ir,stats}=fourLayers(`(footprint X (layer F.Cu) (at 0 0)
+    (pad 1 smd roundrect (at 0 0) (size 1.7 1.7) (layers F.Cu) (net 1 A)
+      (roundrect_rratio 0) (chamfer_ratio 0.25) (chamfer top_left top_right bottom_left bottom_right))
+    (pad 2 smd circle (at 0.85 0.85) (size 0.3 0.3) (layers F.Cu) (net 2 B)))`);
+  assert.equal(stats.chamferedPads,1);
+  assert.equal(ir.prims[0].polyAbsoluteMm.length,8);
+  assert.equal(primApproxErrMm(ir.prims[0]),0);
+  const [a,b]=ir.prims.map(p=>realizePrim(p,ir.copperLayers).shapes[0]);
+  assert.ok(Math.abs(shapeDist(a,b)-(0.425/Math.SQRT2-0.15))<1e-9);
+  const scan=sweepClearance(ir,{}, {assumedRequiredMm:0.2});
+  assert.equal(scan.counts.contact,0);
+  assert.equal(scan.counts.violation,1);
+});
+
+test('KiCad 单切角随绝对角旋转，其余圆角保留弦高界；非法角名不退化成矩形', () => {
+  const {ir,stats}=fourLayers(`(footprint X (layer B.Cu) (at 10 10 45)
+    (pad 1 smd roundrect (at 0 0 90) (size 4 2) (layers B.Cu)
+      (roundrect_rratio 0.1) (chamfer_ratio 0.25) (chamfer top_right))
+    (pad 2 smd roundrect (at 3 0) (size 4 2) (layers B.Cu)
+      (roundrect_rratio 0.1) (chamfer_ratio 0.25) (chamfer unknown)))`);
+  const [pad]=ir.prims;
+  assert.deepEqual(pad.polyAbsoluteMm.slice(0,2),[{x:9,y:8.5},{x:9.5,y:8}]);
+  assert.ok(Math.abs(primApproxErrMm(pad)-0.2*(1-Math.cos(Math.PI/32)))<1e-12);
+  assert.equal(stats.padsUnsupported,1);
+  assert.equal(stats.customRejected.chamfer,1);
+});
+
+test('KiCad 偏心焊盘的铜形绕钻孔旋转，孔心保持原位', () => {
+  const {ir,stats}=fourLayers(`(footprint X (layer F.Cu) (at 10 10)
+    (pad 1 thru_hole oval (at 0 0 270) (size 2 1.5) (drill 1 (offset -0.21 0)) (layers *.Cu)))`);
+  const [p]=ir.prims;
+  assert.deepEqual(p.raw.drillCenter,{x:10,y:10});
+  assert.ok(Math.hypot(p.x-10,p.y-9.79)<1e-9);
+  assert.equal(stats.offsetPads,1);
+});
+
+test('KiCad 去环区分入孔、相切、只碰外环；异网线和同脚号叠加铜不保环', () => {
+  for (const [x,expected] of [[10.499,[101,102]],[10.5,[102]],[10.501,[102]],[10.7,[102]]]) {
+    const {ir,stats}=fourLayers(`(footprint X (layer F.Cu) (at 10 10)
+      (pad 1 thru_hole circle (at 0 0) (size 1.6 1.6) (drill 0.8) (layers *.Cu) (net 1 A)
+        (remove_unused_layers yes) (keep_end_layers no) (zone_layer_connections In2.Cu))
+      (pad 1 smd circle (at 0 0) (size 1.6 1.6) (layers B.Cu) (net 1 A)))
+      (segment (start ${x} 10) (end 15 10) (width 0.2) (layer In1.Cu) (net 1))
+      (segment (start 10 10) (end 15 10) (width 0.2) (layer F.Cu) (net 2))`);
+    const p=ir.prims.find(p=>p.padType==='thru_hole');
+    assert.deepEqual(p.layerIds,expected);
+    assert.deepEqual(p.raw.drillLayers,[1,101,102,2]);
+    assert.equal(stats.ringLayersRemoved,4-expected.length);
+  }
+});
+
+test('KiCad 保留盲孔端层，缺去环依据时保留原跨度并告警', () => {
+  const {ir,stats,warnings}=fourLayers(`
+    (via blind (at 3 3) (size 1) (drill 0.3) (layers F.Cu In2.Cu)
+      (remove_unused_layers yes) (keep_end_layers yes) (zone_layer_connections))
+    (via (at 6 6) (size 1) (drill 0.3) (layers F.Cu B.Cu)
+      (remove_unused_layers yes) (keep_end_layers no))`);
+  assert.deepEqual(ir.prims[0].layerIds,[1,102]);
+  assert.deepEqual(ir.prims[0].raw.drillLayers,[1,101,102]);
+  assert.deepEqual(ir.prims[1].layerIds,[1,101,102,2]);
+  assert.equal(stats.ringSettingsUnknown,1);
+  assert.ok(warnings.some(s=>s.includes('去环信息没进 IR')));
+});
+
+test('KiCad 长槽沿绝对角旋转，走线只在长轴端进入孔内，去环仍保留孔的跨度', () => {
+  const {ir}=fourLayers(`(footprint X (layer F.Cu) (at 10 10)
+    (pad 1 thru_hole oval (at 0 0 90) (size 3 1.6) (drill oval 2 0.8) (layers *.Cu) (net 1 A)
+      (remove_unused_layers yes) (keep_end_layers no) (zone_layer_connections)))
+    (segment (start 10 10.9) (end 10 12) (width 0.1) (layer In1.Cu) (net 1))
+    (segment (start 10.6 10) (end 13 10) (width 0.1) (layer In2.Cu) (net 1))`);
+  assert.deepEqual(ir.prims.find(p=>p.kind==='pad').layerIds,[101]);
+});
+
+test('KiCad 异面铜与纯开窗都不会降级本层填充，异网通孔仍会', () => {
+  const run=layers=>fourLayers(`(footprint X (layer B.Cu) (at 0 0)
+    (pad 1 thru_hole circle (at 1 1) (size 1 1) (drill 0.5) (layers ${layers}) (net 2 B))
+    (pad 2 smd rect (at 2 2) (size 1 1) (layers F.Paste)))
+    (zone (net 1) (layer F.Cu)
+      (filled_polygon (pts (xy 0 0) (xy 3 0) (xy 3 3) (xy 0 3))))`);
+  assert.equal(run('B.Cu').stats.pourSemanticsUnresolved,0);
+  assert.equal(run('*.Cu').stats.pourSemanticsUnresolved,1);
+});

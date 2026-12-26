@@ -15,6 +15,7 @@
  * 两种匹配的结果分开计数，缺 uuid 的数量单独报，不许混进"对上了"里。
  */
 
+import { isDeepStrictEqual } from 'node:util';
 import { ptSegDist } from '../geom/dist.js';
 import { layerIdOf } from '../ir/kicadpcb.js';
 
@@ -37,6 +38,27 @@ function tieGroup(a, b) {
     }
   }
   return null;
+}
+
+// 给复核人定位用。网络相符不能证明外部铜也在网络桥的许可区域内。
+function contactContext(a, b, bridgePads) {
+  const declaredTie = tieGroup(a,b);
+  if (declaredTie) return {declaredTie};
+  if (a?.kind === 'pad' && b?.kind === 'pad' && a.raw?.component &&
+      a.raw.component === b.raw?.component && a.padNumber && a.padNumber === b.padNumber) {
+    return {declaredTie:null, samePin:{component:a.raw.component, pad:a.padNumber}};
+  }
+  const related = [];
+  for (const [pad, other] of [[a,b],[b,a]]) {
+    if (!pad?.raw?.netTieGroups?.length || !other?.net || pad.net === other.net ||
+        other.raw?.component === pad.raw.component) continue;
+    for (const peer of bridgePads.get(pad.raw.component) ?? []) {
+      if (peer.net !== other.net) continue;
+      const group = tieGroup(pad,peer);
+      if (group) related.push({...group, padUid:pad.uid, peerUid:peer.uid, peerNet:peer.net});
+    }
+  }
+  return related.length ? {declaredTie:null, relatedTies:related} : {declaredTie:null};
 }
 
 /** 图元 uid → uuid（导入时写进 raw.uuid；没有就是空串） */
@@ -135,6 +157,12 @@ export function compareWithKiCadDrc(parsed, ours) {
 
   const knownIds = new Set(uuidByUid.values());
   const contactDetails = [];
+  const bridgePads = new Map();
+  for (const p of primByUid.values()) {
+    if (p.kind !== 'pad' || !p.raw?.component || !p.raw.netTieGroups?.length) continue;
+    if (!bridgePads.has(p.raw.component)) bridgePads.set(p.raw.component, []);
+    bridgePads.get(p.raw.component).push(p);
+  }
   const compareAxis = (kicadList, ourList, label, recordContacts=false) => {
     const rows = kicadList.map(v => reportPair(v, parsed.unitToMm));
     const pairs = ourList.map(({ aUid, bUid }) => {
@@ -168,7 +196,7 @@ export function compareWithKiCadDrc(parsed, ours) {
     if (recordContacts) {
       for (const p of remaining) {
         contactDetails.push({
-          key:p.key, declaredTie:tieGroup(p.a,p.b),
+          key:p.key, ...contactContext(p.a,p.b,bridgePads),
           items:[p.a,p.b].map(prim=>({
             uid:prim?.uid, kind:prim?.kind, net:prim?.net, ref:prim?.raw?.designator,
             pad:prim?.padNumber, layers:prim?.layerIds, anchor:prim?.points?.[0] ??
@@ -177,7 +205,18 @@ export function compareWithKiCadDrc(parsed, ours) {
         });
       }
     }
-    const onlyKiCad = unmatched.filter(r => r.key).map(({ key, v }) => ({
+    // 同一 UUID 对可有不同层、坐标及规则。只标记整条原始记录完全一致的
+    // 额外报告，不合并、不减掉 onlyKiCad，也不据此认定引擎有误。
+    const matchedRecords = new Map();
+    for (const { key, v, used } of ordered) {
+      if (!used) continue;
+      if (!matchedRecords.has(key)) matchedRecords.set(key, []);
+      matchedRecords.get(key).push(v.raw ?? v);
+    }
+    const unmatchedPairs = unmatched.filter(r => r.key);
+    const repeatedAfterMatch = unmatchedPairs.filter(({ key, v }) =>
+      matchedRecords.get(key)?.some(record => isDeepStrictEqual(record, v.raw ?? v))).length;
+    const onlyKiCad = unmatchedPairs.map(({ key, v }) => ({
       key, type: v.type, severity: v.severity, description: v.description,
     }));
     const onlyOurs = remaining.filter(p => p.key).map(p => p.key);
@@ -187,7 +226,7 @@ export function compareWithKiCadDrc(parsed, ours) {
       ours: ourList.length,
       kicadPairs: ordered.length,
       kicadUnpaired: rows.length - ordered.length,
-      matched, onlyKiCad, onlyOurs,
+      matched, onlyKiCad, onlyOurs, repeatedAfterMatch,
       ourWithoutUuid: remaining.length - onlyOurs.length,
       uuidEvidenceConflicts: unmatched.filter(r => r.conflict).length,
       ...rescuePositions(unmatched, remaining, knownIds),
@@ -201,6 +240,16 @@ export function compareWithKiCadDrc(parsed, ours) {
   const clearanceAxis = compareAxis(
     active.filter((v) => v.type === 'clearance'),
     ourViolations, `clearance（假设要求值 ${assumedRequiredMm} mm）`);
+  const reportLimits = [];
+  // 10.0.9 本机实测：498/499/500/501/510 对独立违规分别输出 498/499/499/499/499 条。
+  // 恰有 499 条也可能完整，故只提示风险，不替其它版本、类别或单块板推断漏报数。
+  if (parsed.kicadVersion === '10.0.9' && clearanceAxis.kicad >= 499) {
+    reportLimits.push({
+      name: 'clearance',
+      observed: clearanceAxis.kicad,
+      message: `KiCad 10.0.9 有 ${clearanceAxis.kicad} 条未排除的间距判词，疑似截断。本机独立走线实验观察到 499 条输出上限，不能据此认定本板报告完整或将铜账单方判词算作误报。`,
+    });
+  }
 
   // ── 未连接：KiCad 是"哪两个对象之间少一条连接"，我们是"哪个网络被拆开"
   const ourOpenNets = new Set((ours?.conn?.opens ?? []).map(o => o.net).filter(Boolean));
@@ -234,6 +283,7 @@ export function compareWithKiCadDrc(parsed, ours) {
 
   return {
     kicadVersion: parsed.kicadVersion,
+    reportLimits,
     units: parsed.units,
     coordinateUnits: parsed.units,
     includedSeverities: parsed.includedSeverities,
@@ -267,11 +317,12 @@ export function summarizeComparison(cmp) {
   const axis = (name, a) =>
     `${name}：KiCad ${a.kicadPairs} 对 / 我们 ${a.ours - a.ourWithoutUuid} 对 → UUID 对上 ${a.matched}`
     + `，只有 KiCad ${a.onlyKiCad.length}，只有我们 ${a.onlyOurs.length}，证据冲突 ${a.uuidEvidenceConflicts}`
+    + (a.repeatedAfterMatch ? `，KiCad 单方记录中有 ${a.repeatedAfterMatch} 条与已匹配记录完全相同（保留计数）` : '')
     + `，缺有效对象对 KiCad ${a.kicadUnpaired} / 我们 ${a.ourWithoutUuid}，位置补充 ${a.rescuedByPos}，位置歧义 ${a.ambiguousByPos}`;
   const u = cmp.unconnected;
   return [
     axis('接触轴（零假设）', cmp.contact),
-    axis('间距轴（假设要求值）', cmp.clearance),
+    [axis('间距轴（假设要求值）', cmp.clearance), ...(cmp.reportLimits ?? []).map(r => r.message)].join('。'),
     `未连接：KiCad ${u.kicadNets} 网 / 我们 ${u.ourOpenNets} 网 → 交集 ${u.both}，无法归网 ${u.kicadItemsWithoutKnownNet} 条`,
   ];
 }

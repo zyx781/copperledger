@@ -17,6 +17,7 @@
 
 import { ARC_SAGITTA_MM } from './epru.js';
 import { pointInPolygon } from '../geom/poly.js';
+import { applyRingLayers, chamferOutline, ringDrill } from './kicadCopper.js';
 
 /* ───────────────────────── S-expression 解析 ───────────────────────── */
 
@@ -387,6 +388,8 @@ export function kicadPcbToIr(text, opts = {}) {
   const stats = {
     segments: 0, arcs: 0, vias: 0, zones: 0, zonesWithoutFill: 0,
     footprints: 0, pads: 0, padsUnsupported: 0, netsDeclared: 0,
+    nonCopperPads: 0, chamferedPads: 0, offsetPads: 0, partialVias: 0,
+    invalidLayers: 0, ringLayersRemoved: 0, ringSettingsUnknown: 0,
     arcSagittaMaxMm: 0, zonePolygons: 0,
     /** 实际进了 IR 的焊盘（与 `pads` 之差就是没读进来的） */
     padsModeled: 0,
@@ -533,6 +536,20 @@ export function kicadPcbToIr(text, opts = {}) {
   const prims = [];
   let uid = 0;
   const push = (p) => { p.uid = ++uid; prims.push(p); return p; };
+  const rings = [];
+  const ringSettings = (node, prim, radians=0) => {
+    if (child(node, 'remove_unused_layers')?.[1] !== 'yes') return;
+    const ends = child(node, 'keep_end_layers')?.[1];
+    const conn = child(node, 'zone_layer_connections');
+    const zones = conn?.slice(1).map(name => layerIdOf(canonicalLayer(name)));
+    const center = prim.raw.drillCenter ?? {x:prim.x,y:prim.y};
+    const hole = ringDrill(center, child(node,'drill'), radians);
+    if (!hole || !zones || !['yes','no'].includes(ends) || zones.some(id => !copperLayerIds.includes(id))) {
+      stats.ringSettingsUnknown++;
+      return;
+    }
+    rings.push({prim, keepEnds:ends === 'yes', zones, hole});
+  };
 
   // 走线
   for (const seg of children(top, 'segment')) {
@@ -577,12 +594,24 @@ export function kicadPcbToIr(text, opts = {}) {
     const [size] = nums(child(via, 'size'));
     const drill = nums(child(via, 'drill'))[0];
     if (!(size > 0)) continue;
+    const ends = child(via,'layers')?.slice(1);
+    let span = copperLayerIds.slice();
+    if (ends || ['blind','micro','buried'].includes(via[1])) {
+      const indices = (ends ?? []).map(n => copperLayerIds.indexOf(layerIdOf(canonicalLayer(n))));
+      if (indices.length !== 2 || indices.includes(-1) || indices[0] === indices[1]) {
+        stats.invalidLayers++;
+        continue;
+      }
+      span = copperLayerIds.slice(Math.min(...indices), Math.max(...indices)+1);
+      if (span.length < copperLayerIds.length) stats.partialVias++;
+    }
     stats.vias++;
-    push({
-      id: `via${uid + 1}`, kind: 'via', net: netOf(via), layerIds: copperLayerIds.slice(), locked: false,
+    const prim = push({
+      id: `via${uid + 1}`, kind: 'via', net: netOf(via), layerIds: span, locked: false,
       x, y, diameter: size, hole: drill > 0 ? drill : size * 0.5,
       approxErrMm: 0, raw: { from: 'kicad:via', unit: 'mm', uuid: uuidOf(via) },
     });
+    ringSettings(via, prim);
   }
 
   // 覆铜：只取 filled_polygon（真实填充结果，与 R07 一致）
@@ -654,7 +683,6 @@ export function kicadPcbToIr(text, opts = {}) {
       stats.footprintsNoPosition++;
       continue;
     }
-    const fpLayer = layerNameOf(fp) === 'B.Cu' ? 2 : 1;
     const fa = (fro * Math.PI) / 180;
     const fcos = Math.cos(fa);
     const fsin = Math.sin(fa);
@@ -703,8 +731,19 @@ export function kicadPcbToIr(text, opts = {}) {
       const net = netOf(pad);
       const layerNames = (child(pad, 'layers') ?? []).slice(1).filter(x => typeof x === 'string').map(canonicalLayer);
       const through = layerNames.includes('*.Cu');
-      const lid = through ? null : layerIdOf(layerNames[0] ?? '') ?? fpLayer;
+      const padLayers = layerNames.flatMap(n => n === 'F&B.Cu' ? [1,2] : [layerIdOf(n)]).filter(l => l !== null);
+      // 开钢网和阻焊开窗也使用 pad 记录。只有声明铜层的对象才能参与铜的连通性。
+      if (!through && !padLayers.length && layerNames.length &&
+          layerNames.every(n => /^(?:F|B|\*)\.(?:Mask|Paste|SilkS|Adhes)$/.test(n))) {
+        stats.nonCopperPads++;
+        continue;
+      }
       stats.pads++;
+      if (!through && (!padLayers.length || padLayers.some(l => !copperLayerIds.includes(l)))) {
+        stats.padsUnsupported++;
+        stats.invalidLayers++;
+        continue;
+      }
       // custom 焊盘的真实几何在 `(primitives ...)` 里，(size) 只是锚点尺寸（常常是 0），
       // 所以"尺寸必须 > 0"这条门槛不能套在 custom 上（F63）。
       if (shape !== 'custom' && (!(size[0] > 0) || !(size[1] > 0))) { stats.padsUnsupported++; continue; }
@@ -714,11 +753,16 @@ export function kicadPcbToIr(text, opts = {}) {
       // 焊盘自己的角度只影响**形状朝向**，不参与位置旋转——
       // 这里如果重复乘一次焊盘角度，180° 的器件会把焊盘镜像到错误的一侧（实测过）。
       const w = rot(px, py);
-      const wx = fx + w.x;
-      const wy = fy + w.y;
+      const anchor = {x:fx+w.x, y:fy+w.y};
       // 焊盘局部轮廓只绕板上中心旋转一次。shapes.js 用数学正方向，与 KiCad 相反。
       const pr = (-angle * Math.PI) / 180;
       const cs = Math.cos(pr), sn = Math.sin(pr);
+      // drill/offset 表示相对于钻孔中心的铜形偏移，方向随焊盘绝对角。
+      const offset = nums(child(child(pad,'drill') ?? [],'offset'));
+      const [dx=0,dy=0] = offset;
+      const wx = anchor.x + dx*cs - dy*sn;
+      const wy = anchor.y + dx*sn + dy*cs;
+      if (dx || dy) stats.offsetPads++;
       const padToAbs = ({x,y}) => ({x: wx + x*cs - y*sn, y: wy + x*sn + y*cs});
 
       let shapeMm = null;
@@ -739,6 +783,19 @@ export function kicadPcbToIr(text, opts = {}) {
       else if (shape === 'roundrect') {
         const ratio = Number(nums(child(pad, 'roundrect_rratio'))[0] ?? 0.25);
         shapeMm = ['RECT', size[0], size[1], Math.min(size[0], size[1]) * ratio];
+        const corners = child(pad,'chamfer')?.slice(1);
+        if (corners?.length) {
+          const cut = Number(child(pad,'chamfer_ratio')?.[1]);
+          const points = chamferOutline(size[0], size[1], cut, corners, shapeMm[3]);
+          if (!points) {
+            stats.customRejected.chamfer = (stats.customRejected.chamfer ?? 0)+1;
+            stats.padsUnsupported++;
+            continue;
+          }
+          polyAbs = points.map(padToAbs);
+          if (new Set(corners).size === 4) shapeMm[3] = 0;
+          stats.chamferedPads++;
+        }
       } else if (shape === 'trapezoid') {
         // 梯形焊盘：`(rect_delta dx dy)` 让**一端缩 dx、另一端胀 dx**（PADSTACK::SHAPE_PROPS
         // 原文"half the delta squeezes one end and half expands the other"，且只有一根轴非零）。
@@ -816,14 +873,16 @@ export function kicadPcbToIr(text, opts = {}) {
         continue;
       }
       stats.padsModeled++;
-      push({
-        id: `pad${uid + 1}`, kind: 'pad', net, layerIds: through ? [12] : [lid], locked: false,
+      const prim = push({
+        id: `pad${uid + 1}`, kind: 'pad', net, layerIds: through ? [12] : [...new Set(padLayers)], locked: false,
         x: wx, y: wy, rotation: (180 - angle % 180) % 180, padNumber: String(padName), padType: type,
         shape: shapeMm, shapeMm, polyAbsoluteMm: polyAbs, partsAbsMm: partsAbs,
         approxErrMm: padErr,
         raw: { from: 'kicad:pad', shape, unit: 'mm', uuid: uuidOf(pad), ...part,
+          ...(dx || dy ? {drillCenter:anchor} : {}),
           ...(opts.withReferences ? {pinFunction:child(pad,'pinfunction')?.[1]} : {}) },
       });
+      ringSettings(pad, prim, pr);
     }
   }
 
@@ -833,13 +892,14 @@ export function kicadPcbToIr(text, opts = {}) {
    若包含别的网络的焊盘中心，就当"填充语义未确认"，降级为 unknown
    ——connect.js 对 unknown 覆铜不与异网合并（与 F15/R07 的纪律一致），
    于是结论变成"未裁定"而不是"短路"。宁可少说，不许说错。 */
-  const padCenters = prims.filter((p) => p.kind === 'pad').map((p) => ({ net: p.net, x: p.x, y: p.y }));
+  stats.ringLayersRemoved = applyRingLayers(prims, copperLayerIds, rings);
+  const padCenters = prims.filter(p => p.kind === 'pad');
   let pourSemanticsUnresolved = 0;
   for (const p of prims) {
     if (p.kind !== 'pour') continue;
     let foreign = 0;
     for (const c of padCenters) {
-      if (c.net === p.net) continue;
+      if (c.net === p.net || (!c.layerIds.includes(12) && !c.layerIds.includes(p.layerIds[0]))) continue;
       if (pointInPolygon(p.poly, c)) { foreign++; if (foreign > 0) break; }
     }
     if (foreign > 0) {
@@ -850,9 +910,13 @@ export function kicadPcbToIr(text, opts = {}) {
   }
   stats.pourSemanticsUnresolved = pourSemanticsUnresolved;
 
-  // 焊盘覆盖率（F63，口径与 .epro2 通道的 F61 对齐）：声明 = 读到的 (pad …) 条数，
+  // 铜焊盘覆盖率：声明不含明确的纯开窗等非铜记录，未能解析的记录仍保留在分母。
   // 建模 = 真进了 IR 的焊盘数。差值不是"这块板就这么多焊盘"，是我们没读进来。
   stats.padCoverage = stats.pads ? +(stats.padsModeled / stats.pads).toFixed(4) : null;
+  if (stats.invalidLayers) warnings.push(`${stats.invalidLayers} 个过孔或焊盘铜层范围无效，没进 IR，不是没有。`);
+  if (stats.nonCopperPads) warnings.push(`${stats.nonCopperPads} 条 pad 记录仅用于锡膏、阻焊等非铜层，已从铜焊盘统计中分列。`);
+  if (stats.ringSettingsUnknown) warnings.push(`${stats.ringSettingsUnknown} 个对象的去环设置不全，去环信息没进 IR，不是没有，暂按保留铜环处理。`);
+  if (stats.ringLayersRemoved) warnings.push(`按端层、填充连接和同网走线去除 ${stats.ringLayersRemoved} 个未用层铜环。孔壁间距仍需独立复核。`);
   if (stats.padsUnsupported > 0) {
     const why = Object.entries(stats.customRejected ?? {})
       .sort((a, b) => b[1] - a[1])
@@ -897,7 +961,7 @@ export function kicadPcbToIr(text, opts = {}) {
       stats,
       notes: [
         '只取 filled_polygon 作为覆铜（真实填充结果），未填充的 zone 会计数上报',
-        '过孔按贯通全部铜层处理（KiCad 的盲埋孔未区分）',
+        '过孔按起止层及其间铜层建模，去环时另存钻孔跨度，未检查孔壁到铜间距',
         'custom 焊盘 = 锚点形状 ∪ 各图元（KiCad pad.cpp 的 MergePrimitivesAsPolygon；F64）：'
         + '锚点(rect/circle)、gr_poly、gr_rect、gr_circle、gr_line、gr_arc 已建模，'
         + '线宽 w>0 的描边也建了（并集，精确）；gr_bbox/gr_vector 是 proxy 不出铜；'

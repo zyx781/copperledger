@@ -30,6 +30,76 @@ function archive(t,boards=[sample]){
   return {out,sources,replay:true,cache:join(out,'no-cache')};
 }
 
+function setViolations(input,i,violations){
+  const dir=join(input.out,input.sources[i].id);
+  const raw=join(dir,'drc.json'),proof=join(dir,'receipt.json');
+  write(raw,{...read(raw),violations});
+  write(proof,{...read(proof),drcSha256:hash(readFileSync(raw))});
+  return raw;
+}
+const finding=(type='clearance',a='a',b='b')=>({type,severity:'error',items:[{uuid:a},{uuid:b}]});
+
+test('KiCad 严格回放：不可比较的板含有效接触或间距判词时，其他板完成也不能通过',t=>{
+  const input=archive(t,[sample.replaceAll('1.38','1.6'),'(kicad_pcb (version 20241229))']);
+  const ignored=[finding('hole_clearance'),{...finding(),excluded:true},{...finding('shorting_items'),severity:'exclusion'}];
+  setViolations(input,1,ignored);
+  const gate={...input,failOnMismatch:true};
+  const clean=runBatch(gate);
+  assert.equal(clean.exitCode,0);
+  assert.equal(clean.stats.skipped,1);
+  for(const type of ['clearance','shorting_items','tracks_crossing']){
+    setViolations(input,1,[...ignored,finding(type)]);
+    const partial=runBatch(input);
+    assert.equal(partial.exitCode,0);
+    assert.equal(partial.stats.uncomparedWithFindings,1);
+    assert.equal(read(partial.file).results[1].uncomparedInScope,1);
+    const strict=runBatch(gate);
+    assert.equal(strict.exitCode,3);
+    assert.equal(strict.stats.withDifferences,0);
+    assert.notEqual(strict.file,partial.file);
+  }
+});
+
+test('KiCad 批量：受限报告优先于普通分歧，保留原始报告、旧成功明细和两轴重复数',t=>{
+  const input=archive(t,[sample,sample.replaceAll('1.38','1.1')]);
+  const report=setViolations(input,0,Array(499).fill(finding()));
+  setViolations(input,1,Array(3).fill(finding('shorting_items')));
+  const raw=readFileSync(report);
+  const previous=runBatch(input);
+  assert.equal(previous.exitCode,0);
+  assert.equal(previous.stats.limited,1);
+  assert.equal(previous.stats.clearance.repeatedAfterMatch,498);
+  assert.equal(previous.stats.contact.repeatedAfterMatch,2);
+  const before=readFileSync(previous.file);
+  const file=join(input.out,input.sources[0].id,'comparison.json');
+  write(file,{previous:true});
+  const strict=runBatch({...input,failOnMismatch:true});
+  assert.equal(strict.exitCode,3);
+  assert.notEqual(strict.file,previous.file);
+  assert.equal(read(strict.file).results[0].reportLimits[0].observed,499);
+  assert.deepEqual(readFileSync(previous.file),before);
+  assert.deepEqual(readFileSync(report),raw);
+  assert.deepEqual(read(file),{previous:true});
+});
+
+test('KiCad 批量：499 对全部匹配也不能把可能截断的原生报告判成通过',t=>{
+  const segments=[],violations=[];
+  for(let i=0;i<499;i++){
+    for(const [net,id,y] of [[1,'a'+i,2*i+1],[2,'b'+i,2*i+1.38]]){
+      segments.push(`(segment (start 1 ${y}) (end 2 ${y}) (width 0.2) (layer F.Cu) (net ${net}) (uuid "${id}"))`);
+    }
+    violations.push(finding('clearance','a'+i,'b'+i));
+  }
+  const board=sample.slice(0,sample.indexOf('(segment'))+segments.join(' ')+')';
+  const input=archive(t,[board]);
+  setViolations(input,0,violations);
+  const strict=runBatch({...input,failOnMismatch:true});
+  assert.equal(strict.stats.clearance.matched,499);
+  assert.equal(strict.stats.withDifferences,0);
+  assert.equal(strict.stats.limited,1);
+  assert.equal(strict.exitCode,3);
+});
+
 test('KiCad 批量回放只依赖归档，区分采集、可比板、空板和单方报告',t=>{
   const input=archive(t,[sample,'(kicad_pcb (version 20241229))']);
   const run=runBatch(input);

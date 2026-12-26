@@ -87,6 +87,51 @@ test('KiCad 对账：严格解析参数，输出不能覆盖板、报告及其�
   assert.deepEqual([board, report].map(file => readFileSync(join(dir, file))), before);
 });
 
+test('KiCad 对账：严格回放默认覆盖警告，仅显式 error 允许缩小门禁范围', t => {
+  const { dir, board, report, output, setReport, invoke } = kicadFixture(t);
+  const args = [board, '--report', report, '--json', output];
+  setReport({ included_severities: ['error'] });
+  for (const flags of [['--fail-on-mismatch'], ['--severity', 'all']]) {
+    const r = invoke([...args, ...flags]);
+    assert.equal(r.status, 2, r.stdout + r.stderr);
+    assert.match(r.stderr, /warning/);
+    assert.equal(existsSync(join(dir, output)), false);
+  }
+  const replay = invoke(args);
+  assert.equal(replay.status, 0, replay.stderr);
+  assert.match(replay.stdout, /未包含 warning/);
+  const warnings = JSON.parse(readFileSync(join(dir, output))).warnings.join('；');
+  assert.match(warnings, /未包含 warning/);
+  assert.match(warnings, /文件名.*同一版本/);
+  const explicit = invoke([...args, '--fail-on-mismatch', '--severity', 'error']);
+  assert.equal(explicit.status, 0, explicit.stderr);
+  setReport({ kicad_version: '9.0.1', included_severities: undefined });
+  assert.equal(invoke(args).status, 0);
+  assert.equal(invoke([...args, '--fail-on-mismatch']).status, 2);
+});
+
+test('KiCad 对账：采集和回放都保护工程、规则与别名，允许复用邻近目录的 JSON', t => {
+  const { dir, board, report, invoke } = kicadFixture(t);
+  const base = board.replace(/\.kicad_pcb$/, '');
+  const sidecars = ['kicad_pro', 'kicad_dru', 'kicad_prl', 'pro'].map(ext => base + '.' + ext);
+  for (const file of sidecars) writeFileSync(join(dir, file), 'keep');
+  linkSync(join(dir, sidecars[1]), join(dir, 'rule-alias.json'));
+  for (const input of [[board], [board, '--report', report]]) {
+    for (const file of [...sidecars, 'rule-alias.json']) {
+      const result = invoke([...input, '--json', file]);
+      assert.equal(result.status, 2, result.stdout + result.stderr);
+      assert.match(result.stderr, /输出不能覆盖输入/);
+      assert.equal(readFileSync(join(dir, file), 'utf8'), 'keep');
+    }
+  }
+  mkdirSync(join(dir, 'results'));
+  const file = join('results', base + '.json');
+  writeFileSync(join(dir, file), '{}');
+  const ok = invoke([board, '--report', report, '--json', file]);
+  assert.equal(ok.status, 0, ok.stderr);
+  assert.equal(JSON.parse(readFileSync(join(dir, file))).board, board);
+});
+
 test('KiCad 对账：错误来源、残缺报告和空板不能当成零分歧', t => {
   const { dir, board, report, output, setReport, invoke } = kicadFixture(t);
   const args = [board, '--report', report, '--json', output, '--fail-on-mismatch'];
@@ -108,6 +153,22 @@ test('KiCad 对账：错误来源、残缺报告和空板不能当成零分歧',
   assert.equal(empty.status, 2);
   assert.match(empty.stderr, /没进 IR，不是没有/);
   assert.equal(existsSync(join(dir, output)), false);
+});
+
+test('KiCad 对账：原生报告疑似达到条数限制时保留明细，严格门禁退出 2', t => {
+  const { dir, board, report, output, setReport, invoke } = kicadFixture(t);
+  const args = [board, '--report', report, '--json', output];
+  const row = { type: 'clearance', severity: 'error', items: [{ uuid: 'a' }, { uuid: 'b' }] };
+  setReport({ kicad_version: '10.0.9', violations: Array(499).fill(row) });
+  const gate = invoke([...args, '--fail-on-mismatch']);
+  assert.equal(gate.status, 2, gate.stderr);
+  assert.match(gate.stderr, /报告可能受限/);
+  const result = JSON.parse(readFileSync(join(dir, output)));
+  assert.equal(result.cmp.reportLimits[0].observed, 499);
+  assert.equal(result.cmp.clearance.onlyKiCad.length, 499);
+  assert.equal(invoke(args).status, 0);
+  setReport({ kicad_version: '10.0.9', violations: Array(498).fill(row) });
+  assert.equal(invoke([...args, '--fail-on-mismatch']).status, 1);
 });
 
 test('KiCad 对账：采集非零退出即使留下有效报告也不采用', t => {

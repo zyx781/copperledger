@@ -108,6 +108,13 @@ function loadBoard(src) {
       loader: 'kicadpcb',
       importStats: {
         padsUnsupported: stats.padsUnsupported,
+        nonCopperPads: stats.nonCopperPads,
+        chamferedPads: stats.chamferedPads,
+        offsetPads: stats.offsetPads,
+        partialVias: stats.partialVias,
+        ringLayersRemoved: stats.ringLayersRemoved,
+        ringSettingsUnknown: stats.ringSettingsUnknown,
+        invalidLayers: stats.invalidLayers,
         zonesWithoutFill: stats.zonesWithoutFill,
         pourSemanticsUnresolved: stats.pourSemanticsUnresolved ?? 0,
         arcSagittaMaxMm: stats.arcSagittaMaxMm ?? null,
