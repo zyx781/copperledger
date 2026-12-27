@@ -9,12 +9,13 @@
  *
  * 支持范围（写进 IR 的 `import.notes`，不支持的会**计数上报**，不静默丢）：
  *   支持  segment / arc / via / zone(filled_polygon) / footprint+pad(rect,roundrect,circle,oval,custom)
- *   不支持 trapezoid、teardrop、非铜层图形、多板框拼接
+ *   不支持 trapezoid、teardrop、其他非铜层图形、多板框拼接
  *   未处理 孔壁间距、覆铜 islands 之外的局部挖空语义（只取 filled_polygon 外环）
  *
  * 单位：KiCad 文件里就是 mm，不需要换算；层号映射见 LAYER_MAP 注释。
  */
 
+import { profileBounds } from './profile.js';
 import { footprintCopper } from './kicadGraphics.js';
 import { ARC_SAGITTA_MM } from './epru.js';
 import { pointInPolygon } from '../geom/poly.js';
@@ -77,6 +78,39 @@ const child = (node, name) => node.find((x) => Array.isArray(x) && x[0] === name
 const children = (node, name) => node.filter((x) => Array.isArray(x) && x[0] === name);
 /** 取子节点的数值参数 */
 const nums = (node) => (node ?? []).slice(1).filter((x) => typeof x === 'string' && /^-?\d/.test(x)).map(Number);
+
+// Edge.Cuts 只提供对账用的外接框，单独保留，避免把近似路径用作板边安全判定。
+function boardProfile(top, layerNameOf) {
+  const onEdge=n=>Array.isArray(n) && layerNameOf(n)==='Edge.Cuts';
+  const cuts=top.filter(onEdge);
+  const unsupported=reason=>({reason,bbox:null});
+  if (top.some(n=>Array.isArray(n) && (n[0]==='footprint' || n[0]==='module') && n.some(onEdge))) {
+    return unsupported('含封装内的板边图形');
+  }
+  if (!cuts.length) return null;
+  let sagittaMm=0;
+  const segs=[];
+  for (const n of cuts) {
+    const point=name=>{
+      const c=child(n,name);
+      if (c?.length!==3 || c.slice(1).some(t=>typeof t!=='string' || !t.trim() || !Number.isFinite(Number(t)))) return null;
+      return {x:Number(c[1]),y:Number(c[2])};
+    };
+    const a=point('start'),b=point('end');
+    if (!a || !b) return unsupported('端点不全或含未支持的板边对象');
+    if (n[0]==='gr_line') segs.push([a,b]);
+    else if (n[0]==='gr_rect') segs.push([a,{x:b.x,y:a.y},b,{x:a.x,y:b.y},a]);
+    else if (n[0]==='gr_arc') {
+      const mid=point('mid');
+      const arc=mid && arcThrough3Points(a,mid,b,0.001);
+      if (!arc || !(arc.sagitta<=0.00100001)) return unsupported('圆弧退化或无法保证离散误差');
+      sagittaMm=Math.max(sagittaMm,arc.sagitta);
+      segs.push([a,...arc.pts]);
+    } else return unsupported('含未支持的板边对象 '+n[0]);
+  }
+  const result=profileBounds(segs);
+  return result ? {...result,sagittaMm} : unsupported('未确认唯一闭环，可能存在断口、分支、多轮廓、交叉或超限');
+}
 
 // F199 圆、长圆都是轴对齐的胶囊，钻孔与焊盘共用旋转角。只有轮廓被钻孔
 // 完整包住，且没有额外铜形或偏移，才能断言该 NPTH 不提供焊盘铜。
@@ -989,8 +1023,11 @@ export function kicadPcbToIr(text, opts = {}) {
     );
   }
 
+  const profile=boardProfile(top,layerNameOf);
+  if (profile?.reason) warnings.push(`Edge.Cuts ${profile.reason}，可核对的板框尺寸没进 IR，不是没有。`);
   const ir = {
     irVersion: 1,
+    ...(profile ? {kicadProfile:profile} : {}),
     project: opts.project ?? 'kicad-pcb',
     channel: 'kicad-offline',
     units: 'mm',
@@ -1016,7 +1053,7 @@ export function kicadPcbToIr(text, opts = {}) {
         + '锚点(rect/circle)、gr_poly、gr_rect、gr_circle、gr_line、gr_arc 已建模，'
         + '线宽 w>0 的描边也建了（并集，精确）；gr_bbox/gr_vector 是 proxy 不出铜；'
         + 'trapezoid、贝塞尔 gr_curve、(fill no) 的闭合环未支持，计数见 stats.padsUnsupported / stats.customRejected',
-        '不支持非铜层图形与多板框拼接',
+        'Edge.Cuts 仅提取单闭环直线、三点圆弧及矩形的外接框供制造对账，未按此推断板边安全或孔洞',
       ],
     },
   };

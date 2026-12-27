@@ -25,6 +25,7 @@
 
 import { realizePrim } from '../verdict/shapes.js';
 import { outlineBBox } from '../ir/outline.js';
+import { profileBounds } from '../ir/profile.js';
 import { polyArea } from './measure.js';
 import { buildConnectivity } from '../verdict/connect.js';
 import { compareShorts, gerberConnectivity, joinNetsOntoGerber } from './connectivity.js';
@@ -211,22 +212,35 @@ export function reconcile(ir, gerberLayers, opts = {}) {
     : gerberLayers.map(g => ({ ...g, layer:layerOfFile(g.name, opts.layerMap) }));
   const gerberPads = kicad ? kicadPadLabels(ir,prepared,checks) : null;
   const outlineGerber = prepared.find(g => g.layer === 'outline');
-  if (outlineGerber && irOutlineBox) {
-    const cmp = bboxCompare(outlineGerber.summary.bbox, irOutlineBox, tolMm);
-    // R11：只判"Gerber 板框在 IR 板框内"是单向包含：
-    // 一块 100×100 的 IR 板框里放一个 10×10 的 Gerber 板框也能过。
-    // 板框是同一块板的两份写法，必须**双向**一致（尺寸与位置都在容差内）。
-    const okSize = cmp.dw !== null && Math.abs(cmp.dw) <= tolMm && Math.abs(cmp.dh) <= tolMm;
-    const bg = outlineGerber.summary.bbox;
-    const bi = irOutlineBox;
-    const offsetMm = bg && bi ? Math.max(Math.abs(bg.minX - bi.minX), Math.abs(bg.minY - bi.minY)) : null;
+  // KiCad 原始坐标已验证才比较位置。编辑器导出可以另设原点，保留原有尺寸口径。
+  const outlineBox = kicad ? ir.kicadProfile?.bbox ?? irOutlineBox : irOutlineBox;
+  const plot = outlineGerber?.parsed;
+  const unsupportedProfile = outlineGerber?.summary.unsupported ?? [];
+  const profile = kicad && plot && !plot.flashes.length && !plot.regions.length && !unsupportedProfile.length
+    ? profileBounds(plot.draws.map(d=>[d.a,d.b]),0.0001) : null;
+  if (outlineGerber && unsupportedProfile.length) {
+    unsupportedSemantics.push({layerId:'outline',file:outlineGerber.name,items:unsupportedProfile.slice(0,8),count:unsupportedProfile.length});
+    checks.push({name:'板框制造语义',ok:unsupportedPolicy==='fail' ? false : null,detail:unsupportedProfile.slice(0,3).join('、')});
+  }
+  if (outlineGerber && !outlineBox) {
+    const why=ir.kicadProfile?.reason;
+    checks.push({name:'板框尺寸',ok:null,detail:why ? 'Edge.Cuts '+why+'，无法对账' : 'Gerber 有板框，但 IR 没有板框（无法对账）'});
+  } else if (outlineGerber && kicad && !profile) {
+    checks.push({name:'板框尺寸',ok:null,detail:'Gerber 板框未确认单一闭环，不能用局部包围盒判断通过。'});
+  } else if (outlineGerber) {
+    const bg=profile?.bbox ?? outlineGerber.summary.bbox;
+    const bi=outlineBox;
+    const cmp=bboxCompare(bg,bi,tolMm);
+    const offsetMm=bg ? Math.max(...['minX','maxX','minY','maxY'].map(k=>Math.abs(bg[k]-bi[k]))) : null;
+    // 宽高及位置使用原值比较，仅展示时舍入。
+    const sizeOk=bg && ['X','Y'].every(k=>Math.abs((bg['max'+k]-bg['min'+k])-(bi['max'+k]-bi['min'+k]))<=tolMm);
+    const ok=!!sizeOk && (!kicad || offsetMm<=tolMm);
+    const note=profile ? `；Gerber 按 ${profile.tolMm} mm 拼接，非零接缝 ${profile.seams} 处，最大 ${profile.maxGapMm.toFixed(7)} mm。仅比较外接尺寸与位置。` : '';
     checks.push({
       name: '板框尺寸（Gerber ↔ IR outline，双向）',
-      ok: okSize,
-      detail: `Gerber ${fmtBox(bg)} vs IR ${fmtBox(bi)}；Δ宽 ${cmp.dw} Δ高 ${cmp.dh} mm，原点偏移 ${offsetMm === null ? 'n/a' : offsetMm.toFixed(3)} mm（容差 ±${tolMm}）`,
+      ok,
+      detail: `Gerber ${fmtBox(bg)} vs IR ${fmtBox(bi)}；Δ宽 ${cmp.dw} Δ高 ${cmp.dh} mm，四边最大偏移 ${offsetMm===null ? 'n/a' : offsetMm.toFixed(6)} mm（容差 ±${tolMm}）`+note,
     });
-  } else if (outlineGerber && !irOutlineBox) {
-    checks.push({ name: '板框尺寸', ok: null, detail: 'Gerber 有板框，但 IR 没有板框（无法对账）' });
   } else {
     checks.push({ name: '板框尺寸', ok: false, detail: 'Gerber 里没有可识别的板框文件' });
   }
@@ -471,6 +485,7 @@ export function reconcile(ir, gerberLayers, opts = {}) {
     layers,
     crossCheck,
     unsupportedSemantics,
+    ...(kicad ? {profile:{board:ir.kicadProfile ?? null,gerber:profile}} : {}),
     checks,
     // 三态：mismatch（有失败项）> incomplete（有无法判定的必需项）> pass
     verdict: failed.length ? 'mismatch' : unknown.length ? 'incomplete' : 'pass',

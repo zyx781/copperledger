@@ -521,3 +521,33 @@ test('F199 有焊环、偏移、特殊形状、分层焊盘、缺失钻孔或镀
   assert.equal(ir.prims.length,7);
   assert.ok(warnings.some(w=>w.includes('钻孔几何没进 IR，不是没有')));
 });
+
+test('F200 板框按端点串接三点圆弧及乱序直线，外接框只用于制造核对',()=>{
+  const {ir}=fourLayers(`
+    (gr_line (start 1 0) (end 1 1) (layer Edge.Cuts))
+    (gr_line (end -1 0) (start -1 1) (layer Edge.Cuts))
+    (gr_arc (start -1 0) (mid 0 -1) (end 1 0) (layer Edge.Cuts))
+    (gr_line (start -1 1) (end 1 1) (layer Edge.Cuts))`);
+  const p=ir.kicadProfile;
+  assert.equal(p.segments,4);
+  assert.equal(p.bbox.maxY,1);
+  assert.ok(Math.abs(p.bbox.minY+1)<=p.sagittaMm+1e-10);
+  assert.equal(ir.outline,undefined);
+});
+
+test('F200 开口、自交、分叉、退化弧、多轮廓或封装内板边均不出局部尺寸',()=>{
+  const rect='(gr_rect (start 0 0) (end 4 4) (layer Edge.Cuts))';
+  const line=(a,b)=>`(gr_line (start ${a}) (end ${b}) (layer Edge.Cuts))`;
+  for(const body of [
+    line('0 0','1 1'),
+    line('0 0','4 4')+line('4 4','0 4')+line('0 4','3 0')+line('3 0','0 0'),
+    rect+line('0 0','1 1'),rect+'(gr_arc (start 0 0) (mid 1 1) (end 2 2) (layer Edge.Cuts))',
+    rect+'(gr_rect (start 1 1) (end 2 2) (layer Edge.Cuts))',
+    rect+'(footprint X (at 1 1) (fp_line (start 0 0) (end 0 1) (layer Edge.Cuts)))',
+    rect+'(gr_curve (layer Edge.Cuts))'
+  ]) {
+    const {ir,warnings}=fourLayers(body);
+    assert.equal(ir.kicadProfile.bbox,null);
+    assert.ok(warnings.some(s=>s.includes('板框尺寸没进 IR，不是没有')));
+  }
+});

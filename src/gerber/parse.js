@@ -76,6 +76,7 @@ export function parseGerber(text) {
   let curY = 0;
   let curAp = 0;
   let interpolate = 1; // 1 = linear, 2/3 = arc
+  let singleQuadrant = false;
   let regionMode = false;
   let regionComponent = null, regionNet = null;
   /** @type {Pt[]} */
@@ -92,6 +93,17 @@ export function parseGerber(text) {
     const body = neg ? s.slice(1) : s;
     const v = Number(body) / 10 ** decDigits;
     return (neg ? -v : v) * scale;
+  };
+
+  // 弧点表排除起点、包含终点，区域已有起点，独立绘线须从当前坐标起画。
+  const interpolateArc = (x,y,cmd) => {
+    const a={x:curX,y:curY}, b={x,y};
+    const pts=singleQuadrant ? null : arcPoints(a,b,interpolate===3,cmd,coord,scale*10**(-decDigits));
+    if (!pts) {
+      unsupported.push(`${singleQuadrant ? 'G74 单象限' : '圆心或半径无效'}的圆弧没进 IR，不是没有，暂以弦表示: ${cmd}`);
+      return [b];
+    }
+    return pts;
   };
 
   // 把 %...% 块单独拎出来，剩下的按 * 分句
@@ -228,6 +240,7 @@ export function parseGerber(text) {
         } else if (g === 70) { scale = 25.4; unitSeen = true; }
         else if (g === 71) { scale = 1; unitSeen = true; }
         else if (g === 74 || g === 75 || g === 54 || g === 55 || g === 90 || g === 91) {
+          if (g === 74 || g === 75) singleQuadrant=g===74;
           if (g === 91) unsupported.push('G91（增量模式）不支持');
         } else {
           stats.unknownCommands++;
@@ -257,8 +270,7 @@ export function parseGerber(text) {
         else if (op === 1) {
           if (interpolate === 1) contour.push({ x: nx, y: ny });
           else {
-            const pts = arcPoints({ x: curX, y: curY }, { x: nx, y: ny }, interpolate === 3, null, null);
-            contour.push(...pts);
+            contour.push(...interpolateArc(nx,ny,cmd));
           }
         }
       } else if (op === 3) {
@@ -275,7 +287,7 @@ export function parseGerber(text) {
             ...(component ? {component} : {}), ...(netName ? {netName} : {}) });
           stats.draws++;
         } else {
-          const pts = arcPoints({ x: curX, y: curY }, { x: nx, y: ny }, interpolate === 3, cmd, coord);
+          const pts = [{x:curX,y:curY}, ...interpolateArc(nx,ny,cmd)];
           for (let i = 0; i + 1 < pts.length; i++) {
             draws.push({ kind: 'draw', a: pts[i], b: pts[i + 1], ap: curAp });
             stats.draws++;
@@ -341,19 +353,20 @@ export function parseGerber(text) {
  * @param {Pt} a 起点
  * @param {Pt} b 终点
  * @param {boolean} ccw
- * @param {string|null} cmd 原始命令（用于取 I/J）
- * @param {(s:string)=>number|null} coordFn
+ * @param {string} cmd 原始命令（用于取 I/J）
+ * @param {(s:string)=>number} coordFn
+ * @param {number} resolution 坐标最小单位（mm）
  */
-function arcPoints(a, b, ccw, cmd, coordFn) {
-  const im = cmd ? /I([+-]?\d+)/.exec(cmd) : null;
-  const jm = cmd ? /J([+-]?\d+)/.exec(cmd) : null;
-  if (!im && !jm) {
-    // 没有圆心：退化成直线，明确可接受（点集仍落在两端之间）
-    return [b];
-  }
-  const cx = a.x + (im && coordFn ? coordFn(im[1]) : 0);
-  const cy = a.y + (jm && coordFn ? coordFn(jm[1]) : 0);
+function arcPoints(a, b, ccw, cmd, coordFn, resolution) {
+  const im = /I([+-]?\d+)/.exec(cmd);
+  const jm = /J([+-]?\d+)/.exec(cmd);
+  if (!im && !jm) return null;
+  const cx = a.x + (im ? coordFn(im[1]) : 0);
+  const cy = a.y + (jm ? coordFn(jm[1]) : 0);
   const r = Math.hypot(a.x - cx, a.y - cy);
+  const endRadius = Math.hypot(b.x-cx,b.y-cy);
+  if (!(r>0) || !(endRadius>0) || !Number.isFinite(r+endRadius) ||
+      Math.abs(r-endRadius)>3*resolution+1e-10) return null;
   const a0 = Math.atan2(a.y - cy, a.x - cx);
   let a1 = Math.atan2(b.y - cy, b.x - cx);
   if (ccw) {

@@ -1,7 +1,7 @@
 # Findings 索引（自动生成，勿手改）
 
 > 由 `node tools/findings-index.mjs` 从 [`findings.md`](findings.md) 的 `## F…` 标题与 `**状态：…**` 行生成；
-> `node tools/findings-index.mjs --check` 只比对不写。共 199 条。
+> `node tools/findings-index.mjs --check` 只比对不写。共 200 条。
 
 | # | 标题 | 状态 |
 |---|---|---|
@@ -204,3 +204,4 @@
 | **F197** | 制造文件的同位闪绘被一概归为重复或多解 | 按分离铜块及同址圆焊盘外径逐个核对。 |
 | **F198** | Gerber 移除焊环的内层不再被补铜 | （无状态行） |
 | **F199** | 非金属化孔的钻头覆盖全部轮廓时不再算铜 | （无状态行） |
+| **F200** | 恢复 Gerber 圆弧首段，并按 KiCad 原始坐标核对板框 | （无状态行） |

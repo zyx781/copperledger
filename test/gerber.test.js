@@ -787,3 +787,55 @@ test('F197 同坐标圆环和圆贴片必须逐个吻合外径，网名不能作
     assert.equal(report(seq).counts.unlocated,seq.length);
   }
 });
+
+test('F200 Gerber 圆弧从起点连续画到终点，整圆闭合，支持两个方向与省略一轴的圆心',()=>{
+  for (const [mode,y] of [['G02',-1],['G03',1]]) {
+    const file=g191('demo-F_Cu.gbr','Copper,L1,Top',()=>`G75*X1000000Y0D02*${mode}X0Y${y*1000000}I-1000000D01*`);
+    const {draws,unsupported}=file.parsed;
+    assert.deepEqual(unsupported,[]);
+    assert.deepEqual(draws[0].a,{x:1,y:0});
+    assert.deepEqual(draws.at(-1).b,{x:0,y});
+    assert.ok(draws.every((d,i)=> (!i || d.a===draws[i-1].b) && d.b.x>=0 && d.b.y*y>0));
+  }
+  const full=g191('circle.gbr','Profile,NP',()=> 'G75*X0Y1000000D02*G03X0Y1000000I0J-1000000D01*').parsed;
+  assert.deepEqual(full.draws[0].a,full.draws.at(-1).b);
+  assert.equal(full.stats.arcDraws,1);
+});
+
+test('F200 区域内的弧保留圆心和弧顶，不能用弦代替半圆或用折线认领封装图形',()=>{
+  const f=g191('demo-F_Cu.gbr','Copper,L1,Top',a=>a('TO.C,U1')+
+    'G75*G36*X1000000Y0D02*G03X-1000000Y0I-1000000J0D01*G01X1000000Y0D01*G37*');
+  const [r]=f.parsed.regions;
+  assert.ok(r.pts.length>20);
+  assert.ok(r.pts.some(p=>Math.abs(p.y-1)<1e-8));
+  assert.equal(r.component,undefined);
+  assert.deepEqual(f.parsed.unsupported,[]);
+});
+
+test('F200 无圆心、半径冲突、零半径和不支持的 G74 单象限显式降级，恢复 G75 后继续画弧',()=>{
+  for (const cmd of ['G02X0Y1000000','G02X0Y1000000I0J0','G02X0Y2000000I-1000000','G74G03X0Y1000000I1000000J0']) {
+    const parsed=g191('demo-F_Cu.gbr','Copper,L1,Top',()=>`X1000000Y0D02*${cmd}D01*G75*X1000000Y0D02*G03X0Y1000000I-1000000J0D01*`).parsed;
+    assert.equal(parsed.unsupported.length,1,cmd);
+    assert.match(parsed.unsupported[0],/没进 IR，不是没有/);
+    assert.deepEqual(parsed.draws[0].a,{x:1,y:0});
+    assert.ok(parsed.draws.length>10);
+  }
+});
+
+test('F200 已声明原始坐标的 KiCad 同尺寸错位板框须拦住，不接受开口及损坏弧',()=>{
+  const board=kicadPcbToIr('(kicad_pcb (layers (0 F.Cu signal) (2 B.Cu signal)) (gr_rect (start 1 2) (end 5 8) (layer Edge.Cuts)))').ir;
+  const check=(shift=0,gap=0,extra='')=>{
+    const a=1000000+shift,b=5000000+shift;
+    const draw=()=>`G01*X${a}Y-2000000D02*X${b}Y-2000000D01*X${b}Y-8000000D01*X${a}Y-8000000D01*X${a}Y-${2000000+gap}D01*${extra}`;
+    const report=reconcile(board,[g191('x-Edge_Cuts.gbr','Profile,NP',draw)]);
+    return {result:report.checks.find(x=>x.name.startsWith('板框尺寸')).ok,plot:report.profile.gerber};
+  };
+  assert.equal(check().result,true);
+  assert.equal(check(500001).result,false,'原点偏移不可舍入为容差内');
+  assert.equal(check(0,200).result,null,'不能把未闭合的矩形算作通过');
+  assert.equal(check(0,0,'G74*G03X0Y0I1J1D01*').result,null);
+  const joined=check(0,84);
+  assert.equal(joined.result,true);
+  assert.equal(joined.plot.seams,1);
+  assert.ok(Math.abs(joined.plot.maxGapMm-0.000084)<1e-9);
+});
