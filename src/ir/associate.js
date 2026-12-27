@@ -74,20 +74,68 @@ function remapPads(doc,part,bindings,byUuid,knownNets,replace,audit) {
   }
 }
 
+// 嘉立创原生读回的两种双引脚旧引用。只在整件编号与网名一一对应时修复副本。
+// 拒绝部分命中、两号争用、同号异网、通孔、封装过孔及多份非空库定义。
+function alignPinNumbers(part,pads,byUuid,knownNets,pins,replace,omit,audit) {
+  const {id,ref,explicit,device,comp}=part;
+  if(![2,4].includes(pads.length) || !device || ![1,2].includes(comp.layerId) ||
+     pads.some(p=>!p.net.trim() || !knownNets.has(p.net) || p.id===p.num))return pads;
+  const defs=(byUuid.get(explicit)??[]).filter(d=>d.docType==='FOOTPRINT' &&
+    d.records.some(r=>['PAD','VIA','POLY'].includes(r.hdr.type)));
+  if(defs.length!==1 || picks(defs[0],'VIA').length)return pads;
+  const actual=picks(defs[0],'PAD');
+  if(actual.length!==2 || actual.some(({body:b,hdr:h})=>!h.id || !['1','2'].includes(String(b.num)) ||
+     ![1,2].includes(b.layerId) || b.layerId!==actual[0].body.layerId || b.hole ||
+     b.defaultPad?.padType!=='RECT' || ![b.centerX,b.centerY,b.defaultPad.width,b.defaultPad.height].every(Number.isFinite) ||
+     b.defaultPad.width<=0 || b.defaultPad.height<=0))return pads;
+  const ids=new Map(actual.map(r=>[String(r.body.num),String(r.hdr.id)]));
+  if(ids.size!==2 || new Set(ids.values()).size!==2)return pads;
+  const byNumber=[...ids].map(([n])=>pads.filter(p=>p.num===n));
+  if(byNumber.some(rows=>rows.length!==pads.length/2 || !unique(rows.map(p=>p.net))))return pads;
+  if(pins && pads.some(p=>(pins.get(ref+'-'+p.num)??[]).some(net=>net!==p.net)))return pads;
+  const info=p=>({id,ref,footprint:explicit,num:p.num,net:p.net,from:p.id,to:ids.get(p.num)});
+  if(pads.length===4){
+    // 完整的正序和反序各一套，原生网络取决于编号，与写入顺序无关。
+    if(byNumber.some(rows=>new Set(rows.map(p=>p.id)).size!==2 ||
+       ![...ids.values()].every(v=>rows.some(p=>p.id===v))))return pads;
+    for(const p of pads)if(p.id!==ids.get(p.num)){
+      omit.add(p.r);
+      audit.redundant.push(info(p));
+    }
+    return pads.filter(p=>!omit.has(p.r));
+  }
+  // 两个旧 ID 都是丝印图形，不能指向另一焊盘或未定义对象。
+  const devices=(byUuid.get(device)??[]).filter(d=>d.docType==='DEVICE').flatMap(d=>picks(d,'META'));
+  if(comp.footprintPrimitives!==true || devices.length!==1 || devices[0].body.attributes?.Footprint!==explicit ||
+     pads[0].id===pads[1].id || pads.some(p=>{
+       const old=defs[0].records.filter(r=>r.hdr.id===p.id);
+       return old.length!==1 || old[0].hdr.type!=='POLY' || ![3,4].includes(old[0].body.layerId);
+     }))return pads;
+  for(const p of pads){
+    const key=keyedId(p.r.hdr.id).slice();
+    audit.byNumber.push(info(p));
+    p.id=key[3]=ids.get(p.num);
+    replace.set(p.r,{...p.r,hdr:{...p.r.hdr,id:JSON.stringify(key)}});
+  }
+  return pads;
+}
+
 // 同一 UUID 的空壳可跳过。非空副本的封装引用或焊盘几何冲突则保持缺失。
 export function associateBoard(doc, docs, {proof,sourceSha256}={}) {
   const pins=proof ? readBindings(proof,doc.uuid,sourceSha256) : null;
   const byUuid=new Map(), attrs=new Map(), bindings=new Map(), refs=new Map(), blankFp=new Map();
   const knownNets=new Set(picks(doc,'NET').map(r=>keyedId(r.hdr.id)?.[1]).filter(Boolean));
-  const audit={remapped:[],unresolved:[],vias:[],recovered:[],blocked:[],confirmed:0,filled:[],conflicts:[],unbound:[],duplicatePads:[],netlistSha256:proof?.bindings.sha256};
+  const audit={byNumber:[],redundant:[],remapped:[],unresolved:[],vias:[],recovered:[],blocked:[],confirmed:0,filled:[],conflicts:[],unbound:[],duplicatePads:[],netlistSha256:proof?.bindings.sha256};
   for (const d of docs) if (d.uuid && ['DEVICE','FOOTPRINT'].includes(d.docType)) group(byUuid,d.uuid,d);
   for (const r of picks(doc,'ATTR')) {
     const id=String(r.body.parentId);
     group(attrs,id,r.body);
     if(r.body.key==='Footprint' && !r.body.value && !blankFp.has(id))blankFp.set(id,r);
   }
+  const invalid=new Set(), omit=new Set();
   for (const r of picks(doc,'PAD_NET')) {
     const key=keyedId(r.hdr.id);
+    if(!key || key.length!==4 || !key[3] || String(key[2]??'')==='')invalid.add(String(key?.[1]));
     if(!key || key.length<4 || String(key[2]??'')==='') continue;
     group(bindings,String(key[1]),{id:String(key[3]),num:String(key[2]),net:String(r.body.padNet??''),r});
   }
@@ -102,6 +150,9 @@ export function associateBoard(doc, docs, {proof,sourceSha256}={}) {
   for(const {id,ref,device,hasFp,explicit,comp} of parts) {
     let pads=bindings.get(id)??[];
     if(!pads.length)continue;
+    if(explicit && ref && refs.get(ref)?.length===1 && !invalid.has(id) && explicit!==doc.uuid+'_'+id &&
+       ['Footprint','Device'].every(k=>attrs.get(id).filter(a=>a.key===k).length===1))
+      pads=alignPinNumbers({id,ref,explicit,device,comp},pads,byUuid,knownNets,pins,replace,omit,audit);
     // 部分导出包给封装过孔也写了 PAD_NET，编号是过孔本身的 ID。
     // 只按同一封装内的 VIA 定义识别，不能仅凭 e5 一类编号推测类型。
     if (!hasFp || pads.some(p=>p.id===p.num)) {
@@ -161,7 +212,7 @@ export function associateBoard(doc, docs, {proof,sourceSha256}={}) {
     const empty=pads.filter(p=>!p.net&&!replace.has(p.r));
     if(empty.length) audit.unbound.push({id,ref,count:empty.length,total:pads.length});
   }
-  return {doc:{...doc,componentVias,records:[...doc.records.map(r=>replace.get(r)??r),...append]},audit};
+  return {doc:{...doc,componentVias,records:[...doc.records.filter(r=>!omit.has(r)).map(r=>replace.get(r)??r),...append]},audit};
 }
 
 export function linkedBoard(doc, docs, map, opts={}) {
@@ -172,10 +223,15 @@ export function linkedBoard(doc, docs, map, opts={}) {
   meta.associations=a;
   const recovered=new Set(a.recovered.map(r=>r.id));
   const remapped=new Map(a.remapped.map(r=>[r.id+'/'+r.to,r]));
+  const byNumber=new Map(a.byNumber.map(r=>[r.id+'/'+r.to,r]));
   const filled=new Set(a.filled.map(r=>r.id+'/'+r.padId));
   for(const p of board.prims) if(p.kind==='pad' && p.raw?.component) {
     if(recovered.has(p.raw.component)) p.raw.footprintSource='DEVICE';
     if(filled.has(p.id)) p.raw.netSource='Protel2';
+    if(byNumber.has(p.id)){
+      p.raw.footprintSource='PIN_NUMBER';
+      p.raw.previousPadId=byNumber.get(p.id).from;
+    }
     if(remapped.has(p.id)){
       p.raw.footprintSource='LOCAL_RENUMBERED';
       p.raw.previousPadId=remapped.get(p.id).from;
@@ -183,6 +239,8 @@ export function linkedBoard(doc, docs, map, opts={}) {
   }
   if(board.prims.filter(p=>p.raw?.footprintSource==='DEVICE').length!==expected)
     throw Error('关联后的焊盘数量与封装声明不符，未解析的焊盘没进 IR，不是没有');
+  if(a.byNumber.length)meta.warnings.push(a.byNumber.length+' 条焊盘引用指向丝印，已按唯一编号和封装定义恢复，详见 associations.byNumber。');
+  if(a.redundant.length)meta.warnings.push('已在导入副本中去掉 '+a.redundant.length+' 条成对反向的重复绑定，详见 associations.redundant。');
   if(a.remapped.length)meta.warnings.push('板上已有 '+a.remapped.length+' 个焊盘更换了 ID，已用器件库原编号及板上实际几何复核。');
   const missing=[];
   if(meta.instance.padInstances<meta.instance.padBindings) {

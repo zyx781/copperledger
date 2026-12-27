@@ -90,6 +90,69 @@ test('同一物理焊盘多次绑定则暂停关联',()=>{
   const a=associateBoard(doc,docs,{proof:proof(),sourceSha256}).audit;
   assert.deepEqual([a.duplicatePads.length,a.recovered.length,a.filled.length],[1,0,0]);
 });
+function twoPins(reverse=false){
+  const {doc,docs}=sample();
+  doc.records[0].body={x:100,y:200,angle:90,layerId:2,footprintPrimitives:true};
+  doc.records.push(rec('ATTR','f',{parentId:'x',key:'Footprint',value:'f'}));
+  for(const [i,p] of docs[1].records.entries())Object.assign(p.body,{layerId:1,centerX:i*30});
+  doc.records[5].body.padNet='VIN';
+  for(let n=1;n<=2;n++){
+    const p=structuredClone(doc.records[4+n]);
+    p.hdr.id=JSON.stringify(['PAD_NET','x',String(n),reverse?'p'+(3-n):'silk'+n]);
+    if(reverse)doc.records.push(p);
+    else{
+      doc.records[4+n]=p;
+      docs[1].records.push(rec('POLY','silk'+n,{layerId:3}));
+    }
+  }
+  return {doc,docs,map:new Map([['f',docs[1]]])};
+}
+test('双引脚旧 ID 均指向丝印，按唯一编号和同一封装定位，审计可回溯',()=>{
+  const {doc,docs,map}=twoPins(),before=structuredClone(doc);
+  const {board,meta}=linkedBoard(doc,docs,map,{transform:{rotSign:1,mirror:'x'}});
+  assert.equal(meta.associations.byNumber.length,2);
+  assert.deepEqual(board.prims.filter(p=>p.kind==='pad').map(p=>[p.id,p.net,p.raw.footprintSource,p.raw.previousPadId]),
+    [['x/p1','VIN','PIN_NUMBER','silk1'],['x/p2','GND','PIN_NUMBER','silk2']]);
+  assert.equal(meta.instance.padInstanceUnresolved,0);
+  assert.deepEqual(doc,before);
+});
+test('正反两套双引脚仅保留编号与 ID 同时命中的一套，不依赖写入顺序',()=>{
+  const {doc,docs}=twoPins(true);
+  for(let i=0;i<2;i++){
+    doc.records.reverse();
+    const before=structuredClone(doc);
+    const {doc:copy,audit:a}=associateBoard(doc,docs,{proof:proof(),sourceSha256});
+    assert.deepEqual([a.redundant.length,a.duplicatePads.length,a.confirmed],[2,0,2]);
+    assert.deepEqual(copy.records.filter(r=>r.hdr.type==='PAD_NET').map(r=>r.hdr.id).sort(),
+      [pad('1').hdr.id,pad('2').hdr.id]);
+    assert.deepEqual(doc,before);
+  }
+});
+test('双引脚只有半套、同号异网、通孔、异库、多版本、空网、网表冲突均不改写',()=>{
+  for(const change of [
+    ({doc})=>doc.records.pop(),({doc})=>doc.records.at(-1).body.padNet='VIN',
+    ({doc})=>doc.records.at(-1).hdr.id=pad('2').hdr.id,
+    ({docs})=>docs[1].records[0].body.hole={diameter:1},({docs})=>docs.push(structuredClone(docs[1])),
+    ({doc})=>doc.records[5].body.padNet='',({docs})=>docs[1].records[0].body.num='2'
+  ]){
+    const s=twoPins(true);change(s);
+    const r=associateBoard(s.doc,s.docs);
+    assert.equal(r.audit.redundant.length,0);
+    assert.deepEqual(r.doc.records,s.doc.records);
+  }
+  for(const change of [
+    ({docs})=>docs[0].records[0].body.attributes.Footprint='other',
+    ({docs})=>docs[1].records[2].body.layerId=1,({docs})=>docs[1].records.pop(),
+    ({doc})=>doc.records[5].hdr.id=pad('1').hdr.id,({doc})=>doc.records[0].body.footprintPrimitives=false
+  ]){
+    const s=twoPins();change(s);
+    assert.deepEqual(associateBoard(s.doc,s.docs).doc.records,s.doc.records);
+  }
+  const {doc,docs}=twoPins();
+  const a=associateBoard(doc,docs,{proof:proof(proof().bindings.text.replace('GND','VIN')),sourceSha256}).audit;
+  assert.equal(a.byNumber.length,0);
+  assert.equal(a.conflicts.length,1);
+});
 const stages=(parts,attrs={})=>reviewPower({prims:Object.entries(parts).flatMap(([ref,nets],i)=>nets.map((net,j)=>({
   kind:'pad',uid:100*i+j,x:i,y:j,net,raw:{component:'id'+i,designator:ref,...attrs[ref]?.[j]}
 }))) }).topology;
