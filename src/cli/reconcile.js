@@ -141,6 +141,11 @@ export function cmdReconcile(argv) {
   }
 
   if (report.gerberPads) {
+    const {splitFlashes,rows}=report.gerberPads;
+    if (splitFlashes.length) console.log('  分片闪绘     '+splitFlashes.length+' 个焊盘层，逐块定位 '+
+      rows.filter(r=>r.method==='splitPiece').length+' 次。仍须单独检查焊盘内部和整板连通。');
+    const circles=rows.filter(r=>r.method==='circleDiameter').length;
+    if (circles) console.log('  同址圆焊盘   按外径逐个区分 '+circles+' 次闪绘。');
     for (const p of report.gerberPads.rows.filter(p => p.status === 'different').slice(0,10)) {
       console.log(`  网名复核     ${p.ref}.${p.pin} 层 ${p.layer} (${p.x}, ${p.y}) mm，PCB ${p.pcbNet}，Gerber ${p.gerberNet}`);
     }

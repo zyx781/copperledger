@@ -729,3 +729,61 @@ test('F195 文件单网标注与版图贴合的跨网记录并列，未知网名
     assert.equal(unlabeled+nets.reduce((n,r)=>n+r.count,0),m.size);
   }
 });
+
+const multi197 = () => kicadPcbToIr(`(kicad_pcb (layers (0 F.Cu signal) (2 B.Cu signal))
+  (footprint IC (layer F.Cu) (at 8 3) (property Reference J1)
+    (pad 6 smd custom (at 0 0) (size 0.2 0.2) (layers F.Cu) (net "GND") (uuid piece)
+      (options (anchor rect))
+      (primitives (gr_rect (start 0.2 -0.1) (end 0.6 0.1) (width 0) (fill yes))))))`,
+  {withReferences:true,reviewCopper:true}).ir;
+const rect197=(l,r)=>`4,1,4,${l},-0.1,${r},-0.1,${r},0.1,${l},0.1,${l},-0.1,$1`;
+const parts197=(xs,body=rect197(0.2,0.6))=>g191('demo-F_Cu.gbr','Copper,L1,Top',a=>
+  `%AMFreePoly0*${rect197(-0.1,0.1)}*%\n%AMFreePoly1*${body}*%\n`+
+  '%ADD20FreePoly0,0*%\n%ADD21FreePoly1,0*%\n'+xs.map(([ap,net='GND'])=>
+    `D${ap}*\n`+a('TO.P,J1,6')+a('TO.N,'+net)+'X8000000Y-3000000D03*\n').join(''));
+
+test('F197 按铜块匹配同原点的 FreePoly，闪绘调序不改变判定，保留分片风险',()=>{
+  for (const seq of [[[20],[21]],[[21],[20]]]) {
+    const r=reconcile(multi197(),[parts197(seq)]);
+    assert.deepEqual(r.gerberPads.rows.map(t=>t.piece),seq.map(([k])=>k-20));
+    assert.deepEqual(r.gerberPads.rows.map(t=>t.status),['same','same']);
+    assert.equal(r.gerberPads.splitFlashes[0].pieces,2);
+    assert.equal(r.checks.find(c=>c.name.includes('Gerber flash')).ok,true);
+    assert.equal(r.checks.find(c=>c.name.includes('自定义焊盘内')).ok,false);
+  }
+});
+
+test('F197 重复曝光、缺片、铜落在间隙、外形不符，均不能凭同网同坐标认领',()=>{
+  for (const g of [parts197([[20],[20]]),parts197([[20]]),parts197([[20],[21],[20]]),
+    parts197([[20],[21]],rect197(0.12,0.18)),parts197([[20],[21]],rect197(0.2,0.55)),
+    parts197([[20],[21]],rect197(0.09,0.6))]) {
+    const r=reconcile(multi197(),[g]);
+    assert.equal(r.gerberPads.splitFlashes.length,0);
+    assert.equal(r.gerberPads.counts.unlocated,g.parsed.flashes.length);
+    assert.equal(r.gerberPads.rows[0].reason,'splitFlashMismatch');
+    assert.notEqual(r.checks.find(c=>c.name.includes('Gerber flash')).ok,true);
+    assert.ok(r.gerberPads.rows.every(x=>x.uid===undefined));
+    assert.equal(r.checks.find(c=>c.name.includes('焊盘标注')).ok,null);
+  }
+});
+
+test('F197 宏闪绘的网名按块逐个核对，不能用第一块的结果代表整个焊盘',()=>{
+  const r=reconcile(multi197(),[parts197([[21],[20,'VCC']])]);
+  assert.deepEqual(r.gerberPads.rows.map(t=>[t.piece,t.status]),[[1,'same'],[0,'different']]);
+  assert.equal(r.checks.find(c=>c.name.includes('焊盘标注')).ok,false);
+  assert.equal(r.checks.find(c=>c.name.includes('Gerber flash')).ok,true);
+});
+
+test('F197 同坐标圆环和圆贴片必须逐个吻合外径，网名不能作为选择依据',()=>{
+  const ir=kicadPcbToIr(`(kicad_pcb (layers (0 F.Cu signal) (2 B.Cu signal))
+    (footprint X (layer F.Cu) (at 8 3) (property Reference J1)
+      (pad 6 thru_hole circle (at 0 0) (size 0.45 0.45) (drill 0.2) (layers *.Cu) (net "GND") (uuid hole))
+      (pad 6 smd circle (at 0 0) (size 1 1) (layers F.Cu) (net "VCC") (uuid surface))))`,
+    {withReferences:true}).ir;
+  const report=seq=>reconcile(ir,[g191('top.gtl','Copper,L1,Top',a=>
+    '%ADD20C,0.45*%\n%ADD21C,1*%\n%ADD22R,1X1*%\n'+seq.map(d=>`D${d}*\n`+f191(a)).join(''))]).gerberPads;
+  assert.deepEqual(report([21,20]).rows.map(r=>[r.uuid,r.status]),[['surface','different'],['hole','same']]);
+  for (const seq of [[20],[20,20],[20,22],[20,21,20]]) {
+    assert.equal(report(seq).counts.unlocated,seq.length);
+  }
+});

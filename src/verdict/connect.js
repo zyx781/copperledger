@@ -85,7 +85,7 @@ function bboxNear(a, b, pad) {
 
 // KiCad 自定义焊盘的锚点也会曝光。封装内不相交的铜不能只因共用一个 uid 就导通。
 // 在连通图上按块放置，再由走线、过孔等实际铜形决定它们是否相连。
-function padPartition(p,shapes) {
+export function padPartition(p,shapes) {
   if (p.kind!=='pad' || p.raw?.from!=='kicad:pad' || p.raw?.shape!=='custom' ||
       !Array.isArray(p.partsAbsMm) || shapes.length<2) return null;
   const uf=new UnionFind(shapes.length);

@@ -16,7 +16,7 @@
  * |---|---|
  * | 板框尺寸（Gerber .GKO ↔ IR outline） | 硬约束 |
  * | 每层铜的 bbox 包含关系 | 硬约束 |
- * | 焊盘+过孔数 ↔ Gerber flash 数 | 硬约束（编译器把每个 pad/via 都 flash 一次） |
+ * | 焊盘+过孔数 ↔ Gerber flash 数 | 对已定位的分片焊盘单独计数 |
  * | 走线面积 ↔ Gerber draw 面积 | 软对比（弧走线会被拆段、区域化，面积口径不同） |
  * | 覆铜面积 | **不可比**：编辑器通道的 IR 只有覆铜轮廓，Gerber 里是真实填充 |
  *
@@ -252,13 +252,17 @@ export function reconcile(ir, gerberLayers, opts = {}) {
       });
     }
 
-    const flashWant = box.pads + box.vias;
+    // 只对一一定位的独立铜块追加计数。重复曝光或缺块仍保留原判词。
+    const extra = gerberPads?.splitFlashes.filter(f=>f.layer===layerId).reduce((n,f)=>n+f.pieces-1,0) ?? 0;
+    const flashWant = box.pads + box.vias + extra;
     const flashDiff = s.flashes - flashWant;
-    const flashOk = flashDiff === 0;
+    const missingPart = gerberPads?.rows.some(p=>p.layer===layerId && p.reason==='splitFlashMismatch');
+    const flashOk = flashDiff!==0 ? false : missingPart ? null : true;
     checks.push({
       name: `层 ${layerId}：焊盘+过孔 ↔ Gerber flash`,
       ok: flashOk,
-      detail: `IR ${flashWant}（焊盘 ${box.pads} + 过孔 ${box.vias}） vs Gerber ${s.flashes}，差 ${flashDiff}`,
+      detail: `IR ${flashWant}（焊盘 ${box.pads} + 过孔 ${box.vias}${extra?' + 分片闪绘 '+extra:''}） vs Gerber ${s.flashes}，差 ${flashDiff}` +
+        (missingPart ? '。分片焊盘尚未逐块定位，数量相符也不能确认曝光完整。' : ''),
     });
 
     const irSolid = box.areaPadMm2 + box.areaViaMm2 + box.areaTrackMm2;
@@ -317,6 +321,7 @@ export function reconcile(ir, gerberLayers, opts = {}) {
       },
       ir: {
         pads: box.pads, vias: box.vias, tracks: box.tracks, pours: box.pours,
+        ...(extra ? {extraPieceFlashes:extra} : {}),
         areaPadMm2: box.areaPadMm2, areaViaMm2: box.areaViaMm2, areaTrackMm2: box.areaTrackMm2,
         areaPourMm2: box.areaPourMm2,
         bbox: box.bbox,

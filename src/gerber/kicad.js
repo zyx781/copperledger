@@ -1,4 +1,5 @@
-import { primLayers } from '../verdict/shapes.js';
+import { circle, CONTACT_TOL, poly, primLayers, realizePrim, shapeDist } from '../verdict/shapes.js';
+import { padPartition } from '../verdict/connect.js';
 import { summarizeGerber } from './measure.js';
 
 // KiCad 板坐标向下，Gerber 坐标向上。只对已确认的 KiCad 正片原点做一次反射。
@@ -99,10 +100,68 @@ export function kicadGerberLayers(ir, files, checks, overrides = {}) {
 }
 
 // 制造文件的位号、脚号和网名只作独立证据。不能用网名来选择候选，也不改动连通图。
-// 同脚号的多个焊盘可由各自位置区分。重复曝光或同位置多解均不强行认领。
+
+// 同位、同号的圆环和贴片可有不同外径。只有整组一一对应才指派，不用网名选候选。
+function stackedCircles(candidates,flashes) {
+  if (flashes.length!==candidates.length || !candidates.every(p=>p.raw.shape==='circle' &&
+      p.x===candidates[0].x && p.y===candidates[0].y && p.shapeMm?.[1]===p.shapeMm?.[2])) return null;
+  const assigned=[];
+  for (const {ap} of flashes) {
+    if (ap?.shape!=='C' || ap.params.length!==1) return null;
+    const matches=candidates.filter(p=>Math.abs(p.shapeMm[1]-ap.params[0])<=1e-6);
+    if (matches.length!==1 || assigned.includes(matches[0])) return null;
+    assigned.push(matches[0]);
+  }
+  return assigned;
+}
+
+// KiCad 可在同一原点重复发出 FreePoly 闪绘，分别表示焊盘各块铜。
+// 只查原点附近会把主铜和锚点混为一谈。先根据 IR 分块，再独立定位每个闪绘。
+// 轮廓点和边中点用于身份核对，完整覆盖仍由 crossCheck 单独检查。
+function matchPieces(shapes,pieces,items) {
+  if (items.length!==pieces.length || shapes.length>512) return null;
+  const blocks=pieces.map(part=>part.map(i=>shapes[i]));
+  if (blocks.some(b=>b.some(s=>!['circle','poly','capsule'].includes(s.type)))) return null;
+  const used=[],plots=[];
+  for (const {row,ap} of items) {
+    if (ap?.shape!=='KICAD_MACRO' || ap.radius!==0 || !/^FreePoly\d+$/.test(ap.name)) return null;
+    const pts=ap.points.map(q=>({x:row.x+q.x,y:row.y+q.y}));
+    const plot=poly(pts);
+    if (plots.some(p=>shapeDist(p,plot)<=CONTACT_TOL)) return null;
+    const hit=blocks.filter(b=>b.some(s=>shapeDist(s,plot)<=CONTACT_TOL));
+    if (hit.length!==1 || used.includes(hit[0])) return null;
+    const [block]=hit;
+    for (const k of ['minX','minY','maxX','maxY']) {
+      const bound=k.startsWith('min') ? Math.min : Math.max;
+      if (Math.abs(bound(...block.map(s=>s.bbox[k]))-plot.bbox[k])>0.001) return null;
+    }
+    const contains=pt=>block.some(s=>shapeDist(s,circle(pt,0))<=0.000002);
+    for (let i=0;i<pts.length;i++) {
+      const a=pts[i],b=pts[(i+1)%pts.length];
+      if (!contains(a) || !contains({x:(a.x+b.x)/2,y:(a.y+b.y)/2})) return null;
+    }
+    for (const s of block) {
+      const anchors=s.type==='poly'?s.pts:s.type==='circle'?[s.c]:[s.a,s.b];
+      if (anchors.some(pt=>shapeDist(plot,circle(pt,0))>0.000002)) return null;
+    }
+    plots.push(plot);
+    used.push(block);
+  }
+  return used.map(b=>blocks.indexOf(b));
+}
+
+function assignLabel(row,p) {
+  row.uid = p.uid;
+  row.uuid = p.raw.uuid ?? null;
+  row.pcbNet = p.net || null;
+  row.status = !row.gerberNet || !row.pcbNet ? 'unknownNet' : row.gerberNet === p.net ? 'same' : 'different';
+}
+
+
+// 首先在同一铜层按位号、脚号和中心匹配，再核对同址歧义。
 export function kicadPadLabels(ir, layers, checks) {
   const stack = ir.layers.filter(l => l.kind === 'copper').map(l => l.id);
-  const pads = new Map(), groups = new Map(), rows = [];
+  const pads = new Map(), groups = new Map(), rows = [], splitFlashes = [];
   const key = (ref,pin) => JSON.stringify([ref,pin]);
   for (const p of ir.prims) {
     if (p.kind !== 'pad' || p.raw?.from !== 'kicad:pad' || !p.raw.designator || !p.padNumber) continue;
@@ -120,26 +179,51 @@ export function kicadPadLabels(ir, layers, checks) {
       const named = pads.get(key(ref,pin)) ?? [];
       const sameLayer = named.filter(p => primLayers(p,stack).includes(layer));
       const candidates = sameLayer.filter(p => Math.hypot(p.x-f.x,p.y-f.y) <= 0.001);
-      if (candidates.length !== 1) {
-        row.reason = !named.length ? 'missingPin' : !sameLayer.length ? 'layer' : candidates.length ? 'ambiguous' : 'position';
+      if (!candidates.length) {
+        row.reason = !named.length ? 'missingPin' : !sameLayer.length ? 'layer' : 'position';
         continue;
       }
-      const p = candidates[0], id = key(layer,p.uid);
-      if (!groups.has(id)) groups.set(id,[]);
-      groups.get(id).push({p,row});
+      const id = key(layer,candidates.map(p=>p.uid));
+      if (!groups.has(id)) groups.set(id,{candidates,items:[]});
+      groups.get(id).items.push({row,ap:parsed.apertures.get(f.ap)});
     }
   }
-  for (const group of groups.values()) {
-    if (group.length !== 1) {
-      for (const {row} of group) row.reason = 'repeatedFlash';
+  for (const {candidates,items} of groups.values()) {
+    if (candidates.length>1) {
+      const assigned=stackedCircles(candidates,items);
+      for (const [i,{row}] of items.entries()) {
+        if (assigned) {
+          assignLabel(row,assigned[i]);
+          row.method='circleDiameter';
+        } else row.reason='ambiguous';
+      }
       continue;
     }
-    const [{p,row}] = group;
-    row.uid = p.uid;
-    row.uuid = p.raw.uuid ?? null;
-    row.pcbNet = p.net || null;
-    row.status = !row.gerberNet || !row.pcbNet ? 'unknownNet' : row.gerberNet === p.net ? 'same' : 'different';
+    const [p]=candidates;
+    if (p.raw.shape==='custom' && p.partsAbsMm?.length>1) {
+      const shapes=realizePrim(p,stack).shapes;
+      const split=padPartition(p,shapes);
+      if (split) {
+        const indices=matchPieces(shapes,split.pieces,items);
+        for (const [i,{row}] of items.entries()) {
+          if (!indices) {
+            row.reason='splitFlashMismatch';
+            continue;
+          }
+          assignLabel(row,p);
+          row.method='splitPiece';
+          row.piece=indices[i];
+          row.shapeIndices=split.pieces[indices[i]];
+        }
+        if (indices) splitFlashes.push({layer:items[0].row.layer,uid:p.uid,pieces:indices.length});
+        continue;
+      }
+    }
+    if (items.length!==1) {
+      for (const {row} of items) row.reason='repeatedFlash';
+    } else assignLabel(items[0].row,p);
   }
+
   const counts = { total:rows.length, same:0, different:0, unknownNet:0, unlocated:0 };
   for (const row of rows) counts[row.status]++;
   const {total, same, different, unknownNet, unlocated} = counts;
@@ -150,7 +234,7 @@ export function kicadPadLabels(ir, layers, checks) {
   });
   const reasons = {};
   for (const {reason} of rows) if (reason) reasons[reason] = (reasons[reason] ?? 0) + 1;
-  return {counts,reasons,rows};
+  return {counts,reasons,rows,splitFlashes};
 }
 
 // 只统计制造连通体自身可读的单网标注。不能用版图贴合的网名填补文件空白，
