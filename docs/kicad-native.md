@@ -1,6 +1,6 @@
 # KiCad 原生 DRC 独立验证
 
-2026-12-26 · F193。68 份固定样本中取得 67 份原生报告，63 份可对照接触和间距，29 份有单方或未配对记录。余下 4 份缺少可比铜图元，另 1 份为空文件。两边都没有报出某类违规，仍须检查图元覆盖、规则和网络身份。
+2026-12-27 · F194。68 份固定样本中取得 67 份原生报告，63 份可对照接触和间距，29 份有单方或未配对记录。余下 4 份缺少可比铜图元，另 1 份为空文件。两边都没有报出某类违规，仍须检查图元覆盖、规则和网络身份。
 
 ## 如何运行
 
@@ -46,6 +46,26 @@ if ($retry.Count) {
   node tools/kicad-batch.mjs --main --out out/native/preview --all-track-errors @retry
 }
 ```
+
+## F194 封装铜在制造文件中的位置
+
+`crossCheck.join.multiNet[].position` 是整个连通体的包围盒中心。若要回到实板看接触处，先看 `graphicLocations[]`。它列出封装图形上的点、位号、层、直接接触且制造标注也相符的网络。没有定位时不推测哪处跨网。图形接触不一定是两网之间的唯一通路。
+
+按 [Gerber 规范 5.6.15](https://www.ucamco.com/files/downloads/file_en/554/gerber-layer-format-specification-revision-2026-05_en.pdf#page=165) 读取 `TO.C` 位号，区分 `TO.P` 焊盘和 `TO.N` 网名。只查同层图形，以纳米为格点核对线宽、两端和多边形完整轮廓。允许反向和更换起点，带描边的图形每条边都要对应。歧义、缺边或跨越多个连通体时不指认。见 `crossCheck.footprintCopper.rows`，其中 `drawIndices`、`regionIndex` 对应解析结果的走线和区域下标。
+
+- 在第 40–51 对中，EVB 的 6 对和 Microwave 的 6 对均定位到图形和接触对象。另查 8 对对照。4 个同名 POLY 图形合计 3252 条描边。它们与 8 个无网名焊盘直接接触，网名仍留空。
+- 扩大到 8 块板所涉的 11 个铜层文件，共有 29 个已建模且发生接触的封装图形。105 对直接接触含 76 个焊盘、23 条走线、4 个过孔和 2 个实填区域的接触记录。97 对同时核到同名网络，25 个图形触及至少两个已标注网络。这里只对照已建模的图形及接触对象，未标注或缺证仍要另查。
+- 过孔要求 `ViaPad`、同网同径同心并核验钻孔之外的铜。孔径来自板文件，未核对钻孔加工文件。只对照完整、同网且填充已确认的单环覆铜。焊盘按闪绘几何核对，钻孔和器件内部连接仍需另查。
+
+F191 上游 v4.0 两组文件均有以下 3 处底铜。坐标用 PCB 原点，单位 mm。
+
+| 位号 | 图形上的位置 | 两侧网络 | 线索 |
+|---|---|---|---|
+| F2 | (169.38, 71.425) | /Solar_module/VBAT 与 Net-(F2-Pad2) | [板文件](https://github.com/Open-Air-Foundation/pcb-openair-max-main/blob/89aacf5013fc0ffe4b988a2e3c5a227bce3c4983/PCB/openair-max/One-Air-Max.kicad_pcb#L44597-L44681) 使用 PCB_fuse，标注 Fuse 5A、dnp，底铜线宽 0.25。仅核到铜形，未验证保护性能 |
+| JP2 | (107.21, 112.02) | /SCL_TXD 与 /TX_CE | 声明桥脚 1、2 |
+| JP3 | (112.31, 112.02) | /RX_CE 与 /SDA_RXD | 声明桥脚 1、2 |
+
+新导出含 3 个跨网连通体。归档版含 11 个，只有 3 个取得上述图形证据。复查[与归档同一提交的 PCB](https://github.com/Open-Air-Foundation/pcb-openair-max-main/blob/fb73ff72cf38617d7b2a3d29638b552355cd537f/PCB/openair-max/One-Air-Max.kicad_pcb)，与 F191 板文件只差 5 处三维模型路径。另 8 个仍须结合 F191 的版本差异查实际用于导出的板文件。以上均不自动豁免，两组对账仍为 `mismatch`。
 
 ## F193 自定义焊盘的分离铜块
 

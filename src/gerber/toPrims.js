@@ -57,7 +57,7 @@ export function gerberToPrims(g, layerId) {
   const meta = { flashes: 0, draws: 0, regions: 0, approxDraws: 0, approxFlashes: 0, skipped: 0 };
   let uid = 1;
 
-  for (const f of g.flashes) {
+  for (const [index,f] of g.flashes.entries()) {
     const ap = g.apertures.get(f.ap);
     if (!ap || ap.shape === 'MACRO') { meta.skipped++; continue; }
     const p = ap.params ?? [];
@@ -93,11 +93,13 @@ export function gerberToPrims(g, layerId) {
       prim.polyAbsoluteMm = regularPolygon(f.x, f.y, d, n, rot);
       prim.shapeMm = ['POLYGON', d, d, 0];
     }
+    if (f.pad || f.netName) prim.raw={...prim.raw,plotLayer:layerId,flashIndex:index,
+      ...(ap.viaPad && f.netName ? {viaNet:f.netName} : {})};
     prims.push(prim);
     meta.flashes++;
   }
 
-  for (const d of g.draws) {
+  for (const [index,d] of g.draws.entries()) {
     const ap = g.apertures.get(d.ap);
     if (!ap || ap.shape === 'MACRO' || ap.shape === 'KICAD_MACRO') { meta.skipped++; continue; }
     const p = ap.params ?? [];
@@ -109,18 +111,21 @@ export function gerberToPrims(g, layerId) {
       uid: uid++, id: `d${d.ap}`, kind: 'track', net: '',
       layerIds: [layerId], locked: false,
       width,
+      ...(ap.shape==='C' && p.length===1 && (d.component || d.netName) ?
+        {raw:{component:d.component,netName:d.netName,drawIndex:index}} : {}),
       points: [{ x: d.a.x, y: d.a.y }, { x: d.b.x, y: d.b.y }],
     });
     meta.draws++;
   }
 
-  for (const r of g.regions) {
+  for (const [index,r] of g.regions.entries()) {
     if (!r.pts || r.pts.length < 3) { meta.skipped++; continue; }
     prims.push({
       uid: uid++, id: 'region', kind: 'pour', net: '',
       layerIds: [layerId], locked: false,
       name: '', priority: 0,
       poly: r.pts,
+      ...(r.component || r.netName ? {raw:{component:r.component,netName:r.netName,regionIndex:index}} : {}),
     });
     meta.regions++;
   }

@@ -68,7 +68,7 @@ export function gerberConnectivity(layers) {
     if (layersHit.size >= 2) {
       for (const p of arr) {
         p.layerIds = copperLayerIds.slice();
-        p.raw = { through: true };
+        p.raw = { ...p.raw, through: true };
       }
       throughCount++;
     }

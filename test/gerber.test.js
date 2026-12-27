@@ -501,3 +501,154 @@ test('F192 凹口和避让孔内的平均值换成铜内采样点，不减少样
   assert.equal(degenerate.interiorSamples.missing,1);
   assert.ok(degenerate.skipped.some(s=>s.includes('只核对边界')));
 });
+
+const line194='(fp_line (start 0 0)(end 4 0)(stroke (type solid)(width 0.25))(layer F.Cu)(uuid bridge))';
+const poly194=`(fp_poly (pts (xy 0 -0.3) (xy 4 -0.3) (xy 4 0.3) (xy 0 0.3))
+  (stroke (type solid)(width 0.25))(fill yes)(layer F.Cu)(uuid copper))`;
+const ir194=(graphic=line194,extras='',tie='')=>kicadPcbToIr(`(kicad_pcb
+  (layers (0 F.Cu signal)(31 B.Cu signal)) (net 1 A)(net 2 B)
+  (footprint "PCB_fuse" (layer F.Cu)(at 10 10)(property Reference F2)(property Value "Fuse 5A") ${tie}
+    ${graphic}
+    (pad 1 smd rect (at 0 0)(size 1.8 3.1)(layers F.Cu)(net 1 A)(uuid left))
+    (pad 2 smd rect (at 4 0)(size 1.8 3.1)(layers F.Cu)(net 2 B)(uuid right)))
+  ${extras})`,{reviewCopper:true}).ir;
+const front194=(body,opts)=>g191('demo-F_Cu.gbr','Copper,L1,Top',body,opts);
+const draw194='X14000000Y-10000000D02*X10000000Y-10000000D01*';
+const outline194='X14000000Y-10300000D02*X14000000Y-9700000D01*X10000000Y-9700000D01*X10000000Y-10300000D01*X14000000Y-10300000D01*';
+const region194=`G36*${outline194}G37*`;
+const body194=(art=draw194,ref='F2',padNet='B',addition='')=>a=>
+  '%ADD11C,0.25*%D11*'+a('TO.C,'+ref)+art+a('TD')+'D10*'+
+  a('TO.P,F2,1')+a('TO.N,A')+'X10000000Y-10000000D03*'+
+  a('TO.P,F2,2')+a('TO.N,'+padNet)+'X14000000Y-10000000D03*'+a('TD')+addition;
+const check194=(ir,body,opts)=>reconcile(ir,[front194(body,opts)]);
+
+test('F194 图形位号随对象继承和按名清除，兼容注释写法，不从焊盘或网络猜测位号',()=>{
+  for (const legacy of [false,true]) {
+    const {parsed}=front194(a=>'%ADD11C,0.25*%D11*'+a('TO.C,U\\u002C1')+draw194+
+      a('TD.AperFunction')+region194+a('TO.P,U,7')+draw194+a('TD.P')+draw194+
+      a('TD.N')+draw194+a('TD.C')+draw194+a('TO.C,U2')+draw194+a('TD')+draw194,{legacy});
+    assert.deepEqual(parsed.draws.map(d=>d.component),['U,1',undefined,'U,1','U,1',undefined,'U2',undefined]);
+    assert.equal(parsed.regions[0].component,'U,1');
+    assert.deepEqual(parsed.attributeIssues,[]);
+  }
+  const bad=front194(a=>a('TO.C,F2')+a('TO.C,F3,extra')+draw194);
+  assert.equal(bad.parsed.draws[0].component,undefined);
+  assert.match(bad.parsed.attributeIssues[0],/TO.C/);
+  assert.equal(kicadGerberLayers(ir194(),[bad],[])[0].layer,null);
+});
+
+test('F194 反向直线按真实位号、两端铜和相同网络定位，保留跨网失败、坐标与原始计数',()=>{
+  for (const legacy of [false,true]) {
+    const report=check194(ir194(),body194(),{legacy});
+    const {join,footprintCopper:f}=report.crossCheck;
+    assert.deepEqual(f.counts,{graphics:1,located:1,ambiguous:0,contacts:2,confirmedContacts:2,linked:1});
+    assert.deepEqual(f.rows[0].drawIndices,[0]);
+    assert.deepEqual(f.rows[0].contacts.map(c=>c.plot.gerberNet).sort(),['A','B']);
+    const [m]=join.multiNet;
+    assert.deepEqual(m.graphicLocations,[{ref:'F2',uid:'graphic1',value:'Fuse 5A',layer:1,
+      position:{x:12,y:10},confirmedNets:['A','B'],declaredGroups:[],multiNetRisk:true}]);
+    assert.deepEqual([m.comp,join.multiNetCount,report.verdict],[f.rows[0].comp,1,'mismatch']);
+    assert.ok(m.position);
+  }
+});
+
+test('F194 闭合区可换起点或反向，填充和每段描边必须齐全，桥脚声明不会豁免跨网',()=>{
+  const ir=ir194(poly194,'','(net_tie_pad_groups "1,2")');
+  const good=check194(ir,body194(outline194+region194));
+  const [r]=good.crossCheck.footprintCopper.rows;
+  assert.deepEqual([r.regionIndex,r.drawIndices.length,r.multiNetRisk,r.declaredGroups],[0,4,false,['1,2']]);
+  assert.equal(good.verdict,'mismatch');
+  assert.equal(good.crossCheck.join.multiNet[0].graphicLocations.length,1);
+  for (const art of [outline194,region194,outline194.replace('X14000000Y-10300000D01*','')+region194,
+    outline194+region194.replace('X14000000Y-10300000D01*',''),outline194+region194.replace('9700000','9700100')]) {
+    const s=check194(ir,body194(art)).crossCheck.footprintCopper;
+    assert.equal(s.counts.located,0);
+    assert.equal(s.counts.linked,0);
+  }
+});
+
+test('F194 重名同形、错号、错层、错线宽和仅有包围盒吻合都不指认，缺项不写成通过',()=>{
+  const bottom=ir194(line194.replace('layer F.Cu','layer B.Cu'));
+  for (const p of bottom.prims) p.layerIds=[2];
+  for (const [ir,body] of [[ir194(),body194(draw194,'F3')],
+    [ir194(),body194(draw194.replace('14000000','14000002'))],
+    [ir194(line194.replace('0.25','0.35')),body194()],
+    [bottom,body194()],
+    [ir194(),a=>body194()(a).replace('ADD11C,0.25','ADD11R,0.25X0.25')]]) {
+    const s=check194(ir,body);
+    assert.equal(s.crossCheck.footprintCopper.counts.located,0);
+    assert.equal(s.checks.find(c=>c.name==='KiCad 制造文件封装铜图形').ok,null);
+  }
+  const a=check194(ir194(),body194(draw194+draw194)).crossCheck;
+  const b=check194(ir194(line194+line194.replace('bridge','second')),body194()).crossCheck;
+  assert.equal(a.footprintCopper.counts.ambiguous,1);
+  assert.equal(b.footprintCopper.counts.ambiguous,2);
+  assert.equal(a.join.multiNet[0].graphicLocations,undefined);
+});
+
+test('F194 标注冲突、缺网名与经其他铜相连均不能把图形指认为两网直接接触',()=>{
+  for (const net of ['C','N/C','B,C']) {
+    const s=check194(ir194(),body194(draw194,'F2',net)).crossCheck;
+    assert.equal(s.footprintCopper.counts.confirmedContacts,2);
+    assert.equal(s.footprintCopper.counts.linked,0);
+    assert.equal(s.join.multiNet[0].graphicLocations,undefined);
+  }
+  const ir=ir194(line194.replace('start 0','start 0.8'));
+  const file=a=>body194(draw194.replace('X10000000','X10800000'))(a)
+    .replace(a('TO.P,F2,1')+a('TO.N,A'),'%ADD12C,0.2*%D12*'+a('TO.P,F2,1')+a('TO.N,A'))+
+    'D11*X10000000Y-10000000D02*X10800000Y-10000000D01*';
+  const s=check194(ir,file).crossCheck;
+  assert.equal(s.join.multiNetCount,1);
+  assert.deepEqual([s.footprintCopper.counts.confirmedContacts,s.footprintCopper.counts.linked],[1,0]);
+  assert.equal(s.footprintCopper.rows[0].contacts.find(c=>c.pad==='1').plot,null);
+});
+
+test('F194 过孔要求 ViaPad、同网同径同心和钻孔外有铜，普通同径闪绘及孔内线不作证',()=>{
+  const via='(via (at 12 10)(size 0.6)(drill 0.4)(layers F.Cu B.Cu)(net 1)(uuid v))';
+  const body=(fn='ViaPad',diameter=0.6,net='A')=>a=>a('TA.AperFunction,'+fn)+
+    `%ADD14C,${diameter}*%`+a('TD.AperFunction')+body194()(a)+
+    a('TO.N,'+net)+'D14*X12000000Y-10000000D03*';
+  const verify=(ir,file)=>check194(ir,file).crossCheck.footprintCopper.rows[0].contacts.find(c=>c.kind==='via');
+  const ir=ir194(line194,via);
+  assert.equal(verify(ir,body()).plot.sameNet,true);
+  for (const bad of [body('ComponentPad'),body('ViaPad',0.61),body('ViaPad',0.6,'B')]) {
+    assert.equal(verify(ir,bad).plot,null);
+  }
+  const inner=ir194(line194.replace('start 0','start 1.97').replace('end 4','end 2.03'),via);
+  const file=a=>body()(a).replace(draw194,'X11970000Y-10000000D02*X12030000Y-10000000D01*');
+  assert.equal(verify(inner,file).plot,null);
+});
+
+test('F194 走线和实填区域分别要求完整几何和网名，未确认填充、轮廓缺失不能充当证据',()=>{
+  const extra=`(segment (start 12 10)(end 12 11)(width 0.25)(layer F.Cu)(net 1)(uuid route))
+  (zone (net 1)(layer F.Cu)(uuid fill)
+    (filled_polygon (layer F.Cu)(pts (xy 10 9.7)(xy 14 9.7)(xy 14 10.3)(xy 10 10.3))))`;
+  const ir=ir194(line194,extra);
+  const zone=ir.prims.find(p=>p.kind==='pour');
+  const part=(net='A',region=region194)=>a=>body194()(a)+a('TO.N,'+net)+
+    'D11*X12000000Y-11000000D02*X12000000Y-10000000D01*'+region;
+  const verify=file=>check194(ir,file).crossCheck.footprintCopper.rows[0].contacts
+    .filter(c=>c.kind!=='pad' && c.plot).map(c=>c.kind).sort();
+  zone.geometrySource='filled';
+  assert.deepEqual(verify(part()),['pour','track']);
+  assert.deepEqual(verify(part('A',region194.replace('9700000','9700020'))),['track']);
+  assert.deepEqual(verify(part('C')),[]);
+  zone.geometrySource='unknown';
+  assert.deepEqual(verify(part()),['track']);
+});
+
+test('F194 凹形引用点须落在真实铜上，原始报告中的空网名保持为空',()=>{
+  const g=`(fp_poly (pts (xy 0 0)(xy 4 0)(xy 4 0.5)(xy 0.5 0.5)(xy 0.5 4)(xy 0 4))
+    (stroke(width 0)(type solid))(fill yes)(layer F.Cu)(uuid corner))`;
+  const ir=ir194(g);
+  for (const p of ir.prims) p.net='';
+  const poly=`G36*X10000000Y-10000000D02*X14000000Y-10000000D01*X14000000Y-10500000D01*
+    X10500000Y-10500000D01*X10500000Y-14000000D01*X10000000Y-14000000D01*X10000000Y-10000000D01*G37*`;
+  const check=check194(ir,a=>body194(poly)(a).replace(a('TO.N,A'),a('TO.N,')).replace(a('TO.N,B'),a('TO.N,')));
+  const [r]=check.crossCheck.footprintCopper.rows;
+  assert.equal(r.status,'located');
+  assert.deepEqual(r.position,{x:10,y:10});
+  assert.ok(r.contacts.every(c=>c.plot && !c.plot.sameNet && !c.plot.gerberNet));
+  assert.deepEqual(r.nets,[]);
+  assert.equal(check.crossCheck.join.multiNetCount,0);
+});

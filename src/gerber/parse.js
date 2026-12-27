@@ -25,11 +25,11 @@ import { gerberAttributes } from './attributes.js';
 import { readMacro, macroAperture } from './macros.js';
 
 /**
- * @typedef {{shape:string, params:number[], diameter?:number, name?:string, points?:Pt[], radius?:number} } Aperture
+ * @typedef {{shape:string, params:number[], diameter?:number, name?:string, points?:Pt[], radius?:number, viaPad?:boolean} } Aperture
  * @typedef {{x:number,y:number}} Pt
- * @typedef {{kind:'flash', x:number,y:number, ap:number, pad?:{ref:string,pin:string,net:string|null}}} Flash
- * @typedef {{kind:'draw', a:Pt, b:Pt, ap:number}} Draw
- * @typedef {{kind:'region', pts:Pt[]}} Region
+ * @typedef {{kind:'flash', x:number,y:number, ap:number, pad?:{ref:string,pin:string,net:string|null}, netName?:string}} Flash
+ * @typedef {{kind:'draw', a:Pt, b:Pt, ap:number, component?:string, netName?:string}} Draw
+ * @typedef {{kind:'region', pts:Pt[], component?:string, netName?:string}} Region
  * @typedef {Flash|Draw|Region} GerberPrim
  */
 
@@ -77,6 +77,7 @@ export function parseGerber(text) {
   let curAp = 0;
   let interpolate = 1; // 1 = linear, 2/3 = arc
   let regionMode = false;
+  let regionComponent = null, regionNet = null;
   /** @type {Pt[]} */
   let contour = [];
   const macros = new Map();
@@ -137,6 +138,7 @@ export function parseGerber(text) {
             const scaled = params.map((v,i) => !Number.isFinite(v) ? 0 : shape==='P' && (i===1 || i===2) ? v : v * scale);
             const ap = { shape, params: scaled };
             if (shape === 'C') ap.diameter = scaled[0] ?? 0;
+            if (shape==='C' && attributes.viaPad() && scaled.length===1) ap.viaPad=true;
             apertures.set(code, ap);
             stats.apertureDefs++;
           } else {
@@ -194,16 +196,29 @@ export function parseGerber(text) {
         if (g === 1) interpolate = 1;
         else if (g === 2) interpolate = 2;
         else if (g === 3) interpolate = 3;
-        else if (g === 36) { regionMode = true; contour = []; }
+        else if (g === 36) {
+          regionMode = true;
+          contour = [];
+          regionComponent = attributes.graphic();
+          regionNet = attributes.net();
+        }
         else if (g === 37) {
+          // 只用单一、闭合的直线轮廓定位封装图形，不给近似形状附加身份。
+          let component = null, netName = null;
           // 区域轮廓常常把起点重复写在末尾，去掉这个重复点（与板框环的处理一致）
           if (contour.length >= 4) {
             const a = contour[0];
             const b = contour[contour.length - 1];
-            if (Math.hypot(a.x - b.x, a.y - b.y) < 1e-6) contour = contour.slice(0, -1);
+            if (Math.hypot(a.x - b.x, a.y - b.y) < 1e-6) {
+              if (a.x===b.x && a.y===b.y && attributes.graphic()===regionComponent && attributes.net()===regionNet) {
+                component=regionComponent;
+                netName=regionNet;
+              }
+              contour = contour.slice(0, -1);
+            }
           }
           if (contour.length >= 3) {
-            regions.push({ kind: 'region', pts: contour });
+            regions.push({ kind: 'region', pts: contour, ...(component ? {component} : {}), ...(netName ? {netName} : {}) });
             stats.regions++;
             stats.regionContours++;
           }
@@ -235,6 +250,8 @@ export function parseGerber(text) {
       const op = dm ? Number(dm[1]) : 0;
 
       if (regionMode) {
+        if ((op===2 && contour.length) || (op===1 && interpolate!==1) ||
+            attributes.graphic()!==regionComponent || attributes.net()!==regionNet) regionComponent=regionNet=null;
         if (op === 2) { contour = [{ x: nx, y: ny }]; }
         else if (op === 1) {
           if (interpolate === 1) contour.push({ x: nx, y: ny });
@@ -245,11 +262,14 @@ export function parseGerber(text) {
         }
       } else if (op === 3) {
         const pad = attributes.pad();
-        flashes.push({ kind: 'flash', x: nx, y: ny, ap: curAp, ...(pad ? { pad } : {}) });
+        const netName=apertures.get(curAp)?.viaPad && !attributes.graphic() ? attributes.net() : null;
+        flashes.push({ kind: 'flash', x: nx, y: ny, ap: curAp, ...(pad ? { pad } : {}), ...(netName ? {netName} : {}) });
         stats.flashes++;
       } else if (op === 1) {
         if (interpolate === 1) {
-          draws.push({ kind: 'draw', a: { x: curX, y: curY }, b: { x: nx, y: ny }, ap: curAp });
+          const component=attributes.graphic(), netName=attributes.net();
+          draws.push({ kind: 'draw', a: { x: curX, y: curY }, b: { x: nx, y: ny }, ap: curAp,
+            ...(component ? {component} : {}), ...(netName ? {netName} : {}) });
           stats.draws++;
         } else {
           const pts = arcPoints({ x: curX, y: curY }, { x: nx, y: ny }, interpolate === 3, cmd, coord);

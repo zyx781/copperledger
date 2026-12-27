@@ -29,6 +29,7 @@ import { polyArea } from './measure.js';
 import { buildConnectivity } from '../verdict/connect.js';
 import { compareShorts, gerberConnectivity, joinNetsOntoGerber } from './connectivity.js';
 import { kicadGerberLayers, kicadPadLabels } from './kicad.js';
+import { kicadFootprintCopper } from './footprint.js';
 import { irCopperCoverage } from './coverage.js';
 
 /**
@@ -385,6 +386,17 @@ export function reconcile(ir, gerberLayers, opts = {}) {
       ].join(''),
     };
 
+
+    if (kicad) {
+      crossCheck.footprintCopper=kicadFootprintCopper(ir,gconn,join,prepared,gerberPads);
+      const {graphics,located,ambiguous,contacts,confirmedContacts,linked}=crossCheck.footprintCopper.counts;
+      if (graphics) checks.push({
+        name:'KiCad 制造文件封装铜图形',
+        ok:located===graphics && confirmedContacts===contacts ? true : null,
+        detail:`参与接触的封装铜图形 ${graphics} 个，按位号、层和完整几何定位 ${located} 个，歧义 ${ambiguous} 个。`+
+          `制造铜直接接触已核对 ${confirmedContacts}/${contacts} 对，${linked} 个图形同时接触两个或更多已标注网络。未核对的对象见 crossCheck.footprintCopper，不能按无接触处理。`,
+      });
+    }
     if (kicad && irConn.summary.splitPads) {
       crossCheck.ir.splitPads=irConn.splitPads;
       const count=irConn.splitPads.filter(p=>p.boardComponents.length>1).length;
@@ -407,7 +419,7 @@ export function reconcile(ir, gerberLayers, opts = {}) {
       detail: join.multiNet.length === 0
         ? `Gerber 侧 ${gconn.meta.components} 个连通体，贴到网络的 ${join.componentsWithNets} 个，没有一个同时含两个网络`
         : `${join.multiNet.length} 个连通体同时含多个网络：` +
-          join.multiNet.slice(0, 5).map((m) => `${m.nets.join('×')}@${m.position?.x},${m.position?.y}`).join('  '),
+          join.multiNet.slice(0, 5).map((m) => `${m.nets.join('×')} 包围盒中心@${m.position?.x},${m.position?.y}`).join('  '),
     });
     if (shorts.irShortPairs > 0) {
       checks.push({

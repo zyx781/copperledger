@@ -158,7 +158,12 @@ export function cmdReconcile(argv) {
     }
     console.log(`  制造输出里同时含多个网络的连通体：${c.join.multiNetCount}`);
     for (const m of c.join.multiNet) {
-      console.log(`    [${m.nets.join(' × ')}] 图元 ${m.size ?? '?'} @${m.position?.x},${m.position?.y}`);
+
+      console.log(`    [${m.nets.join(' × ')}] 图元 ${m.size ?? '?'} 包围盒中心 @${m.position?.x},${m.position?.y}`);
+      for (const g of m.graphicLocations??[]) {
+        const note=g.multiNetRisk?'同组桥脚无法解释，请核对设计意图':`桥脚声明 ${g.declaredGroups.join(' / ')}，仍须复核`;
+        console.log(`      封装铜 ${g.ref}${g.value?' ('+g.value+')':''} 层 ${g.layer} (${g.position.x}, ${g.position.y}) mm，${g.confirmedNets.join(' × ')}，${note}`);
+      }
     }
     const s = c.shorts;
     if (s.irShortPairs > 0) {
