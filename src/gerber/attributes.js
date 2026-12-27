@@ -3,7 +3,7 @@
 export function gerberAttributes() {
   const file = {}, issues = [];
   const fields = new Set(['FileFunction','FilePolarity','GenerationSoftware','SameCoordinates','ProjectId']);
-  let pad, net, component, viaPad=false;
+  let pad, net, component, viaPad=false, emptyComponents=0;
   const decode = s => s.replace(/\\(?:u([\da-fA-F]{4})|U([\da-fA-F]{8}))/g, (raw,a,b) => {
     const n = Number.parseInt(a ?? b,16);
     return n <= 0x10ffff ? String.fromCodePoint(n) : raw;
@@ -12,13 +12,17 @@ export function gerberAttributes() {
     const [name, ...args] = cmd.split(',');
     const key = name.slice(3);
     if (name.startsWith('TF.') && fields.has(key)) {
-      if (Object.hasOwn(file,key)) issues.push('重复的文件属性 ' + name);
-      else file[key] = args.map(decode);
+      if (Object.hasOwn(file,key)) {
+        issues.push('重复的文件属性 ' + name);
+        // 用途重复时不能仅凭第一条声明把铜层当成丝印略过。
+        if (key==='FileFunction') file[key]=[];
+      } else file[key] = args.map(decode);
     } else if (name === 'TA.AperFunction') {
       viaPad=args[0]==='ViaPad';
     } else if (name === 'TO.C') {
       component = null;
-      if (args.length !== 1 || !args[0]) issues.push('不完整的元件属性 TO.C');
+      if (args.length !== 1) issues.push('不完整的元件属性 TO.C');
+      else if (!args[0].trim()) emptyComponents++;
       else component = decode(args[0]);
     } else if (name === 'TO.P') {
       pad = null;
@@ -35,6 +39,6 @@ export function gerberAttributes() {
     }
   }
   // .C 是对象所属位号，不能作为网络或焊盘标注使用。带 .P 的对象不充当独立封装图形。
-  return { file, issues, read, pad: () => pad ? { ...pad, net:net ?? null } : null,
+  return { file, issues, read, emptyComponents: () => emptyComponents, pad: () => pad ? { ...pad, net:net ?? null } : null,
     graphic: () => pad ? null : component ?? null, net: () => pad ? null : net ?? null, viaPad: () => viaPad };
 }

@@ -64,7 +64,7 @@ KiCad 10.0.9 的有效间距记录达到 499 条时先复核报告完整性。�
 ## 解释结果
 
 - `review` 退出 0 表示生成报告。读取 `judgement` 和 `connectivity`，分别列出已确认几何违规、可豁免、待复核、非几何判词、短路、未连接网络和悬空图元。未提供的通道写“未检查”。DRC 判词与重建的连通问题可能重合，不能相加。
-- 制造侧跨网位置先查 `crossCheck.join.multiNet[].graphicLocations` 和 `crossCheck.footprintCopper.rows`。报告位号、坐标、层、已核对网名及桥脚声明。`multiNet[].position` 只是整片铜的包围盒中心。缺少定位时不得猜测短路点，定位后也不能直接豁免。
+- 制造侧跨网位置先查 `crossCheck.join.multiNet[].graphicLocations` 和 `crossCheck.footprintCopper.rows`。报告位号、坐标、层、已核对网名及桥脚声明。`multiNet[].position` 只是整片铜的包围盒中心。`fileLabels` 单列制造文件可读的网名与缺项，不能代替版图贴合。缺少定位时不得猜测短路点，定位后也不能直接豁免。
 - 自定义焊盘另查 `conn.splitPads` 和 `cmp.padstack`。按位号、脚号和最小间隙报告，`boardComponents` 只有一个表示经其他铜接通。保留原生告警，若锚点孤立须核对制造层和器件，不能直接认定引脚断路。
 - 优先核对 `summary.splitPads`、`summary.pendingPourContacts`、`summary.multiNetGraphics`、`summary.unnamedPadContacts` 和技能摘要的 `copperReviewRequired`。出现待核覆铜、未解释的跨网封装铜或封装铜接触有脚号的无网名焊盘时，`conn` 返回 1。封装值可供核对设计意图，不自动豁免。短路数为零也要先说明风险。仅在副本中重填，对照最终 Gerber 并复跑连通，检查新增孤立铜。
 - 先核对板和原生报告是否同版。KiCad 两个测试版本中，交换桥脚与外部焊盘的 UUID 可改变告警。检查 `cmp.objectConflicts` 与 `cmp.bridgePadChecks`，即使严格匹配也不能据此豁免桥外接触。不要用换编号修板。

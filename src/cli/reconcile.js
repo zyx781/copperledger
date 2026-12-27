@@ -160,6 +160,11 @@ export function cmdReconcile(argv) {
     for (const m of c.join.multiNet) {
 
       console.log(`    [${m.nets.join(' × ')}] 图元 ${m.size ?? '?'} 包围盒中心 @${m.position?.x},${m.position?.y}`);
+      if (m.fileLabels) {
+        const {nets,unlabeled}=m.fileLabels;
+        const names=nets.map(t=>t.net+' × '+t.count).join('、') || '无可用单网标注';
+        console.log(`      文件标注 ${names}，未取得单一网名的图元 ${unlabeled} 个。标注不抵消几何结果。`);
+      }
       for (const g of m.graphicLocations??[]) {
         const note=g.multiNetRisk?'同组桥脚无法解释，请核对设计意图':`桥脚声明 ${g.declaredGroups.join(' / ')}，仍须复核`;
         console.log(`      封装铜 ${g.ref}${g.value?' ('+g.value+')':''} 层 ${g.layer} (${g.position.x}, ${g.position.y}) mm，${g.confirmedNets.join(' × ')}，${note}`);

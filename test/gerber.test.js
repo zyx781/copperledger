@@ -652,3 +652,80 @@ test('F194 凹形引用点须落在真实铜上，原始报告中的空网名保
   assert.deepEqual(r.nets,[]);
   assert.equal(check.crossCheck.join.multiNetCount,0);
 });
+
+test('F195 空位号清除前一个对象的身份，铜层保留几何且明确列为未核',()=>{
+  for (const legacy of [false,true]) {
+    const g=front194(a=>'%ADD11C,0.25*%D11*'+a('TO.C,X1')+draw194+
+      a('TO.C,')+draw194+a('TO.C, ')+region194+a('TO.C,X3')+draw194,{legacy});
+    assert.deepEqual(g.parsed.draws.map(d=>d.component),['X1',undefined,'X3']);
+    assert.equal(g.parsed.regions[0].component,undefined);
+    assert.equal(g.parsed.stats.emptyComponents,2);
+    const checks=[],[layer]=kicadGerberLayers(ir194(),[g],checks);
+    assert.equal(layer.layer,1);
+    assert.equal(layer.parsed.draws.length,3);
+    assert.equal(checks[0].ok,null);
+    assert.match(checks[0].detail,/2 处 TO\.C 位号为空/);
+    const result=check194(ir194(),a=>a('TO.C,X1')+body194(draw194,'')(a),{legacy});
+    assert.equal(result.crossCheck.footprintCopper.counts.located,0);
+    assert.ok(result.checks.some(c=>c.ok===null && c.detail.includes('位号为空')));
+  }
+});
+
+test('F195 非铜丝印的空位号、畸形属性不影响铜层复核，保留源文件诊断',()=>{
+  const ir=ir194(),cu=front194(body194());
+  const silk=g191('demo-F_Silkscreen.gto','Legend,Top',a=>a('TO.C,').repeat(5)+a('TO.P,X1')+draw194,{legacy:true});
+  assert.equal(silk.parsed.stats.emptyComponents,5);
+  assert.equal(silk.parsed.attributeIssues.length,1);
+  const before=reconcile(ir,[cu]),after=reconcile(ir,[cu,silk]);
+  assert.equal(after.gerberFiles[1].layer,null);
+  assert.deepEqual(after.checks,before.checks);
+  assert.deepEqual(after.crossCheck,before.crossCheck);
+  assert.equal(after.unknownCount,before.unknownCount);
+});
+
+test('F195 同层用途冲突、铜层伪装成丝印及空用途不能靠非铜后缀跳过',()=>{
+  const ir=ir194();
+  for (const file of [
+    g191('demo.gto','Legend,Top',a=>a('TF.FileFunction,Copper,L1,Top')+draw194),
+    g191('demo.gto','Copper,L1,Top',a=>a('TF.FileFunction,Legend,Top')+draw194),
+    g191('demo.gto','Copper,L1,Top',()=>draw194),
+    g191('demo.gto','',()=>draw194),
+    g191('demo.gtl','Legend,Top',()=>draw194),
+  ]) {
+    const checks=[],[layer]=kicadGerberLayers(ir,[file],checks);
+    assert.equal(layer.layer,null);
+    assert.equal(checks.length,1);
+    assert.notEqual(checks[0].ok,true);
+    assert.match(checks[0].detail,/没进 IR，不是没有/);
+  }
+});
+
+test('F195 内层通孔没有脚号时保留位号和网名，推断贯通后仍能逐层查到，不补猜焊盘',()=>{
+  for (const legacy of [false,true]) {
+    const inner=g191('demo.g1','Copper,L2,Inr',a=>a('TO.N,GND')+a('TO.C,J1')+'X8000000Y-3000000D03*',{legacy});
+    const ir=ir191(),files=[inner,b191()];
+    const parsed=inner.parsed.flashes[0];
+    assert.deepEqual([parsed.component,parsed.netName,parsed.pad],['J1','GND',undefined]);
+    const board=gerberConnectivity(kicadGerberLayers(ir,files,[])).board;
+    assert.deepEqual(board.prims.map(p=>[p.raw.through,p.raw.plotLayer,p.raw.netName]),[[true,101,'GND'],[true,2,'GND']]);
+    assert.equal(board.prims[0].raw.plotRef,'J1');
+    assert.equal(board.prims[0].raw.viaNet,undefined);
+    const labels=reconcile(ir,files).gerberPads;
+    assert.equal(labels.rows.length,1);
+    assert.equal(labels.rows[0].layer,2);
+  }
+});
+
+test('F195 文件单网标注与版图贴合的跨网记录并列，未知网名不补齐且不抵消原判词',()=>{
+  for (const [name,nets,unlabeled] of [
+    ['A',[{net:'A',count:2}],1],['B',[{net:'A',count:1},{net:'B',count:1}],1],
+    ['N/C',[{net:'A',count:1}],2],['B,C',[{net:'A',count:1}],2],
+  ]) {
+    const report=check194(ir194(),body194(draw194,'F2',name));
+    const [m]=report.crossCheck.join.multiNet;
+    assert.equal(report.verdict,'mismatch');
+    assert.deepEqual(m.nets,['A','B']);
+    assert.deepEqual(m.fileLabels,{nets,unlabeled});
+    assert.equal(unlabeled+nets.reduce((n,r)=>n+r.count,0),m.size);
+  }
+});

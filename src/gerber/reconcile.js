@@ -28,7 +28,7 @@ import { outlineBBox } from '../ir/outline.js';
 import { polyArea } from './measure.js';
 import { buildConnectivity } from '../verdict/connect.js';
 import { compareShorts, gerberConnectivity, joinNetsOntoGerber } from './connectivity.js';
-import { kicadGerberLayers, kicadPadLabels } from './kicad.js';
+import { kicadGerberLayers, kicadPadLabels, attachGerberLabels } from './kicad.js';
 import { kicadFootprintCopper } from './footprint.js';
 import { irCopperCoverage } from './coverage.js';
 
@@ -388,6 +388,7 @@ export function reconcile(ir, gerberLayers, opts = {}) {
 
 
     if (kicad) {
+      attachGerberLabels(gconn,join);
       crossCheck.footprintCopper=kicadFootprintCopper(ir,gconn,join,prepared,gerberPads);
       const {graphics,located,ambiguous,contacts,confirmedContacts,linked}=crossCheck.footprintCopper.counts;
       if (graphics) checks.push({

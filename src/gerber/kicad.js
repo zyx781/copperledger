@@ -60,9 +60,11 @@ export function kicadGerberLayers(ir, files, checks, overrides = {}) {
       return {...f, layer:null};
     };
     const auxiliary = hint === null || hint === 'nonCopper';
+    if (Object.hasOwn(attrs,'FileFunction') && !fn[0]) return issue('TF.FileFunction 为空或重复，无法确认层');
+    // 已确认非铜、非板框的辅助文件不参与本次对账。不能用它的对象属性裁决铜层。
     if (!fn.length && auxiliary && !/\.gbr$/i.test(name)) return {...f,layer:null};
-    if (g?.attributeIssues?.length) return issue(g.attributeIssues.join('、'));
     if (fn.length && !['Copper','Profile'].includes(fn[0]) && auxiliary) return {...f,layer:null};
+    if (g?.attributeIssues?.length) return issue([...new Set(g.attributeIssues)].join('、'));
     if (!fn.length) return issue('缺少 TF.FileFunction，无法确认层');
     const layer = stackLayer(stack,fn);
     if (layer == null || (hint != null && hint !== layer)) {
@@ -80,6 +82,10 @@ export function kicadGerberLayers(ir, files, checks, overrides = {}) {
       return issue('不支持的坐标、擦除或变换，不能按原点对应');
     }
     if (used.has(layer)) return issue('同层输入重复，请按版本分开核对',false);
+    if (typeof layer==='number' && g.stats?.emptyComponents) {
+      checks.push({name:'KiCad 图层 '+name,ok:null,
+        detail:`有 ${g.stats.emptyComponents} 处 TO.C 位号为空。保留铜形，不能据此定位所属封装。`});
+    }
     used.add(layer);
     if (attrs.ProjectId?.length) projects.add(JSON.stringify(attrs.ProjectId));
     const parsed = boardFrame(g);
@@ -145,4 +151,22 @@ export function kicadPadLabels(ir, layers, checks) {
   const reasons = {};
   for (const {reason} of rows) if (reason) reasons[reason] = (reasons[reason] ?? 0) + 1;
   return {counts,reasons,rows};
+}
+
+// 只统计制造连通体自身可读的单网标注。不能用版图贴合的网名填补文件空白，
+// 也不能用单一文件网名反过来否认几何跨网。跨层同位闪绘按原文件对象分别计数。
+export function attachGerberLabels(gconn,join) {
+  if (!join.multiNet.length) return;
+  const members=new Map(gconn.conn.components.map(c=>[c.id,c.uids]));
+  const objects=new Map(gconn.board.prims.map(p=>[p.uid,p]));
+  for (const m of join.multiNet) {
+    const counts=new Map();
+    let unlabeled=0;
+    for (const uid of members.get(m.comp)) {
+      const net=objects.get(uid)?.raw?.netName;
+      if (!net) unlabeled++;
+      else counts.set(net,(counts.get(net)??0)+1);
+    }
+    m.fileLabels={nets:[...counts].map(([net,count])=>({net,count})),unlabeled};
+  }
 }

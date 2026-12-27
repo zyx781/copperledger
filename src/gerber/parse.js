@@ -27,7 +27,7 @@ import { readMacro, macroAperture } from './macros.js';
 /**
  * @typedef {{shape:string, params:number[], diameter?:number, name?:string, points?:Pt[], radius?:number, viaPad?:boolean} } Aperture
  * @typedef {{x:number,y:number}} Pt
- * @typedef {{kind:'flash', x:number,y:number, ap:number, pad?:{ref:string,pin:string,net:string|null}, netName?:string}} Flash
+ * @typedef {{kind:'flash', x:number,y:number, ap:number, pad?:{ref:string,pin:string,net:string|null}, netName?:string, component?:string}} Flash
  * @typedef {{kind:'draw', a:Pt, b:Pt, ap:number, component?:string, netName?:string}} Draw
  * @typedef {{kind:'region', pts:Pt[], component?:string, netName?:string}} Region
  * @typedef {Flash|Draw|Region} GerberPrim
@@ -262,8 +262,10 @@ export function parseGerber(text) {
         }
       } else if (op === 3) {
         const pad = attributes.pad();
-        const netName=apertures.get(curAp)?.viaPad && !attributes.graphic() ? attributes.net() : null;
-        flashes.push({ kind: 'flash', x: nx, y: ny, ap: curAp, ...(pad ? { pad } : {}), ...(netName ? {netName} : {}) });
+        // 内层的通孔闪绘可能只有 .C 和 .N。不能凭位号补猜脚号，也不能丢失网络。
+        const component=attributes.graphic(), netName=attributes.net();
+        flashes.push({ kind: 'flash', x: nx, y: ny, ap: curAp, ...(pad ? {pad} : {}),
+          ...(component ? {component} : {}), ...(netName ? {netName} : {}) });
         stats.flashes++;
       } else if (op === 1) {
         if (interpolate === 1) {
@@ -285,6 +287,7 @@ export function parseGerber(text) {
     }
   }
 
+  stats.emptyComponents=attributes.emptyComponents();
   // bbox 与"是否有形状"的粗检
   let bbox = null;
   const extend = (x, y) => {
