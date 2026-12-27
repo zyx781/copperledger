@@ -512,6 +512,7 @@ export function docToBoard(doc, docsByUuid, opts = {}) {
   let arcTrackSegments = 0;
   let teardrops = 0, teardropsModeled = 0;
   let slotFills = 0;
+  const cutouts=[];
   const nonCopperFills = [];
   let copperPolys = 0;
 
@@ -644,6 +645,19 @@ export function docToBoard(doc, docsByUuid, opts = {}) {
     const b = r.body;
     if (Number(b.layerId) === 12) {
       slotFills++;
+      const path=b.path?.length===1 && Array.isArray(b.path[0]) ? b.path[0] : b.path;
+      const shape=parsePath(path,{scale:MIL,arcSense,openPaths:'endpoint',tolMm:0.0001});
+      const circle=path?.[0]==='CIRCLE' && path.length===4 && path.slice(1).every(Number.isFinite) && path[3]>0;
+      const rect=path?.[0]==='R' && Array.isArray(path) && path.length>=5 && path.length<=7 &&
+        path.slice(1).every(Number.isFinite) && path[3]>0 && path[4]>0 && (path[6]??0)>=0;
+      const valid=!!r.hdr.id && b.fillStyle==='SOLID' && !b.netName && b.width>0 && Number.isFinite(b.width) &&
+        Array.isArray(path) && !Array.isArray(path[0]) && !shape.unparsed.length && !shape.open.length &&
+        shape.rings.length===1 && shape.rings[0].every(p=>Number.isFinite(p.x+p.y)) &&
+        (circle || rect || Number.isFinite(path[0]));
+      if(valid)cutouts.push({id:String(r.hdr.id),widthMm:b.width*MIL,
+        ...(circle ? {circle:{x:path[1]*MIL,y:path[2]*MIL,diameter:2*path[3]*MIL}} :
+          {points:shape.rings[0],approxErrMm:shape.approxErrMm})});
+      else warnings.push('槽孔 '+r.hdr.id+' 的完整轮廓没进 IR，不是没有。请核对同版板框与钻孔文件。');
       continue;
     }
     // F210 只按明确、无冲突的层声明排除非铜填充。缺层或未知层仍交给实化检查。
@@ -1201,6 +1215,7 @@ export function docToBoard(doc, docsByUuid, opts = {}) {
     teardropsModeled,
     teardropsSkipped: teardrops,
     slotFillsSkipped: slotFills,
+    ...(slotFills ? {cutouts} : {}),
     ...(nonCopperFills.length ? { nonCopperFills } : {}),
     unparsedTokens: [...new Set(badTokens.map(([k]) => k.slice(k.indexOf(':') + 1)))],
     parseFail: {

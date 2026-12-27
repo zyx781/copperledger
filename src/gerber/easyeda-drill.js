@@ -1,9 +1,10 @@
-// 仅识别嘉立创专业版 4.1.123 / 生成器 0.3 的公制过孔文件。
-// 不能把 PTH 焊盘、NPTH、盲埋孔或另一种零抑制格式混入这个计数。
-function viaTable(text) {
+// 只读取嘉立创专业版 4.1.123 / 生成器 0.3 导出的两种公制钻孔表。
+// 按文件名和文件头双重区分，PTH 焊盘、盲埋孔及其他指令均不混入。
+function drillTable(text,npth=false) {
   const lines=text.replace(/\r\n/g,'\n').replace(/\n$/,'').split('\n');
   let i=0;
-  if(lines[i++]!==';TYPE=PLATED' || lines[i++]!==';Layer: PTH_Through_Via' ||
+  if(lines[i++]!==(npth?';TYPE=NON_PLATED':';TYPE=PLATED') ||
+     lines[i++]!==(npth?';Layer: NPTH_Through':';Layer: PTH_Through_Via') ||
      !/^;EasyEDA Pro Client v4\.1\.123, \d{4}-\d\d-\d\d \d\d:\d\d:\d\d$/.test(lines[i++]) ||
      lines[i++]!==';Gerber Generator version 0.3' || lines[i++]!=='M48' ||
      lines[i++]!=='METRIC,LZ,0000.00000')return null;
@@ -62,7 +63,12 @@ function compareHoles(vias,holes,origin){
     repeated,missing,extra,ambiguous,mechanical:matched};
 }
 
-function native(g){
+export function nonPlatedTable(files){
+  if(files?.length!==1 || !/^Drill_NPTH_Through\.DRL$/i.test(files[0]?.name) || typeof files[0].text!=='string')return null;
+  return drillTable(files[0].text,true);
+}
+
+export function nativePlot(g){
   const p=g.parsed,comments=p?.comments??[];
   const versions=comments.filter(s=>s.startsWith('EasyEDA Pro v'));
   return p?.easyEdaFrame && versions.length===1 && /^EasyEDA Pro v4\.1\.123(?:,|$)/.test(versions[0]) &&
@@ -98,9 +104,9 @@ export function checkViaDrills(ir,eda,copperLayers,files,checks){
   if(!files?.length && !mounts.length)return null;
   const name='嘉立创过孔 ↔ PTH_Through_Via 钻孔';
   const data=files?.length===1 && /^Drill_PTH_Through_Via\.DRL$/i.test(files[0]?.name) &&
-    typeof files[0].text==='string' ? viaTable(files[0].text) : null;
+    typeof files[0].text==='string' ? drillTable(files[0].text) : null;
   const copper=eda.layers.filter(g=>Number.isInteger(g.layer));
-  if(!data || !eda.origin || !copper.length || !copper.every(native)){
+  if(!data || !eda.origin || !copper.length || !copper.every(nativePlot)){
     const detail='没有唯一、可识别且与铜层同坐标系的嘉立创过孔文件，钻孔证据没进 IR，不是没有。';
     checks.push({name,ok:null,detail});
     return {report:{confirmed:false,reason:detail},excluded:new Set()};

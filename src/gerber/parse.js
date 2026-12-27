@@ -47,7 +47,7 @@ export function gerberBounds({flashes,draws,regions}) {
  * @typedef {{shape:string, params:number[], diameter?:number, name?:string, points?:Pt[], radius?:number, viaPad?:boolean, smdPad?:boolean, washerPad?:boolean} } Aperture
  * @typedef {{x:number,y:number}} Pt
  * @typedef {{kind:'flash', x:number,y:number, ap:number, circleFill?:boolean, viaGroup?:boolean, pad?:{ref:string,pin:string,net:string|null}, netName?:string, component?:string}} Flash
- * @typedef {{kind:'draw', a:Pt, b:Pt, ap:number, component?:string, netName?:string}} Draw
+ * @typedef {{kind:'draw', a:Pt, b:Pt, ap:number, profileArc?:boolean, component?:string, netName?:string}} Draw
  * @typedef {{kind:'region', pts:Pt[], component?:string, netName?:string, teardrop?:boolean, padRegion?:boolean, arcApprox?:boolean, planeZone?:boolean, holes?:Pt[][]}} Region
  * @typedef {Flash|Draw|Region} GerberPrim
  */
@@ -62,7 +62,7 @@ export function gerberBounds({flashes,draws,regions}) {
  *   flashes:Flash[], draws:Draw[], regions:Region[],
  *   bbox:null|{minX:number,minY:number,maxX:number,maxY:number},
  *   stats:Record<string,number>, unsupported:string[], comments:string[], fileAttributes:Record<string,string[]>,
- *   attributeIssues:string[], standardFrame:boolean, easyEdaFrame?:boolean, unconfirmedErasures?:boolean
+ *   attributeIssues:string[], standardFrame:boolean, easyEdaFrame?:boolean, profileStarts?:number[], unconfirmedErasures?:boolean
  * }}
  */
 export function parseGerber(text) {
@@ -102,6 +102,7 @@ export function parseGerber(text) {
   let jlc = false, dropStart = -1, dropError = false;
   let padStart = -1, padError = false, arcApprox = false;
   let circleStart = -1, circleError = false;
+  let profileStarts = null;
   let viaGroup = null, viaError = false, viaSeen = false;
   let regionComponent = null, regionNet = null;
   /** @type {Pt[]} */
@@ -123,7 +124,7 @@ export function parseGerber(text) {
   // 弧点表排除起点、包含终点，区域已有起点，独立绘线须从当前坐标起画。
   const interpolateArc = (x,y,cmd) => {
     const a={x:curX,y:curY}, b={x,y};
-    const pts=singleQuadrant ? null : arcPoints(a,b,interpolate===3,cmd,coord,scale*10**(-decDigits), regionMode && (padStart>=0 || plane.active));
+    const pts=singleQuadrant ? null : arcPoints(a,b,interpolate===3,cmd,coord,scale*10**(-decDigits), !!profileStarts || (regionMode && (padStart>=0 || plane.active)));
     if (!pts) {
       unsupported.push(`${singleQuadrant ? 'G74 单象限' : '圆心或半径无效'}的圆弧没进 IR，不是没有，暂以弦表示: ${cmd}`);
       return [b];
@@ -222,6 +223,7 @@ export function parseGerber(text) {
       if (cmd.startsWith('G04')) {
         const comment = cmd.slice(3).trim();
         comments.push(comment);
+        if (comment==='Layer: BoardOutlineLayer' && !draws.length) profileStarts=[];
         if (/^EasyEDA Pro v\d+\.\d+\.\d+(?:,|$)/.test(comment)) jlc = true;
         if (jlc && / (Start|End)$/.test(comment)) {
           plane.comment(comment,!regions.length && !draws.length && !flashes.length,regionMode);
@@ -322,6 +324,7 @@ export function parseGerber(text) {
       const nx = xm ? coord(xm[1]) : curX;
       const ny = ym ? coord(ym[1]) : curY;
       const op = dm ? Number(dm[1]) : 0;
+      if (profileStarts && op===2 && !regionMode) profileStarts.push(draws.length);
 
       if (plane.active && (!regionMode || !(op===2 && !contour.length || op===1 && contour.length))) plane.fail();
       if (regionMode) {
@@ -354,7 +357,7 @@ export function parseGerber(text) {
         } else {
           const pts = [{x:curX,y:curY}, ...interpolateArc(nx,ny,cmd)];
           for (let i = 0; i + 1 < pts.length; i++) {
-            draws.push({ kind: 'draw', a: pts[i], b: pts[i + 1], ap: curAp });
+            draws.push({ kind: 'draw', a: pts[i], b: pts[i + 1], ap: curAp, ...(profileStarts?{profileArc:true}:{}) });
             stats.draws++;
           }
           stats.arcDraws++;
@@ -417,6 +420,7 @@ export function parseGerber(text) {
     attributeIssues: attributes.issues,
     standardFrame: standardFrame && formatSeen && unitSeen && !stats.lpcPolarityBlocks,
     ...(jlc ? {easyEdaFrame} : {}),
+    ...(jlc && profileStarts ? {profileStarts} : {}),
     ...(unconfirmedErasures ? {unconfirmedErasures} : {}),
   };
 }

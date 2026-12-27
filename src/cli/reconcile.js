@@ -23,6 +23,7 @@ import { ncReviewNote, reviewNcGroups } from './ncReview.js';
 const GERBER_RE = /\.(GTL|GBL|GKO|GBR|GM1|G\d+|GPT|GTP|GBP|GTS|GBS|GTO|GBO)$/i;
 
 const VIA_DRILL = /^Drill_PTH_Through_Via\.DRL$/i;
+const NPTH = /^Drill_NPTH_Through\.DRL$/i;
 const SPEC = {
   bool: ['--json'],
   value: ['--gerber', '--out', '--tol', '--area-tol', '--coverage-min', '--unsupported', '--nc-review'],
@@ -39,7 +40,8 @@ export function readGerberSource(p) {
 }
 
 function readSources(p, includeDrills) {
-  const accept=n=>GERBER_RE.test(n) || (includeDrills && VIA_DRILL.test(basename(n)));
+  const drill=n=>VIA_DRILL.test(basename(n)) || NPTH.test(basename(n));
+  const accept=n=>GERBER_RE.test(n) || (includeDrills && drill(n));
   const abs = resolve(p);
   if (!existsSync(abs)) throw new Error(`找不到 ${abs}`);
   const st = statSync(abs);
@@ -53,7 +55,7 @@ function readSources(p, includeDrills) {
   if (buf[0] === 0x50 && buf[1] === 0x4b) {
     const entries = listZipEntries(buf);
     return entries
-      .filter((e) => accept(e.name) && (e.size > 0 || VIA_DRILL.test(basename(e.name))))
+      .filter((e) => accept(e.name) && (e.size > 0 || drill(e.name)))
       .map((e) => ({ name: basename(e.name), ...(includeDrills ? {folder:dirname(e.name)} : {}), text: readZipEntry(buf, e).toString('utf8') }));
   }
   // 单个文件
@@ -65,13 +67,13 @@ function readSources(p, includeDrills) {
 export function readReconcileSource(p) {
   const sources=readSources(p,true);
   const files=sources.filter(f=>GERBER_RE.test(f.name));
-  const viaDrills=sources.filter(f=>VIA_DRILL.test(f.name)).map(f=>
+  const drills=pattern=>sources.filter(f=>pattern.test(f.name)).map(f=>
     files.every(g=>g.folder===f.folder) ? f : {...f,text:''});
   const parsed=files.map(f=>{
     const g=parseGerber(f.text);
     return {name:f.name,summary:summarizeGerber(g),parsed:g};
   });
-  return {parsed,viaDrills};
+  return {parsed,viaDrills:drills(VIA_DRILL),npth:drills(NPTH)};
 }
 
 /**
@@ -91,11 +93,11 @@ export function cmdReconcile(argv) {
   if (!canWriteOutputs([irPath, a.gerber, a['nc-review']], a.out)) return 2;
   const ir = JSON.parse(readFileSync(resolve(String(irPath)), 'utf8'));
 
-  let parsed, viaDrills;
+  let parsed, viaDrills, npth;
   try {
-    ({parsed,viaDrills} = readReconcileSource(String(a.gerber)));
+    ({parsed,viaDrills,npth} = readReconcileSource(String(a.gerber)));
     if (a.out && statSync(a.gerber).isDirectory() &&
-        !canWriteOutputs([...parsed,...viaDrills].map(f => join(a.gerber, f.name)), a.out)) return 2;
+        !canWriteOutputs([...parsed,...viaDrills,...npth].map(f => join(a.gerber, f.name)), a.out)) return 2;
   } catch (e) {
     console.error(`读取 Gerber 失败: ${e?.message ?? e}`);
     return 2;
@@ -106,7 +108,7 @@ export function cmdReconcile(argv) {
   }
 
   const report = reconcile(ir, parsed, {
-    viaDrills,
+    viaDrills, npth,
     tolMm: a.tol ? Number(a.tol) : undefined,
     areaTolRatio: a['area-tol'] ? Number(a['area-tol']) : undefined,
     coverageMin: a['coverage-min'] ? Number(a['coverage-min']) : undefined,

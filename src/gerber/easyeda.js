@@ -1,5 +1,7 @@
 import { primLayers } from '../verdict/shapes.js';
 import { polyArea } from './measure.js';
+import { nonPlatedTable, nativePlot } from './easyeda-drill.js';
+import { gerberBounds } from './parse.js';
 
 // 嘉立创 CANVAS 在板文件中用 mil 表示。原生 Gerber 已减去它，恢复板坐标时只加回一次。
 // 不动光圈局部坐标，不从铜形估计偏移。所有参与比较的层必须使用同一导出约定。
@@ -191,4 +193,83 @@ export function checkPlaneZones(ir,g) {
     if(ok && !holes.size)report.matched++;
   }
   return {...report,ok:report.matched===zones.length && report.matched===plots.length};
+}
+
+// 原生 GKO 把 BoardCutout 和 BoardOutline 放在一起。按 D02 分开走刀路径，
+// 只拿唯一、闭合、逐点相符的轮廓核对槽孔，不用“较小”或“在板外”代替来源。
+function fabricationPaths(plot){
+  const starts=plot.profileStarts;
+  if(!starts?.length || starts[0]!==0 || plot.flashes.length || plot.regions.length)return null;
+  return starts.map((start,i)=>{
+    const draws=plot.draws.slice(start,starts[i+1]);
+    if(!draws.length)return {draws};
+    const a=plot.apertures.get(draws[0].ap);
+    if(a?.shape!=='C' || a.params.length!==1 || !draws.every((t,k)=>
+      t.ap===draws[0].ap && distance(t.b,draws[(k+1)%draws.length].a)<1e-8))return {draws};
+    return {draws,points:clean(draws.map(t=>t.a)),width:a.diameter,index:i};
+  });
+}
+
+function circularCutout(path,c){
+  if(path.points.length<8 || !path.draws.every(t=>t.profileArc))return false;
+  let angle=0;
+  for(const {a,b} of path.draws){
+    if(Math.abs(distance(a,c)-c.diameter/2)>0.00004)return false;
+    const u=Math.atan2(a.y-c.y,a.x-c.x),v=Math.atan2(b.y-c.y,b.x-c.x);
+    angle+=Math.abs(Math.atan2(Math.sin(v-u),Math.cos(v-u)));
+  }
+  return Math.abs(angle-2*Math.PI)<1e-6;
+}
+
+export function checkCutouts(ir,eda,outline,npth,checks){
+  const meta=ir.exportMeta,expected=meta?.slotFillsSkipped;
+  if(meta?.channel!=='epro2-offline' || !expected)return null;
+  const name='嘉立创槽孔 ↔ 板框路径及非金属化钻孔';
+  const pending=detail=>{
+    checks.push({name,ok:null,detail});
+    return {expected,matched:[],confirmed:false};
+  };
+  const slots=meta.cutouts;
+  if(!Array.isArray(slots) || slots.length!==expected || new Set(slots.map(s=>s.id)).size!==expected)
+    return pending('有槽孔轮廓没进 IR，不是没有。请核对源文件并重新导入。');
+  if(!eda.origin || !outline || eda.layers.filter(g=>g.layer==='outline').length!==1 ||
+      !nativePlot(outline) || outline.summary.unsupported?.length ||
+      outline.parsed.comments.filter(t=>t.startsWith('Layer:')).join('')!=='Layer: BoardOutlineLayer')
+    return pending('板框文件、画布原点或生成器未确认，无法分离槽孔。');
+  const paths=fabricationPaths(outline.parsed);
+  if(!paths)return pending('无法逐条定位板框文件的走刀路径。');
+  const holes=nonPlatedTable(npth);
+  const uses=new Map(),matched=[],missing=[],ambiguous=[];
+  const candidates=slots.map(s=>{
+    const hits=paths.filter(p=>{
+      if(!p.points || !(s.widthMm>0) || !(Math.abs(p.width-s.widthMm)<=0.0000050001))return false;
+      if(s.circle)return [s.circle.x,s.circle.y,s.circle.diameter].every(Number.isFinite) && s.circle.diameter>0 && circularCutout(p,s.circle);
+      const limit=Math.min(0.003,0.00015+s.approxErrMm);
+      return !!s.points && sameOutline(clean(s.points),p.points,limit);
+    });
+    const c=s.circle;
+    if(c && holes)for(const h of holes){
+      if(Math.abs(h.x+eda.origin.x-c.x)<=0.0000050001 && Math.abs(h.y+eda.origin.y-c.y)<=0.0000050001 &&
+         Math.abs(h.diameter-c.diameter)<=0.0000050001)hits.push(h);
+    }
+    for(const h of hits)uses.set(h,(uses.get(h)??0)+1);
+    return hits;
+  });
+  const taken=new Set();
+  for(const [i,hits] of candidates.entries()){
+    const {id}=slots[i],item=hits[0];
+    if(!hits.length)missing.push(id);
+    else if(hits.length>1 || uses.get(item)!==1)ambiguous.push(id);
+    else if(item.draws){
+      taken.add(item);
+      matched.push({id,source:'GKO',pathIndex:item.index});
+    }else matched.push({id,source:'NPTH',line:item.line});
+  }
+  const confirmed=matched.length===expected;
+  const box=confirmed ? gerberBounds({draws:paths.filter(p=>!taken.has(p)).flatMap(p=>p.draws),flashes:[],regions:[]}) : null;
+  const unknown=ambiguous.length || slots.some(s=>s.circle && !holes && missing.includes(s.id));
+  checks.push({name,ok:confirmed ? !!box : unknown ? null : false,
+    detail:'槽孔 '+expected+' 个，板框文件独立路径 '+taken.size+' 条，NPTH 圆孔 '+(matched.length-taken.size)+
+      ' 个。缺 '+missing.length+'，歧义 '+ambiguous.length+'。'+(box?'只在外框尺寸比较中分离已确认的槽孔。':'未分离槽孔，不能据此判定外框完整。')});
+  return {expected,confirmed:!!box,matched,missing,ambiguous,box};
 }

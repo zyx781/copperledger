@@ -513,8 +513,8 @@ export function evaluateCases(opts = {}) {
       if (!existsSync(gPath)) {
         checks.push({ name: '对账输入', ok: false, detail: `缺少 ${gPath}` });
       } else {
-        const {parsed,viaDrills}=readReconcileSource(gPath);
-        const rep = reconcile(ir, parsed, {...meta.reconcile.opts,viaDrills});
+        const {parsed,viaDrills,npth}=readReconcileSource(gPath);
+        const rep = reconcile(ir, parsed, {...meta.reconcile.opts,viaDrills,npth});
         const exp2 = meta.reconcile.expect ?? {};
         if (exp2.verdict) {
           checks.push({

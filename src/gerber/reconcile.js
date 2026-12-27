@@ -35,7 +35,7 @@ import { kicadFootprintCopper } from './footprint.js';
 import { irCopperCoverage } from './coverage.js';
 import { gerberBounds } from './parse.js';
 import { checkViaDrills } from './easyeda-drill.js';
-import { easyEdaLayers, easyEdaRegionPads, easyEdaCircleFills, checkPlaneZones } from './easyeda.js';
+import { easyEdaLayers, checkCutouts, easyEdaRegionPads, easyEdaCircleFills, checkPlaneZones } from './easyeda.js';
 
 /**
  * Gerber 扩展名 → IR 层号（外层固定，内层用 .G<n>）。
@@ -214,7 +214,8 @@ export function bboxCompare(inner, outer, tolMm) {
  * @param {any} ir
  * @param {{name:string, summary:any, parsed?:any}[]} gerberLayers 已解析并汇总的 Gerber 层
  * @param {{tolMm?:number, areaTolRatio?:number, coverageMin?:number,
- *          viaDrills?:{name:string,text:string}[], unsupportedPolicy?:'unknown'|'fail'|'ignore', layerMap?:Record<string,number>}} [opts]
+ *          viaDrills?:{name:string,text:string}[], npth?:{name:string,text:string}[],
+ *          unsupportedPolicy?:'unknown'|'fail'|'ignore', layerMap?:Record<string,number>}} [opts]
  */
 export function reconcile(ir, gerberLayers, opts = {}) {
   return withPolygonQueries(()=>compareLayers(ir,gerberLayers,opts));
@@ -263,6 +264,7 @@ function compareLayers(ir,gerberLayers,opts){
   const outlineGerber = prepared.find(g => g.layer === 'outline');
   // KiCad 原始坐标已验证才比较位置。编辑器导出可以另设原点，保留原有尺寸口径。
   const outlineBox = kicad ? ir.kicadProfile?.bbox ?? irOutlineBox : irOutlineBox;
+  const cutouts=eda && checkCutouts(ir,eda,outlineGerber,opts.npth,checks);
   const plot = outlineGerber?.parsed;
   const unsupportedProfile = outlineGerber?.summary.unsupported ?? [];
   const profile = kicad && plot && !plot.flashes.length && !plot.regions.length && !unsupportedProfile.length
@@ -277,18 +279,21 @@ function compareLayers(ir,gerberLayers,opts){
   } else if (outlineGerber && kicad && !profile) {
     checks.push({name:'板框尺寸',ok:null,detail:'Gerber 板框未确认单一闭环，不能用局部包围盒判断通过。'});
   } else if (outlineGerber) {
-    const bg=profile?.bbox ?? outlineGerber.summary.bbox;
+    const bg=profile?.bbox ?? cutouts?.box ?? outlineGerber.summary.bbox;
     const bi=outlineBox;
     const cmp=bboxCompare(bg,bi,tolMm);
     const offsetMm=bg ? Math.max(...['minX','maxX','minY','maxY'].map(k=>Math.abs(bg[k]-bi[k]))) : null;
     // 宽高及位置使用原值比较，仅展示时舍入。
     const sizeOk=bg && ['X','Y'].every(k=>Math.abs((bg['max'+k]-bg['min'+k])-(bi['max'+k]-bi['min'+k]))<=tolMm);
-    const ok=!!sizeOk && ((!kicad && !eda?.origin) || offsetMm<=tolMm);
+    const sizeMatches=!!sizeOk && ((!kicad && !eda?.origin) || offsetMm<=tolMm);
+    const partial=!kicad && ir.outline?.raw?.complete===false;
+    const ok=sizeMatches && (partial || cutouts?.confirmed===false) ? null : sizeMatches;
     const note=profile ? `；Gerber 按 ${profile.tolMm} mm 拼接，非零接缝 ${profile.seams} 处，最大 ${profile.maxGapMm.toFixed(7)} mm。仅比较外接尺寸与位置。` : '';
     checks.push({
       name: '板框尺寸（Gerber ↔ IR outline，双向）',
       ok,
-      detail: `Gerber ${fmtBox(bg)} vs IR ${fmtBox(bi)}；Δ宽 ${cmp.dw} Δ高 ${cmp.dh} mm，四边最大偏移 ${offsetMm===null ? 'n/a' : offsetMm.toFixed(6)} mm（容差 ±${tolMm}）`+note,
+      detail: `Gerber ${fmtBox(bg)} vs IR ${fmtBox(bi)}；Δ宽 ${cmp.dw} Δ高 ${cmp.dh} mm，四边最大偏移 ${offsetMm===null ? 'n/a' : offsetMm.toFixed(6)} mm（容差 ±${tolMm}）`+note+
+        (partial ? '。版图只有部分轮廓闭合，局部尺寸相符仍须复核。' : ''),
     });
   } else {
     checks.push({ name: '板框尺寸', ok: false, detail: 'Gerber 里没有可识别的板框文件' });
@@ -586,6 +591,7 @@ function compareLayers(ir,gerberLayers,opts){
     ...(kicad ? { gerberPads } : {}),
     ...(eda?.origin ? {canvasOriginMm:eda.origin} : {}),
     ...(drill ? {viaDrills:drill.report} : {}),
+    ...(cutouts ? {cutouts} : {}),
     layers,
     crossCheck,
     unsupportedSemantics,

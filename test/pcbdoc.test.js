@@ -874,3 +874,19 @@ test('F221 · 未知命令、宽度缺失及未确认的类型不能生成虚构
     assert.ok(b.exportMeta.warnings.some(w=>w.includes('没进 IR，不是没有')));
   }
 });
+
+test('F224 槽孔保留独立几何，大圆角按指定弦高细分，嵌套开口不补成闭环',()=>{
+  const records=[
+    rec('DOCHEAD',undefined,{docType:'PCB',uuid:'slots'}),
+    ...[['R',-1562.5,742.5,173.2283,1100,0,236.2205],['CIRCLE',10,20,30],[0,0,'L',10,10,0,10]]
+      .map((path,i)=>rec('FILL','s'+i,{layerId:12,path:[path],width:1,fillStyle:'SOLID'}))
+  ];
+  const [doc]=splitDocuments(parseRecordStream(records.join('\n')).records);
+  const {board,meta}=docToBoard(doc,new Map());
+  assert.equal(board.prims.length,0);
+  assert.equal(meta.slotFillsSkipped,3);
+  assert.equal(meta.cutouts.length,2);
+  assert.ok(meta.cutouts[0].approxErrMm>0 && meta.cutouts[0].approxErrMm<=0.0001);
+  assert.ok(Math.abs(meta.cutouts[1].circle.diameter-1.524)<1e-9);
+  assert.ok(meta.warnings.some(t=>t.includes('槽孔 s2')&&t.includes('没进 IR')));
+});

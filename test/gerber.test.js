@@ -1392,3 +1392,65 @@ test('F223 同目录读取专用过孔表，不把 DRL 混成 Gerber，也不混
     assert.deepEqual(viaDrills,[{name:file223,text:drill223}]);
   } finally { rmSync(dir,{recursive:true,force:true}); }
 });
+
+const slot224='D11*X-250000Y100000D02*X-250000Y400000D01*X-50000Y400000D01*X-50000Y100000D01*X-250000Y100000D01*';
+const edge224='%ADD11C,0.0254*%';
+function fixture224(){
+  const ir=epro215({x:0,y:0}),g=plots215();
+  ir.exportMeta.slotFillsSkipped=1;
+  ir.exportMeta.cutouts=[{id:'slot',widthMm:0.0254,approxErrMm:0,points:[
+    {x:-2.5,y:4},{x:-2.5,y:1},{x:-0.5,y:1},{x:-0.5,y:4}]}];
+  const plots=(extra,header='G04 Layer: BoardOutlineLayer*')=>[
+    native215('a.GTL',g.top),native215('a.GBL',g.bottom),native215('a.GKO',header+
+      'G04 Gerber Generator version 0.3*'+g.outline.replace('M02*',edge224+extra+'M02*'))];
+  const run=(s=slot224,npth)=>reconcile(ir,plots(s),{npth});
+  return {ir,g,plots,run};
+}
+test('F224 槽孔与板框分开核对，D02 路径允许不同起点和反向，原始尺寸不改',()=>{
+  const {run}=fixture224(),r=run();
+  assert.equal(r.verdict,'pass');
+  assert.equal(r.gerberFiles.find(t=>t.layer==='outline').bbox.minX,-2.5);
+  assert.equal(r.cutouts.box.minX,-1);
+  assert.deepEqual(r.cutouts.matched,[{id:'slot',source:'GKO',pathIndex:1}]);
+});
+test('F224 同外接框异形、错宽、断口、重复或没有主板框均不能扣减通过',()=>{
+  const {run,g}=fixture224();
+  for(const s of [slot224.replace('X-50000Y400000','X-60000Y400000'),slot224.replace('D11*','D10*'),
+    slot224.slice(0,slot224.lastIndexOf('X')),slot224+slot224,'']){
+    const r=run(s);
+    assert.equal(r.cutouts.confirmed,false);
+    assert.notEqual(r.verdict,'pass');
+  }
+  g.outline=g.outline.slice(0,g.outline.indexOf('X-100000Y'))+'M02*';
+  const r=run();
+  assert.equal(r.cutouts.confirmed,false);
+  assert.equal(r.verdict,'mismatch');
+});
+test('F224 圆槽必须在 NPTH 或 GKO 唯一命中，不与 PTH 混计，不重复使用',()=>{
+  const {ir,run}=fixture224();
+  ir.exportMeta.cutouts=[{id:'c',circle:{x:4,y:3,diameter:3.2},widthMm:0.0254}];
+  const f={name:'Drill_NPTH_Through.DRL',text:drill223.replace(';TYPE=PLATED',';TYPE=NON_PLATED')
+    .replace(';Layer: PTH_Through_Via',';Layer: NPTH_Through')};
+  const r=run('',[f]);
+  assert.equal(r.verdict,'pass');
+  assert.deepEqual(r.cutouts.matched,[{id:'c',source:'NPTH',line:17}]);
+  const circle='D11*G75*G01X240000Y300000D02*G03X560000Y300000I160000J0D01*G03X240000Y300000I-160000J0D01*';
+  assert.equal(run(circle).verdict,'pass');
+  assert.equal(run(circle,[f]).cutouts.ambiguous.length,1);
+  for(const files of [[],[f,f],[{...f,text:drill223}],[{...f,name:file223}]]){
+    assert.equal(run('',files).verdict,'incomplete');
+  }
+  assert.equal(run('',[{...f,text:f.text.replace('X4Y3','X4Y3.00001')}]).verdict,'mismatch');
+  ir.exportMeta.slotFillsSkipped++;
+  ir.exportMeta.cutouts.push({...ir.exportMeta.cutouts[0],id:'c2'});
+  assert.equal(run('',[f]).cutouts.ambiguous.length,2);
+});
+test('F224 板框只有部分闭合、槽孔缺原始数据或板框文件来源不明时不能通过',()=>{
+  const {ir,run,plots}=fixture224();
+  ir.outline.raw={complete:false};
+  assert.equal(run().verdict,'incomplete');
+  ir.outline.raw.complete=true;
+  assert.equal(reconcile(ir,plots('','')).verdict,'incomplete');
+  delete ir.exportMeta.cutouts;
+  assert.equal(run('').verdict,'incomplete');
+});

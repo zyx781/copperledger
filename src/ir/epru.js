@@ -252,7 +252,7 @@ const CLOSE_TOL = 1e-4;
     const open = [];
     for (const sub of path) {
       const r = sub[0] === 'R'
-        ? rectRing(sub, unparsed, track)
+        ? rectRing(sub, unparsed, track, sag)
         : sub[0] === 'CIRCLE'
           ? circleRing(sub, unparsed, track, sag)
           : parseRing(sub, sense, sag, unparsed, track);
@@ -266,7 +266,7 @@ const CLOSE_TOL = 1e-4;
 
   // 矩形简写（本身就是闭合的）
   if (path[0] === 'R') {
-    const r = rectRing(path, unparsed, track).map((p) => ({ x: p.x * k, y: p.y * k }));
+    const r = rectRing(path, unparsed, track, sag).map((p) => ({ x: p.x * k, y: p.y * k }));
     return { rings: r.length >= 3 ? [r] : [], open: [], form: 'rect', unparsed, approxErrMm: track.maxSag * Math.abs(k) };
   }
 
@@ -294,9 +294,11 @@ const CLOSE_TOL = 1e-4;
  * 高度沿 −y 展开（F12），随后以记录的 (x,y) 为锚点逆时针旋转（F218）。
  * @param {any[]} src
  * @param {string[]} unparsed
+ * @param {{maxSag:number}} track
+ * @param {number} sag 路径单位的目标弦高
  * @returns {{x:number,y:number}[]}
  */
-function rectRing(src, unparsed, track = { maxSag: 0 }) {
+function rectRing(src, unparsed, track, sag) {
   const [, x, y, w, h, rot, radius] = src;
   if (![x, y, w, h].every((v) => typeof v === 'number')) {
     unparsed.push('rect-args');
@@ -311,11 +313,11 @@ function rectRing(src, unparsed, track = { maxSag: 0 }) {
   const maxY = Math.max(y, y1);
   /** @type {{x:number,y:number}[]} */
   const pts = [];
-  const arcSteps = 12;
   if (rr <= 0) {
     pts.push({ x: minX, y: minY }, { x: maxX, y: minY }, { x: maxX, y: maxY }, { x: minX, y: maxY });
   } else {
-    // 圆角半径 rr 用 12 段近似 90°：弦高也要计入误差预算
+    // 大圆角也必须满足调用方的弦高容差。保留原来每个直角至少 12 段的精度。
+    const arcSteps=Math.max(12,Math.ceil(Math.PI/2/stepAngleForSag(rr,sag)));
     track.maxSag = Math.max(track.maxSag, sagittaOf(rr, Math.PI / 2, arcSteps));
     const corners = [
       { cx: maxX - rr, cy: minY + rr, a0: -Math.PI / 2 },
