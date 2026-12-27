@@ -449,7 +449,8 @@ class BoardCanvas {
       ctx.fill('evenodd');
       ctx.globalAlpha = 1;
       ctx.strokeStyle = color;
-      ctx.lineWidth = 0.8;
+      ctx.lineWidth = p.edgeWidth ? Math.max(0.8, p.edgeWidth * k) : 0.8;
+      ctx.lineJoin = 'round';
       ctx.globalAlpha = 0.5;
       ctx.stroke();
       ctx.globalAlpha = 1;

@@ -41,7 +41,7 @@ function drawingBounds(prims) {
       include(p.x,p.y,Math.hypot(p.g.w ?? 0,p.g.h ?? 0)/2);
       for (const [x,y] of p.g.ring ?? []) include(x,y);
     }
-    if (p.t === 'pour' && p.rings) for (const [x,y] of p.rings[0]) include(x,y);
+    if (p.t === 'pour' && p.rings) for (const [x,y] of p.rings[0]) include(x,y,(p.edgeWidth ?? 0)/2);
   }
   return Number.isFinite(minX) ? { minX:minX-1,minY:minY-1,maxX:maxX+1,maxY:maxY+1 }
     : { minX:0,minY:0,maxX:1,maxY:1 };
@@ -112,7 +112,7 @@ export function compactPrim(p) {
   if (p.kind === 'track' || (p.kind === 'pour' && p.stroke === true)) {
     if (!Array.isArray(p.points) || p.points.length < 2) return null;
     // 多点走线按每一段展开：画布只认线段，弧已经在 IR 里离散成 capsule 了
-    return { ...base, pts: p.points.map(pt), w: round(p.width ?? 0, 3) };
+    return { ...base, pts: p.points.map(pt), w: round(p.width ?? 0, p.stroke ? 6 : 3) };
   }
   if (p.kind === 'via') {
     return { ...base, x: round(p.x), y: round(p.y), d: round(p.diameter ?? 0, 3), h: round(p.hole ?? 0, 3) };
@@ -135,6 +135,7 @@ export function compactPrim(p) {
     const holes = Array.isArray(p.holes) ? p.holes.filter((h) => Array.isArray(h) && h.length >= 3) : [];
     return {
       ...base,
+      ...(p.edgeWidth ? {edgeWidth: p.edgeWidth} : {}),
       rings: [p.poly.map(pt), ...holes.map((ring) => ring.map(pt))],
     };
   }

@@ -5,7 +5,8 @@ import { parseRecordStream, splitDocuments } from '../src/ir/epru.js';
 import { docToBoard, inferTransform, inventoryBoards, listBoards, pickBoardDoc } from '../src/ir/pcbdoc.js';
 import { assembleOutline, outlineArea, pointInOutline, stitchLoops } from '../src/ir/outline.js';
 import { area } from '../src/geom/poly.js';
-import { circle, realizePrim, shapeDist } from '../src/verdict/shapes.js';
+import { summarizeIr } from '../src/gerber/reconcile.js';
+import { circle, capsule, regionContainsPoint, realizePrim, shapeDist } from '../src/verdict/shapes.js';
 import { compactPrim } from '../src/web/model.js';
 import { boardSvg } from '../src/report/html.js';
 import { validateIR } from '../src/ir/schema.js';
@@ -478,11 +479,11 @@ test('焊盘覆盖率：封装里找不到 padId 时，缺口要归到「绑定�
   assert.ok(board.exportMeta.warnings.some((x) => x.includes('焊盘覆盖率 50.0%')));
 });
 
-function boardWithPoured(parts) {
+function boardWithPoured(parts, pour = {}) {
   const lines = [
     rec('DOCHEAD', undefined, { docType:'PCB', uuid:'pour' }),
     rec('LAYER', '["LAYER",1]', { layerType:'TOP', layerName:'Top', use:true }),
-    rec('POUR', 'z', { netName:'A', layerId:1 }),
+    rec('POUR', 'z', { netName:'A', layerId:1, ...pour }),
     rec('POURED', '["POURED","z"]', { pourFill:parts }),
   ];
   const ds = splitDocuments(parseRecordStream(lines.join('\n')).records);
@@ -625,4 +626,69 @@ test('F211 不猜测无效描边的半条路径或线宽，不闭合断开的子
   assert.equal(b.prims.length,0);
   assert.equal(b.exportMeta.pours.pendingStrokes,parts.length);
   assert.equal(buildConnectivity(b).summary.pendingPourStrokes,parts.length);
+});
+
+const solidPour = (fineness) => ({width: .2, pourType: {pourType: 'SOLID', fineness}});
+const pourSquare = (x, size=10) => [x,0,'L',x+size,0,x+size,size,x,size,x,0];
+
+test('F212 实心覆铜外沿和孔边按细度的半径延伸，不用模板宽度或热辐条单位', () => {
+  const part = {id:'shell', fill:true, strokeWidth:0, path:[pourSquare(0),[2,2,'L',8,2,8,8,2,8,2,2]]};
+  const b=boardWithPoured([part],solidPour(8));
+  const [p]=b.prims;
+  assert.deepEqual(validateIR(b),[]);
+  assert.equal(b.exportMeta.pours.outlinedFills,1);
+  assert.equal(p.edgeWidth,.2032);
+  assert.equal(p.raw.finenessMil,8);
+  const [s]=realizePrim(p,[1]).shapes;
+  assert.equal(s.bbox.minX,-.1016);
+  const left = circle({x:-.302,y:1},.1), inner = circle({x:.808,y:1},.1);
+  assert.ok(Math.abs(shapeDist(left,s)-.1004)<1e-9);
+  assert.ok(Math.abs(shapeDist(s,inner)-.0984)<1e-9);
+  assert.equal(shapeDist(inner,s),shapeDist(s,inner));
+  const line = capsule({x:.65,y:.8},{x:.65,y:1.2},.05);
+  assert.ok(shapeDist(s,line)<0);
+  assert.ok(regionContainsPoint(s,{x:-.1,y:.3}));
+  assert.ok(regionContainsPoint(s,{x:.6,y:1}));
+  assert.ok(!regionContainsPoint(s,{x:1,y:1}));
+  assert.ok(!regionContainsPoint(s,{x:-.09,y:-.09})); // 圆角外
+  assert.equal(compactPrim(p).edgeWidth,.2032);
+  assert.ok(validateIR({...b,prims:[{...p,edgeWidth:-.2}]}).length);
+});
+
+test('F212 两片实心铜的间距同时扣除两侧半径，扫描包围盒也须包含边界铜', () => {
+  const parts=[0,10.75].map((x,i)=>({id:String(i),fill:true,strokeWidth:0,path:[pourSquare(x)]}));
+  const b=boardWithPoured(parts,solidPour(8));
+  const [p,q]=b.prims;
+  const [s,t]=b.prims.map(p=>realizePrim(p,[1]).shapes[0]);
+  assert.ok(Math.abs(shapeDist(s,t) - (.75*.254-.2032))<1e-10);
+  assert.equal(buildConnectivity(b).summary.components,1);
+  q.net='B';
+  assert.equal(buildConnectivity(b).summary.shorts,1);
+  p.edgeWidth=0;
+  assert.equal(buildConnectivity(b).summary.shorts,0);
+  assert.equal(buildConnectivity(b).summary.components,2);
+});
+
+test('F212 零细度不外扩，缺失或非法细度不猜值，线填充不套用实心设置', () => {
+  const part={id:'x',fill:true,strokeWidth:0,path:[pourSquare(0)]};
+  for (const value of [0,null,-1,'8']) {
+    const b=boardWithPoured([part],solidPour(value));
+    assert.equal(b.prims[0].edgeWidth,undefined);
+    assert.equal(b.exportMeta.pours.pendingStrokes,value===0?0:1);
+  }
+  const grid=boardWithPoured([part],{pourType:{pourType:'GRID_LINE',fineness:8}});
+  assert.equal(grid.prims[0].edgeWidth,undefined);
+});
+
+test('F212 制造区域面积只计填充，另列 D01 描边路径，外接框含圆端', () => {
+  const b=boardWithPoured([
+    {id:'reg',fill:true,strokeWidth:0,path:[pourSquare(0)]},
+    {id:'line',fill:false,strokeWidth:1,path:[[10,5,'L',12,5]]},
+  ],solidPour(8));
+  const top=summarizeIr(b).get(1);
+  assert.equal(top.pours,1);
+  assert.equal(top.pourStrokePaths,1);
+  assert.equal(top.areaPourMm2,6.4516);
+  assert.equal(top.bbox.minX,-.1016);
+  assert.equal(top.bbox.maxX,12*.254+.127);
 });

@@ -102,17 +102,18 @@ export function poly(pts) {
  * 如果把每个环都当成独立的实心多边形，等于把反焊盘重新填成铜——
  * 一个 200V 焊盘会"陷进" PGND 覆铜 8 mm，这在真板上是不可能的数字。
  *
- * 洞的语义：洞内的点**没有铜**；洞边界就是铜的边界。
+ * edgeRadius 是边界描边半径。外壳向外扩张，内孔向孔心收缩。
  *
- * @typedef {{type:'region', shells:{x:number,y:number}[][], holes:{x:number,y:number}[][], bbox:BBox}} Region
+ * @typedef {{type:'region', shells:{x:number,y:number}[][], holes:{x:number,y:number}[][], edgeRadius?:number, bbox:BBox}} Region
  */
 
 /**
  * @param {{x:number,y:number}[][]} shells
  * @param {{x:number,y:number}[][]} [holes]
+ * @param {number} [edgeRadius] 轮廓上的圆形光圈半径（mm）
  * @returns {Region}
  */
-export function region(shells, holes = []) {
+export function region(shells, holes = [], edgeRadius = 0) {
   let bb = { minX: Infinity, minY: Infinity, maxX: -Infinity, maxY: -Infinity };
   for (const sh of shells) {
     const b = polyBBox(sh);
@@ -120,6 +121,11 @@ export function region(shells, holes = []) {
       minX: Math.min(bb.minX, b.minX), minY: Math.min(bb.minY, b.minY),
       maxX: Math.max(bb.maxX, b.maxX), maxY: Math.max(bb.maxY, b.maxY),
     };
+  }
+  if (edgeRadius > 0) {
+    bb.minX -= edgeRadius; bb.minY -= edgeRadius;
+    bb.maxX += edgeRadius; bb.maxY += edgeRadius;
+    return { type: 'region', shells, holes, edgeRadius, bbox: bb };
   }
   return { type: 'region', shells, holes, bbox: bb };
 }
@@ -160,6 +166,7 @@ function candidateHoles(r,p) {
  * @param {{x:number,y:number}} p
  */
 export function regionContainsPoint(r, p) {
+  if (r.edgeRadius) return regionDist(r, circle(p, 0)) <= r.edgeRadius;
   if (!r.shells.some((s) => pointInPolygon(s, p))) return false;
   for (const h of candidateHoles(r,p)) if (pointInPolygon(h, p)) return false;
   return true;
@@ -240,10 +247,11 @@ export function shapeDist(s1, s2) {
       }
       if (d < best) best = d;
     }
-    return best;
+    // 间隙先量到两条原始边（含孔边），再扣两边圆光圈半径。无需展开数十万条小线段。
+    return best - (s1.edgeRadius ?? 0) - (s2.edgeRadius ?? 0);
   }
-  if (s1.type === 'region') return regionDist(s1, s2);
-  if (s2.type === 'region') return regionDist(s2, s1);
+  if (s1.type === 'region') return regionDist(s1, s2) - (s1.edgeRadius ?? 0);
+  if (s2.type === 'region') return regionDist(s2, s1) - (s2.edgeRadius ?? 0);
   if (s1.type === 'capsule' && s2.type === 'capsule') {
     return segSegDist(s1.a, s1.b, s2.a, s2.b) - s1.r - s2.r;
   }
@@ -543,8 +551,9 @@ export function realizePrim(prim, copperLayers) {
   }
   if (prim.kind === 'pour') {
     if (!prim.poly || prim.poly.length < 3) return { shapes: [], layers, unrealized: 'pour 多边形未解析' };
-    // 有洞就按区域处理（覆铜结果的反焊盘），没有洞保持原来的单多边形
-    if (Array.isArray(prim.holes) && prim.holes.length) return { shapes: [region([prim.poly], prim.holes)], layers };
+    const w = prim.edgeWidth === undefined ? 0 : prim.edgeWidth;
+    if (!Number.isFinite(w) || w < 0) return { shapes: [], layers, unrealized: '覆铜边界线宽无效' };
+    if (w || prim.holes?.length) return { shapes: [region([prim.poly], prim.holes ?? [], w / 2)], layers };
     return { shapes: [poly(prim.poly)], layers };
   }
   return { shapes: [], layers, unrealized: `未知图元类型 ${prim.kind}` };

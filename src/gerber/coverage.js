@@ -116,6 +116,17 @@ function sampleShape(s,stats,holes=[]) {
   if (s.type === 'region') {
     const out = [];
     for (const sh of s.shells) out.push(...sampleShape({ type: 'poly', pts: sh },stats,s.holes));
+    if (s.edgeRadius) {
+      // 外沿和每个孔各取四个极点，在描边内部抽查。不能只在原始中心线上取样。
+      for (const [i,ring] of [...s.shells, ...s.holes].entries()) {
+        if (!ring.length) continue;
+        for (const axis of ['x','y']) for (const dir of [-1,1]) {
+          const p = ring.reduce((a,b) => dir*(b[axis]-a[axis])>0 ? b : a);
+          const toward = i >= s.shells.length ? -dir : dir;
+          out.push({...p, [axis]:p[axis] + toward * s.edgeRadius * .9});
+        }
+      }
+    }
     return out;
   }
   return [];

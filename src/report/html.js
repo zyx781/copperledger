@@ -63,9 +63,10 @@ function boardBBox(ir) {
   let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
   for (const p of ir.prims ?? []) {
     const pts = p.kind === 'track' || p.kind==='copperRect' || (p.kind==='pour' && p.stroke) ? p.points : p.kind === 'pad' || p.kind === 'via' ? [{ x: p.x, y: p.y }] : [];
-    for (const q of pts) {
-      minX = Math.min(minX, q.x); maxX = Math.max(maxX, q.x);
-      minY = Math.min(minY, q.y); maxY = Math.max(maxY, q.y);
+    const r = p.kind === 'pour' ? (p.stroke ? p.width : p.edgeWidth ?? 0)/2 : 0;
+    for (const q of p.kind === 'pour' && p.poly ? p.poly : pts) {
+      minX = Math.min(minX, q.x-r); maxX = Math.max(maxX, q.x+r);
+      minY = Math.min(minY, q.y-r); maxY = Math.max(maxY, q.y+r);
     }
   }
   return {
@@ -151,7 +152,8 @@ export function boardSvg(ir, verdict, conn, opts = {}) {
     const d = rings
       .map((ring) => ring.map((q, i) => `${i ? 'L' : 'M'}${P(q).x.toFixed(1)},${P(q).y.toFixed(1)}`).join(' ') + ' Z')
       .join(' ');
-    layers.push(`<path d="${d}" fill="#86efac" fill-opacity="0.12" fill-rule="evenodd" stroke="#16a34a" stroke-width="0.8" stroke-opacity="0.5" />`);
+    const edge = p.edgeWidth ? Math.abs(P({x:p.edgeWidth,y:0}).x-P({x:0,y:0}).x).toFixed(4) : '0.8';
+    layers.push(`<path d="${d}" fill="#86efac" fill-opacity="0.12" fill-rule="evenodd" stroke="#16a34a" stroke-width="${edge}" stroke-linejoin="round" stroke-opacity="0.5" />`);
   }
 
   // 板框（可能是多个互不相连的轮廓）

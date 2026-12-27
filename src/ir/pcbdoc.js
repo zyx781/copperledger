@@ -674,6 +674,7 @@ export function docToBoard(doc, docsByUuid, opts = {}) {
   const pourMeta = { pours: 0, rings: 0, shells: 0, holes: 0, empty: 0, pendingStrokes: 0 };
   pourMeta.strokes = 0;
   pourMeta.strokePaths = 0;
+  pourMeta.outlinedFills = 0;
   const pouredByPour = new Map();
   for (const r of picks(doc, 'POURED')) {
     const k = keyedId(r.hdr.id);
@@ -712,12 +713,19 @@ export function docToBoard(doc, docsByUuid, opts = {}) {
         }
         continue;
       }
+      // F212 实心填充的制造图形为区域加同心圆口描边。细度按 mil 计，
+      // 与 fill:false 的 strokeWidth 使用不同单位。不能拿 POUR 模板宽度代替。
+      const solid = part.fill === true && part.strokeWidth === 0 && b.pourType?.pourType === 'SOLID';
+      const fineness = solid ? b.pourType.fineness : 0;
+      const edgeWidth = Number.isFinite(fineness) && fineness > 0 ? fineness * MIL : 0;
       const parsed = parsePath(part.path, { scale: POURED_UNIT, arcSense });
       notePath(parsed, 'POURED');
       const pourErrMm=parsed.approxErrMm??0;
       pourMeta.rings+=parsed.rings.length;
-      if (parsed.open?.length || part.strokeWidth>0) pourMeta.pendingStrokes++;
+      if (parsed.open?.length || part.strokeWidth>0 || (solid && !(Number.isFinite(fineness) && fineness>=0)))
+        pourMeta.pendingStrokes++;
       const rings=parsed.rings.filter(ring=>ring.length>=3);
+      if (edgeWidth && rings.length) pourMeta.outlinedFills++;
       for (const shell of classifyRings(rings)) {
         pourMeta.shells++;
         pourMeta.holes += shell.holes.length;
@@ -732,8 +740,10 @@ export function docToBoard(doc, docsByUuid, opts = {}) {
           priority,
           poly: shell.shell,
           holes: shell.holes,
+          ...(edgeWidth ? { edgeWidth } : {}),
           approxErrMm: pourErrMm,
           raw: { from:'POURED', pourId:String(r.hdr.id), fillId:part.id, unit:'0.254mm',
+            ...(edgeWidth ? { finenessMil: fineness } : {}),
             rings:rings.length, holes:shell.holes.length, sagMm:pourErrMm },
         });
       }
@@ -1252,7 +1262,7 @@ function nearestCopperDist(p, cands, copperLayers, padLayers) {
     } else if (c.kind === 'via') {
       d = Math.hypot(p.x - c.x, p.y - c.y) - c.diameter / 2;
     } else if (c.kind === 'pour') {
-      d = ptPolySignedDist(c.poly, p);
+      d = ptPolySignedDist(c.poly, p) - (c.edgeWidth ?? 0) / 2;
     } else if (c.kind === 'pad') {
       d = Math.hypot(p.x - c.x, p.y - c.y) - Math.max(c.shapeMm?.[1] ?? 0, c.shapeMm?.[2] ?? 0) / 2;
     } else continue;

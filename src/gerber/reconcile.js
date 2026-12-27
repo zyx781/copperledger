@@ -146,10 +146,16 @@ export function summarizeIr(ir, opts = {}) {
         box.areaRectMm2=(box.areaRectMm2??0)+outer-inner;
         pts.push({x:Math.min(a.x,b.x)-r,y:Math.min(a.y,b.y)-r},{x:Math.max(a.x,b.x)+r,y:Math.max(a.y,b.y)+r});
       }
+      if (p.kind === 'pour' && (p.edgeWidth || p.stroke)) {
+        for (const {bbox:b} of r.shapes)
+          pts.push({x:b.minX,y:b.minY},{x:b.maxX,y:b.maxY});
+      }
       extend(box, pts);
       if (p.kind === 'pad') { box.pads++; box.areaPadMm2 += area; }
       else if (p.kind === 'via') { box.vias++; box.areaViaMm2 += area; }
       else if (p.kind === 'track') { box.tracks++; box.areaTrackMm2 += area; }
+      // G36/G37 只比较区域面积。D01 描边与区域、相邻线段重叠，不能累加当成并集。
+      else if (p.kind === 'pour' && p.stroke) box.pourStrokePaths = (box.pourStrokePaths ?? 0) + 1;
       else if (p.kind === 'pour') { box.pours++; box.areaPourMm2 += area; }
     }
   }
@@ -357,6 +363,7 @@ export function reconcile(ir, gerberLayers, opts = {}) {
         ...(box.copperRects ? {copperRects:box.copperRects,areaRectMm2:box.areaRectMm2} : {}),
         areaPadMm2: box.areaPadMm2, areaViaMm2: box.areaViaMm2, areaTrackMm2: box.areaTrackMm2,
         areaPourMm2: box.areaPourMm2,
+        ...(box.pourStrokePaths ? {pourStrokePaths: box.pourStrokePaths} : {}),
         bbox: box.bbox,
       },
       areaInfo: {
@@ -364,13 +371,13 @@ export function reconcile(ir, gerberLayers, opts = {}) {
         gerberSolidMm2: +gSolid.toFixed(4),
         ratio: irSolid > 0 ? +(gSolid / irSolid).toFixed(4) : null,
         comparable: false,
-        why: 'Gerber 把覆铜导出成"区域 + 细光圈描边"，描边在 IR 里没有对应物；面积只报数不判定',
+        why: 'Gerber 区域与光圈描边可能重叠，逐项面积未做几何并集。面积只报数不判定。',
       },
       pourCheck,
       // 覆铜：编辑器通道的 IR 只有轮廓、Gerber 是真实填充 —— 口径不同，只报数不判定
       pourNote: box.pours
         ? `IR 覆铜 ${box.pours} 块、面积 ${box.areaPourMm2.toFixed(2)} mm²（${offlineFills ? '填充结果' : kicad ? '板文件保存的填充，部分可能待核，不按面积判定' : '只有轮廓，与 Gerber 的填充不可比'}）；Gerber 区域 ${s.regions} 块、面积 ${s.areaRegionMm2.toFixed(2)} mm²`
-        : 'IR 里这一层没有覆铜',
+        : box.pourStrokePaths ? `本层有 ${box.pourStrokePaths} 条覆铜描边路径，无填充区域` : 'IR 里这一层没有覆铜',
     });
   }
 
