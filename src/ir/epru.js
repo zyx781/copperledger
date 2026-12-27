@@ -291,7 +291,7 @@ const CLOSE_TOL = 1e-4;
 /**
  * 矩形简写 `['R', x, y, w, h, rot, radius]` → 点集（**未做单位换算**）。
  *
- * 注意 y 是矩形**上边沿**，高度沿 −y 方向展开（findings F12）。
+ * 高度沿 −y 展开（F12），随后以记录的 (x,y) 为锚点逆时针旋转（F218）。
  * @param {any[]} src
  * @param {string[]} unparsed
  * @returns {{x:number,y:number}[]}
@@ -330,9 +330,8 @@ function rectRing(src, unparsed, track = { maxSag: 0 }) {
       }
     }
   }
-  const center = { x: (minX + maxX) / 2, y: (minY + maxY) / 2 };
-  const rotRad = typeof rot === 'number' ? (rot * Math.PI) / 180 : 0;
-  return rotRad ? rotatePts(pts, center, rotRad) : pts;
+  const rotRad = typeof rot === 'number' ? ((rot % 360) * Math.PI) / 180 : 0;
+  return rotRad ? rotatePts(pts, { x, y }, rotRad) : pts;
 }
 
 /**

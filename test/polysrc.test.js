@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
+import { parsePath } from '../src/ir/epru.js';
 import { editorOutline, parsePolySrc } from '../src/ir/polysrc.js';
 import { area, polyBBox } from '../src/geom/poly.js';
 
@@ -85,6 +86,35 @@ test('矩形简写：带旋转，包围盒等于旋转后的尺寸', () => {
   const bb = polyBBox(r.points);
   const w = bb.maxX - bb.minX;
   assert.ok(Math.abs(w - 10 * Math.SQRT2) < 1e-6, `旋转 45° 后宽度应为 14.14，实际 ${w}`);
+});
+
+test('F218 · 原生 GKO 的 180° 板框按起点旋转，四边坐标都吻合', () => {
+  const src = ['R', 433.0708, -275.5905, 866.1417, 551.1811, 180, 0];
+  const r = parsePolySrc(src, { scale: 0.0254 });
+  const box = polyBBox(r.points);
+  for (const [k, v] of Object.entries({ minX: -11, maxX: 11, minY: -7, maxY: 7 })) {
+    assert.ok(Math.abs(box[k] - v) < 0.00001);
+  }
+  assert.deepEqual(parsePath([src], { scale: 0.0254 }).rings, [r.points]);
+});
+
+test('F218 · 旋转方向与相对起点，包含负角度及旋转一周以上的写法', () => {
+  for (const [angle, want] of [[90, [3, 7, 8, 17]], [-90, [-2, -3, 3, 7]],
+                              [270, [-2, -3, 3, 7]], [540, [-7, 7, 3, 12]]]) {
+    const { minX, minY, maxX, maxY } = polyBBox(parsePolySrc(['R', 3, 7, 10, 5, angle, 0]).points);
+    [minX, minY, maxX, maxY].forEach((x, i) => assert.ok(Math.abs(x - want[i]) < 1e-10));
+  }
+});
+
+test('F218 · 45° 圆角的相切点也随起点旋转，弦高和面积保持', () => {
+  const original = parsePath(['R', 3, 7, 10, 5, 0, 1]);
+  const rotated = parsePath(['R', 3, 7, 10, 5, 45, 1]);
+  for (const [dx, dy] of [[1, 0], [0, -1], [9, -5], [10, -4]]) {
+    const x = 3 + (dx - dy) * Math.SQRT1_2, y = 7 + (dx + dy) * Math.SQRT1_2;
+    assert.ok(rotated.rings[0].some(p => Math.hypot(p.x - x, p.y - y) < 1e-10));
+  }
+  assert.ok(Math.abs(area(rotated.rings[0]) - area(original.rings[0])) < 1e-10);
+  assert.equal(rotated.approxErrMm, original.approxErrMm);
 });
 
 test('绝对点流：无命令符', () => {
