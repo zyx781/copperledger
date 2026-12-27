@@ -144,6 +144,15 @@ export function cmdReconcile(argv) {
     const {splitFlashes,rows}=report.gerberPads;
     if (splitFlashes.length) console.log('  分片闪绘     '+splitFlashes.length+' 个焊盘层，逐块定位 '+
       rows.filter(r=>r.method==='splitPiece').length+' 次。仍须单独检查焊盘内部和整板连通。');
+    const proofs=report.crossCheck?.padCopper;
+    for (const s of (proofs?.pieces??[]).slice(0,20)) {
+      const match=s.samePartition===null?'输入不全，分组未判定':s.samePartition?'分组一致':'分组冲突';
+      console.log(`  分片连通     ${s.ref}.${s.pin}  制造侧 ${s.plotComponents} 组，${match}，`+
+        s.parts.map(t=>'片'+(t.piece+1)+'→制造连通体 '+t.plotComponent+'（'+t.plotSize+' 图元）').join('、'));
+    }
+    for (const s of (proofs?.contacts??[]).slice(0,20)) {
+      console.log(`  网名缺失     ${s.ref}.${s.pin}  两侧均与同封装 ${s.peers.map(p=>p.pin+' 脚 '+p.net).join('、')} 接触。保留原网名状态。`);
+    }
     const circles=rows.filter(r=>r.method==='circleDiameter').length;
     if (circles) console.log('  同址圆焊盘   按外径逐个区分 '+circles+' 次闪绘。');
     for (const p of report.gerberPads.rows.filter(p => p.status === 'different').slice(0,10)) {

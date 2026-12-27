@@ -851,3 +851,89 @@ test('F201 板级铜矩形计入完整外缘和铜面积，四个角和填充不
     assert.deepEqual([b.tracks,b.pours,b.pads],[0,0,0]);
   }
 });
+
+const bot202=()=>g191('demo-B_Cu.gbr','Copper,L2,Bot',()=>'');
+const bridge202=()=>{
+  const text=parts197([[21],[20]]).text.replace('M02*','%TD*%\n%ADD22C,0.04*%\nD22*\nX8000000Y-3000000D02*\nX8300000Y-3000000D01*\nM02*');
+  const parsed=parseGerber(text);
+  return {name:'demo-F_Cu.gbr',parsed,summary:summarizeGerber(parsed),text};
+};
+
+test('F202 分片焊盘逐片追溯制造连通体，不按闪绘顺序或全板组号比较',()=>{
+  const ir=multi197(), g=parts197([[21],[20]]);
+  const full=reconcile(ir,[g,bot202()]);
+  const [p]=full.crossCheck.padCopper.pieces;
+  assert.deepEqual(p.parts.map(a=>[a.piece,a.index,a.plotSize]),[[0,1,1],[1,0,1]]);
+  assert.equal(p.plotComponents,2);
+  assert.equal(p.samePartition,true);
+  assert.equal(full.checks.find(c=>c.name.includes('自定义焊盘内')).ok,false);
+  assert.equal(reconcile(ir,[g],{crossCheck:false}).crossCheck,null);
+});
+
+test('F202 制造回接须和版图逐片对应，双方都回接仍保留焊盘内分片风险',()=>{
+  const ir=multi197(),plots=[bridge202(),bot202()];
+  const first=reconcile(ir,plots);
+  assert.equal(first.crossCheck.padCopper.pieces[0].plotComponents,1);
+  assert.equal(first.crossCheck.padCopper.pieces[0].samePartition,false);
+  assert.equal(first.checks.find(c=>c.name.includes('分片焊盘整板')).ok,false);
+  ir.prims.push({uid:42,id:'link',kind:'track',width:0.04,net:'GND',points:[{x:8,y:3},{x:8.3,y:3}],layerIds:[1],raw:{}});
+  const second=reconcile(ir,plots);
+  assert.equal(second.crossCheck.padCopper.pieces[0].samePartition,true);
+  assert.equal(second.checks.find(c=>c.name.includes('自定义焊盘内')).ok,false);
+  assert.equal(second.checks.some(c=>c.name.includes('分片焊盘整板')),false);
+});
+
+test('F202 缺层、重复层或未读图形均不判整板分组，身份或标注有疑点不拼接分片',()=>{
+  const ir=multi197(),g=parts197([[20],[21]]);
+  const unknown=g191('demo-B_Cu.gbr','Copper,L2,Bot',()=>'%SRX2Y1I1J1*%\n');
+  for (const layers of [[g],[g,bot202(),bot202()],[g,unknown]]) {
+    const w=reconcile(ir,layers).crossCheck.padCopper;
+    assert.equal(w.allCopperRead,false);
+    assert.equal(w.pieces[0].samePartition,null);
+  }
+  for (const seq of [[[20]],[[20],[20]],[[20],[21],[21]],[[20],[21,'VCC']]]) {
+    const r=reconcile(ir,[parts197(seq),bot202()]);
+    assert.deepEqual(r.crossCheck.padCopper.pieces,[]);
+  }
+});
+
+const peers202=({dx=0.8,otherFootprint=false,width=1,plotWidth=1.8,net='D',known=false}={})=>{
+  const fp='(footprint IC (layer F.Cu) (at 8 3) (property Reference Q1)';
+  const ir=kicadPcbToIr(`(kicad_pcb (layers (0 F.Cu signal) (2 B.Cu signal))
+    ${fp} (pad 9 smd rect (at 0 0) (size ${width} 1) (layers F.Cu) ${known?'(net "D")':''})
+    ${otherFootprint?') '+fp:''}
+      (pad 5 smd rect (at ${dx} 0) (size ${width} 1) (layers F.Cu) (net "D"))))`,
+    {withReferences:true,reviewCopper:true}).ir;
+  const top=g191('demo-F_Cu.gbr','Copper,L1,Top',a=>`%ADD21R,${plotWidth}X1.0*%\nD21*\n`+
+    a('TO.P,Q1,9')+'X8000000Y-3000000D03*\n'+a('TO.P,Q1,5')+a('TO.N,'+net)+`X${Math.round(8e6+dx*1e6)}Y-3000000D03*\n`);
+  return reconcile(ir,[top,bot202()]);
+};
+
+test('F202 缺网名的焊盘只展示两侧直接接触的同封装已核脚，不按邻脚填网名',()=>{
+  for (const known of [true,false]) {
+    const r=peers202({known});
+    const [p]=r.crossCheck.padCopper.contacts;
+    assert.deepEqual([p.ref,p.pin,p.peers.map(t=>[t.pin,t.net])],['Q1','9',[['5','D']]]);
+    const row=r.gerberPads.rows[0];
+    assert.deepEqual([row.status,row.gerberNet,row.pcbNet],['unknownNet',null,known?'D':null]);
+  }
+  for (const options of [{otherFootprint:true},{width:0.4},{plotWidth:0.3},{net:'G'},{dx:4}]) {
+    const w=peers202(options).crossCheck.padCopper;
+    assert.deepEqual(w.contacts,[]);
+  }
+});
+
+test('F202 两边都是两组，但 1–2 与 2–3 的回接关系不同，必须报告分组冲突',()=>{
+  const ir=multi197();
+  ir.prims[0].partsAbsMm.push({type:'poly',pts:[{x:8.7,y:2.9},{x:8.9,y:2.9},{x:8.9,y:3.1},{x:8.7,y:3.1}]});
+  ir.prims.push({uid:42,id:'link',kind:'track',width:0.04,net:'GND',points:[{x:8,y:3},{x:8.3,y:3}],layerIds:[1],raw:{}});
+  const text=parts197([[20],[21],[23]]).text
+    .replace('%ADD20',`%AMFreePoly2*${rect197(0.7,0.9)}*%\n%ADD23FreePoly2,0*%\n%ADD20`)
+    .replace('M02*','%TD*%\n%ADD22C,0.04*%\nD22*\nX8400000Y-3000000D02*\nX8800000Y-3000000D01*\nM02*');
+  const parsed=parseGerber(text);
+  const r=reconcile(ir,[{name:'demo-F_Cu.gbr',parsed,summary:summarizeGerber(parsed)},bot202()]);
+  const [p]=r.crossCheck.padCopper.pieces;
+  assert.equal(new Set(p.parts.map(t=>t.boardComponent)).size,2);
+  assert.equal(p.plotComponents,2);
+  assert.equal(p.samePartition,false);
+});

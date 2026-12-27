@@ -29,7 +29,7 @@ import { profileBounds } from '../ir/profile.js';
 import { polyArea } from './measure.js';
 import { buildConnectivity } from '../verdict/connect.js';
 import { compareShorts, gerberConnectivity, joinNetsOntoGerber } from './connectivity.js';
-import { kicadGerberLayers, kicadPadLabels, attachGerberLabels } from './kicad.js';
+import { kicadGerberLayers, kicadPadLabels, attachGerberLabels, padCopperEvidence } from './kicad.js';
 import { kicadFootprintCopper } from './footprint.js';
 import { irCopperCoverage } from './coverage.js';
 
@@ -220,6 +220,7 @@ export function reconcile(ir, gerberLayers, opts = {}) {
   const kicad = ir.channel === 'kicad-offline' || ir.exportMeta?.channel === 'kicad-offline';
   const prepared = kicad ? kicadGerberLayers(ir, gerberLayers, checks, opts.layerMap)
     : gerberLayers.map(g => ({ ...g, layer:layerOfFile(g.name, opts.layerMap) }));
+  const layersVerified=kicad && !checks.length;
   const gerberPads = kicad ? kicadPadLabels(ir,prepared,checks) : null;
   const outlineGerber = prepared.find(g => g.layer === 'outline');
   // KiCad 原始坐标已验证才比较位置。编辑器导出可以另设原点，保留原有尺寸口径。
@@ -411,7 +412,7 @@ export function reconcile(ir, gerberLayers, opts = {}) {
         multiNetCount: join.multiNet.length,
       },
       shorts,
-      note: kicad ? '已确认填充才参与贴合。制造侧按几何重建，贯通关系为推断。只对照跨网连接，不比较连通体数量。' : [
+      note: kicad ? '已确认填充才参与贴合。制造侧按几何重建，贯通关系为推断。对照跨网连接与已定位焊盘的分片关系，不直接比较全板连通体数量。' : [
         '连通体数量两边不可直接比：版图的覆铜按"只与同网合并"处理（F15），会把大片同网铜并成一体，',
         '而 Gerber 里是真实填充铜，边界更碎。所以这里只比"有没有跨网连接"，不比条数。',
       ].join(''),
@@ -420,6 +421,13 @@ export function reconcile(ir, gerberLayers, opts = {}) {
 
     if (kicad) {
       attachGerberLabels(gconn,join);
+      const evidence=padCopperEvidence(ir,gerberPads.rows,irConn.splitPads??[],prepared,gconn,layersVerified);
+      if (evidence) {
+        crossCheck.padCopper=evidence;
+        const conflicts=evidence.pieces.filter(s=>s.samePartition===false);
+        if (conflicts.length) checks.push({name:'KiCad 分片焊盘整板连通分组',ok:false,
+          detail:`${conflicts.length} 个焊盘的分片在版图和 Gerber 中的回接关系不同，请核对制造铜层。`});
+      }
       crossCheck.footprintCopper=kicadFootprintCopper(ir,gconn,join,prepared,gerberPads);
       const {graphics,located,ambiguous,contacts,confirmedContacts,linked}=crossCheck.footprintCopper.counts;
       if (graphics) checks.push({

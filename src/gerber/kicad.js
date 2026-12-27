@@ -254,3 +254,68 @@ export function attachGerberLabels(gconn,join) {
     m.fileLabels={nets:[...counts].map(([net,count])=>({net,count})),unlabeled};
   }
 }
+
+// F202 先独立重建制造连通体，再查已定位的闪绘。仅补充物理证据，不写回原网名。
+export function padCopperEvidence(ir,rows,splits,layers,gconn,layersVerified) {
+  const contacts=[], pieces=[];
+  if (!splits.length && !rows.some(r=>r.status==='unknownNet')) return null;
+  const stack=ir.layers.filter(l=>l.kind==='copper').map(l=>l.id);
+  const copper=layers.filter(l=>typeof l.layer==='number');
+  const complete=layersVerified && stack.length>0 && stack.every(id=>copper.filter(t=>t.layer===id).length===1) &&
+    copper.every(t=>!t.parsed?.unsupported?.length) && !gconn.meta.skipped;
+  const pads=new Map(ir.prims.filter(p=>p.kind==='pad').map(p=>[p.uid,p]));
+  const plots=new Map(), components=new Map();
+  for (const c of gconn.conn.components) for (const uid of c.uids) components.set(uid,c);
+  const pos=(layer,index)=>layer+':'+index;
+  for (const p of gconn.board.prims) {
+    if (p.raw?.flashIndex===undefined) continue;
+    const id=pos(p.raw.plotLayer,p.raw.flashIndex);
+    plots.set(id,plots.has(id)?null:p);
+  }
+  const plot=r=>plots.get(pos(r.layer,r.index));
+  for (const p of splits) {
+    // 多层焊盘要逐层确认。这里只对可完整定位的单层分片比较每一对的分组。
+    if (p.layers.length!==1) continue;
+    const group=rows.filter(r=>r.uid===p.uid && r.layer===p.layers[0] && r.method==='splitPiece');
+    if (group.length!==p.pieces.length || group.some(r=>r.status!=='same')) continue;
+    const parts=p.pieces.map((part,i)=>{
+      const r=group.find(t=>t.piece===i);
+      const c=r && components.get(plot(r)?.uid);
+      if (!c || !Number.isInteger(part.component)) return null;
+      return {piece:i,index:r.index,boardComponent:part.component,plotComponent:c.id,plotSize:c.size};
+    });
+    if (!parts.every(Boolean)) continue;
+    const same=parts.every(a=>parts.every(b=>(a.boardComponent===b.boardComponent)===(a.plotComponent===b.plotComponent)));
+    pieces.push({uid:p.uid,ref:p.ref,pin:p.pin,layer:p.layers[0],parts,
+      plotComponents:new Set(parts.map(a=>a.plotComponent)).size,samePartition:complete?same:null});
+  }
+
+  // 同层同一封装内不同脚的直接接触。即使两边都接触，也不推定缺失网名。
+  const known=new Map();
+  for (const r of rows) {
+    const obj=pads.get(r.uid);
+    if (!obj?.raw?.component || r.status!=='same' || r.method==='splitPiece' || !plot(r)) continue;
+    const key=pos(r.layer,obj.raw.component);
+    if (!known.has(key)) known.set(key,[]);
+    known.get(key).push(r);
+  }
+  const cache=new Map();
+  function touches(a,b) {
+    for (const p of [a,b]) if (!cache.has(p)) cache.set(p,realizePrim(p,stack).shapes);
+    return cache.get(a).some(x=>cache.get(b).some(y=>shapeDist(x,y)<=0));
+  }
+  for (const r of rows) {
+    if (r.status!=='unknownNet' || r.method==='splitPiece' || !plot(r)) continue;
+    const obj=pads.get(r.uid);
+    if (!obj?.raw?.component) continue;
+    const peers=[];
+    for (const t of known.get(pos(r.layer,obj.raw.component))??[]) {
+      if (t.ref!==r.ref || t.pin===r.pin || t.uid===r.uid) continue;
+      if (touches(obj,pads.get(t.uid)) && touches(plot(r),plot(t))) {
+        peers.push({uid:t.uid,pin:t.pin,index:t.index,net:t.pcbNet});
+      }
+    }
+    if (peers.length) contacts.push({uid:r.uid,index:r.index,layer:r.layer,ref:r.ref,pin:r.pin,peers});
+  }
+  return {allCopperRead:complete,pieces,contacts};
+}
