@@ -431,3 +431,14 @@ test('CLI：夹具返回 0；不存在的文件返回 2', () => {
     console.error = err;
   }
 });
+test('F209 原理图选板跳过位号完全命中但已删除的 PCB', () => {
+  const doc = { docType: 'PCB', uuid: 'old', records: [
+    { hdr: { type: 'COMPONENT', id: 'c' }, body: {} },
+    { hdr: { type: 'ATTR' }, body: { parentId: 'c', key: 'Designator', value: 'U1' } },
+    { hdr: { type: 'DELETE_DOC' }, body: { isDelete: true } },
+  ] };
+  const sch = [{ designator: 'U1' }];
+  const current = { docType: 'PCB', uuid: 'live', records: [] };
+  assert.deepEqual(chooseBoardDoc([doc, current], sch).candidates.map(t => t.uuid), ['live']);
+  assert.equal(chooseBoardDoc([doc], sch).chosen, null);
+});

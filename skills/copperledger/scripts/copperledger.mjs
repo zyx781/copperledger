@@ -53,7 +53,7 @@ function review(args) {
   if (project) {
     const { boards: raw, selectableBoards: boards, warnings } = JSON.parse(run(['import', input, '--list', '--json']));
     if (!boards.length) throw new Error('工程中没有带板号的可选 PCB。' + warnings.join(' '));
-    if (!doc && boards.length === 1 && raw.every(b => b.uuid)) doc = boards[0].uuid;
+    if (!doc && boards.length === 1 && raw.every(b => b.deleted || b.uuid)) doc = boards[0].uuid;
     if (!doc || !boards.some(b => b.uuid === doc)) {
       throw new Error(warnings.join(' ') + '请用 --doc 指定板号。可选 PCB ' + boards.map(b => `${b.title || '未命名'} (${b.uuid})`).join('、'));
     }

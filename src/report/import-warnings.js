@@ -1,9 +1,10 @@
+import { isDeletedBoard } from '../ir/pcbdoc.js';
 import { footprintContacts, footprintSummary, footprintWarning } from '../verdict/kicadContacts.js';
 
 // 将导入时的覆盖范围写进 IR，避免只拿到 IR 的复核人丢失提示。
 export function getProjectWarnings(project) {
   const badLines = project.badLines.length;
-  const unnamed = project.docs.filter(d => d.docType === 'PCB' && !d.uuid).length;
+  const unnamed = project.docs.filter(d => d.docType === 'PCB' && !d.uuid && !isDeletedBoard(d)).length;
   const warnings = [];
   if (badLines) warnings.push(`工程记录流有 ${badLines} 行未解析，无法确定是否影响所选 PCB。没进 IR，不是没有。`);
   if (unnamed) warnings.push(`有 ${unnamed} 份 PCB 文档缺少板号，无法按 UUID 选择或盘点。没进 IR，不是没有。`);

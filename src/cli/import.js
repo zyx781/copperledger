@@ -29,7 +29,7 @@ function selectableBoards(docs, rows) {
   const groups = new Map();
   const pcb = docs.filter(d => d.docType === 'PCB');
   for (const [i, doc] of pcb.entries()) {
-    if (!doc.uuid) continue;
+    if (!doc.uuid || rows[i].deleted) continue;
     if (!groups.has(doc.uuid)) groups.set(doc.uuid, []);
     groups.get(doc.uuid).push({ doc, row: rows[i] });
   }
@@ -99,7 +99,7 @@ export function cmdImport(argv) {
     const types = new Map();
     for (const d of proj.docs) types.set(d.docType, (types.get(d.docType) ?? 0) + 1);
     console.log('文档类型  ' + [...types.entries()].sort((x, y) => y[1] - x[1]).map(([k, v]) => `${k}=${v}`).join('  '));
-    console.log(`\n可选 PCB（${choices.length} 个板号，${boards.length} 份原始文档）:`);
+    console.log(`\n可选 PCB（${choices.length} 个板号，${boards.length} 份原始文档，已删除 ${boards.filter(b => b.deleted).length} 份）:`);
     console.log('  ' + ['uuid', '记录', '器件', '走线', '弧', '过孔', '焊盘', '覆铜', '网络', '文档数', '名称'].map((s, i) => s.padEnd(i === 0 ? 34 : 7)).join(''));
     for (const b of choices.sort((x, y) => y.records - x.records)) {
       console.log('  ' + [
@@ -171,7 +171,9 @@ export function cmdImport(argv) {
 
   const doc = pickBoardDoc(proj.docs, a.doc ? String(a.doc) : undefined);
   if (!doc) {
-    console.error(a.doc ? '工程里没有与指定板号匹配的 PCB 文档' : '工程里没有 PCB 文档');
+    const deleted = listBoards(proj.docs).some(b => b.deleted && (!a.doc || b.uuid === String(a.doc)));
+    console.error(deleted ? '匹配的 PCB 文档已删除，不能作为现行板导入。' :
+      a.doc ? '工程里没有与指定板号匹配的 PCB 文档' : '工程里没有 PCB 文档');
     return 3;
   }
 

@@ -14,7 +14,7 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { resolve, dirname } from 'node:path';
 import { readProjectFile, indexDocs } from '../ir/project.js';
-import { docToBoard, pickBoardDoc, scanDesignators } from '../ir/pcbdoc.js';
+import { docToBoard, isDeletedBoard, pickBoardDoc, scanDesignators } from '../ir/pcbdoc.js';
 import { extractSchParts, extractSymbolPins } from '../ir/schdoc.js';
 import { buildProjectNets } from '../ir/schnet.js';
 import { compareDesignators, comparePinNumbers, comparePinNets, comparePinConnectivity } from '../verdict/schematic.js';
@@ -44,7 +44,7 @@ const norm = (s) => String(s ?? '').trim().toUpperCase();
  */
 export function chooseBoardDoc(pcbDocs, schParts) {
   const schSet = new Set((schParts ?? []).map((p) => norm(p.designator)).filter(Boolean));
-  const rows = pcbDocs.map((d) => {
+  const rows = pcbDocs.filter(d => !isDeletedBoard(d)).map((d) => {
     const set = new Set(scanDesignators(d).map(norm).filter(Boolean));
     const matched = [...set].filter((k) => schSet.has(k)).length;
     return {
@@ -58,6 +58,8 @@ export function chooseBoardDoc(pcbDocs, schParts) {
     };
   });
   rows.sort((a, b) => b.matched - a.matched || (a.missing + a.extra) - (b.missing + b.extra) || (a.uuid < b.uuid ? -1 : 1));
+  if (!rows.length) return { mode: 'ambiguous', chosen: null, best: null, ratio: 0, margin: 0,
+    runnerUp: null, candidates: [], ambiguous: true };
   const best = rows[0];
   const tied = rows.filter((r) => r.matched === best.matched && (r.missing + r.extra) === (best.missing + best.extra));
   const second = rows[1] ?? null;
@@ -105,7 +107,7 @@ export function cmdSchematic(argv) {
   }
   const { map } = indexDocs(proj.docs);
   const sch = extractSchParts(proj.docs);
-  const pcbDocs = proj.docs.filter((d) => d.docType === 'PCB');
+  const pcbDocs = proj.docs.filter((d) => d.docType === 'PCB' && !isDeletedBoard(d));
 
   // 选板：显式 `--doc` > 只有一块板 > 多块板时按**位号命中率**挑（P1-4e）。
   // 不挑就默认拿"最大那块板"，在 esp32s31/b1 这类工程上会拿错板子刷出假"不一致"（F81）。

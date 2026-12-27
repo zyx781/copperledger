@@ -525,3 +525,19 @@ test('F207 待核描边进入连通警告，独立于接触对和短路，旧 IR
   delete board.exportMeta.pours.pendingStrokes;
   assert.equal(buildConnectivity(board).summary.pendingPourStrokes,undefined);
 });
+
+test('F209 删除板只进入原始清单，按板号、默认选板和盘点都不能捞回', () => {
+  const { docs, map } = makeProject();
+  const d = pickBoardDoc(docs);
+  const flag = isDelete => ({ hdr: { type: 'DELETE_DOC', id: 'DELETE_DOC' }, body: { isDelete } });
+  const archived = { ...d, uuid: 'old', records: [...d.records, ...d.records, flag(true)] };
+  const mixed = [archived, ...docs];
+  assert.equal(listBoards(mixed)[0].deleted, true);
+  assert.equal(pickBoardDoc(mixed), d);
+  assert.equal(pickBoardDoc(mixed, 'old'), null);
+  assert.equal(pickBoardDoc([archived]), null);
+  assert.deepEqual(inventoryBoards(mixed, map).map(b => b.uuid), [d.uuid]);
+  assert.equal(pickBoardDoc([{ ...archived, uuid: d.uuid }, d], d.uuid), d);
+  const restored = { ...d, records: [...d.records, flag(true), flag(false)] };
+  assert.equal(pickBoardDoc([restored]), restored);
+});

@@ -53,6 +53,12 @@ const LAYER_KIND = {
   MULTI: 'copper',
 };
 
+/** F209 旧工程保留已删除板上的图元。以该文档最后一条显式删除状态为准。 */
+export function isDeletedBoard(doc) {
+  return doc.docType === 'PCB' &&
+    doc.records.findLast(r => r.hdr.type === 'DELETE_DOC')?.body?.isDelete === true;
+}
+
 /**
  * 批量盘点：把工程里**每一块** PCB 都读一遍，给一张能一眼挑板子的表。
  *
@@ -67,7 +73,7 @@ const LAYER_KIND = {
 export function inventoryBoards(docs, docsByUuid, opts = {}) {
   const out = [];
   for (const d of docs) {
-    if (d.docType !== 'PCB') continue;
+    if (d.docType !== 'PCB' || isDeletedBoard(d)) continue;
     let built;
     try {
       built = docToBoard(d, docsByUuid, { project: opts.project });
@@ -157,6 +163,7 @@ export function listBoards(docs) {
     const meta = picks(d, 'META')[0]?.body ?? {};
     out.push({
       uuid: d.uuid,
+      ...(isDeletedBoard(d) ? { deleted: true } : {}),
       records: d.records.length,
       components: c('COMPONENT'),
       tracks: c('LINE'),
@@ -181,7 +188,7 @@ export function listBoards(docs) {
  * @param {string} [uuid]
  */
 export function pickBoardDoc(docs, uuid) {
-  const boards = docs.filter((d) => d.docType === 'PCB');
+  const boards = docs.filter((d) => d.docType === 'PCB' && !isDeletedBoard(d));
   if (!boards.length) return null;
   const score = (d) => picks(d, 'COMPONENT').length * 4 + picks(d, 'LINE').length + picks(d, 'VIA').length * 2 + picks(d, 'POUR').length * 3;
   if (uuid) {

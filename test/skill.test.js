@@ -371,3 +371,21 @@ test('F205 技能对账显式读取同版端子确认，原始失败和制造跨
   assert.equal(stale.status,2);
   assert.match(stale.stderr,/指纹不符/);
 });
+
+test('F209 原始清单可追溯删除板，技能和批量盘点只选择有效板', t => {
+  const { cwd, run } = workspace(t);
+  const file = join(cwd, '历史.epru');
+  const del = record('DELETE_DOC', 'DELETE_DOC', { isDelete: true });
+  const old = [pcb('archived'), layer, track, track, del, pcb(''), del];
+  writeFileSync(file, [...old, pcb('live'), layer, track].join('\n'));
+  const { boards, selectableBoards } = JSON.parse(run('import', file, '--list', '--json').stdout);
+  assert.deepEqual(boards.map(b => b.deleted === true), [true, true, false]);
+  assert.deepEqual(selectableBoards.map(b => b.uuid), ['live']);
+  assert.deepEqual(JSON.parse(run('import', file, '--all', '--json').stdout).boards.map(b => b.uuid), ['live']);
+  assert.equal(JSON.parse(run('review', file).stdout).uuid, 'live');
+  assert.equal(run('review', file, '--doc', 'archived').status, 2);
+  assert.match(run('import', file, '--doc', 'archived').stderr, /已删除/);
+  writeFileSync(file, old.join('\n'));
+  assert.equal(run('review', file).status, 2);
+  assert.equal(run('import', file).status, 3);
+});
