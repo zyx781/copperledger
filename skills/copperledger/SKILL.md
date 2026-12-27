@@ -73,6 +73,7 @@ KiCad 10.0.9 的有效间距记录达到 499 条时先复核报告完整性。�
 - 优先核对 `summary.splitPads`、`summary.pendingPourContacts`、`summary.multiNetGraphics`、`summary.unnamedPadContacts` 和技能摘要的 `copperReviewRequired`。出现待核覆铜、未解释的跨网封装铜或封装铜接触有脚号的无网名焊盘时，`conn` 返回 1。封装值可供核对设计意图，不自动豁免。短路数为零也要先说明风险。仅在副本中重填，对照最终 Gerber 并复跑连通，检查新增孤立铜。
 - 先核对板和原生报告是否同版。KiCad 两个测试版本中，交换桥脚与外部焊盘的 UUID 可改变告警。检查 `cmp.objectConflicts` 与 `cmp.bridgePadChecks`，即使严格匹配也不能据此豁免桥外接触。不要用换编号修板。
 - 嘉立创离线工程先用 `import --list --json` 的 `selectableBoards` 选现行 PCB。原始清单中 `deleted: true` 仅供追溯。
+- 核对 `exportMeta.teardropsModeled` 和 `teardropsSkipped`。泪滴按原有铜层、网络和闭合路径建模，制造对账另查带明确 `TearDrop` 分组的区域。未建模泪滴或分组缺失时，回看同版 Gerber，勿用总面积抵消局部差异。
 - 用 `exportMeta.pours.strokes`、`strokePaths` 核对已建模的覆铜描边和子路径。`pendingStrokes` 或 `conn.summary.pendingPourStrokes` 非零时，核对热焊盘及同版 Gerber。`outlinedFills` 统计带边界描边的实心填充，`edgeWidth` 单位为毫米。按光圈复核时分开查看区域、孔边和辐条。旧 IR 缺少这些字段时重新导入，不能据零短路判断覆盖完整。
 - KiCad 接触分歧先看 `cmp.contactReview.rows`，按来源和原始对象对给出桥内、桥外、同脚号 NC、待核填充、封装图形及无充分线索的条数。严格匹配和未配对数照报，不能因有线索而自动豁免。离线 `conn.json` 中 `contactReview` 的分母为连通中的异网直接接触，另查 `pourInteraction.pendingPairs`。向用户附上 HTML 的局部铜形，图中未扣钻孔。桥外焊盘另查 `cmp.bridgePadChecks` 的 `outsideGraphic`，红点表示两焊盘在已建模桥接图形外仍有公共铜。没有红点也不能判定完整覆盖，图形边界不代表设计许可范围。
 - KiCad 板另查 IR 的 `footprintContacts.graphics` 和原生对照的 `cmp.footprintCopper`。无网名的封装铜线、多边形接触多个网络时列位号和铜层。按 UUID 与按位置补充的结果分别列出，保留原生接触或间距类别，不能自行归网或豁免。

@@ -109,7 +109,12 @@ export function summarizeGerber(g) {
     areaDraw += r.area;
     if (r.approximated) approxDraw++;
   }
-  for (const r of g.regions) areaRegion += polyArea(r.pts);
+  let teardrops=0, areaDrop=0;
+  for (const r of g.regions) {
+    const a=polyArea(r.pts);
+    areaRegion += a;
+    if (r.teardrop) { teardrops++; areaDrop+=a; }
+  }
 
   return {
     flashes: g.flashes.length,
@@ -118,6 +123,7 @@ export function summarizeGerber(g) {
     areaFlashMm2: +areaFlash.toFixed(4),
     areaDrawMm2: +areaDraw.toFixed(4),
     areaRegionMm2: +areaRegion.toFixed(4),
+    ...(teardrops ? {teardrops,areaTeardropMm2:+areaDrop.toFixed(4)} : {}),
     areaTotalMm2: +(areaFlash + areaDraw + areaRegion).toFixed(4),
     approximated: { flashes: approxFlash, draws: approxDraw },
     bbox: g.bbox,

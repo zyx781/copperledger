@@ -64,7 +64,7 @@ function boardBBox(ir) {
   for (const p of ir.prims ?? []) {
     const pts = p.kind === 'track' || p.kind==='copperRect' || (p.kind==='pour' && p.stroke) ? p.points : p.kind === 'pad' || p.kind === 'via' ? [{ x: p.x, y: p.y }] : [];
     const r = p.kind === 'pour' ? (p.stroke ? p.width : p.edgeWidth ?? 0)/2 : 0;
-    for (const q of p.kind === 'pour' && p.poly ? p.poly : pts) {
+    for (const q of (p.kind === 'pour' || p.kind === 'teardrop') && p.poly ? p.poly : pts) {
       minX = Math.min(minX, q.x-r); maxX = Math.max(maxX, q.x+r);
       minY = Math.min(minY, q.y-r); maxY = Math.max(maxY, q.y+r);
     }
@@ -140,7 +140,7 @@ export function boardSvg(ir, verdict, conn, opts = {}) {
 
   // 覆铜：外壳 + 洞用 evenodd 一起画，洞里不能填色（洞是反焊盘，那里没有铜）
   for (const p of ir.prims ?? []) {
-    if (p.kind !== 'pour') continue;
+    if (p.kind !== 'pour' && p.kind !== 'teardrop') continue;
     if (p.stroke && p.points?.length >= 2) {
       const d=p.points.map((q,i)=>(i?'L':'M')+P(q).x.toFixed(3)+','+P(q).y.toFixed(3)).join(' ');
       const w=Math.abs(P({x:p.width,y:0}).x-P({x:0,y:0}).x);

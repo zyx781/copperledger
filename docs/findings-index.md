@@ -1,7 +1,7 @@
 # Findings 索引（自动生成，勿手改）
 
 > 由 `node tools/findings-index.mjs` 从 [`findings.md`](findings.md) 的 `## F…` 标题与 `**状态：…**` 行生成；
-> `node tools/findings-index.mjs --check` 只比对不写。共 213 条。
+> `node tools/findings-index.mjs --check` 只比对不写。共 214 条。
 
 | # | 标题 | 状态 |
 |---|---|---|
@@ -218,3 +218,4 @@
 | **F211** | 用嘉立创原生画布与两组 Gerber 确定 POURED 描边的线宽单位 | （无状态行） |
 | **F212** | 实心覆铜漏算外沿和孔边的圆光圈描边 | （无状态行） |
 | **F213** | 嘉立创旋转矩形、长圆、圆角和定值多边形光圈缺失 | （无状态行） |
+| **F214** | 嘉立创泪滴进入独立的铜形和制造对账 | （无状态行） |

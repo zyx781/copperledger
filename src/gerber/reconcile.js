@@ -18,7 +18,7 @@
  * | 每层铜的 bbox 包含关系 | 硬约束 |
  * | 焊盘+过孔数 ↔ Gerber flash 数 | 对已定位的分片焊盘单独计数 |
  * | 走线面积 ↔ Gerber draw 面积 | 软对比（弧走线会被拆段、区域化，面积口径不同） |
- * | 覆铜面积 | **不可比**：编辑器通道的 IR 只有覆铜轮廓，Gerber 里是真实填充 |
+ * | 覆铜面积 | epro2 离线实填对 G36，泪滴单列。编辑器通道只有轮廓时不可比 |
  *
  * 软对比只报数、不下结论；硬约束不满足才判 `mismatch`。
  */
@@ -154,12 +154,17 @@ export function summarizeIr(ir, opts = {}) {
       if (p.kind === 'pad') { box.pads++; box.areaPadMm2 += area; }
       else if (p.kind === 'via') { box.vias++; box.areaViaMm2 += area; }
       else if (p.kind === 'track') { box.tracks++; box.areaTrackMm2 += area; }
+      else if (p.kind === 'teardrop') {
+        box.teardrops=(box.teardrops ?? 0)+1;
+        box.areaTeardropMm2=(box.areaTeardropMm2 ?? 0)+area;
+      }
       // G36/G37 只比较区域面积。D01 描边与区域、相邻线段重叠，不能累加当成并集。
       else if (p.kind === 'pour' && p.stroke) box.pourStrokePaths = (box.pourStrokePaths ?? 0) + 1;
       else if (p.kind === 'pour') { box.pours++; box.areaPourMm2 += area; }
     }
   }
   for (const box of perLayer.values()) {
+    if (box.teardrops) box.areaTeardropMm2=+box.areaTeardropMm2.toFixed(4);
     if (box.copperRects) box.areaRectMm2=+box.areaRectMm2.toFixed(4);
     for (const k of ['areaPadMm2', 'areaViaMm2', 'areaTrackMm2', 'areaPourMm2']) {
       box[k] = +box[k].toFixed(4);
@@ -306,11 +311,8 @@ export function reconcile(ir, gerberLayers, opts = {}) {
     const irSolid = box.areaPadMm2 + box.areaViaMm2 + box.areaTrackMm2 + (box.areaRectMm2??0);
     const gSolid = s.areaFlashMm2 + s.areaDrawMm2;
 
-    // 面积只报数，**不判定**。原因是实测出来的：这块板的 Gerber 把覆铜导出成
-    // "区域填充 + 细光圈描边"（D10 C0.2032：7526 段、平均段长 0.32 mm、总长 2446 mm，
-    // 与 62 个区域的周长 2576 mm 同量级）。那些描边在 IR 里根本没有对应物，
-    // 所以"IR 走线面积 ↔ Gerber draw 面积"不是同一个东西（实测比 1.6~2.3）。
-    // 硬拿它判定，会得出"导出器漏了一半铜"这种错误结论。
+    // draw 还含填充边界和辐条，不能当成走线总面积。保留原始比值作诊断。
+    // F212 的边界宽度只用于铜形核对。G36 面积不累加 D01，F214 另查泪滴。
 
     // 与 Gerber 比"板内铜"：板外焊盘（F89）编辑器不画，混进来会把差值算成缺铜（F108）。
     const irBoxForCmp = box.bboxInBoard ?? box.bbox;
@@ -334,15 +336,27 @@ export function reconcile(ir, gerberLayers, opts = {}) {
 
     // 覆铜：只有离线通道的 IR 是**填充结果**，这时面积才与 Gerber 的 region 可比
     const offlineFills = ir.exportMeta?.channel === 'epro2-offline';
+    // F214 保留所有区域的原始统计，带明确分组的泪滴单独核对，不能用多余泪滴补足缺失的覆铜。
+    const tdCount = s.teardrops ?? 0, tdIr = box.teardrops ?? 0;
+    const tdArea = s.areaTeardropMm2 ?? 0, tdWant = box.areaTeardropMm2 ?? 0;
+    const otherArea = s.areaRegionMm2 - tdArea;
+    if (offlineFills && (tdCount || tdIr)) {
+      const paired = tdIr === tdCount && tdWant > 0 && Math.abs(tdArea/tdWant-1) <= areaTol;
+      checks.push({
+        name: `层 ${layerId}：泪滴数量和面积 ↔ Gerber TearDrop`,
+        ok: paired,
+        detail: `IR ${tdIr} 个 / ${tdWant.toFixed(4)} mm²，Gerber 泪滴组 ${tdCount} 个 / ${tdArea.toFixed(4)} mm²`,
+      });
+    }
     let pourCheck = null;
     if (offlineFills && box.pours > 0) {
-      const ratio = box.areaPourMm2 > 0 ? s.areaRegionMm2 / box.areaPourMm2 : null;
+      const ratio = box.areaPourMm2 > 0 ? otherArea / box.areaPourMm2 : null;
       const ok = ratio === null ? null : Math.abs(ratio - 1) <= areaTol;
       pourCheck = { ratio, ok };
       checks.push({
         name: `层 ${layerId}：覆铜填充面积 ↔ Gerber region`,
         ok: ok !== false,
-        detail: `IR ${box.areaPourMm2.toFixed(2)} mm²（${box.pours} 块填充）vs Gerber ${s.areaRegionMm2.toFixed(2)} mm²（${s.regions} 块区域），比 ${ratio === null ? 'n/a' : ratio.toFixed(4)}`,
+        detail: `IR ${box.areaPourMm2.toFixed(2)} mm²（${box.pours} 块填充）vs Gerber ${otherArea.toFixed(2)} mm²（${s.regions-tdCount} 块非泪滴区域），比 ${ratio === null ? 'n/a' : ratio.toFixed(4)}`,
       });
     }
 
@@ -353,6 +367,7 @@ export function reconcile(ir, gerberLayers, opts = {}) {
         flashes: s.flashes, draws: s.draws, regions: s.regions,
         areaFlashMm2: s.areaFlashMm2, areaDrawMm2: s.areaDrawMm2, areaRegionMm2: s.areaRegionMm2,
         areaTotalMm2: s.areaTotalMm2,
+        ...(tdCount ? {teardrops:tdCount,areaTeardropMm2:tdArea} : {}),
         approximated: s.approximated,
         bbox: s.bbox,
         unsupported: s.unsupported,
@@ -363,6 +378,7 @@ export function reconcile(ir, gerberLayers, opts = {}) {
         ...(box.copperRects ? {copperRects:box.copperRects,areaRectMm2:box.areaRectMm2} : {}),
         areaPadMm2: box.areaPadMm2, areaViaMm2: box.areaViaMm2, areaTrackMm2: box.areaTrackMm2,
         areaPourMm2: box.areaPourMm2,
+        ...(tdIr ? {teardrops:tdIr,areaTeardropMm2:tdWant} : {}),
         ...(box.pourStrokePaths ? {pourStrokePaths: box.pourStrokePaths} : {}),
         bbox: box.bbox,
       },
@@ -376,7 +392,7 @@ export function reconcile(ir, gerberLayers, opts = {}) {
       pourCheck,
       // 覆铜：编辑器通道的 IR 只有轮廓、Gerber 是真实填充 —— 口径不同，只报数不判定
       pourNote: box.pours
-        ? `IR 覆铜 ${box.pours} 块、面积 ${box.areaPourMm2.toFixed(2)} mm²（${offlineFills ? '填充结果' : kicad ? '板文件保存的填充，部分可能待核，不按面积判定' : '只有轮廓，与 Gerber 的填充不可比'}）；Gerber 区域 ${s.regions} 块、面积 ${s.areaRegionMm2.toFixed(2)} mm²`
+        ? `IR 覆铜 ${box.pours} 块、面积 ${box.areaPourMm2.toFixed(2)} mm²（${offlineFills ? '填充结果' : kicad ? '板文件保存的填充，部分可能待核，不按面积判定' : '只有轮廓，与 Gerber 的填充不可比'}）。Gerber 非泪滴区域 ${s.regions-tdCount} 块、面积 ${otherArea.toFixed(2)} mm²`
         : box.pourStrokePaths ? `本层有 ${box.pourStrokePaths} 条覆铜描边路径，无填充区域` : 'IR 里这一层没有覆铜',
     });
   }
@@ -527,10 +543,10 @@ export function reconcile(ir, gerberLayers, opts = {}) {
     unknownCount: unknown.length,
     assumptions: [
       '三源指：PCB 网络声明（PAD_NET/net 字段）／版图铜几何／制造输出。原理图网表与 PCB 的完整一致性是独立能力，不在本对账里',
-      '面积按"图元面积之和"统计，未做重叠扣除；两边口径一致，所以比值有意义，但绝对值不是真实铜面积',
+      '面积按图元面积之和统计，未扣除重叠，绝对值不等于实际铜面积',
       '矩形/长圆光圈沿线段扫过的面积是近似（见 approximated.draws）',
-      '仅还原四种已核对的 KiCad 宏闪绘。其他光圈宏、LPC 擦除极性、步进重复均列为未支持（默认 incomplete，policy=fail 则 mismatch）',
-      '面积只报数不判定：Gerber 把覆铜导出成"区域 + 细光圈描边"，描边在 IR 里没有对应物',
+      '已核对 KiCad 与嘉立创各四类宏闪绘。其他不支持的宏、LPC 擦除极性和步进重复默认 incomplete，policy=fail 时 mismatch。',
+      '总面积按图元求和，仅作参考。嘉立创离线覆铜区域及明确分组的泪滴分别核对，D01 描边不重复加入 G36 区域面积。',
       '仅 epro2-offline 比较覆铜面积。KiCad 实填区域按图元参与贴合，未确认的填充另列。',
       kicad ? '按 KiCad 文件用途和板层顺序对齐，Gerber 的 Y 取反到板坐标。未拟合平移或旋转。焊盘标注按位号、脚号、层和中心点核对，位置容差 0.001 mm。'
         : '内层 Gerber（.G<n>）映射为 IR 的 14+n（编辑器第 1 个内层 = 15），可用 layerMap 显式覆盖；'

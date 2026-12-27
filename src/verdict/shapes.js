@@ -549,6 +549,10 @@ export function realizePrim(prim, copperLayers) {
     if (!s) return { shapes: [], layers, unrealized: `pad 形状未实化: ${prim.shape?.[0] ?? '?'}` };
     return { shapes: [s], layers };
   }
+  if (prim.kind === 'teardrop') {
+    return prim.poly?.length >= 3 ? {shapes:[poly(prim.poly)],layers} :
+      {shapes:[],layers,unrealized:'泪滴多边形未解析'};
+  }
   if (prim.kind === 'pour') {
     if (!prim.poly || prim.poly.length < 3) return { shapes: [], layers, unrealized: 'pour 多边形未解析' };
     const w = prim.edgeWidth === undefined ? 0 : prim.edgeWidth;

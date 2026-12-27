@@ -692,3 +692,34 @@ test('F212 制造区域面积只计填充，另列 D01 描边路径，外接框�
   assert.equal(top.bbox.minX,-.1016);
   assert.equal(top.bbox.maxX,12*.254+.127);
 });
+
+test('F214 保留泪滴闭合路径、旋向和网名，断开的路径不能变成填充铜', () => {
+  const lines=[
+    rec('DOCHEAD',undefined,{docType:'PCB',uuid:'td'}),
+    rec('LAYER','["LAYER",1]',{layerType:'TOP',use:true}),
+    rec('TEARDROP','td1',{layerId:1,netName:'N',path:[0,0,'L',100,0,'ARC',90,100,100,'L',0,0],refs:['a','b']}),
+    rec('TEARDROP','td2',{layerId:1,path:[0,0,'L',100,0,50,40]}),
+    rec('TEARDROP','td3',{layerId:1,path:[0,0,'L',10,0,'???',10,10,0,0]}),
+    rec('TEARDROP','td4',{layerId:3,path:[0,0,'L',10,0,10,10,0,0]}),
+    rec('TEARDROP','td5',{layerId:1,path:[0,0,'L',10,0,10,10,0,0,'L']}),
+    rec('TEARDROP','td6',{layerId:1,path:[0,0,'L',10,0,10,10,'ARC',360,0,0]}),
+    rec('TEARDROP','td7',{layerId:1,path:['ARC',50,0,0,'L',10,0,10,10,0,0]}),
+  ];
+  const [d]=splitDocuments(parseRecordStream(lines.join('\n')).records);
+  const {board}=docToBoard(d,new Map());
+  assert.deepEqual(validateIR(board),[]);
+  const [p]=board.prims;
+  assert.equal(board.prims.length,1);
+  assert.deepEqual([p.kind,p.id,p.net,p.layerIds,p.raw.refs],['teardrop','td1','N',[1],['a','b']]);
+  assert.equal(board.exportMeta.teardropsModeled,1);
+  assert.equal(board.exportMeta.teardropsSkipped,6);
+  assert.ok(board.exportMeta.warnings.some(w=>w.includes('6 个泪滴未建模')));
+  assert.ok(p.poly.some(t=>t.x>2.54));
+  assert.ok(p.approxErrMm>0 && p.approxErrMm<=.002);
+  assert.equal(compactPrim(p).t,'teardrop');
+  assert.equal(summarizeIr(board).get(1).pours,0);
+  assert.equal(summarizeIr(board).get(1).teardrops,1);
+  board.prims.push({kind:'track',uid:2,id:'t',net:'other',layerIds:[1],points:[{x:1,y:.3},{x:2,y:.3}],width:.05});
+  assert.equal(buildConnectivity(board).summary.shorts,1);
+  assert.ok(validateIR({...board,prims:[{...p,poly:[{}, {}, {}]}]}).length>0);
+});

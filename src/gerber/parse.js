@@ -29,7 +29,7 @@ import { readMacro, macroAperture, isMacroFlash } from './macros.js';
  * @typedef {{x:number,y:number}} Pt
  * @typedef {{kind:'flash', x:number,y:number, ap:number, pad?:{ref:string,pin:string,net:string|null}, netName?:string, component?:string}} Flash
  * @typedef {{kind:'draw', a:Pt, b:Pt, ap:number, component?:string, netName?:string}} Draw
- * @typedef {{kind:'region', pts:Pt[], component?:string, netName?:string}} Region
+ * @typedef {{kind:'region', pts:Pt[], component?:string, netName?:string, teardrop?:boolean}} Region
  * @typedef {Flash|Draw|Region} GerberPrim
  */
 
@@ -78,6 +78,8 @@ export function parseGerber(text) {
   let interpolate = 1; // 1 = linear, 2/3 = arc
   let singleQuadrant = false;
   let regionMode = false;
+  // F214 只有嘉立创导出头和完整的同名分组可以提供泪滴来源，注释不改变实际几何。
+  let jlc = false, dropStart = -1, dropError = false;
   let regionComponent = null, regionNet = null;
   /** @type {Pt[]} */
   let contour = [];
@@ -199,6 +201,14 @@ export function parseGerber(text) {
       if (cmd.startsWith('G04')) {
         const comment = cmd.slice(3).trim();
         comments.push(comment);
+        if (/^EasyEDA Pro v\d+\.\d+\.\d+(?:,|$)/.test(comment)) jlc = true;
+        if (jlc && / (Start|End)$/.test(comment)) {
+          if (comment === 'TearDrop Start' && dropStart < 0 && !regionMode) dropStart = regions.length;
+          else if (comment === 'TearDrop End' && dropStart >= 0 && !regionMode) {
+            for (let i=dropStart; i<regions.length; i++) regions[i].teardrop = true;
+            dropStart = -1;
+          } else if (dropStart >= 0 || comment.startsWith('TearDrop ')) dropError = true;
+        }
         if (comment.startsWith('#@! ')) attributes.read(comment.slice(4).trim());
         continue;
       }
@@ -317,6 +327,10 @@ export function parseGerber(text) {
   for (const d of draws) { extend(d.a.x, d.a.y); extend(d.b.x, d.b.y); }
   for (const r of regions) for (const p of r.pts) extend(p.x, p.y);
 
+  if (dropError || dropStart >= 0) {
+    for (const r of regions) delete r.teardrop;
+    unsupported.push('嘉立创泪滴分组不完整，独立泪滴归属没进 IR，不是没有。');
+  }
   if (!unitSeen) unsupported.push('文件里没有 %MO 单位声明，按 mm 处理');
   for (const f of flashes) {
     const ap=apertures.get(f.ap);

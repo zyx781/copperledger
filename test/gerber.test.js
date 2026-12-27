@@ -1030,3 +1030,38 @@ test('F213 定值多边形校验闭合点和边数，允许 H610 弧交接处连
   assert.ok(fixedPoly(p,',0').unsupported.length);
   assert.ok(g192('Oval',jlcOval,'0.5X-1X-1X1X1','X1000Y2000D01*').unsupported.length);
 });
+
+const td214='G04 TearDrop Start*G36*X200000Y0D02*X300000Y0D01*X300000Y100000D01*X200000Y100000D01*X200000Y0D01*G37*G04 TearDrop End*';
+const producer214='G04 EasyEDA Pro v4.1.123, export*';
+
+test('F214 只有明确生产者和闭合泪滴分组才赋予来源，不完整分组不能通过',()=>{
+  const data=irMatchedGerber().top.replace('M02*',td214+'M02*');
+  const good=parseGerber(producer214+data);
+  assert.equal(summarizeGerber(good).areaTeardropMm2,1);
+  assert.equal(good.regions[0].teardrop,true);
+  assert.equal(parseGerber(data).regions[0].teardrop,undefined);
+  for (const cmd of ['', 'G04 Copper End*','G04 TearDrop Start*']) {
+    const broken=parseGerber(producer214+data.replace('G04 TearDrop End*',cmd));
+    assert.equal(broken.regions[0].teardrop,undefined);
+    assert.ok(broken.unsupported.some(m=>m.includes('泪滴分组')));
+  }
+});
+
+test('F214 泪滴与覆铜分别核数核面积，缺失、错标、面积偏小均被检出',()=>{
+  const ir=tinyIr(),g=irMatchedGerber();
+  ir.exportMeta={channel:'epro2-offline'};
+  const rect=x=>[{x,y:0},{x:x+1,y:0},{x:x+1,y:1},{x,y:1}];
+  ir.prims.push({uid:4,kind:'teardrop',net:'A',layerIds:[1],poly:rect(2)},
+    {uid:5,kind:'pour',net:'A',layerIds:[1],poly:rect(4),holes:[]});
+  const copper=td214.replaceAll('TearDrop','Copper').replaceAll('X200000','X400000').replaceAll('X300000','X500000');
+  const run=(td,cu=copper)=>reconcile(ir,[summarize('a.GTL',producer214+g.top.replace('M02*',cu+td+'M02*')),
+    summarize('a.GBL',g.bottom),summarize('a.GKO',g.outline)]);
+  const both=run(td214);
+  assert.equal(both.verdict,'pass');
+  assert.equal(both.layers[0].gerber.areaRegionMm2,2);
+  assert.equal(both.layers[0].gerber.areaTeardropMm2,1);
+  assert.equal(both.layers[0].pourCheck.ratio,1);
+  for (const variant of ['',td214.replaceAll('TearDrop','Copper'),td214.replaceAll('X300000','X250000')])
+    assert.ok(run(variant).checks.some(t=>t.name.includes('泪滴数量')&&t.ok===false));
+  assert.ok(run(td214,'').checks.some(t=>t.name.includes('覆铜填充面积')&&t.ok===false));
+});

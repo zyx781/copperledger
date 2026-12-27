@@ -41,7 +41,7 @@ function drawingBounds(prims) {
       include(p.x,p.y,Math.hypot(p.g.w ?? 0,p.g.h ?? 0)/2);
       for (const [x,y] of p.g.ring ?? []) include(x,y);
     }
-    if (p.t === 'pour' && p.rings) for (const [x,y] of p.rings[0]) include(x,y,(p.edgeWidth ?? 0)/2);
+    if (p.rings) for (const [x,y] of p.rings[0]) include(x,y,(p.edgeWidth ?? 0)/2);
   }
   return Number.isFinite(minX) ? { minX:minX-1,minY:minY-1,maxX:maxX+1,maxY:maxY+1 }
     : { minX:0,minY:0,maxX:1,maxY:1 };
@@ -130,7 +130,7 @@ export function compactPrim(p) {
       pn: p.padNumber ?? '',
     };
   }
-  if (p.kind === 'pour') {
+  if (p.kind === 'pour' || p.kind === 'teardrop') {
     if (!Array.isArray(p.poly) || p.poly.length < 3) return null;
     const holes = Array.isArray(p.holes) ? p.holes.filter((h) => Array.isArray(h) && h.length >= 3) : [];
     return {

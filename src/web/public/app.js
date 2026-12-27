@@ -434,7 +434,7 @@ class BoardCanvas {
 
     // 覆铜：先画（在最底层），洞用 evenodd 留空
     for (const p of m.prims) {
-      if (p.t !== 'pour' || !p.rings || !this.primVisible(p)) continue;
+      if (!p.rings || !this.primVisible(p)) continue;
       const color = this.colorOf(p);
       ctx.beginPath();
       for (const ring of p.rings) {
@@ -644,7 +644,7 @@ class BoardCanvas {
         this.padPath(p);
         ctx.lineWidth = 2;
         ctx.stroke();
-      } else if (p.t === 'pour') {
+      } else if (p.rings) {
         ctx.beginPath();
         for (const ring of p.rings) {
           ring.forEach(([x, y], i) => {

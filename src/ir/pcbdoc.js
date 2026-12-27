@@ -133,7 +133,7 @@ export function inventoryBoards(docs, docsByUuid, opts = {}) {
       holes: meta.pours.holes,
       offBoardPads: board.outline ? (meta.offBoard?.pads ?? 0) : null,
       outlineComplete: board.outline ? !!board.outline.raw.complete : false,
-      teardrops: meta.teardropsSkipped,
+      teardrops: meta.teardropsModeled + meta.teardropsSkipped,
       arcSegments: meta.arcTrackSegments,
       sizeMm: largest ? { w: +(largest.maxX - largest.minX).toFixed(1), h: +(largest.maxY - largest.minY).toFixed(1) } : null,
       outlines: board.outline ? outlinePolys(board.outline).length : 0,
@@ -508,7 +508,7 @@ export function docToBoard(doc, docsByUuid, opts = {}) {
     });
   };
   let arcTrackSegments = 0;
-  let teardrops = 0;
+  let teardrops = 0, teardropsModeled = 0;
   let slotFills = 0;
   const nonCopperFills = [];
   let copperPolys = 0;
@@ -752,8 +752,34 @@ export function docToBoard(doc, docsByUuid, opts = {}) {
 
   if (pourMeta.pendingStrokes) warnings.push(`${pourMeta.pendingStrokes} 条 POURED 描边或开放路径的铜形没进 IR，不是没有。须核实描边宽度和最终制造层。`);
 
-  // 泪滴：依附于焊盘/走线端部的小块铜，本版不建模（数量如实上报）
-  for (const _r of picks(doc, 'TEARDROP')) teardrops++;
+  // F214 泪滴有独立的制版区域和网络。按已保存的闭合路径实化，不能从 refs 猜铜形。
+  for (const r of picks(doc, 'TEARDROP')) {
+    const b = r.body;
+    const path = b.path;
+    // 通用 parsePath 允许独立的 L 和起始 ARC。泪滴必须以点开始，各指令须有完整参数。
+    if (!copperLayers.includes(b.layerId) || !Array.isArray(path) || path.length < 7 ||
+        !Number.isFinite(path[0]) || !Number.isFinite(path[1]) ||
+        !path.every((t,i) => Number.isFinite(t) ||
+          (t === 'L' && Number.isFinite(path[i+1]) && Number.isFinite(path[i+2])) ||
+          (t === 'ARC' && Number.isFinite(path[i+1]) && Math.abs(path[i+1]) > 0 && Math.abs(path[i+1]) < 360))) {
+      teardrops++;
+      continue;
+    }
+    const parsed = parsePath(path, {scale: MIL, arcSense, openPaths: 'endpoint'});
+    const ring = parsed.rings[0];
+    const copperArea = ring ? area(ring) : 0;
+    if (parsed.unparsed.length || !Number.isFinite(copperArea) || copperArea <= 0) {
+      teardrops++;
+      continue;
+    }
+    copper.push({
+      uid:uid++, id:String(r.hdr.id), kind:'teardrop', net:String(b.netName ?? ''),
+      layerIds:[b.layerId], locked:!!b.locked, poly:ring, approxErrMm:parsed.approxErrMm,
+      raw:{from:'TEARDROP', refs:b.refs, unit:'mil'},
+    });
+    teardropsModeled++;
+  }
+  if (teardrops) warnings.push(`所选 PCB 有 ${teardrops} 个泪滴未建模。没进 IR，不是没有。`);
 
   // ---- 禁布区 / 约束区（REGION）----
   //
@@ -1090,7 +1116,7 @@ export function docToBoard(doc, docsByUuid, opts = {}) {
     layers,
     nets: netNames.map((n) => ({ name: n, role: 'unknown', padCount: 0, pins: [] })),
     outline,
-    prims: prims.filter((p) => ['track', 'via', 'pad', 'pour'].includes(p.kind)),
+    prims: prims.filter((p) => ['track', 'via', 'pad', 'pour', 'teardrop'].includes(p.kind)),
     rules: [],
     components,
   });
@@ -1110,6 +1136,7 @@ export function docToBoard(doc, docsByUuid, opts = {}) {
     pours: pourMeta,
     copperPolys,
     arcTrackSegments,
+    teardropsModeled,
     teardropsSkipped: teardrops,
     slotFillsSkipped: slotFills,
     ...(nonCopperFills.length ? { nonCopperFills } : {}),

@@ -205,7 +205,7 @@ node bin/copperledger.js import 工程.epro2 --doc UUID --out ir.json   # 指定
 
 `--list --json` 的 `boards` 保留原始文档，`selectableBoards` 按 UUID 列出可选板号和文档数。
 `--all` 与 `--doc` 对每个板号选用相同的图元文档，不把备份拼到一起。缺少板号的文档会单独提示。
-工程中未解析的行可能来自其他板。所选板未建模的泪滴、槽孔填充等另行计数。
+工程中未解析的行可能来自其他板。所选板的 `exportMeta.teardropsModeled` 统计已建模的铜层闭合泪滴，`teardropsSkipped` 非零时须逐项核查。嘉立创 Gerber 中完整的 `TearDrop` 标记组独立核对数量和面积。未建模的槽孔填充另行计数。
 KiCad 和嘉立创导入时的提示随 IR 保存在 `exportMeta.warnings`，再次生成报告时仍可查看。
 
 一份真实导出包（2.5 MB，8 块板）的 `--list` 实测节选（省略文档数和名称列）：
@@ -901,7 +901,7 @@ GET  /api/export/:id/report.html|verdict.json|model.json|opens.csv
 最小门禁（离线，无客户端）：
 
 ```yaml
-- run: node --test                                                   # 918 条单测（71 个文件）
+- run: node --test                                                   # 921 条单测（71 个文件）
 - run: node bin/copperledger.js selftest
 - run: node bin/copperledger.js cases
 - run: node bin/copperledger.js site --out site                # 静态站点能生成（页数/零外链在 CI 里另查）
