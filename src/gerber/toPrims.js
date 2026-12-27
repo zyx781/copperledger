@@ -93,7 +93,7 @@ export function gerberToPrims(g, layerId) {
       prim.polyAbsoluteMm = regularPolygon(f.x, f.y, d, n, rot);
       prim.shapeMm = ['POLYGON', d, d, 0];
     }
-    if (f.pad || f.netName || f.component) prim.raw={...prim.raw,plotLayer:layerId,flashIndex:index,
+    prim.raw={...prim.raw,plotLayer:layerId,flashIndex:index,
       netName:f.pad?.net ?? f.netName ?? null, ...(f.component ? {plotRef:f.component} : {}),
       ...(ap.viaPad && !f.component && f.netName ? {viaNet:f.netName} : {})};
     prims.push(prim);

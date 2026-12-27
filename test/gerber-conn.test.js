@@ -165,3 +165,44 @@ test('判词：实化后的 Gerber 图元与版图图元的间距可算（两套
   const b = realizePrim(tr, [1]);
   assert.ok(shapeDist(a.shapes[0], b.shapes[0]) <= 0, '焊盘与相连的走线必须判为接触');
 });
+function flashLayer(layer, aperture = 'C,1', xy = 'X0Y0', attrs = []) {
+  const parsed = parseGerber([...HEAD, ...attrs, '%ADD10' + aperture + '*%', 'D10*', xy + 'D03*', 'M02*'].join('\n'));
+  return {name: 'L' + layer, layer, parsed};
+}
+
+test('F198 只连接有同形焊环的层，不在移除焊环的内层造铜', () => {
+  const inner = {name:'in',layer:101,parsed:parseGerber([...HEAD,'%ADD10C,0.1*%','D10*',
+    'X-100000Y40000D02*','X100000Y40000D01*','M02*'].join('\n'))};
+  const layers = [flashLayer(2), inner, flashLayer(1)];
+  const {board,meta} = gerberConnectivity(layers);
+  assert.equal(meta.throughConnections,1);
+  assert.equal(meta.partialThroughConnections,1);
+  assert.equal(meta.components,2);
+  assert.deepEqual(board.prims.filter(p=>p.kind==='pad').map(p=>[p.raw.plotLayer,p.layerIds]),[[2,[1,2]],[1,[1,2]]]);
+  // 内层确有焊环时仍须连上横穿焊环的走线。多文件同层只能计一次。
+  const all = gerberConnectivity([...layers,flashLayer(101)]);
+  assert.equal(all.meta.partialThroughConnections,0);
+  assert.equal(all.meta.components,1);
+  assert.deepEqual(all.board.prims[0].layerIds,[1,2,101]);
+});
+
+test('F198 异形、不同光圈参数和相邻坐标不推定跨层', () => {
+  for (const [a,b] of [['C,1','R,1X1'],['C,1','O,1X1'],['P,1X4X45','P,1X6X45'],['P,1X4X45','P,1X4X15'],['C,1','C,1X0.2']]) {
+    const r = gerberConnectivity([flashLayer(1,a),flashLayer(2,b)]);
+    assert.equal(r.meta.throughConnections,0,a+' '+b);
+    assert.equal(r.meta.components,2);
+  }
+  assert.equal(gerberConnectivity([flashLayer(1),flashLayer(2,'C,1','X1Y0')]).meta.components,2);
+});
+
+test('F198 正反面同形表贴焊盘保持独立，光圈用途以定义时为准', () => {
+  for (const attr of ['%TA.AperFunction,SMDPad,CuDef*%','G04 #@! TA.AperFunction,SMDPad,CuDef*']) {
+    const front = flashLayer(1,'C,1','X0Y0',[attr,'%TD.P*%']);
+    assert.equal(front.parsed.apertures.get(10).smdPad,true);
+    assert.equal(gerberConnectivity([front,flashLayer(2)]).meta.components,2);
+    for (const end of ['%TD*%','%TD.AperFunction*%','%TA.AperFunction,ComponentPad*%']) {
+      const reset = flashLayer(1,'C,1','X0Y0',[attr,end]);
+      assert.equal(gerberConnectivity([reset,flashLayer(2)]).meta.components,1);
+    }
+  }
+});

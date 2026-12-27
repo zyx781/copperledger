@@ -13,7 +13,7 @@
  * ## 已知口径
  *
  *  - 贯通连接：同一坐标、同一孔径的 flash 若出现在 ≥2 个铜层上，视为贯通（过孔/插件焊盘）。
- *    这是启发式，不是读图纸标注；报告里会把这类图元数量单独列出。
+ *    只连接实际有同形闪绘的层，排除明示的表贴焊盘。推定结果不能替代钻孔文件。
  *  - 长圆光圈（O）按椭圆近似，矩形/长圆光圈画出来的线按 max(w,h) 宽的胶囊近似。
  *  - 丝印/阻焊/钢网不参与。
  */
@@ -38,6 +38,9 @@ export function gerberConnectivity(layers) {
   let skipped = 0;
   let approx = 0;
 
+  // 只在实际闪绘过的层间建立推定连接。移除内层焊环时，孔壁不能替代整块焊盘铜。
+  /** @type {Map<string, any[]>} */
+  const byPosition = new Map();
   for (const { name, parsed, layer:layerId = layerOfFile(name) } of layers) {
     if (layerId === null || layerId === 'outline') continue;
     copperLayerIds.push(layerId);
@@ -45,33 +48,29 @@ export function gerberConnectivity(layers) {
     skipped += t.meta.skipped;
     approx += t.meta.approxDraws + t.meta.approxFlashes;
     perLayer.push({ name, layerId, ...t.meta });
-    for (const p of t.prims) prims.push(p);
+    for (const p of t.prims) {
+      prims.push(p);
+      if (p.kind !== 'pad' || p.raw?.macro) continue;
+      const ap = parsed.apertures.get(parsed.flashes[p.raw.flashIndex].ap);
+      if (ap.smdPad || !ap.params?.length || !(ap.params[0] > 0)) continue;
+      // 不把近邻坐标四舍五入成同一孔。保留光圈类型、多边形边数、转角和孔参数。
+      const key = [p.x, p.y, ap.shape, ...ap.params].join('|');
+      const arr = byPosition.get(key);
+      if (arr) arr.push(p); else byPosition.set(key, [p]);
+    }
   }
 
-  // 贯通连接：同坐标 + 同孔径，出现在 ≥2 个铜层 → 视为过孔/插件焊盘，层号扩到全部铜层
-  const key = (p) => {
-    const d = p.kind === 'pad' ? `${p.shapeMm?.[1]?.toFixed(6)}x${p.shapeMm?.[2]?.toFixed(6)}` : `t${p.width?.toFixed(6)}`;
-    return `${p.kind}|${p.x?.toFixed(4)}|${p.y?.toFixed(4)}|${d}`;
-  };
-  /** @type {Map<string, any[]>} */
-  const byPosition = new Map();
-  for (const p of prims) {
-    // 光圈宏没有可比较的孔径。同坐标的异形焊盘不能因此贯通整板。
-    if (p.kind !== 'pad' || p.raw?.macro) continue;
-    const k = key(p);
-    const arr = byPosition.get(k);
-    if (arr) arr.push(p); else byPosition.set(k, [p]);
-  }
-  let throughCount = 0;
+  let throughCount = 0, partialThroughConnections = 0;
+  const layerCount = new Set(copperLayerIds).size;
   for (const arr of byPosition.values()) {
-    const layersHit = new Set(arr.map((p) => p.layerIds[0]));
-    if (layersHit.size >= 2) {
-      for (const p of arr) {
-        p.layerIds = copperLayerIds.slice();
-        p.raw = { ...p.raw, through: true };
-      }
-      throughCount++;
+    const hit = [...new Set(arr.map(p => p.raw.plotLayer))].sort((a,b) => a-b);
+    if (hit.length < 2) continue;
+    for (const p of arr) {
+      p.layerIds = hit.slice();
+      p.raw.through = true;
     }
+    throughCount++;
+    if (hit.length < layerCount) partialThroughConnections++;
   }
 
   // 重新编号，避免跨层 uid 冲突
@@ -98,6 +97,7 @@ export function gerberConnectivity(layers) {
       perLayer,
       prims: prims.length,
       throughConnections: throughCount,
+      partialThroughConnections,
       skipped,
       approximated: approx,
       components: conn.summary.components,
@@ -250,7 +250,7 @@ export function joinNetsOntoGerber(ir, g, opts = {}) {
         ? '编辑器通道的覆铜只有轮廓，不能当铜贴合（轮廓会把整个岛包住），本层已排除；离线通道的填充覆铜才会参与'
         : '本 IR 的覆铜是填充结果（POURED），参与贴合',
       '独立于 Gerber 的网名标注，贴在哪个连通体只由几何决定',
-      '贯通连接按"同坐标同孔径出现在 ≥2 个铜层"推断，未读图纸标注',
+      '推定跨层连接只覆盖实际同坐标、同光圈的闪绘层，排除标明 SMDPad 的表贴焊盘。未核对钻孔和孔壁金属化。',
     ],
   };
 }

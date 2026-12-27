@@ -25,7 +25,7 @@ import { gerberAttributes } from './attributes.js';
 import { readMacro, macroAperture } from './macros.js';
 
 /**
- * @typedef {{shape:string, params:number[], diameter?:number, name?:string, points?:Pt[], radius?:number, viaPad?:boolean} } Aperture
+ * @typedef {{shape:string, params:number[], diameter?:number, name?:string, points?:Pt[], radius?:number, viaPad?:boolean, smdPad?:boolean} } Aperture
  * @typedef {{x:number,y:number}} Pt
  * @typedef {{kind:'flash', x:number,y:number, ap:number, pad?:{ref:string,pin:string,net:string|null}, netName?:string, component?:string}} Flash
  * @typedef {{kind:'draw', a:Pt, b:Pt, ap:number, component?:string, netName?:string}} Draw
@@ -138,7 +138,8 @@ export function parseGerber(text) {
             const scaled = params.map((v,i) => !Number.isFinite(v) ? 0 : shape==='P' && (i===1 || i===2) ? v : v * scale);
             const ap = { shape, params: scaled };
             if (shape === 'C') ap.diameter = scaled[0] ?? 0;
-            if (shape==='C' && attributes.viaPad() && scaled.length===1) ap.viaPad=true;
+            if (shape==='C' && attributes.apertureFunction()==='ViaPad' && scaled.length===1) ap.viaPad=true;
+            if (attributes.apertureFunction()==='SMDPad') ap.smdPad=true;
             apertures.set(code, ap);
             stats.apertureDefs++;
           } else {

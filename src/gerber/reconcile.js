@@ -366,6 +366,7 @@ export function reconcile(ir, gerberLayers, opts = {}) {
         prims: gconn.meta.prims,
         components: gconn.meta.components,
         throughConnections: gconn.meta.throughConnections,
+        partialThroughConnections: gconn.meta.partialThroughConnections,
         approximated: gconn.meta.approximated,
         skipped: gconn.meta.skipped,
         copperLayers: gconn.meta.copperLayerIds,
@@ -490,7 +491,7 @@ export function reconcile(ir, gerberLayers, opts = {}) {
         : 'Gerber 按导出原点落坐标、IR 用板内坐标：两者常差一个常数平移；「铜落在范围内」在"同尺寸 + 平移"时判通过并报出平移量，'
         + 'IR 侧只用与板框相交的铜（板外图元编辑器不画，F89/F108）',
       '覆盖率为采样点命中率，走线步长不超过 0.2 mm，容差 0.02 mm，不保证整段连续',
-      'Gerber 侧对标准光圈按同坐标、同尺寸、至少两个铜层推断贯通，宏闪绘不推断贯通',
+      'Gerber 仅在同坐标、同标准光圈的实际闪绘层间推定连接，排除宏闪绘和标明 SMDPad 的表贴焊盘，未核对钻孔和镀层',
       '连通体数量的两边差异不作判据，只比较跨网连接',
     ],
   };

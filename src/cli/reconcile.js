@@ -154,7 +154,7 @@ export function cmdReconcile(argv) {
     const c = report.crossCheck;
     console.log('\n制造输出侧连通重建（只按几何贴合版图网名，独立于制造标注）:');
     console.log(`  Gerber   图元 ${c.gerber.prims}，铜层 ${c.gerber.copperLayers.join('/')}，` +
-      `贯通连接 ${c.gerber.throughConnections}，连通体 ${c.gerber.components}`);
+      `推定跨层连接 ${c.gerber.throughConnections}（仅部分铜层 ${c.gerber.partialThroughConnections}），连通体 ${c.gerber.components}`);
     console.log(`  版图     连通体 ${c.ir.components}，短路 ${c.ir.shorts}`);
     console.log(`  贴合     有网络的图元 ${c.join.irPrimsWithNet}，配上 ${c.join.matched}，配不上 ${c.join.unmatched}` +
       (c.join.outlinesSkipped ? `（跳过覆铜轮廓或未确认填充 ${c.join.outlinesSkipped} 个）` : ''));
