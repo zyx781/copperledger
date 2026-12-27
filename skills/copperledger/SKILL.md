@@ -43,7 +43,9 @@ KiCad 10.0.9 的有效间距记录达到 499 条时先复核报告完整性。�
 
 如有 KiCad 制造输出，先用 `CL kicad "板.kicad_pcb" --out "ir.json"`，对每个版本单独运行 `CL reconcile`。保留板层、原点和文件属性。读取 `gerberPads.rows`，分别列出网名不同、无网名和无法定位的焊盘。查看 `crossCheck.join.unmatchedItems`、未确认填充与 `crossCheck.coverage.lowCoveragePrims`。分开核对网名、中心和铜形。查看 `gerberFiles[].stats.macroFlashes` 和 `crossCheck.gerber.skipped`。仅支持四种模板的宏闪绘，查看采样范围和 `interiorSamples.missing`，避免把采样全部命中当作制造通过。同一 UUID 也可能跨版移动。
 
-若 `cmp.pendingPour` 非空，按 UUID 对检查相关间距原文。原始几何对账仍保留接触记录，连通和间距检查将未确认的填充列为待核。需要重填时只操作副本，保留原板、规则和旧报告，并同时核对最终 Gerber。重填后重新跑连通，注意 `opens[].isolatedFills` 和 `cmp.isolatedCopper`。区域级警告可能不指定层，独立填充只是候选，保留断网和悬空计数。
+对单层分片焊盘，核对 `crossCheck.padCopper.pieces` 中每片的制造连通体和 `samePartition`。缺项或 `null` 表示未能比较。即使回接一致也保留封装内分片风险。`padCopper.contacts` 只说明源板和制造图都与同一封装的邻脚直接接触，不能自动给空白脚归网。
+
+若 `cmp.savedFillContacts` 有记录，先列出原生断网和保存铜形的冲突，按位号与脚号检查机械加工、铺铜设置及重铺后的间隙，不能按旧填充抹掉原生断网。若 `cmp.pendingPour` 非空，按 UUID 对检查相关间距原文。原始几何对账仍保留接触记录，连通和间距检查将未确认的填充列为待核。需要重填时只操作副本，保留原板、规则和旧报告，并同时核对最终 Gerber。重填后重新跑连通，注意 `opens[].isolatedFills` 和 `cmp.isolatedCopper`。区域级警告可能不指定层，独立填充只是候选，保留断网和悬空计数。
 
 ## 按需求追加
 

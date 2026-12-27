@@ -20,6 +20,7 @@ import { matchFootprintCopper } from './kicadArtwork.js';
 import { isDeepStrictEqual } from 'node:util';
 import { ptSegDist } from '../geom/dist.js';
 import { layerIdOf } from '../ir/kicadpcb.js';
+import { realizePrim, primApproxErrMm, shapeDist } from '../verdict/shapes.js';
 
 export const POS_TOL_MM = 1e-3;
 export const DEFAULT_ASSUMED_CLEARANCE_MM = 0.2;
@@ -60,6 +61,41 @@ function padstackReview(parsed,ir,conn) {
   return {reported:active.length, linked:linked.size, rows,
     unlocated:active.filter(v=>!linked.has(v)).map(note),
     excluded:relevant.filter(v=>v.excluded||v.severity==='exclusion').map(note)};
+}
+
+// 原生报告指向同网焊盘及铜区，而文件内保存的填充却碰到了焊盘。
+// 区 UUID 可以对应不同岛或层。不能把其中一个碰到的岛当作整个区已连通。
+function savedFillContacts(active,ir,scale,onlyKiCad) {
+  if (!onlyKiCad.length || !(ir?.channel==='kicad-offline' || ir?.exportMeta?.channel==='kicad-offline')) return [];
+  const unique=new Map(), rows=[];
+  for (const p of ir.prims??[]) {
+    const id=uuidOf(p.raw?.uuid);
+    if (id) unique.set(id,unique.has(id) ? null : p);
+  }
+  const stack=ir.layers?.filter(x=>x.kind==='copper').map(x=>x.id)??[];
+  for (const v of active) {
+    const {items,key,layer}=reportPair(v,scale);
+    if (!key || v.type!=='unconnected_items' || (v.layer && layer===null)) continue;
+    const [u,w]=items.map(t=>unique.get(t.uuid));
+    const [pad,fill,i]=u?.kind==='pad' ? [u,w,0] : [w,u,1];
+    const point=items[i].point;
+    if (!point || pad?.kind!=='pad' || pad.raw?.from!=='kicad:pad' || fill?.kind!=='pour' ||
+        fill.raw?.from!=='kicad:filled_polygon' || fill.geometrySource!=='filled' ||
+        pad.padType==='np_thru_hole' || !pad.net || pad.net!==fill.net || !onlyKiCad.includes(pad.net) ||
+        !finitePoint(pad) || !(distanceToAnchor(pad,point)<=POS_TOL_MM) ||
+        fill.layerIds?.length!==1 || !stack.includes(fill.layerIds[0]) || !onLayer(fill,layer) ||
+        !pad.layerIds?.length || !onLayer(pad,fill.layerIds[0]) ||
+        !Array.isArray(fill.poly) || fill.poly.length<3 || !fill.poly.every(finitePoint) ||
+        fill.holes?.length || pad.raw.shape==='custom') continue;
+    const a=realizePrim(pad,stack),b=realizePrim(fill,stack);
+    if (a.shapes.length!==1 || b.shapes.length!==1 || !a.layers.includes(fill.layerIds[0])) continue;
+    const error=primApproxErrMm(pad,null), zoneError=primApproxErrMm(fill,null);
+    const gap=shapeDist(a.shapes[0],b.shapes[0]);
+    if (!Number.isFinite(gap) || error===null || zoneError===null || !(gap < -error-zoneError)) continue;
+    rows.push({key,net:pad.net,padUid:pad.uid,zoneUid:fill.uid,ref:pad.raw.designator??null,
+      pin:pad.padNumber,layer:fill.layerIds[0],x:pad.x,y:pad.y});
+  }
+  return rows;
 }
 
 // 原生 isolated_copper 指向区，不一定指向该区的某一块填充或某一层。
@@ -555,6 +591,7 @@ export function compareWithKiCadDrc(parsed, ours) {
     bridgePadChecks,
     clearance: clearanceAxis,
     isolatedCopper: isolatedCopper(active, ours?.ir, ours?.conn?.opens),
+    savedFillContacts:Array.isArray(ours?.conn?.opens) ? savedFillContacts(activeOpens,ours?.ir,parsed.unitToMm,onlyKiCadUnconn) : [],
     padstack: padstackReview(parsed,ours?.ir,ours?.conn),
     unconnected: {
       kicadItems: activeOpens.length,
@@ -592,6 +629,7 @@ export function summarizeComparison(cmp) {
     [axis('间距轴（假设要求值）', cmp.clearance), ...(cmp.reportLimits ?? []).map(r => r.message)].join('。'),
     ...(art?.pairs ? [`封装图形：${art.pairs} 对几何接触，能关联原生接触 ${art.contact} 对、间距 ${art.clearance} 对（UUID ${art.uuid}，位置 ${art.position}，歧义 ${art.ambiguous}）。原判词分类与单方计数均保留。`] : []),
     ...(ps?.reported || ps?.rows.length ? [`焊盘复核：几何分离 ${ps.rows.length} 个，原生 padstack_invalid ${ps.reported} 条，指向同一焊盘 ${ps.linked} 条。封装内分离和整板断网分列。`] : []),
+    ...(cmp.savedFillContacts?.length ? [`重铺铜复核：原生报告未连接，保存的填充却接触同网焊盘，共 ${cmp.savedFillContacts.length} 对（${cmp.savedFillContacts.slice(0,5).map(t=>(t.ref??'焊盘')+'.'+t.pin+' / '+t.net).join('、')}）。请在副本重铺后复查，保留原始断网计数。`] : []),
     ...(islands?.reported ? [`孤立覆铜：KiCad ${islands.reported} 条，同区单块候选 ${islands.candidates.length} 条，未唯一定位 ${islands.unlocated} 条。仅作区域线索，未抵消断网。`] : []),
     `未连接：KiCad ${u.kicadNets} 网 / 我们 ${u.ourOpenNets} 网 → 交集 ${u.both}，无法归网 ${u.kicadItemsWithoutKnownNet} 条`,
   ];

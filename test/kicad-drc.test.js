@@ -444,3 +444,51 @@ test('F177 挂接相同 UUID 的间距原文，保留原始几何、排除项及
   assert.deepEqual(run([{...pending,geometryState:'safe'}]).pendingPour,[]);
   assert.deepEqual(run([pending,finding]).pendingPour[0].relatedClearance,[]);
 });
+
+function savedPair(check=()=>{}){
+  const pad={uid:1,kind:'pad',layerIds:[12],net:'P',x:3,y:4,shapeMm:['ELLIPSE',1.6,1.6,0],padNumber:'5',
+    rotation:0,approxErrMm:0,raw:{from:'kicad:pad',shape:'circle',designator:'J1',uuid:'pad-a'}};
+  const fill={uid:2,kind:'pour',layerIds:[1],net:'P',geometrySource:'filled',approxErrMm:0,
+    raw:{from:'kicad:filled_polygon',uuid:'zone-a'},poly:[{x:1,y:1},{x:6,y:1},{x:6,y:5},{x:1,y:5}]};
+  const ir={channel:'kicad-offline',layers:[{id:1,kind:'copper'},{id:2,kind:'copper'}],prims:[pad,fill]};
+  const row={type:'unconnected_items',severity:'error',items:[
+    {uuid:'pad-a',pos:{x:3,y:4}},{uuid:'zone-a',pos:{x:74,y:91}}]};
+  const conn={opens:[]};
+  const input={...REPORT,violations:[],unconnected_items:[row]};
+  check({ir,pad,fill,row,conn,input});
+  return compareWithKiCadDrc(parseKiCadDrcReport(input),{sweep:{pairs:[]},ir,conn});
+}
+
+test('F203 原生缺连接与保存填充直接重叠时单列重铺线索，不抵消原始计数',()=>{
+  for(const change of [()=>{},({row})=>row.items.reverse(),({input,row})=>{
+    input.coordinate_units='mil';row.items[0].pos={x:3/0.0254,y:4/0.0254};
+  }]){
+    const cmp=savedPair(change);
+    assert.deepEqual(cmp.unconnected.onlyKiCad,['P']);
+    assert.equal(cmp.unconnected.kicadItems,1);
+    assert.equal(cmp.savedFillContacts.length,1);
+    assert.deepEqual(cmp.savedFillContacts.map(a=>[a.padUid,a.zoneUid,a.pin,a.layer]),[[1,2,'5',1]]);
+    assert.match(summarizeComparison(cmp).join(' '),/J1\.5 .*副本重铺/);
+  }
+});
+
+test('F203 层、位置、岛、网名或填充不一致时不给重铺归因，双方已报的断开仍保留',()=>{
+  for(const change of [
+    ({row})=>row.items[0].pos.x+=1,
+    ({row})=>delete row.items[0].pos,
+    ({pad})=>pad.layerIds=[2],
+    ({pad})=>pad.padType='np_thru_hole',
+    ({fill})=>fill.approxErrMm=6,
+    ({row})=>row.layer='B.Cu',
+    ({row})=>row.layer='invalid',
+    ({conn})=>delete conn.opens,
+    ({fill})=>fill.geometrySource='unknown',
+    ({fill})=>fill.net='OTHER',
+    ({fill})=>fill.poly.forEach(p=>p.x+=10),
+    ({fill,ir})=>ir.prims.push({...fill,uid:3}),
+    ({pad,ir})=>ir.prims.push({...pad,uid:3}),
+    ({fill})=>fill.holes=[fill.poly],
+    ({row})=>row.severity='exclusion',
+    ({conn})=>conn.opens=[{net:'P'}],
+  ]) assert.deepEqual(savedPair(change).savedFillContacts,[]);
+});
