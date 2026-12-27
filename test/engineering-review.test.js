@@ -2,6 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {associateBoard,linkedBoard,readBindings} from '../src/ir/associate.js';
+import {buildConnectivity} from '../src/verdict/connect.js';
+import {reconcile, summarizeIr} from '../src/gerber/reconcile.js';
 import {reviewPower} from '../src/verdict/power.js';
 import {clearanceFixture,clearanceOutcome} from '../src/evidence/clearanceFixture.js';
 import {kicadPcbToIr} from '../src/ir/kicadpcb.js';
@@ -160,4 +162,99 @@ test('UUID 配对按多重集合一对一消耗，排除项和零 UUID 不计入
   const cmp=compareWithKiCadDrc(parsed,{ir:{prims:[{uid:1,raw:{uuid:'a'}},{uid:2,raw:{uuid:'b'}}]},
     sweep:{findings:[{aUid:1,bUid:2,state:'violation'}]}});
   assert.deepEqual([cmp.clearance.matched,cmp.clearance.onlyKiCad.length,cmp.clearance.kicadUnpaired,cmp.excludedViolations],[1,1,1,1]);
+});
+
+const stack219 = () => ['TOP', 'BOTTOM', 'SIGNAL', 'PLANE'].map((layerType, i) =>
+  rec('LAYER', JSON.stringify(['LAYER', [1, 2, 15, 16][i]]), { layerType, use: true }));
+const via219 = unusedInnerLayers => rec('VIA', 'e5', {
+  viaType: 'NORMAL', centerX: 10, centerY: 20, viaDiameter: 24, holeDiameter: 12,
+  netName: 'GND', unusedInnerLayers,
+});
+function import219(via, more = []) {
+  const doc = { uuid: 'board', records: [...stack219(), via, ...more] };
+  return linkedBoard(doc, [], new Map());
+}
+
+test('F219 · 按内层声明去掉焊环，保留普通通孔的孔径和其余铜层', () => {
+  const src = via219([15]);
+  const { board, meta } = import219(src);
+  const v = board.prims[0];
+  assert.deepEqual(v.layerIds, [1, 2, 16]);
+  assert.equal(v.hole, 12 * 0.0254);
+  assert.equal(v.diameter, 24 * 0.0254);
+  assert.deepEqual(meta.viaRings, { affected: 1, hidden: 1, byLayer: {15: 1}, pending: 0 });
+  src.body.unusedInnerLayers.push(16);
+  assert.deepEqual(v.raw.unusedInnerLayers, [15]);
+  assert.deepEqual(import219(via219([])).board.prims[0].layerIds, [1, 2, 15, 16]);
+  assert.deepEqual(import219(via219(undefined)).board.prims[0].layerIds, [1, 2, 15, 16]);
+});
+
+test('F219 · 隐藏层同坐标铜不再引入假短路，保留层仍连接', () => {
+  const track = layerId => rec('LINE', 't', {
+    layerId, netName: 'SIGNAL', startX: 20, startY: 20, endX: 60, endY: 20, width: 2,
+  });
+  for (const layer of [1, 2, 15, 16]) {
+    const { board } = import219(via219([15]), [track(layer)]);
+    assert.equal(board.prims.length, 2);
+    const c = buildConnectivity(board);
+    assert.equal(c.summary.shorts, layer === 15 ? 0 : 1);
+    const counts = summarizeIr(board);
+    assert.equal(counts.get(layer)?.vias ?? 0, layer === 15 ? 0 : 1);
+  }
+});
+
+test('F219 · 关联的封装过孔也读取自己的隐藏层', () => {
+  const {doc, docs} = sample();
+  doc.records[0].body = {x: 100, y: 200, angle: 90, layerId: 1};
+  doc.records.push(...stack219(), rec('PAD_NET', '["PAD_NET","x","e5","e5"]', {padNet: 'GND'}));
+  docs[1].records.push(via219([16, 15]));
+  const {board, meta} = linkedBoard(doc, docs, new Map([['f', docs[1]]]));
+  assert.deepEqual(board.prims.find(p => p.id === 'x/e5').layerIds, [1, 2]);
+  assert.equal(meta.viaRings.hidden, 2);
+});
+
+test('F219 · 外层、未知、重复、类型不符和冲突层均不隐藏，制造比对明确待核', () => {
+  for (const mask of [[15, 1], [16, 2], [15, 999], [15, 15], ['15'], [12], '15', null]) {
+    const {board, meta} = import219(via219(mask));
+    assert.deepEqual(board.prims[0].layerIds, [1, 2, 15, 16]);
+    assert.equal(meta.viaRings.pending, 1);
+    assert.ok(reconcile(board, []).checks.some(c => c.name.includes('焊环') && c.ok === null));
+  }
+  const blind = via219([15]);
+  blind.body.viaType = 'BLIND';
+  assert.equal(import219(blind).meta.viaRings.pending, 1);
+  assert.equal(import219(via219([15]), [stack219()[2]]).meta.viaRings.pending, 1);
+});
+
+test('F219 · 内层没有焊环，走线穿到金属化孔壁仍接通，完全在孔内的线不算', () => {
+  const line = (startX, endX, netName = 'GND') => rec('LINE', 's', {
+    layerId: 15, startX, startY: 20, endX, endY: 20, width: 2, netName,
+  });
+  for (const [trace, parts, shorts] of [
+    [line(10, 40), 1, 0], [line(10, 40, 'D'), 1, 1],
+    [line(10, 11), 2, 0], [line(17.1, 40), 2, 0], [line(16.9, 40), 1, 0],
+  ]) {
+    const {board} = import219(via219([15]), [trace]);
+    for (const ir of [board, {...board, prims: board.prims.slice().reverse()}]) {
+      const c = buildConnectivity(ir);
+      assert.equal(c.summary.components, parts);
+      assert.equal(c.summary.shorts, shorts);
+      assert.equal(c.viaWallContacts?.length ?? 0, 2 - parts);
+      assert.equal(c.summary.openGaps['missing-via'] ?? 0, 0);
+    }
+  }
+});
+
+test('F219 · 实际填充抵达孔壁才参与连通，避空、孤岛和待核轮廓不补铜', () => {
+  const {board} = import219(via219([15]));
+  const v = board.prims[0];
+  const box = r => [[-1,-1],[1,-1],[1,1],[-1,1]].map(([x,y]) => ({x: v.x + r*x, y: v.y + r*y}));
+  const fill = {uid: 2, id:'f', layerIds:[15], kind:'pour', net:'GND', poly:box(1), geometrySource:'filled'};
+  for (const [opts, wanted] of [
+    [{}, 1], [{holes:[box(.16)]}, 2], [{holes:[box(.14)]}, 1],
+    [{poly:box(.03)}, 2], [{geometrySource:'outline'}, 2], [{geometrySource:'unknown'}, 2],
+  ]) {
+    const c = buildConnectivity({...board, prims:[v, {...fill, ...opts}]});
+    assert.equal(c.summary.components, wanted);
+  }
 });

@@ -570,18 +570,43 @@ export function docToBoard(doc, docsByUuid, opts = {}) {
     }
   }
 
+  // F219 只移除原文明确隐藏的内层焊环。孔仍贯通，剩余各层同属一个过孔。
+  const viaRings = { affected: 0, hidden: 0, byLayer: {}, pending: 0 };
+  function addVia(def, via) {
+    const ids = def.unusedInnerLayers;
+    via.layerIds = copperLayers.slice();
+    copper.push(via);
+    if (ids === undefined || (Array.isArray(ids) && ids.length === 0)) return;
+    const validLayer = id => {
+      const hit = layers.filter(l => l.id === id);
+      return Number.isInteger(id) && id >= 15 && id <= 44 && hit.length === 1 &&
+        ['SIGNAL', 'PLANE'].includes(hit[0].type);
+    };
+    if (def.viaType !== 'NORMAL' || !Array.isArray(ids) || new Set(ids).size !== ids.length ||
+        !ids.every(validLayer) || ![1, 2].every(id => copperLayers.includes(id)) ||
+        ![def.holeDiameter, def.viaDiameter].every(Number.isFinite) ||
+        !(def.holeDiameter > 0 && def.viaDiameter > def.holeDiameter)) {
+      viaRings.pending++;
+      return;
+    }
+    via.raw.unusedInnerLayers = ids.slice();
+    via.layerIds = copperLayers.filter(id => !ids.includes(id));
+    viaRings.affected++;
+    viaRings.hidden += ids.length;
+    for (const id of ids) viaRings.byLayer[id] = (viaRings.byLayer[id] ?? 0) + 1;
+  }
+
   // 过孔
   for (const r of picks(doc, 'VIA')) {
     const b = r.body;
     const d = Number(b.viaDiameter);
     const h = Number(b.holeDiameter);
     if (!(d > 0)) continue;
-    copper.push({
+    addVia(b, {
       uid: uid++,
       id: String(r.hdr.id),
       kind: 'via',
       net: String(b.netName ?? ''),
-      layerIds: copperLayers.slice(),
       locked: !!b.locked,
       x: Number(b.centerX) * MIL,
       y: Number(b.centerY) * MIL,
@@ -1011,7 +1036,7 @@ export function docToBoard(doc, docsByUuid, opts = {}) {
     instMeta.viaBindings = componentVias.length;
     for (const {id,ref,viaId,def,comp,net,footprint} of componentVias) {
       const at = place({x:def.centerX,y:def.centerY},footprintFrame(comp,docsByUuid.get(footprint)),transform);
-      copper.push({uid:uid++,id:id+'/'+viaId,kind:'via',net,layerIds:copperLayers.slice(),
+      addVia(def, {uid:uid++,id:id+'/'+viaId,kind:'via',net,
         locked:!!def.locked,x:at.x*MIL,y:at.y*MIL,diameter:def.viaDiameter*MIL,hole:def.holeDiameter*MIL,
         raw:{from:'COMPONENT',component:id,designator:ref,footprint,viaType:def.viaType,holeExplicit:true,unit:'mil'}});
     }
@@ -1131,6 +1156,8 @@ export function docToBoard(doc, docsByUuid, opts = {}) {
   });
 
   board.keepouts = keepouts;
+  if (viaRings.pending) warnings.push(viaRings.pending +
+    ' 个过孔的隐藏层声明无法确认，焊环隐藏信息没进 IR，不是没有。按全部铜层保留候选，需核对制板文件。');
 
   const canvases = picks(doc,'CANVAS');
   const canvas = canvases.length===1 && canvases[0].body;
@@ -1143,6 +1170,7 @@ export function docToBoard(doc, docsByUuid, opts = {}) {
     copperLayers,
     regions: regionMeta,
     ...(planes.meta ? {planes:planes.meta} : {}),
+    ...(viaRings.affected || viaRings.pending ? {viaRings} : {}),
     arcSense,
     transform,
     transformSearch,

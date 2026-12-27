@@ -24,7 +24,7 @@
 import { footprintContacts, footprintSummary, unnamedPadContact } from './kicadContacts.js';
 import { connectedPairReview, ncTerminalGroups } from './kicadIntent.js';
 import { UniformGrid, suggestCellSize } from '../geom/grid.js';
-import { primApproxErrMm, realizePrim, regionContainsPoint, shapeDist, pourGeometrySource, boardPourSource, CONTACT_TOL, MICROGAP_MM, NEAR_MISS_MM, MISSING_VIA_TOL_MM } from './shapes.js';
+import { circle, primApproxErrMm, realizePrim, regionContainsPoint, shapeDist, pourGeometrySource, boardPourSource, CONTACT_TOL, MICROGAP_MM, NEAR_MISS_MM, MISSING_VIA_TOL_MM } from './shapes.js';
 import { pointInPolygon } from '../geom/poly.js';
 import { withPolygonQueries } from '../geom/polyindex.js';
 import { gapMechanism, mechanismNote, gapFix } from './gapmech.js';
@@ -152,6 +152,19 @@ function layerHit(a, b) {
   return false;
 }
 
+// F219 隐藏焊环不改变钻孔。铜形须到达孔壁，且钻孔后仍有一部分留在孔外。
+// 不恢复整块焊环，也不把完全落入钻孔的短线、铜点或孤岛当成接触。
+function reachesWall(s, hole) {
+  if (!bboxHit(s.bbox, hole.bbox) || shapeDist(s, hole) > CONTACT_TOL) return false;
+  const outside = (p, r = 0) => Math.hypot(p.x - hole.c.x, p.y - hole.c.y) + r > hole.r + CONTACT_TOL;
+  if (s.type === 'circle') return outside(s.c, s.r);
+  if (s.type === 'capsule') return outside(s.a, s.r) || outside(s.b, s.r);
+  if (s.type === 'poly') return s.pts.some(p => outside(p));
+  if (s.type !== 'region') return false;
+  return s.shells.some(pts => pts.some(p => outside(p, s.edgeRadius ?? 0)) &&
+    (s.shells.length === 1 || shapeDist({ ...s, shells: [pts] }, hole) <= CONTACT_TOL));
+}
+
 /** 包围盒之间的间隙（相交为 0）：只用来给"精确量距"挑候选，避免对毫米级断口做全组合 */
 function bboxGap(a, b) {
   const dx = Math.max(0, a.minX - b.maxX, b.minX - a.maxX);
@@ -213,7 +226,7 @@ function diagnoseOpenGap(comps, membersByComp, entries, netHasWire = true) {
           if (layerHit(ea.layers, eb.layers)) cand.push({ k: bboxGap(ea.bbox, eb.bbox), ea, eb });
           // 跨层端点（缺过孔）：只比 track 折点与 via 中心，不比铜块投影——
           // 不同层的铜在同一区块投影重叠是常态，比投影会造出一大批假 missing-via（F55 坑二）
-          else {
+          else if (!ea.wall && !eb.wall) {
             for (const pt of ea.ends ?? []) {
               for (const qt of eb.ends ?? []) {
                 const d = Math.hypot(pt.x - qt.x, pt.y - qt.y);
@@ -429,6 +442,13 @@ function connectBoard(ir,opts) {
     entries.push({
       uid: p.uid, id: p.id, kind: p.kind, net: p.net ?? '',
       layers: r.layers, shapes: r.shapes, bbox,
+      ...(p.kind === 'via' && p.raw?.viaType === 'NORMAL' &&
+        Array.isArray(p.raw.unusedInnerLayers) && p.raw.unusedInnerLayers.length &&
+        p.hole > 0 && p.hole < p.diameter && !p.raw.holeInferred ? {
+          wall: circle({ x: p.x, y: p.y }, p.hole / 2),
+          hidden: p.raw.unusedInnerLayers.filter(id => id >= 15 && id <= 44 &&
+            copperLayers.includes(id) && !r.layers.includes(id)),
+        } : {}),
       // 端点/中心：缺过孔判据只看这些（F57）
       ends: p.kind === 'track' ? (p.points ?? []) : (p.kind === 'via' ? [{ x: p.x, y: p.y }] : []),
       // 断口机制分类要用（F69）：走线的折线 + 焊盘/过孔的中心
@@ -459,6 +479,7 @@ function connectBoard(ir,opts) {
   const pourStats = { insideAntipad: 0, crossing: 0, uncertain: 0, bridged: 0, byPair: {} };
   const intrusions = [];
   const countedPourPairs=new Set();
+  const viaWallContacts = [];
 
   for (let i = 0; i < entries.length; i++) {
     const a = entries[i];
@@ -467,7 +488,15 @@ function connectBoard(ir,opts) {
     for (const j of grid.query(expandBox(a.bbox, MICROGAP_MM))) {
       if (!(j > i)) continue;
       const b = entries[j];
-      if (!layerHit(a.layers, b.layers)) continue;
+      const shared = layerHit(a.layers, b.layers);
+      if (!shared) {
+        if (!a.wall && !b.wall) continue;
+        const [via, other] = a.wall ? [a, b] : [b, a];
+        if (other.kind === 'via' || (other.kind === 'pour' && pourSrcByUid.get(other.uid) !== 'filled')) continue;
+        const layers = other.layers.filter(l => via.hidden.includes(l));
+        if (!layers.length || !other.shapes.some(s => reachesWall(s, via.wall))) continue;
+        viaWallContacts.push({ via: via.uid, other: other.uid, layers, x: via.x, y: via.y, hole: via.wall.r * 2 });
+      }
       const sameNet = !!a.net && a.net === b.net;
       if (!bboxHit(a.bbox, b.bbox)) {
         // 包围盒不相交：只可能是"同网但差一点"的缝隙，异网交给间距扫描去判
@@ -485,8 +514,8 @@ function connectBoard(ir,opts) {
         }
         continue;
       }
-      let d = Infinity;
-      for (const s1 of a.shapes) {
+      let d = shared ? Infinity : 0;
+      if (shared) for (const s1 of a.shapes) {
         for (const s2 of b.shapes) {
           if (!bboxHit(s1.bbox, s2.bbox)) continue;
           const dd = shapeDist(s1, s2);
@@ -778,6 +807,10 @@ function connectBoard(ir,opts) {
       .sort((x, y) => x.gapMm - y.gapMm)
       .slice(0, topN),
   };
+  if (viaWallContacts.length) {
+    report.viaWallContacts = viaWallContacts;
+    report.assumptions.push('显式隐去焊环的普通通孔按金属化孔壁复算。只连接孔外仍有铜且到达孔壁的图元，制板成孔和电镀质量需另核。');
+  }
   if (pendingFills) {
     report.pourInteraction.pendingPairs=pendingFills;
     const {graphics}=footprintSummary(footprintContacts(ir),ir);
