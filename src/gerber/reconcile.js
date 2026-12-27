@@ -25,6 +25,7 @@
 
 import { realizePrim } from '../verdict/shapes.js';
 import { outlineBBox } from '../ir/outline.js';
+import { withPolygonQueries } from '../geom/polyindex.js';
 import { profileBounds } from '../ir/profile.js';
 import { polyArea } from './measure.js';
 import { buildConnectivity } from '../verdict/connect.js';
@@ -214,6 +215,10 @@ export function bboxCompare(inner, outer, tolMm) {
  *          unsupportedPolicy?:'unknown'|'fail'|'ignore', layerMap?:Record<string,number>}} [opts]
  */
 export function reconcile(ir, gerberLayers, opts = {}) {
+  return withPolygonQueries(()=>compareLayers(ir,gerberLayers,opts));
+}
+
+function compareLayers(ir,gerberLayers,opts){
   const tolMm = opts.tolMm ?? 0.5;
   const areaTol = opts.areaTolRatio ?? 0.05;
   const coverageMin = opts.coverageMin ?? 0.98;

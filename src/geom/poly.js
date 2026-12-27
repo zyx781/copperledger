@@ -4,7 +4,7 @@
  */
 
 import { EPS, ptSegDist, segSegDist } from './dist.js';
-import { pointDistViaIndex, segDistViaIndex, segDistViaIndexNoCross, edgeIndexFor, INDEX_MIN_VERTICES, groupedBoundaryDistance } from './polyindex.js';
+import { containsViaGroups, pointDistViaIndex, segDistViaIndex, segDistViaIndexNoCross, INDEX_MIN_VERTICES, groupedBoundaryDistance } from './polyindex.js';
 
 /**
  * 有向面积。逆时针为正。
@@ -58,6 +58,10 @@ export function polyBBox(poly) {
 export function pointInPolygon(poly, p) {
   const n = poly.length;
   if (n < 3) return false;
+  if(n>=INDEX_MIN_VERTICES){
+    const hit=containsViaGroups(poly,p);
+    if(hit!==null)return hit;
+  }
   // F208 水平射线只经过纵向覆盖 p 的边。向外多留一倍 EPS，
   // 仅跳过确定不可能命中边界的线段，最终判定仍用原方向的 ptSegDist。
   const lo=p.y-2*EPS, hi=p.y+2*EPS;
@@ -247,7 +251,7 @@ function measurePolygons(a, b, checkCrossings, boundaryOnly=false) {
 function polyPolyDistIndexed(a, b, checkCrossings) {
   const [big, small] = a.length >= b.length ? [a, b] : [b, a];
   if (checkCrossings && small.length > INDEX_MIN_VERTICES) return groupedBoundaryDistance(a,b);
-  if (edgeIndexFor(big) === null) return null;
+  if (big.length < INDEX_MIN_VERTICES) return null;
   if (small.length > INDEX_MIN_VERTICES) return null;
   let best = Infinity;
   const query = checkCrossings ? segDistViaIndex : segDistViaIndexNoCross;

@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
+import { buildConnectivity } from '../src/verdict/connect.js';
 import { parseGerber } from '../src/gerber/parse.js';
 import { gerberToPrims, regularPolygon } from '../src/gerber/toPrims.js';
 import { gerberConnectivity, joinNetsOntoGerber, compareShorts, irPoursAreRealCopper } from '../src/gerber/connectivity.js';
@@ -222,4 +223,14 @@ test('F204 WasherPad 是非金属化孔垫环，保留每层铜而不推定贯�
       assert.equal(gerberConnectivity([reset,normal]).meta.throughConnections,1);
     }
   }
+});
+
+test('F217 · Gerber 快速计数与保留逐对证据的铜层得到相同接触数', () => {
+  const { prims } = gerberToPrims(parseGerber(gbr().top), 1);
+  const ir = { prims, layers: [{ kind: 'copper', id: 1 }] };
+  const quick = buildConnectivity(ir, { full: true });
+  const detailed = buildConnectivity({ ...ir, reviewLines: [] }, { full: true });
+  assert.equal(quick.summary.contactPairs, 2);
+  assert.deepEqual({ ...quick.summary, multiNetGraphics: 0, unnamedPadContacts: 0 }, detailed.summary);
+  assert.deepEqual(quick.components, detailed.components);
 });

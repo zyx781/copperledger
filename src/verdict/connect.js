@@ -26,6 +26,7 @@ import { connectedPairReview, ncTerminalGroups } from './kicadIntent.js';
 import { UniformGrid, suggestCellSize } from '../geom/grid.js';
 import { primApproxErrMm, realizePrim, regionContainsPoint, shapeDist, pourGeometrySource, boardPourSource, CONTACT_TOL, MICROGAP_MM, NEAR_MISS_MM, MISSING_VIA_TOL_MM } from './shapes.js';
 import { pointInPolygon } from '../geom/poly.js';
+import { withPolygonQueries } from '../geom/polyindex.js';
 import { gapMechanism, mechanismNote, gapFix } from './gapmech.js';
 
 /** @typedef {ReturnType<typeof realizePrim>} Realized */
@@ -365,6 +366,10 @@ function standaloneFills(net, comps, entryByUid, entries, pourSrcByUid, unrealiz
  * @param {ConnOptions} [opts]
  */
 export function buildConnectivity(ir, opts = {}) {
+  return withPolygonQueries(()=>connectBoard(ir,opts));
+}
+
+function connectBoard(ir,opts) {
   const topN = opts.topN ?? 40;
   const copperLayers = (ir.layers ?? []).filter((l) => l.kind === 'copper').map((l) => l.id);
   const prims = ir.prims ?? [];
@@ -438,8 +443,10 @@ export function buildConnectivity(ir, opts = {}) {
   entries.forEach((e, i) => grid.insert(i, e.bbox));
 
   const uf = new UnionFind(entries.length);
-  const contacts = [];
   const pendingFills = Array.isArray(ir.reviewLines) || Array.isArray(ir.reviewPolygons) ? [] : null;
+  // 无需列出逐对证据或按原始焊盘去重时，只累加接触数，避免为大 Gerber 保留所有接触对象。
+  const contacts = pendingFills || splitPads.length || npthPads.length ? [] : null;
+  let contactCount=0;
   /**
    * 同网微米级缝隙候选（F52）：网表说连通、铜其实差几微米。
    * 先攒候选，等连通体算完再过滤——**只报"确实没连上"的那些**：
@@ -529,7 +536,8 @@ export function buildConnectivity(ir, opts = {}) {
         if (src === 'filled') {
           // 实际填充铜：几何就是制造结果，接触即真短路
           uf.union(i, j);
-          contacts.push({ i, j, dist: d, via: 'pour-filled' });
+          contactCount++;
+          contacts?.push({ i, j, dist: d, via: 'pour-filled' });
           pourStats.bridged++;
           if (intrusions.length < 40) {
             intrusions.push({
@@ -585,7 +593,8 @@ export function buildConnectivity(ir, opts = {}) {
       }
 
       uf.union(i, j);
-      contacts.push({ i, j, dist: d });
+      contactCount++;
+      contacts?.push({ i, j, dist: d });
     }
   }
 
@@ -733,7 +742,7 @@ export function buildConnectivity(ir, opts = {}) {
       openMechanisms: gapMechanisms,
       floating: floating.length,
       unnamedGroups: unnamed.length,
-      contactPairs: physicalContacts.length,
+      contactPairs: physicalContacts?.length??contactCount,
       /** 同网铜之间 ≤ MICROGAP_MM 的缝隙对数（F52）：这些网络在版图上其实没连上 */
       microgaps: microgaps.length,
     },

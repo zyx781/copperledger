@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { buildEdgeIndex, edgeIndexFor, pointDistViaIndex, segDistViaIndex, INDEX_MIN_VERTICES } from '../src/geom/polyindex.js';
+import { withPolygonQueries, buildEdgeIndex, edgeIndexFor, pointDistViaIndex, segDistViaIndex, INDEX_MIN_VERTICES } from '../src/geom/polyindex.js';
 import { ptPolyEdgeDist, polyPolyDist, polyBBox, pointInPolygon, polygonBoundaryDistance, polygonClearance } from '../src/geom/poly.js';
 import { ptSegDist, segSegDist, EPS } from '../src/geom/dist.js';
 
@@ -225,4 +225,68 @@ test('F208 射线候选与直接测边一致，水平边、重复点和反向闭
       }
     }
   }
+});
+
+test('F217 批量射线与逐边法一致，保留反向、重复顶点、闭合边和临界间距',()=>{
+  const direct=(points,p)=>{
+    let hit=false;
+    for(let i=0,j=points.length-1;i<points.length;j=i++){
+      const a=points[i],b=points[j];
+      if(ptSegDist(p,b,a)<=EPS)return true;
+      if((a.y>p.y)!==(b.y>p.y) && p.x<((b.x-a.x)*(p.y-a.y))/(b.y-a.y)+a.x)hit=!hit;
+    }
+    return hit;
+  };
+  const rand=rng(217);
+  const box=[];
+  for(let i=0;i<80;i++)box.push({x:i,y:0});
+  for(let i=79;i>=0;i--)box.push({x:i,y:1});
+  for(const pts of [star(128,-4,3,10,.4,7),star(513,2,2,8,.6,9),box,box.slice().reverse()]){
+    pts.splice(52,0,pts[52]);
+    withPolygonQueries(()=>{
+      const check=p=>assert.equal(pointInPolygon(pts,p),direct(pts,p));
+      for(let i=0;i<250;i++)check({x:100*rand()-15,y:30*rand()-15});
+      for(let i=0;i<pts.length;i+=7){
+        const a=pts[i],b=pts[(i+1)%pts.length];
+        for(const delta of [-2,-1,0,1,2]){
+          check({x:a.x+delta*EPS,y:a.y});
+          check({x:(a.x+b.x)/2,y:(a.y+b.y)/2+delta*EPS});
+        }
+      }
+      check({x:-EPS,y:.5});
+      check({x:-2*EPS,y:.5});
+    });
+  }
+});
+
+test('F217 同一批次的点、线段到边界精确距离与穷举一致',()=>{
+  const rand=rng(141);
+  for(const pts of [star(129,0,0,8,.02),star(1153,4,-6,98,.37)]){
+    pts[9]=pts[8];
+    withPolygonQueries(()=>{
+      for(let i=0;i<150;i++){
+        const a={x:rand()*360-180,y:rand()*260-130},b={x:a.x+rand()*20,y:a.y-rand()*30};
+        const s=i%5?a:pts[i%pts.length];
+        const t=i%11?b:s;
+        let wanted=Infinity;
+        for(let n=0;n<pts.length;n++)wanted=Math.min(wanted,segSegDist(s,t,pts[n],pts[(n+1)%pts.length]));
+        assert.equal(segDistViaIndex(pts,s,t),wanted);
+        assert.equal(ptPolyEdgeDist(pts,s),brutePoint(pts,s));
+      }
+    });
+  }
+});
+
+test('F217 嵌套调用共享本次索引，正常或异常结束后重读已改坐标',()=>{
+  const poly=star(256,0,0,4,0),p={x:0,y:0};
+  const check=want=>withPolygonQueries(()=>{
+    assert.equal(pointInPolygon(poly,p),want);
+    assert.equal(ptPolyEdgeDist(poly,p),brutePoint(poly,p));
+    withPolygonQueries(()=>assert.equal(pointInPolygon(poly,p),want));
+  });
+  check(true);
+  for(const pt of poly)pt.x+=12;
+  assert.throws(()=>withPolygonQueries(()=>{check(false);throw Error('abort');}),/abort/);
+  for(const pt of poly)pt.x-=12;
+  check(true);
 });

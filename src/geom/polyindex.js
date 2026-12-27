@@ -92,23 +92,27 @@ const CACHE = new WeakMap();
  */
 export function edgeIndexFor(poly) {
   if (!Array.isArray(poly) || poly.length < INDEX_MIN_VERTICES) return null;
-  const hit = CACHE.get(poly);
+  const cache=analysis?.grids??CACHE;
+  const hit = cache.get(poly);
   if (hit !== undefined) return hit;
   const idx = buildEdgeIndex(poly);
-  CACHE.set(poly, idx);
+  cache.set(poly, idx);
   return idx;
 }
 
 /**
- * 按方框逐轮扩大地扫格，直到"已找到的最优 ≤ 半径"。
- *
- * @param {EdgeIndex} idx
+ * 批量查询复用边组树，无需再为同一边界分配格子。单独查询仍按方框逐轮扩大地扫格。
+ * @param {Pt[]} poly
  * @param {number} bx0 @param {number} by0 @param {number} bx1 @param {number} by1
- * @param {(a:Pt,b:Pt)=>number} edgeDist 边 → 查询的距离（用 dist.js 的原语算，保证逐位一致）
- * @returns {number}
+ * @param {(a:Pt,b:Pt)=>number} edgeDist
+ * @returns {number|null}
  */
-function searchCells(idx, bx0, by0, bx1, by1, edgeDist) {
-  const { poly, cell, cols, rows, minX, minY, buckets } = idx;
+function searchBoundary(poly, bx0, by0, bx1, by1, edgeDist) {
+  if (!Array.isArray(poly) || poly.length < INDEX_MIN_VERTICES) return null;
+  if (analysis) return nearestEdge(poly, { minX: bx0, minY: by0, maxX: bx1, maxY: by1 }, edgeDist);
+  const idx = edgeIndexFor(poly);
+  if (!idx) return null;
+  const { cell, cols, rows, minX, minY, buckets } = idx;
   const n = poly.length;
   const cellIdx = (v, max) => Math.max(0, Math.min(max - 1, Math.floor(v)));
   const limit = Math.hypot(bx1 - bx0, by1 - by0) + Math.hypot((cols - 1) * cell, (rows - 1) * cell) + cell;
@@ -149,9 +153,7 @@ function searchCells(idx, bx0, by0, bx1, by1, edgeDist) {
  * @returns {number|null}
  */
 export function pointDistViaIndex(poly, p) {
-  const idx = edgeIndexFor(poly);
-  if (!idx) return null;
-  return searchCells(idx, p.x, p.y, p.x, p.y, (a, b) => ptSegDist(p, a, b));
+  return searchBoundary(poly, p.x, p.y, p.x, p.y, (a, b) => ptSegDist(p, a, b));
 }
 
 /**
@@ -161,13 +163,11 @@ export function pointDistViaIndex(poly, p) {
  * @returns {number|null}
  */
 export function segDistViaIndex(poly, s0, s1) {
-  const idx = edgeIndexFor(poly);
-  if (!idx) return null;
   const bx0 = Math.min(s0.x, s1.x);
   const bx1 = Math.max(s0.x, s1.x);
   const by0 = Math.min(s0.y, s1.y);
   const by1 = Math.max(s0.y, s1.y);
-  return searchCells(idx, bx0, by0, bx1, by1, (a, b) => segSegDist(s0, s1, a, b));
+  return searchBoundary(poly, bx0, by0, bx1, by1, (a, b) => segSegDist(s0, s1, a, b));
 }
 
 /**
@@ -178,19 +178,76 @@ export function segDistViaIndex(poly, s0, s1) {
  * @returns {number|null}
  */
 export function segDistViaIndexNoCross(poly, s0, s1) {
-  const idx = edgeIndexFor(poly);
-  if (!idx) return null;
   const bx0 = Math.min(s0.x, s1.x);
   const bx1 = Math.max(s0.x, s1.x);
   const by0 = Math.min(s0.y, s1.y);
   const by1 = Math.max(s0.y, s1.y);
-  return searchCells(idx, bx0, by0, bx1, by1, (a, b) => Math.min(
+  return searchBoundary(poly, bx0, by0, bx1, by1, (a, b) => Math.min(
     ptSegDist(s0, a, b),
     ptSegDist(s1, a, b),
     ptSegDist(a, s0, s1),
     ptSegDist(b, s0, s1),
   ));
 }
+
+// 一个同步分析内，多边形坐标固定。顶层结束即丢弃边树，下一次分析可以使用修改过的点。
+let analysis=null;
+export function withPolygonQueries(run) {
+  if(analysis)return run();
+  analysis={trees:new WeakMap(),grids:new WeakMap()};
+  try {return run();} finally {analysis=null;}
+}
+
+function groupFor(poly) {
+  const cached=analysis?.trees.get(poly);
+  if(cached)return cached;
+  const group=edgeGroup(poly,0,poly.length);
+  analysis?.trees.set(poly,group);
+  return group;
+}
+
+// 跳过不可能跨过水平射线的整组边。边界判据和端点方向与逐边版本相同。
+// 叶节点为 [lo,hi)，最后一条边严格闭合到首点，从而不会在节点交界重复翻转。
+export function containsViaGroups(poly,p) {
+  if(!analysis || poly.length<INDEX_MIN_VERTICES)return null;
+  const lo=p.y-2*EPS,hi=p.y+2*EPS,nearX=p.x-2*EPS;
+  let inside=false;
+  function boundary(g) {
+    if(g.maxY<lo || g.minY>hi || g.maxX<nearX)return false;
+    if(g.a)return boundary(g.a) || boundary(g.b);
+    for(let j=g.lo;j<g.hi;j++){
+      const b=poly[j],a=poly[(j+1)%poly.length];
+      if((a.y<lo && b.y<lo) || (a.y>hi && b.y>hi))continue;
+      if(ptSegDist(p,b,a)<=EPS)return true;
+      if((a.y>p.y)!==(b.y>p.y) && p.x<((b.x-a.x)*(p.y-a.y))/(b.y-a.y)+a.x)inside=!inside;
+    }
+    return false;
+  }
+  return boundary(groupFor(poly)) || inside;
+}
+
+// 先访问下界小的一支，只有在轴向间隔已经超过最好结果时才剪枝。
+// 查询按边组推进，不在逐轮扩大搜索范围时重新计算相同的边。
+function nearestEdge(poly,box,edgeDist) {
+  let best=Infinity;
+  function visit(g,lower) {
+    if(lower>best+EPS || best===0)return;
+    if(!g.a){
+      for(let i=g.lo;i<g.hi;i++){
+        const d=edgeDist(poly[i],poly[(i+1)%poly.length]);
+        if(d<best)best=d;
+        if(best===0)break;
+      }
+      return;
+    }
+    const da=lowerBound(g.a,box),db=lowerBound(g.b,box);
+    if(da<=db){visit(g.a,da);visit(g.b,db);}
+    else{visit(g.b,db);visit(g.a,da);}
+  }
+  visit(groupFor(poly),0);
+  return best;
+}
+
 // F208 两组大轮廓。按连续边递归平分，各节点包含起止端点和全部中间点。
 // 不简化折线。末组还要覆盖从末顶点到首顶点的闭合边。
 function edgeGroup(pts, lo, hi) {
@@ -237,6 +294,6 @@ export function groupedBoundaryDistance(x,y) {
     if (d1<=d2) { visit(u1,v1,d1); visit(u2,v2,d2); }
     else { visit(u2,v2,d2); visit(u1,v1,d1); }
   }
-  visit(edgeGroup(x,0,x.length),edgeGroup(y,0,y.length),0);
+  visit(groupFor(x),groupFor(y),0);
   return best<=EPS?0:best;
 }
