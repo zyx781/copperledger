@@ -1454,3 +1454,63 @@ test('F224 板框只有部分闭合、槽孔缺原始数据或板框文件来源
   delete ir.exportMeta.cutouts;
   assert.equal(run('').verdict,'incomplete');
 });
+
+const short225='G01X0Y0D02*X254Y0D01*';
+function sample225(){
+  const ir=epro215({x:0,y:0}),g=plots215();
+  const trace={uid:4,id:'short',kind:'track',layerIds:[1],net:'A',width:0.02,
+    points:[{x:0,y:0},{x:0.00254,y:0}],raw:{from:'LINE'}};
+  ir.prims.push(trace);
+  const header='G04 Gerber Generator version 0.3*G04 Object Configs: Pad,Via,Track,CopperFilled*';
+  const run=(segments=short225,group='Track',w=0.02,topHeader=header)=>{
+    const item='%ADD12C,'+w+'*%D12*G04 '+group+' Start*'+segments+'G04 '+group+' End*';
+    return reconcile(ir,[native215('a.GTL',topHeader+g.top.replace('M02*',item+'M02*')),
+      native215('a.GBL',header+g.bottom),native215('a.GKO',g.outline)]);
+  };
+  return {ir,run,trace};
+}
+test('F225 0.1 mil 的真实直线可正反匹配，即使焊盘已覆盖也另查独立记录',()=>{
+  const {run}=sample225();
+  for(const text of [short225,'G01X254Y0D02*X0Y0D01*']){
+    const ok=run(text);
+    assert.equal(ok.verdict,'pass');
+    assert.equal(ok.trackLines.matched,1);
+  }
+  const missing=run('');
+  assert.equal(missing.crossCheck.coverage.coverage,1);
+  assert.equal(missing.trackLines.missing[0].id,'short');
+  assert.equal(missing.verdict,'incomplete');
+});
+test('F225 覆铜、弧的离散段和其他层不能补直线，线宽差另列',()=>{
+  const {trace,run}=sample225();
+  assert.equal(run(short225,'CopperFilled').trackLines.missing.length,1);
+  assert.equal(run('G75*G01X0Y0D02*G03X254Y0I127J0D01*').trackLines.matched,0);
+  const wrong=run(short225,'Track',0.02001);
+  assert.deepEqual(wrong.trackLines.widthDifferences[0].plotWidths,[0.02001]);
+  assert.equal(wrong.trackLines.missing.length,0);
+  assert.equal(wrong.verdict,'incomplete');
+  trace.layerIds=[2];
+  assert.equal(run().trackLines.matched,0);
+});
+test('F225 同位置同宽逐次匹配，缺一次或两个不同格点均可能时保留待核',()=>{
+  const {ir,run,trace}=sample225();
+  ir.prims.push({...trace,uid:5,id:'again'});
+  assert.equal(run().trackLines.missing.length,1);
+  assert.equal(run(short225.repeat(2)).trackLines.repeated,2);
+  ir.prims.pop();
+  trace.points[1].x=0.002545;
+  assert.equal(run().trackLines.matched,1);
+  const tie=run(short225+short225.replace('254','255'));
+  assert.equal(tie.trackLines.ambiguous.length,1);
+  assert.equal(tie.verdict,'incomplete');
+});
+test('F225 混入其他图元、嵌套和未知导出配置不得用作走线证明',()=>{
+  const {run}=sample225();
+  for(const bad of [short225+'G04 Pad Start*G04 Pad End*',short225+'G01X0Y0D03*',
+    short225+'G04 Track End*G04 Track Start*']){
+    const r=run(bad);
+    assert.equal(r.trackLines.confirmed,false);
+    assert.ok(r.unsupportedSemantics.length>0);
+  }
+  assert.equal(run(short225,'Track',0.02,'G04 Gerber Generator version 0.3*G04 Object Configs: Pad*').trackLines.confirmed,false);
+});

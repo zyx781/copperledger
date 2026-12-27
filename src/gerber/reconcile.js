@@ -34,6 +34,7 @@ import { kicadGerberLayers, kicadPadLabels, attachGerberLabels, padCopperEvidenc
 import { kicadFootprintCopper } from './footprint.js';
 import { irCopperCoverage } from './coverage.js';
 import { gerberBounds } from './parse.js';
+import { checkTrackLines } from './easyeda-lines.js';
 import { checkViaDrills } from './easyeda-drill.js';
 import { easyEdaLayers, checkCutouts, easyEdaRegionPads, easyEdaCircleFills, checkPlaneZones } from './easyeda.js';
 
@@ -242,6 +243,7 @@ function compareLayers(ir,gerberLayers,opts){
     gerberLayers.map(g => ({ ...g, layer:layerOfFile(g.name, opts.layerMap) })),checks);
   const prepared = eda ? eda.layers : kicadGerberLayers(ir,gerberLayers,checks,opts.layerMap);
   const drill=eda && checkViaDrills(ir,eda,copperLayers,opts.viaDrills,checks);
+  const trackLines=eda && checkTrackLines(ir,eda,checks);
   const layersVerified=kicad && !checks.length;
   const gerberPads = kicad ? kicadPadLabels(ir,prepared,checks) : null;
   if (ir.exportMeta?.pendingPolys) checks.push({
@@ -592,6 +594,7 @@ function compareLayers(ir,gerberLayers,opts){
     ...(eda?.origin ? {canvasOriginMm:eda.origin} : {}),
     ...(drill ? {viaDrills:drill.report} : {}),
     ...(cutouts ? {cutouts} : {}),
+    ...(trackLines ? {trackLines} : {}),
     layers,
     crossCheck,
     unsupportedSemantics,

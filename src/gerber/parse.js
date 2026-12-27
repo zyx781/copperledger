@@ -47,7 +47,7 @@ export function gerberBounds({flashes,draws,regions}) {
  * @typedef {{shape:string, params:number[], diameter?:number, name?:string, points?:Pt[], radius?:number, viaPad?:boolean, smdPad?:boolean, washerPad?:boolean} } Aperture
  * @typedef {{x:number,y:number}} Pt
  * @typedef {{kind:'flash', x:number,y:number, ap:number, circleFill?:boolean, viaGroup?:boolean, pad?:{ref:string,pin:string,net:string|null}, netName?:string, component?:string}} Flash
- * @typedef {{kind:'draw', a:Pt, b:Pt, ap:number, profileArc?:boolean, component?:string, netName?:string}} Draw
+ * @typedef {{kind:'draw', a:Pt, b:Pt, ap:number, profileArc?:boolean, trackLine?:boolean, component?:string, netName?:string}} Draw
  * @typedef {{kind:'region', pts:Pt[], component?:string, netName?:string, teardrop?:boolean, padRegion?:boolean, arcApprox?:boolean, planeZone?:boolean, holes?:Pt[][]}} Region
  * @typedef {Flash|Draw|Region} GerberPrim
  */
@@ -62,7 +62,7 @@ export function gerberBounds({flashes,draws,regions}) {
  *   flashes:Flash[], draws:Draw[], regions:Region[],
  *   bbox:null|{minX:number,minY:number,maxX:number,maxY:number},
  *   stats:Record<string,number>, unsupported:string[], comments:string[], fileAttributes:Record<string,string[]>,
- *   attributeIssues:string[], standardFrame:boolean, easyEdaFrame?:boolean, profileStarts?:number[], unconfirmedErasures?:boolean
+ *   attributeIssues:string[], standardFrame:boolean, easyEdaFrame?:boolean, profileStarts?:number[], hasTrackGroup?:boolean, trackError?:boolean, unconfirmedErasures?:boolean
  * }}
  */
 export function parseGerber(text) {
@@ -103,6 +103,7 @@ export function parseGerber(text) {
   let padStart = -1, padError = false, arcApprox = false;
   let circleStart = -1, circleError = false;
   let profileStarts = null;
+  let inTracks=false, trackSeen=false, trackError=false;
   let viaGroup = null, viaError = false, viaSeen = false;
   let regionComponent = null, regionNet = null;
   /** @type {Pt[]} */
@@ -227,6 +228,9 @@ export function parseGerber(text) {
         if (/^EasyEDA Pro v\d+\.\d+\.\d+(?:,|$)/.test(comment)) jlc = true;
         if (jlc && / (Start|End)$/.test(comment)) {
           plane.comment(comment,!regions.length && !draws.length && !flashes.length,regionMode);
+          if(comment==='Track Start' && !trackSeen && !regionMode)inTracks=trackSeen=true;
+          else if(comment==='Track End' && inTracks && !regionMode)inTracks=false;
+          else if(inTracks || comment.startsWith('Track '))trackError=true;
           if (comment === 'Via Start' && !viaSeen && !regionMode) {
             viaSeen = true;
             viaGroup = {start:flashes.length, draws:draws.length, regions:regions.length};
@@ -324,6 +328,7 @@ export function parseGerber(text) {
       const nx = xm ? coord(xm[1]) : curX;
       const ny = ym ? coord(ym[1]) : curY;
       const op = dm ? Number(dm[1]) : 0;
+      if(inTracks && (regionMode || op===3))trackError=true;
       if (profileStarts && op===2 && !regionMode) profileStarts.push(draws.length);
 
       if (plane.active && (!regionMode || !(op===2 && !contour.length || op===1 && contour.length))) plane.fail();
@@ -351,7 +356,7 @@ export function parseGerber(text) {
       } else if (op === 1) {
         if (interpolate === 1) {
           const component=attributes.graphic(), netName=attributes.net();
-          draws.push({ kind: 'draw', a: { x: curX, y: curY }, b: { x: nx, y: ny }, ap: curAp,
+          draws.push({ kind: 'draw', a: { x: curX, y: curY }, b: { x: nx, y: ny }, ap: curAp, ...(inTracks ? {trackLine:true}:{}),
             ...(component ? {component} : {}), ...(netName ? {netName} : {}) });
           stats.draws++;
         } else {
@@ -371,6 +376,11 @@ export function parseGerber(text) {
   stats.emptyComponents=attributes.emptyComponents();
   const bbox=gerberBounds({flashes,draws,regions});
 
+  if (inTracks || trackError) {
+    trackError=true;
+    for (const d of draws)delete d.trackLine;
+    unsupported.push('嘉立创走线分组不完整，直线归属没进 IR，不是没有。');
+  }
   if (viaError || viaGroup) {
     for (const f of flashes) delete f.viaGroup;
     unsupported.push('嘉立创过孔分组不完整或含其他几何，过孔归属没进 IR，不是没有。');
@@ -421,6 +431,8 @@ export function parseGerber(text) {
     standardFrame: standardFrame && formatSeen && unitSeen && !stats.lpcPolarityBlocks,
     ...(jlc ? {easyEdaFrame} : {}),
     ...(jlc && profileStarts ? {profileStarts} : {}),
+    ...(trackSeen ? {hasTrackGroup:true} : {}),
+    ...(trackError ? {trackError:true} : {}),
     ...(unconfirmedErasures ? {unconfirmedErasures} : {}),
   };
 }
