@@ -4,6 +4,7 @@ export const contactLabels = {
   pendingPourContacts:'待核覆铜接触',
   multiNetGraphics:'未解释的跨网封装铜图形',
   unnamedPadContacts:'封装铜与无网名焊盘接触',
+  splitPads:'自定义焊盘内有分离铜块',
 };
 
 export function reviewCounts(conn) {
@@ -11,12 +12,21 @@ export function reviewCounts(conn) {
     pendingPourContacts:conn?.summary?.pendingPourContacts ?? conn?.pourInteraction?.uncertain,
     multiNetGraphics:conn?.summary?.multiNetGraphics,
     unnamedPadContacts:conn?.summary?.unnamedPadContacts,
+    splitPads:conn?.summary?.splitPads,
   };
 }
 
 export function contactWarnings(conn) {
   const {pendingPourContacts:p,multiNetGraphics:g,unnamedPadContacts:u}=reviewCounts(conn);
   const notes=[];
+  if (conn?.summary?.splitPads) {
+    const rows=conn.splitPads??[];
+    const ids=rows.slice(0,8).map(r=>[r.ref,r.pin].filter(Boolean).join('.')||'#'+r.uid);
+    const remain=rows.filter(r=>r.boardComponents?.length>1).length;
+    notes.push(`有 ${conn.summary.splitPads} 个自定义焊盘内有分离铜块${ids.length?'（'+ids.join('、')+'）':''}。`+
+      (rows.length===conn.summary.splitPads?`其中 ${remain} 个在已建模的整板铜上仍分离。`:'')+
+      '请核对锚点、封装和实际铜层，不能直接认定引脚断路。');
+  }
   if (p) notes.push(`有 ${p} 对待核覆铜接触。原文件直接导出时可能保留异网重叠，请在副本重填并核对最终 Gerber。`);
   if (g) {
     const refs=[...new Set((conn.multiNetGraphics??[]).map(x=>x.ref || x.uid))].slice(0,8);

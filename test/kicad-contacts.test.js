@@ -5,6 +5,8 @@ import {bridgeBoard,bridgeCases,bridgeInput,target} from '../tools/lib/kicad-bri
 import {regress} from '../src/verdict/regress.js';
 import {buildViewModel} from '../src/web/model.js';
 import {buildConnectivity} from '../src/verdict/connect.js';
+import {connectionSignature,diffSignature} from '../src/verdict/connsig.js';
+import {splitRecords} from '../src/verdict/splits.js';
 import {contactReviewer} from '../src/verdict/kicadIntent.js';
 import {contactSvg} from '../src/report/kicadContacts.js';
 import {buildHtmlReport} from '../src/report/html.js';
@@ -733,4 +735,101 @@ test('F190 同一桥外接触已严格匹配也要提示网络冲突，英寸按
   assert.deepEqual(c.bridgePadChecks[0].schematicConflicts,[0]);
   assert.equal(c.schematicParity.unlocated,0);
   assert.deepEqual(c.schematicParity.rows[0].relatedKeys,['one|outside']);
+});
+
+const splitPad=`(footprint Header (layer F.Cu) (at 10 10) (property Reference U9)
+  (pad 3 smd custom (at 0 0) (size 0.01 0.01) (layers F.Cu) (net 1 A) (uuid island)
+    (options (anchor circle))
+    (primitives (gr_rect (start 0.02 -0.5)(end 1 0.5)(width 0)(fill yes)))))`;
+const reconnect=`(segment (start 10 10)(end 10.4 10)(width 0.1)(layer F.Cu)(net 1)(uuid tie))`;
+
+test('F193 同一自定义焊盘的分离铜块不共用电气节点，报告保留原始图元和真实间隙',()=>{
+  const {ir}=parse(splitPad);
+  const c=buildConnectivity(ir,{full:true}), [r]=c.splitPads;
+  assert.deepEqual([c.summary.prims,c.summary.realized,c.summary.components,c.summary.splitPads,c.summary.openNets],[1,1,2,1,1]);
+  assert.deepEqual([r.ref,r.pin,r.net,r.gapMm,r.boardComponents],['U9','3','A',0.015,[0,1]]);
+  assert.deepEqual(r.pieces.map(x=>[x.indices,x.component]),[[[0],0],[[1],1]]);
+  assert.deepEqual(c.components.map(g=>g.uids),[[r.uid],[r.uid]]);
+  const [o]=c.opens;
+  assert.deepEqual([o.prims,o.parts,o.gap.gapMm,o.gap.fix,o.gap.mechanism],[1,2,0.015,null,'split-pad']);
+  assert.equal(splitRecords(ir,c).records[0].padGroups,2);
+  const html=buildHtmlReport(ir,null,c);
+  assert.match(html,/U9\.3/);
+  assert.match(html,/局部铜形对照/);
+  assert.match(html,/整板仍分成 2 块/);
+  assert.match(buildViewModel({ir,conn:c}).conn.contactWarnings[0],/1 个在已建模的整板铜上仍分离/);
+  assert.deepEqual(buildConnectivity(ir,{topN:0}).splitPads,c.splitPads);
+});
+
+test('F193 外部走线使铜块重新连通，不豁免焊盘告警，不重复统计接触，删线可检出',()=>{
+  const {ir}=parse(splitPad+reconnect);
+  const c=buildConnectivity(ir,{full:true});
+  assert.deepEqual([c.summary.splitPads,c.summary.openNets,c.summary.contactPairs,c.summary.shorts],[1,0,1,0]);
+  assert.deepEqual(c.splitPads[0].boardComponents,[0]);
+  assert.deepEqual([c.components[0].size,c.components[0].kinds.pad,c.components[0].uids.length],[2,1,2]);
+  assert.equal(splitRecords(ir,c).records.length,0);
+  assert.match(buildHtmlReport(ir,null,c),/经板上其他铜相连/);
+  const before=connectionSignature(ir);
+  ir.prims=ir.prims.filter(p=>p.kind==='pad');
+  const diff=diffSignature(before,connectionSignature(ir));
+  assert.equal(diff.unchanged,false);
+  assert.equal(diff.lostConnections.length,1);
+  assert.deepEqual(diff.lostConnections[0].terminals,[String(ir.prims[0].uid),ir.prims[0].uid+'@1']);
+});
+
+test('F193 焊盘内部连接按几何传递，反序、相切、近接和多块不相交分别核对',()=>{
+  const within=splitPad.replace('(primitives','(primitives (gr_line (start 0 0) (end 0.4 0) (width 0.1))');
+  const {ir}=parse(within);
+  assert.equal(buildConnectivity(ir).summary.splitPads,0);
+  ir.prims[0].partsAbsMm.reverse();
+  assert.equal(buildConnectivity(ir).summary.splitPads,0);
+  for(const [x,n] of [[0.005,0],[0.0050005,0],[0.005002,1]]) {
+    assert.equal(buildConnectivity(parse(splitPad.replace('0.02 ',x+' ')).ir).summary.splitPads,n);
+  }
+  const many=parse(splitPad.replace('(primitives','(primitives (gr_rect (start -2 -1)(end -1 1)(width 0)(fill yes))')).ir;
+  const [p]=buildConnectivity(many).splitPads;
+  assert.deepEqual([p.gapMm,p.pieces.length,p.boardComponents.length],[0.015,3,3]);
+});
+
+test('F193 无网焊盘的两块铜各接不同网不会凭空桥接，两块同时碰同一异网只算一对',()=>{
+  const ir=parse(splitPad.replace('(net 1 A)','')+
+    '(segment (start 9 10)(end 10 10)(width 0.01)(layer F.Cu)(net 1)(uuid left))'+
+    '(segment (start 10.2 10)(end 11.3 10)(width 0.1)(layer F.Cu)(net 2)(uuid right))').ir;
+  const a=buildConnectivity(ir);
+  assert.deepEqual([a.summary.shorts,a.summary.components,a.summary.contactPairs],[0,2,2]);
+  const b=buildConnectivity(parse(splitPad+reconnect.replace('(net 1)','(net 2)')).ir);
+  assert.deepEqual([b.summary.shorts,b.summary.contactPairs,b.contactReview.rows.length],[1,1,1]);
+});
+
+test('F193 原生焊盘告警按唯一 UUID、位置、层、单位和排除状态挂接，保留未关联判词',()=>{
+  const {ir}=parse(splitPad);
+  const row=(x=10,y=10)=>({...finding([item('island',x,y)],'padstack_invalid'),layer:'F.Cu'});
+  const review=(violations,unit='mm')=>compareWithKiCadDrc(
+    parseKiCadDrcReport({coordinate_units:unit,violations}),{ir,conn:buildConnectivity(ir)}).padstack;
+  const yes=review([{...row(),excluded:true},row(),{...row(),severity:'exclusion'}]);
+  assert.deepEqual([yes.reported,yes.linked,yes.rows[0].index,yes.unlocated.length,yes.excluded.length],[1,1,1,0,2]);
+  assert.equal(review([row(10/25.4,10/25.4)],'in').linked,1);
+  for(const bad of [row(10.02),{...row(),layer:'B.Cu'},{...row(),layer:'bad'},
+    {...row(),items:[item('island',null,10)]},{...row(),items:[item('unknown',10,10)]},
+    {...row(),items:[item('island',10,10),item('other',10,10)]}]) {
+    const r=review([bad]);
+    assert.deepEqual([r.linked,r.rows[0].index,r.unlocated.length],[0,null,1]);
+  }
+  assert.equal(review([row(),row()]).unlocated.length,2);
+  ir.prims.push({...ir.prims[0],uid:88});
+  assert.equal(review([row()]).linked,0);
+});
+
+test('F193 新增分离焊盘时回归失败，旧报告未覆盖时不可据零放行',()=>{
+  const {ir}=parse(splitPad+reconnect), after=buildConnectivity(ir);
+  const before=buildConnectivity(parse(splitPad.replace('0.02 ','0.005 ')+reconnect).ir);
+  const v={project:ir.project,items:[]};
+  const diff=()=>regress(v,v,before,after,{requireConn:true});
+  assert.equal(diff().verdict,'fail');
+  assert.deepEqual(diff().connDiff.splitPads,{before:0,after:1});
+  delete before.splitPads;
+  delete before.summary.splitPads;
+  assert.equal(diff().verdict,'incomplete');
+  after.summary.splitPads=0;
+  assert.throws(diff,/splitPads/);
 });

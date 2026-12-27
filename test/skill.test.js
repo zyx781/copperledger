@@ -234,3 +234,36 @@ test('F184 技能复核无网名焊盘，报告生成成功但需复核，空 DR
   assert.match(strict.stderr,/有脚号的无网名焊盘/);
   assert.equal(JSON.parse(read(join(cwd,'cmp.json'))).conn.summary.unnamedPadContacts,2);
 });
+
+test('F193 技能复核外部已接通的分离焊盘，空报告也不能放行，反向保留未定位的原生告警',t=>{
+  const {cwd,run}=workspace(t);
+  const input='焊盘.kicad_pcb';
+  const pcb=`(kicad_pcb (layers (0 F.Cu signal) (31 B.Cu signal)) (net 1 A)
+  (footprint Header (layer F.Cu) (at 10 10) (property Reference U9)
+  (pad 3 smd custom (at 0 0) (size 0.01 0.01) (layers F.Cu) (net 1 A) (uuid island)
+    (options (anchor circle))
+    (primitives (gr_rect (start 0.02 -0.5)(end 1 0.5)(width 0)(fill yes)))))
+  (segment (start 10 10)(end 10.4 10)(width 0.1)(layer F.Cu)(net 1)(uuid tie)))`;
+  writeFileSync(join(cwd,input),pcb);
+  const s=run('review',input,'--out','res');
+  assert.equal(s.status,0,s.stderr);
+  const r=JSON.parse(s.stdout);
+  assert.deepEqual([r.connectivity.splitPads,r.connectivity.openNets,r.copperReviewRequired],[1,0,true]);
+  assert.ok(r.warnings.some(w=>w.includes('分离铜块')));
+  assert.match(read(r.report),/经板上其他铜相连/);
+  assert.equal(run('conn',r.ir,'--top','0').status,1);
+  const strict=violations=>{
+    writeFileSync(join(cwd,'drc.json'),JSON.stringify({source:input,type:'drc',kicad_version:'10.0.9',
+      coordinate_units:'mm',included_severities:['error','warning'],violations,unconnected_items:[]}));
+    return run('kicad-drc',input,'--report','drc.json','--json','cmp.json','--fail-on-mismatch');
+  };
+  const first=strict([]);
+  assert.equal(first.status,2);
+  assert.match(first.stderr,/自定义焊盘铜块分离/);
+  assert.equal(JSON.parse(read(join(cwd,'cmp.json'))).cmp.padstack.rows.length,1);
+  writeFileSync(join(cwd,input),pcb.replace('0.02 ','0.003 '));
+  const alert={type:'padstack_invalid',severity:'error',description:'其他形状问题',items:[]};
+  assert.equal(strict([alert]).status,2);
+  assert.equal(JSON.parse(read(join(cwd,'cmp.json'))).cmp.padstack.unlocated.length,1);
+  assert.equal(strict([{...alert,excluded:true}]).status,0);
+});

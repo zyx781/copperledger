@@ -145,6 +145,7 @@ export function cmdConn(argv) {
       if (mechList.length) {
         console.log('  断口机制  ' + mechList.map(([k, v]) => `${k} ${v}`).join(' / '));
         console.log('            （track-endpoint=走线端点差一步没够到 / track-interior=走线从旁边路过 /'
+          + ' split-pad=自定义焊盘内有分离铜块 /'
           + ' via-standoff=过孔没接触 / no-wire-on-net=整组只有焊盘 /');
         console.log('              route-break=走线中间断了一处 / track-via-gap=走线没够到过孔 /'
           + ' pour-unreached=铜皮没覆盖到（热焊盘辐条/边界被削） /');

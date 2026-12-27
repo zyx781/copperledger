@@ -28,6 +28,8 @@ function compare(row,board,raw,proof,file) {
   row.pendingPour=cmp.pendingPour.length;
   row.multiNetGraphics=conn.summary.multiNetGraphics;
   row.unnamedPadContacts=conn.summary.unnamedPadContacts;
+  row.splitPads=conn.summary.splitPads??0;
+  row.padstackLinked=cmp.padstack.linked;
   row.contactReview=cmp.contactReview.counts;
   if(row.schematicNetConflicts!==cmp.schematicParity.netConflicts ||
       row.excludedSchematicNetConflicts!==cmp.schematicParity.excludedRows.length) {
@@ -69,6 +71,9 @@ function summarize(results,collectOnly) {
     stats.pendingPour=checked.reduce((n,r)=>n+r.pendingPour,0);
     stats.multiNetGraphics=checked.reduce((n,r)=>n+r.multiNetGraphics,0);
     stats.unnamedPadContacts=checked.reduce((n,r)=>n+r.unnamedPadContacts,0);
+    stats.splitPads=checked.reduce((n,r)=>n+r.splitPads,0);
+    stats.padstackInvalid=sum('padstackInvalid');
+    stats.padstackLinked=checked.reduce((n,r)=>n+r.padstackLinked,0);
     stats.outsideGraphic=checked.reduce((n,r)=>n+r.outsideGraphic,0);
     stats.outsideGraphicMatched=checked.reduce((n,r)=>n+r.outsideGraphicMatched,0);
     stats.uncomparedWithFindings=results.filter(r=>r.uncomparedInScope>0).length;
@@ -140,6 +145,7 @@ export function runBatch({sources,cache,out,subset=false,replay=false,collectOnl
       if(parsed.units!=='mm' || !parsed.includedSeverities.includes('warning')) throw Error('缺少毫米单位或警告范围');
       const excluded=v=>v.excluded||v.severity==='exclusion';
       // 一致性判词属于原生报告，即使该板没有可比铜图元也要计入。
+      row.padstackInvalid=parsed.violations.filter(v=>!excluded(v)&&v.type==='padstack_invalid').length;
       const conflicts=parsed.schematicParity.filter(v=>v.type==='net_conflict');
       row.excludedSchematicNetConflicts=conflicts.filter(excluded).length;
       row.schematicNetConflicts=conflicts.length-row.excludedSchematicNetConflicts;
@@ -163,7 +169,7 @@ export function runBatch({sources,cache,out,subset=false,replay=false,collectOnl
   const stats=summarize(results,collectOnly);
   // 非严格模式仍可查阅部分结果。严格门禁优先报告未完整检查，不以分歧数代替覆盖范围。
   const incomplete=!stats.completed || stats.versions.length!==1 || stats.failed>0 ||
-    (failOnMismatch && (stats.limited>0 || stats.uncomparedWithFindings>0 || stats.pendingPour>0 || stats.multiNetGraphics>0 || stats.unnamedPadContacts>0 || stats.schematicNetConflicts>0));
+    (failOnMismatch && (stats.limited>0 || stats.uncomparedWithFindings>0 || stats.pendingPour>0 || stats.multiNetGraphics>0 || stats.unnamedPadContacts>0 || stats.splitPads>0 || stats.padstackInvalid>0 || stats.schematicNetConflicts>0));
   // 先完成整批验证。回放失败不覆盖原先的逐板数据或汇总。
   const name=(collectOnly?'collection':'summary')+(subset?'-'+hash(sources.map(s=>s.id).join('/')).slice(0,12):'');
   const failedReplay=replay && incomplete;

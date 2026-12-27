@@ -247,6 +247,7 @@ export function mechanismSummary(conn) {
     'track-interior': '走线从焊盘旁边路过',
     'via-standoff': '同网过孔没接触',
     'pad-to-pad': '同网焊盘之间没铜',
+    'split-pad': '自定义焊盘内有分离铜块',
     'no-wire-on-net': '整组只有焊盘（真没布）',
     'track-via-gap': '走线没够到过孔',
     'route-break': '走线中间断了一处',

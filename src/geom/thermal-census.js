@@ -330,12 +330,14 @@ export function crossCheckConnectivity(ir, censusOut) {
       netComps.get(n).push(c);
     }
   }
+  const split=new Map((conn.splitPads??[]).filter(p=>p.boardComponents.length>1).map(p=>[p.uid,p.boardComponents]));
   for (const r of alone) {
     // 注意：IR 里 `id` 是给人看的（`e167/e50` 这种"实例/元素"），连通体里索引的是 `uid`
-    const c = compOf.get(r.uid);
+    const c = split.has(r.uid) ? null : compOf.get(r.uid);
     const comps = (netComps.get(r.net) ?? []).sort((a, b) => b.size - a.size);
     const largest = comps[0] ?? null;
     r.conn = {
+      ...(split.has(r.uid) ? {splitComponents:split.get(r.uid)} : {}),
       compSize: c?.size ?? null,
       netComponents: comps.length,
       inLargest: !!(c && largest && c.id === largest.id),

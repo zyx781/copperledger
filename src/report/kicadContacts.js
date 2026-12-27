@@ -26,6 +26,10 @@ export function contactSvg(ir, a, b, extra=[], budget=2600, witness=null) {
     const {minX,minY,maxX,maxY}=poly(pts).bbox, d=width/2;
     return [{type:'outline',pts,filled,width,bbox:{minX:minX-d,minY:minY-d,maxX:maxX+d,maxY:maxY+d}}];
   });
+  return groupSvg(groups,a,b,budget,witness);
+}
+
+function groupSvg(groups,a,b,budget,witness) {
   if (groups.some(g=>!g.length)) return '';
   const all=groups.flat();
   let cost=0,x=Infinity,y=Infinity,X=-Infinity,Y=-Infinity;
@@ -47,7 +51,7 @@ export function contactSvg(ir, a, b, extra=[], budget=2600, witness=null) {
   const near=one.x<=two.X && one.y<=two.Y && two.x<=one.X && two.y<=one.Y;
   const marked=Number.isFinite(witness?.x) && Number.isFinite(witness?.y) &&
     bounds.every(b=>witness.x>=b.x && witness.x<=b.X && witness.y>=b.y && witness.y<=b.Y);
-  const focus=!near ? -1 : marked ? small : a.kind==='pour' && b.kind!=='pour' ? 1 : b.kind==='pour' && a.kind!=='pour' ? 0 :
+  const focus=!near || !a || !b ? -1 : marked ? small : a.kind==='pour' && b.kind!=='pour' ? 1 : b.kind==='pour' && a.kind!=='pour' ? 0 :
     bounds[small].span*6<bounds[1-small].span ? small : -1;
   if (focus>=0) ({x,y,X,Y}=bounds[focus]);
   const pad=Math.max(X-x,Y-y)*(focus>=0?0.42:0.10);
@@ -78,7 +82,8 @@ export function contactPanels(ir,conn,esc) {
   const rows=conn?.contactReview?.rows ?? [];
   const arts=ir.footprintContacts?.graphics ?? [];
   const pending=conn?.pourInteraction?.pendingPairs ?? [];
-  if (!rows.length && !arts.length && !pending.length) return '';
+  const split=conn?.splitPads??[];
+  if (!rows.length && !arts.length && !pending.length && !split.length) return '';
   const prims=new Map([...ir.prims,...(ir.reviewLines??[]),...(ir.reviewPolygons??[])].map(p=>[p.uid,p]));
   const name=p=>{
     if (!p) return '对象缺失';
@@ -98,6 +103,22 @@ export function contactPanels(ir,conn,esc) {
     <div style="overflow-x:auto"><table><thead><tr><th>局部铜形</th><th>复核线索与层</th>
     <th style="color:#087580">对象 A</th><th style="color:#aa4b0b">对象 B</th><th>核对项</th></tr></thead>
     <tbody>${contents}</tbody></table></div></details></section>`:'';
+
+  const pieces=split.slice(0,60).map(p=>{
+    const prim=prims.get(p.uid);
+    const shapes=prim && Array.isArray(ir.copperLayers)?realizePrim(prim,ir.copperLayers).shapes:[];
+    const groups=p.pieces.map(g=>g.indices.map(i=>shapes[i]).filter(Boolean));
+    // 锚点存在时包含在第一块，其他铜块同色。按原始实化形状作图，不填补间隙。
+    const svg=groups.length>1?groupSvg([groups[0],groups.slice(1).flat()],null,null,2600,null):'';
+    const note=p.boardComponents.length>1?`整板仍分成 ${p.boardComponents.length} 块`:'经板上其他铜相连';
+    return `<tr><td>${svg||'详见 IR'}</td><td>${name(prim)}</td><td>${esc(p.layers.map(layer).join(' / '))}</td>
+      <td>${p.pieces.length} 块，最小间隙 ${mm(p.gapMm)} mm${p.approxErrMm?'（近似）':''}</td><td>${esc(note)}</td></tr>`;
+  }).join('');
+  const splitSection=split.length?`<section><details open><summary>自定义焊盘内的分离铜块（${split.length} 个焊盘）</summary>
+    <p class="note">青色为第一块铜（通常含锚点），橙色为其余铜块。小图只画焊盘自身，右栏另计整板上已建模的连接。请核对封装与制造铜层，不能据此断定器件引脚断路。${split.length>60?'仅列前 60 个，完整明细见 JSON。':''}</p>
+    <div style="overflow-x:auto"><table><thead><tr><th>原始铜形</th><th>焊盘</th><th>层</th><th>焊盘内部</th><th>整板铜连接</th></tr></thead>
+    <tbody>${pieces}</tbody></table></div></details></section>`:'';
+
   const ordered=[...rows].sort((a,b)=>Number(!!b.outsideGraphic)-Number(!!a.outsideGraphic));
   const detail=ordered.slice(0,60).map(r=>{
     const a=prims.get(r.aUid),b=prims.get(r.bUid);
@@ -115,7 +136,7 @@ export function contactPanels(ir,conn,esc) {
       unnamedPadContact(c)?'有脚号的焊盘无网名，请核对网表':g.multiNetRisk?'图形接触多个网络，优先复核':g.declaredGroups.length?'有网络桥声明，核对组内范围':'核对封装和制造铜')).join('');
   const fills=pending.slice(0,60).map((p,i)=>render(prims.get(p.aUid),prims.get(p.bUid),
     '填充待核',p.layers,'核对原始填充和重填副本',[],i<8?12000:2600)).join('');
-  return section('覆铜待核',pending.length,fills,'图中为原文件的几何接触，未计入短路。接触小图元时局部放大。')+
+  return splitSection+section('覆铜待核',pending.length,fills,'图中为原文件的几何接触，未计入短路。接触小图元时局部放大。')+
     section('异网直接接触',rows.length,detail,'一处短路连通体可能含多对接触。紫色为关联的封装铜图形。红点标示在已建模桥接图形外找到的公共铜，未标点不能证明全部位于图形内。所有线索均未豁免。')+
     section('无网名封装铜图形',ir.footprintContacts?.pairs,graphic,'独立核对几何，未将图形归网。与异网直接接触可能重合。');
 }

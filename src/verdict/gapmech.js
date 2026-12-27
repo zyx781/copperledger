@@ -62,6 +62,7 @@ export function gapMechanism(a, b, netHasWire, ctx = {}) {
   // 这不是"没分类"，而是一类有明确修法（补一个过孔）的断口，必须单独成类（F75）。
   if (ctx.missingVia) return 'missing-via';
   if (!a || !b) return 'other';
+  if (a.split || b.split) return 'split-pad';
   const kinds = [a.kind, b.kind].sort().join('↔');
   // 铜皮相关的两种要先于 `no-wire-on-net` 判断（F74）：
   // "整组只有焊盘"描述的是**纯焊盘网络**；一个只有两块覆铜、没有任何走线的网络
@@ -125,6 +126,7 @@ export const MECHANISM_NOTE = {
   'track-interior': '同网走线从焊盘旁边路过（多数是按同网间距绕开了一块没连的焊盘）',
   'via-standoff': '同网过孔与焊盘没有接触',
   'pad-to-pad': '两块同网焊盘之间没有任何铜',
+  'split-pad': '涉及分离的自定义焊盘铜块，请先核对焊盘定义和制造输出。',
   'no-wire-on-net': '这个网络一条走线/过孔都没有（整组只有焊盘）',
   'track-via-gap': '同网走线与过孔之间没接上（过孔在，走线没够到它）',
   'route-break': '同一网络的走线中间断了一处（不是差一步，是路线本身断了）',

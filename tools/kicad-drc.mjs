@@ -205,6 +205,14 @@ function main() {
   capture.exclusionSource = settings.state;
   const cmp = compareWithKiCadDrc(parsed, { sweep, conn, ir, assumedRequiredMm: requiredMm, contactSettings: settings });
   const parity = cmp.schematicParity;
+  if (cmp.padstack.rows.length || cmp.padstack.reported) {
+    for (const r of cmp.padstack.rows.slice(0,12)) {
+      const via=r.boardComponents.length>1?'板上仍分离':'整板几何有连接';
+      const native=r.index===null?'无唯一原生对应':'violations['+r.index+']';
+      warnings.push(`${r.ref??'?'}.${r.pin} 焊盘内 ${r.pieces.length} 块铜，最小间距 ${r.gapMm} mm，${via}，${native}。查看 cmp.padstack。`);
+    }
+    if (cmp.padstack.unlocated.length) warnings.push(`另有 ${cmp.padstack.unlocated.length} 条 padstack_invalid 未关联到唯一分离焊盘，请查原生报告。`);
+  }
   if (netlist) {
     for (const { pad } of parity.rows) {
       if (pad) pad.schematicNet = netlist.netFor(pad.ref, pad.pin);
@@ -327,6 +335,10 @@ function main() {
   }
   if (a['fail-on-mismatch'] && cmp.reportLimits?.length) {
     console.error('引擎报告可能受限，不能据此判定门禁。' + cmp.reportLimits.map(r => r.message).join('；'));
+    return 2;
+  }
+  if (a['fail-on-mismatch'] && (conn.summary.splitPads || cmp.padstack.reported)) {
+    console.error('自定义焊盘铜块分离或存在未排除的原生焊盘堆叠错误，请核对封装几何与制造输出。');
     return 2;
   }
   if (a['fail-on-mismatch'] && conn.summary.multiNetGraphics) {

@@ -35,6 +35,9 @@ export function splitRecords(ir, conn, opts = {}) {
   const compOf = new Map();
   for (const c of conn.components ?? []) for (const u of c.uids) compOf.set(u, c.id);
 
+  // 同一自定义焊盘的铜块可能位于多个连通体，不能按最后一个 uid 覆盖。
+  const split=new Map((conn.splitPads??[]).map(p=>[p.uid,p.boardComponents]));
+  const componentsOf=uid=>split.get(uid)??[compOf.get(uid)];
   const pourUids = new Set(ir.prims.filter((p) => p.kind === 'pour').map((p) => p.uid));
   const compHasPour = new Set();
   for (const c of conn.components ?? []) {
@@ -56,10 +59,11 @@ export function splitRecords(ir, conn, opts = {}) {
   const groupOf = (prims) => {
     const groups = new Map();
     for (const p of prims) {
-      const cid = compOf.get(p.uid);
-      if (cid === undefined) continue; // 没进连通体（不可实化）→ 不参与"分成几块"的判断
-      if (!groups.has(cid)) groups.set(cid, []);
-      groups.get(cid).push(p);
+      for (const cid of componentsOf(p.uid)) {
+        if (cid===undefined) continue;
+        if (!groups.has(cid)) groups.set(cid, []);
+        groups.get(cid).push(p);
+      }
     }
     return groups;
   };
@@ -69,7 +73,7 @@ export function splitRecords(ir, conn, opts = {}) {
   for (const [net, pads] of netPads) {
     const prims = netPrims.get(net) ?? pads;
     const dependsOnPour = prims.some((p) => p.kind === 'pour')
-      || pads.some((p) => compHasPour.has(compOf.get(p.uid)));
+      || pads.some(p=>componentsOf(p.uid).some(cid=>compHasPour.has(cid)));
     if (dependsOnPour) pourDependentNets++;
 
     const padGroups = groupOf(pads);
@@ -100,7 +104,7 @@ export function splitRecords(ir, conn, opts = {}) {
   const pourDependentSet = new Set();
   for (const [net, pads] of netPads) {
     const prims = netPrims.get(net) ?? pads;
-    if (prims.some((p) => p.kind === 'pour') || pads.some((p) => compHasPour.has(compOf.get(p.uid)))) {
+    if (prims.some((p) => p.kind === 'pour') || pads.some(p=>componentsOf(p.uid).some(cid=>compHasPour.has(cid)))) {
       pourDependentSet.add(net);
     }
   }

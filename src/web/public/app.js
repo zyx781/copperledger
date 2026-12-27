@@ -54,6 +54,7 @@ const MECH_LABEL = {
   'track-interior': '走线从焊盘旁路过',
   'via-standoff': '同网过孔没接触',
   'pad-to-pad': '同网焊盘之间没铜',
+  'split-pad': '自定义焊盘内有分离铜块',
   'no-wire-on-net': '整组只有焊盘（真没布）',
   'track-via-gap': '走线没够到过孔',
   'route-break': '走线中间断了一处',
@@ -905,6 +906,7 @@ function renderKpis() {
   el.kpis.innerHTML = [
     ...(risks?.pendingPourContacts ? [kpi('待核覆铜接触',risks.pendingPourContacts,{tone:'danger',kpi:'opens',unit:'对'})] : []),
     ...(risks?.multiNetGraphics ? [kpi('跨网封装铜待核',risks.multiNetGraphics,{tone:'danger',kpi:'opens',unit:'个'})] : []),
+    ...(risks?.splitPads ? [kpi('焊盘内铜块分离',risks.splitPads,{tone:'danger',kpi:'opens',unit:'个'})] : []),
     ...(risks?.unnamedPadContacts ? [kpi('无网名焊盘接触',risks.unnamedPadContacts,{tone:'danger',kpi:'opens',unit:'对'})] : []),
     ...(m.conn?.outsideGraphic ? [kpi('桥接图形外重叠',m.conn.outsideGraphic,{tone:'danger',kpi:'opens',unit:'对'})] : []),
     kpi('引擎判词', v ? v.engine?.violations ?? '—' : '—', { muted: true, kpi: 'all' }),
@@ -1373,7 +1375,7 @@ function regressResultHtml(r) {
     <p class="rail-note">连通：短路 ${conn.shorts?.before ?? '—'} → ${conn.shorts?.after ?? '—'}，
     断网 ${conn.openNets?.before ?? '—'} → ${conn.openNets?.after ?? '—'}，
     悬空 ${conn.floating?.before ?? '—'} → ${conn.floating?.after ?? '—'}。</p>
-    ${[['pendingPourContacts','待核覆铜接触'],['multiNetGraphics','跨网封装铜待核'],['unnamedPadContacts','无网名焊盘接触']].map(([k,label])=>
+    ${[['pendingPourContacts','待核覆铜接触'],['multiNetGraphics','跨网封装铜待核'],['unnamedPadContacts','无网名焊盘接触'],['splitPads','焊盘内铜块分离']].map(([k,label])=>
       conn[k]?`<p class="rail-note">${label} ${conn[k].before??'未检查'} → ${conn[k].after??'未检查'}</p>`:'').join('')}
     ${rows('新增判词（修后才有）', r.introduced, r.after, '')}
     ${rows('变成真实违规', r.becameReal, r.after, '')}

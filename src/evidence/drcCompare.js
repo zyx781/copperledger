@@ -28,6 +28,40 @@ export const DEFAULT_ASSUMED_CLEARANCE_MM = 0.2;
 const uuidOf = u => typeof u === 'string' && !u.includes('|') && !/^0+(?:-0+)*$/.test(u.trim()) ? u.trim() : '';
 const pairKey = (a, b) => !a || !b || a === b ? null : (a < b ? `${a}|${b}` : `${b}|${a}`);
 
+// padstack_invalid 也可能源于其他几何，只说明判词和分离铜指向同一焊盘。
+// 不以网名或相近位置补猜 UUID，排除项不抵消几何风险。
+function padstackReview(parsed,ir,conn) {
+  const pads=conn?.splitPads??[];
+  const relevant=parsed.violations.filter(v=>v.type==='padstack_invalid');
+  const active=relevant.filter(v=>!v.excluded && v.severity!=='exclusion');
+  const linked=new Set();
+  const records=new Map(), byUuid=new Map();
+  const note=v=>({index:v.sourceIndex,description:v.description,items:v.items});
+  for (const v of active) {
+    const key=v.items.length===1 && uuidOf(v.items[0].uuid);
+    if (!key) continue;
+    if (!records.has(key)) records.set(key,[]);
+    records.get(key).push(v);
+  }
+  if (pads.length) for (const p of ir?.prims??[]) {
+    const id=uuidOf(p.raw?.uuid);
+    if (id) byUuid.set(id,byUuid.has(id)?null:p);
+  }
+  const rows=pads.map(p=>{
+    const id=uuidOf(p.uuid),matches=records.get(id),prim=byUuid.get(id);
+    if (!prim || prim.uid!==p.uid || matches?.length!==1) return {...p,index:null};
+    const [v]=matches;
+    const {items,layer}=reportPair(v,parsed.unitToMm);
+    if (!finitePoint(items[0].point) || !(distanceToAnchor(prim,items[0].point)<=POS_TOL_MM) ||
+        (v.layer && layer===null) || !onLayer(prim,layer)) return {...p,index:null};
+    linked.add(v);
+    return {...p,index:v.sourceIndex};
+  });
+  return {reported:active.length, linked:linked.size, rows,
+    unlocated:active.filter(v=>!linked.has(v)).map(note),
+    excluded:relevant.filter(v=>v.excluded||v.severity==='exclusion').map(note)};
+}
+
 // 原生 isolated_copper 指向区，不一定指向该区的某一块填充或某一层。
 // 只列同区、同网、仅有一个独立填充候选的线索，绝不抵消 unconnected_items。
 function isolatedCopper(violations, ir, opens) {
@@ -521,6 +555,7 @@ export function compareWithKiCadDrc(parsed, ours) {
     bridgePadChecks,
     clearance: clearanceAxis,
     isolatedCopper: isolatedCopper(active, ours?.ir, ours?.conn?.opens),
+    padstack: padstackReview(parsed,ours?.ir,ours?.conn),
     unconnected: {
       kicadItems: activeOpens.length,
       kicadNets: kicadUnconnNets.size,
@@ -548,6 +583,7 @@ export function summarizeComparison(cmp) {
     + (a.repeatedAfterMatch ? `，KiCad 单方记录中有 ${a.repeatedAfterMatch} 条与已匹配记录完全相同（保留计数）` : '')
     + `，缺有效对象对 KiCad ${a.kicadUnpaired} / 我们 ${a.ourWithoutUuid}，位置补充 ${a.rescuedByPos}，位置歧义 ${a.ambiguousByPos}`;
   const islands = cmp.isolatedCopper;
+  const ps = cmp.padstack;
   const u = cmp.unconnected;
   const art = cmp.footprintCopper;
   return [
@@ -555,6 +591,7 @@ export function summarizeComparison(cmp) {
     ...(cmp.pendingPour?.length ? [`以上接触和下列间距按原文件几何计数，其中 ${cmp.pendingPour.length} 对填充未确认，需在副本重填或核对制造铜层。`] : []),
     [axis('间距轴（假设要求值）', cmp.clearance), ...(cmp.reportLimits ?? []).map(r => r.message)].join('。'),
     ...(art?.pairs ? [`封装图形：${art.pairs} 对几何接触，能关联原生接触 ${art.contact} 对、间距 ${art.clearance} 对（UUID ${art.uuid}，位置 ${art.position}，歧义 ${art.ambiguous}）。原判词分类与单方计数均保留。`] : []),
+    ...(ps?.reported || ps?.rows.length ? [`焊盘复核：几何分离 ${ps.rows.length} 个，原生 padstack_invalid ${ps.reported} 条，指向同一焊盘 ${ps.linked} 条。封装内分离和整板断网分列。`] : []),
     ...(islands?.reported ? [`孤立覆铜：KiCad ${islands.reported} 条，同区单块候选 ${islands.candidates.length} 条，未唯一定位 ${islands.unlocated} 条。仅作区域线索，未抵消断网。`] : []),
     `未连接：KiCad ${u.kicadNets} 网 / 我们 ${u.ourOpenNets} 网 → 交集 ${u.both}，无法归网 ${u.kicadItemsWithoutKnownNet} 条`,
   ];

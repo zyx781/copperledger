@@ -46,6 +46,7 @@ const TERMINAL_KINDS = new Set(['pad', 'via']);
 export function connectionSignature(ir) {
   const report = buildConnectivity(ir, { full: true, topN: 1e9 });
   const components = report.components ?? [];
+  const split=new Map((report.splitPads??[]).map(p=>[p.uid,p.pieces]));
   const byUidKind = new Map();
   for (const p of ir.prims ?? []) byUidKind.set(p.uid, p.kind);
 
@@ -59,7 +60,12 @@ export function connectionSignature(ir) {
     for (const net of c.nets) {
       const term = c.uids
         .filter((u) => TERMINAL_KINDS.has(byUidKind.get(u)))
-        .map((u) => String(u))
+        .flatMap(u=>{
+          const pieces=split.get(u);
+          if (!pieces) return [String(u)];
+          // 即便经过板上其他铜重新相连，也保留各块身份，供改版时追踪断开。
+          return pieces.flatMap((p,i)=>p.component===c.id?[i===0?String(u):String(u)+'@'+i]:[]);
+        })
         .sort();
       if (!term.length) continue;
       terminals += term.length;
@@ -78,6 +84,7 @@ export function connectionSignature(ir) {
   for (const [net, arr] of netIds) netIds.set(net, arr.sort());
 
   const unresolvedNotes = [];
+  if (split.size) unresolvedNotes.push(`${split.size} 个自定义焊盘内有分离铜块，端子后缀 @1、@2 表示同一焊盘的其他铜块。`);
   const outlinePours = (ir.prims ?? []).filter((p) => p.kind === 'pour' && p.geometrySource === 'outline').length;
   if (outlinePours) {
     unresolvedNotes.push(`${outlinePours} 块覆铜只有范围轮廓（无填充结果），按 R07 不参与连通合并——涉及这些覆铜的连接关系未裁定`);

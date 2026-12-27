@@ -98,11 +98,13 @@ function review(args) {
     ...(contactReview ? {
       contactReview:contactReview.counts,pendingPourPairs:pourInteraction.pendingPairs.length,
       footprintPairs:board.footprintContacts?.pairs ?? 0,
-      outsideGraphic, copperReviewRequired:!!(summary.pendingPourContacts || summary.multiNetGraphics || summary.unnamedPadContacts || outsideGraphic),
+      outsideGraphic, copperReviewRequired:!!(summary.pendingPourContacts || summary.multiNetGraphics || summary.unnamedPadContacts || summary.splitPads || outsideGraphic),
     } : {}),
     judgement: v ? { total: v.items.length, real: v.realCount, counts: v.counts } : null,
     warnings: [
+      ...(summary.splitPads ? [`自定义焊盘内有分离铜块 ${summary.splitPads} 个，查看 conn.json 的 splitPads 并核对最终 Gerber。`] : []),
       ...(summary.pendingPourContacts ? [`待核覆铜接触 ${summary.pendingPourContacts} 对，副本重填后请核对最终 Gerber。`] : []),
+      ...(summary.unnamedPadContacts ? [`有 ${summary.unnamedPadContacts} 对封装铜与有脚号的无网名焊盘接触，请核对网表和实际铜层。`] : []),
       ...(summary.multiNetGraphics ? [`有 ${summary.multiNetGraphics} 个无法由同组桥脚解释的跨网封装铜图形，请核对制造铜层。`] : []),
       ...(outsideGraphic ? [`有 ${outsideGraphic} 对焊盘在桥接图形外仍有公共铜。请核对图中红点和设计意图。`] : []),
       ...(board.exportMeta?.warnings ?? []), ...(v?.warnings ?? []),

@@ -385,6 +385,12 @@ export function reconcile(ir, gerberLayers, opts = {}) {
       ].join(''),
     };
 
+    if (kicad && irConn.summary.splitPads) {
+      crossCheck.ir.splitPads=irConn.splitPads;
+      const count=irConn.splitPads.filter(p=>p.boardComponents.length>1).length;
+      checks.push({name:'KiCad 自定义焊盘内的连通',ok:false,
+        detail:`${irConn.summary.splitPads} 个焊盘内部铜块分离，其中 ${count} 个在已建模的整板铜上仍分离。请按位号和脚号核对实物。`});
+    }
     if (kicad && join.outlinesSkipped) {
       checks.push({ name:'KiCad 待核填充',ok:null,detail:`有 ${join.outlinesSkipped} 个未确认的覆铜图元不能贴合，请核对导出时的填充版本。` });
     }

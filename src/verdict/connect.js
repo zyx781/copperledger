@@ -83,6 +83,49 @@ function bboxNear(a, b, pad) {
            a.maxY < b.minY - pad || a.minY > b.maxY + pad);
 }
 
+// KiCad 自定义焊盘的锚点也会曝光。封装内不相交的铜不能只因共用一个 uid 就导通。
+// 在连通图上按块放置，再由走线、过孔等实际铜形决定它们是否相连。
+function padPartition(p,shapes) {
+  if (p.kind!=='pad' || p.raw?.from!=='kicad:pad' || p.raw?.shape!=='custom' ||
+      !Array.isArray(p.partsAbsMm) || shapes.length<2) return null;
+  const uf=new UnionFind(shapes.length);
+  let count=shapes.length;
+  for (let i=1;i<shapes.length;i++) {
+    for (let j=0;j<i;j++) {
+      if (!bboxHit(shapes[i].bbox,shapes[j].bbox) || uf.find(i)===uf.find(j)) continue;
+      if (shapeDist(shapes[i],shapes[j])<=CONTACT_TOL && uf.union(i,j)) count--;
+    }
+  }
+  if (count===1) return null;
+  const groups=new Map();
+  for (let i=0;i<shapes.length;i++) {
+    const root=uf.find(i);
+    if (!groups.has(root)) groups.set(root,[]);
+    groups.get(root).push(i);
+  }
+  let gap=Infinity;
+  for (let i=1;i<shapes.length;i++) {
+    for (let j=0;j<i;j++) {
+      if (uf.find(i)!==uf.find(j) && bboxNear(shapes[i].bbox,shapes[j].bbox,gap)) {
+        gap=Math.min(gap,shapeDist(shapes[i],shapes[j]));
+      }
+    }
+  }
+  return {gapMm:+gap.toFixed(9), pieces:[...groups.values()]};
+}
+
+function distinctContacts(entries,contacts) {
+  const seen=new Set();
+  return contacts.filter(({i,j})=>{
+    const a=entries[i],b=entries[j];
+    if (!a.split && !b.split) return true;
+    const key=JSON.stringify([a.uid,b.uid]);
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+}
+
 /** 展开包围盒（按 pad 外扩），用于网格查询 */
 function expandBox(b, pad) {
   return { minX: b.minX - pad, minY: b.minY - pad, maxX: b.maxX + pad, maxY: b.maxY + pad };
@@ -120,8 +163,8 @@ const MAX_GROUPS = 12;
 const MAX_DIST_CANDIDATES = 80;
 
 /** 最近的那一侧是不是"孤立焊盘"（它自己就是一个完整连通体） */
-function isLonePad(e, sizeOfUid) {
-  return !!e && e.kind === 'pad' && sizeOfUid.get(e.uid) === 1;
+function isLonePad(e, sizeOfEntry) {
+  return !!e && e.kind === 'pad' && sizeOfEntry.get(e) === 1;
 }
 
 /**
@@ -148,17 +191,15 @@ function isLonePad(e, sizeOfUid) {
  *            where:{x:number,y:number}|null, pair:{a:string,b:string}|null,
  *            layers:[number[],number[]]|null}}
  */
-function diagnoseOpenGap(comps, entryByUid, entries, netHasWire = true) {
+function diagnoseOpenGap(comps, membersByComp, entries, netHasWire = true) {
   const groups = comps
     .slice()
     .sort((a, b) => b.size - a.size)
     .slice(0, MAX_GROUPS);
-  const members = groups.map((c) => c.uids
-    .slice(0, MAX_GROUP_MEMBERS)
-    .map((u) => entries[entryByUid.get(u)])
-    .filter(Boolean));
-  const sizeOfUid = new Map();
-  for (const c of comps) for (const u of c.uids) sizeOfUid.set(u, c.size);
+  // 单个 KiCad 焊盘可以出现在多个连通体。按连通体取实体块，不能用 uid 覆盖上一块。
+  const members = groups.map(c => membersByComp[c.id].slice(0,MAX_GROUP_MEMBERS).map(i=>entries[i]));
+  const sizeOfEntry = new Map();
+  for (const c of groups) for (const i of membersByComp[c.id]) sizeOfEntry.set(entries[i],c.size);
 
   let best = { d: Infinity, a: null, b: null };
   let cross = { d: Infinity, a: null, b: null, at: null };
@@ -201,7 +242,7 @@ function diagnoseOpenGap(comps, entryByUid, entries, netHasWire = true) {
   if (best.d <= CONTACT_TOL) verdict = 'contact-separated';
   else if (best.d <= MICROGAP_MM) verdict = 'microgap';
   else if (cross.d <= MISSING_VIA_TOL_MM && !(best.d <= NEAR_MISS_MM)) verdict = 'missing-via';
-  else if (best.d <= NEAR_MISS_MM && (isLonePad(best.a, sizeOfUid) || isLonePad(best.b, sizeOfUid))) verdict = 'pad-unreached';
+  else if (best.d <= NEAR_MISS_MM && (isLonePad(best.a, sizeOfEntry) || isLonePad(best.b, sizeOfEntry))) verdict = 'pad-unreached';
   else if (best.d <= NEAR_MISS_MM) verdict = 'near-miss';
   else verdict = 'not-routed';
 
@@ -212,7 +253,8 @@ function diagnoseOpenGap(comps, entryByUid, entries, netHasWire = true) {
   const antipad = pourAntipadAround(best.a, best.b) || pourAntipadAround(best.b, best.a);
   const mech = gapMechanism(best.a, best.b, netHasWire, { inPourHole: antipad, missingVia: verdict === 'missing-via' });
   // 修复方向（F71）：挪多少、从哪挪到哪。只有"两端都是具体图元且真的有间隙"时才给
-  const fix = Number.isFinite(best.d) ? gapFix(best.a, best.b, best.d) : null;
+  const onPiece=best.a?.split || best.b?.split;
+  const fix = !onPiece && Number.isFinite(best.d) ? gapFix(best.a, best.b, best.d) : null;
   return {
     verdict,
     mechanism: mech,
@@ -329,6 +371,7 @@ export function buildConnectivity(ir, opts = {}) {
 
   /** @type {{uid:number, id:string, kind:string, net:string, layers:number[], shapes:any[], bbox:any}[]} */
   const entries = [];
+  const splitPads = [];
   /** @type {{uid:number, kind:string, net:string, reason:string}[]} */
   const unrealized = [];
   /** @type {Record<string, number>} 覆铜几何来源统计 */
@@ -356,6 +399,20 @@ export function buildConnectivity(ir, opts = {}) {
     const bbox = unionBBox(r.shapes);
     if (!bbox) {
       unrealized.push({ uid: p.uid, kind: p.kind, net: p.net ?? '', reason: '坐标非有限（NaN/Infinity），无法实化' });
+      continue;
+    }
+    const split=padPartition(p,r.shapes);
+    if (split) {
+      const pieces=split.pieces.map((indices,i)=>{
+        const shapes=indices.map(k=>r.shapes[k]);
+        const box=unionBBox(shapes);
+        const k=entries.length;
+        entries.push({uid:p.uid,id:`${p.id}/${i+1}`,kind:p.kind,net:p.net??'',
+          layers:r.layers,shapes,bbox:box,ends:[],split:true});
+        return {indices,entry:k,bbox:box};
+      });
+      splitPads.push({uid:p.uid,uuid:p.raw.uuid,ref:p.raw.designator,pin:p.padNumber,net:p.net,
+        x:p.x,y:p.y,layers:r.layers,gapMm:split.gapMm,approxErrMm:p.approxErrMm??null,pieces});
       continue;
     }
     entries.push({
@@ -388,6 +445,7 @@ export function buildConnectivity(ir, opts = {}) {
   /** 覆铜与异网铜的关系统计 */
   const pourStats = { insideAntipad: 0, crossing: 0, uncertain: 0, bridged: 0, byPair: {} };
   const intrusions = [];
+  const countedPourPairs=new Set();
 
   for (let i = 0; i < entries.length; i++) {
     const a = entries[i];
@@ -451,6 +509,14 @@ export function buildConnectivity(ir, opts = {}) {
           (rank(a) < rank(b) || (rank(a) === rank(b) && a.uid < b.uid)));
         const [pourEntry, otherEntry] = first ? [a,b] : [b,a];
         const src = pourSrcByUid.get(pourEntry.uid) ?? pourFallback;
+        if (otherEntry.split) {
+          const pair=JSON.stringify([pourEntry.uid,otherEntry.uid]);
+          if (countedPourPairs.has(pair)) {
+            if (src==='filled') uf.union(i,j);
+            continue;
+          }
+          countedPourPairs.add(pair);
+        }
         const key = `${pourEntry.net} → ${otherEntry.net}`;
         pourStats.byPair[key] = (pourStats.byPair[key] ?? 0) + 1;
 
@@ -528,7 +594,12 @@ export function buildConnectivity(ir, opts = {}) {
 
   let cid = 0;
   const components = [];
-  for (const [, idxs] of groups) {
+  const membersByComp=[], componentByRoot=new Map();
+  for (const [root, idxs] of groups) {
+    if (splitPads.length) componentByRoot.set(root,cid);
+    membersByComp.push(idxs);
+    const uids=idxs.map(i=>entries[i].uid);
+    const unique=splitPads.length ? [...new Set(uids)] : uids;
     const nets = new Set();
     const kinds = {};
     let bb = { minX: Infinity, minY: Infinity, maxX: -Infinity, maxY: -Infinity };
@@ -541,16 +612,27 @@ export function buildConnectivity(ir, opts = {}) {
       bb.maxX = Math.max(bb.maxX, e.bbox.maxX);
       bb.maxY = Math.max(bb.maxY, e.bbox.maxY);
     }
+    if (unique.length!==uids.length) kinds.pad -= uids.length-unique.length;
     components.push({
       id: cid++,
-      size: idxs.length,
+      size: unique.length,
       nets: [...nets],
       kinds,
       bbox: bb,
       center: centerOf(bb),
-      uids: idxs.map((i) => entries[i].uid),
+      uids: unique,
     });
   }
+
+  for (const split of splitPads) {
+    for (const piece of split.pieces) {
+      piece.component=componentByRoot.get(uf.find(piece.entry));
+      delete piece.entry;
+    }
+    split.boardComponents=[...new Set(split.pieces.map(p=>p.component))];
+  }
+  // 铜块可以各自碰到同一走线。对外按原始图元对计数，一对只列一次。
+  const physicalContacts=splitPads.length ? distinctContacts(entries,contacts) : contacts;
 
   // --- 三类比对 ---
   const shorts = [];
@@ -586,7 +668,7 @@ export function buildConnectivity(ir, opts = {}) {
   for (const [net, comps] of byNet) {
     if (comps.length < 2) continue;
     // 机制分类要看"这个网络里到底有没有走线/过孔"（F69）
-    const gap = diagnoseOpenGap(comps, entryByUid, entries,
+    const gap = diagnoseOpenGap(comps, membersByComp, entries,
       comps.some((c) => (c.kinds?.track ?? 0) > 0 || (c.kinds?.via ?? 0) > 0));
     gapClasses[gap.verdict] = (gapClasses[gap.verdict] ?? 0) + 1;
     if (gap.mechanism) gapMechanisms[gap.mechanism] = (gapMechanisms[gap.mechanism] ?? 0) + 1;
@@ -594,7 +676,7 @@ export function buildConnectivity(ir, opts = {}) {
       net,
       parts: comps.length,
       ...standaloneFills(net, comps, entryByUid, entries, pourSrcByUid, unrealizedNets),
-      prims: comps.reduce((a, c) => a + c.size, 0),
+      prims: splitPads.length ? new Set(comps.flatMap(c=>c.uids)).size : comps.reduce((a, c) => a + c.size, 0),
       /** 断口诊断（F57）：差多少、属于哪一类、现场在哪 */
       gap,
       components: comps
@@ -632,7 +714,7 @@ export function buildConnectivity(ir, opts = {}) {
     project: ir.project ?? '',
     summary: {
       prims: prims.length,
-      realized: entries.length,
+      realized: prims.length-unrealized.length,
       unrealized: unrealized.length,
       components: components.length,
       copperLayers,
@@ -644,7 +726,7 @@ export function buildConnectivity(ir, opts = {}) {
       openMechanisms: gapMechanisms,
       floating: floating.length,
       unnamedGroups: unnamed.length,
-      contactPairs: contacts.length,
+      contactPairs: physicalContacts.length,
       /** 同网铜之间 ≤ MICROGAP_MM 的缝隙对数（F52）：这些网络在版图上其实没连上 */
       microgaps: microgaps.length,
     },
@@ -683,7 +765,7 @@ export function buildConnectivity(ir, opts = {}) {
   if (pendingFills) {
     report.pourInteraction.pendingPairs=pendingFills;
     const {graphics}=footprintSummary(footprintContacts(ir),ir);
-    report.contactReview=connectedPairReview(ir,entries,contacts,graphics);
+    report.contactReview=connectedPairReview(ir,entries,physicalContacts,graphics);
     report.multiNetGraphics=graphics.filter(g=>g.multiNetRisk).map(g=>({
       uid:g.uid,ref:g.ref,value:g.value,layer:g.layer,nets:g.nets,contactUids:g.contacts.map(c=>c.uid),
     }));
@@ -692,6 +774,11 @@ export function buildConnectivity(ir, opts = {}) {
       graphicUid:g.uid, ref:g.ref, value:g.value, layer:g.layer, padUid:c.uid, padRef:c.ref, pad:c.pad,
     })));
     report.summary.unnamedPadContacts=report.unnamedPadContacts.length;
+  }
+  if (splitPads.length || ir.channel==='kicad-offline' || ir.exportMeta?.channel==='kicad-offline') {
+    report.splitPads=splitPads;
+    report.summary.splitPads=splitPads.length;
+    if (splitPads.length) report.assumptions.push('分离的自定义焊盘按铜块计算连通。一个原始 uid 可以出现在多个连通体，见 splitPads[].pieces。器件内部是否相通需另查。');
   }
   report.summary.pendingPourContacts=pourStats.uncertain;
   if (opts.full) report.components = components;
