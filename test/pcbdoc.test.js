@@ -541,3 +541,23 @@ test('F209 删除板只进入原始清单，按板号、默认选板和盘点都
   const restored = { ...d, records: [...d.records, flag(true), flag(false)] };
   assert.equal(pickBoardDoc([restored]), restored);
 });
+
+test('F210 丝印与阻焊填充单列，保留铜面、槽孔和未识别层的独立计数', () => {
+  const layer = (id, layerType) => rec('LAYER', JSON.stringify(['LAYER', id]), { layerType, use: true });
+  const lines = [
+    rec('DOCHEAD', undefined, { docType: 'PCB', uuid: 'fills' }),
+    layer(1, 'TOP'), layer(3, 'TOP_SILK'), layer(6, 'BOT_SOLDER_MASK'), layer(7, 'UNKNOWN'),
+    ...[1, 3, 6, 7, 8, 12].map(layerId => rec('FILL', 'f' + layerId, {
+      layerId, path: [['CIRCLE', 0, 0, 50]], fillStyle: 'SOLID',
+    })),
+  ];
+  const [d] = splitDocuments(parseRecordStream(lines.join('\n')).records);
+  const { board } = docToBoard(d, new Map());
+  assert.deepEqual(board.exportMeta.nonCopperFills, [
+    { id: 'f3', layerId: 3, type: 'TOP_SILK' },
+    { id: 'f6', layerId: 6, type: 'BOT_SOLDER_MASK' },
+  ]);
+  assert.equal(board.exportMeta.slotFillsSkipped, 1);
+  assert.deepEqual(board.prims.map(p => p.id), ['f1', 'f7', 'f8']);
+  assert.equal(buildConnectivity(board).summary.unrealized, 2);
+});

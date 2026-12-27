@@ -476,6 +476,7 @@ export function docToBoard(doc, docsByUuid, opts = {}) {
   let arcTrackSegments = 0;
   let teardrops = 0;
   let slotFills = 0;
+  const nonCopperFills = [];
   let copperPolys = 0;
 
   // 走线：LINE
@@ -582,6 +583,13 @@ export function docToBoard(doc, docsByUuid, opts = {}) {
     const b = r.body;
     if (Number(b.layerId) === 12) {
       slotFills++;
+      continue;
+    }
+    // F210 只按明确、无冲突的层声明排除非铜填充。缺层或未知层仍交给实化检查。
+    const layerId = Number(b.layerId);
+    const declared = layers.filter(l => l.id === layerId);
+    if (declared.length === 1 && ['silk', 'mask', 'paste', 'assembly', 'board'].includes(declared[0].kind)) {
+      nonCopperFills.push({ id: String(r.hdr.id), layerId, type: declared[0].type });
       continue;
     }
     const parsed = parsePath(b.path, { scale: MIL, arcSense });
@@ -1041,6 +1049,7 @@ export function docToBoard(doc, docsByUuid, opts = {}) {
     arcTrackSegments,
     teardropsSkipped: teardrops,
     slotFillsSkipped: slotFills,
+    ...(nonCopperFills.length ? { nonCopperFills } : {}),
     unparsedTokens: [...new Set(badTokens.map(([k]) => k.slice(k.indexOf(':') + 1)))],
     parseFail: {
       paths: parseFail.paths,
