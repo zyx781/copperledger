@@ -65,11 +65,12 @@
  },
  "conn": {
   "expect": {
-   "shorts": 2
+   "shorts": 1
   },
+  "expectShortNets": [["$2N15165", "$2N15174"]],
   "expectMechanisms": {
    "track-via-gap": 1
   },
-  "why": "shorts=2：1 条是前板原有的 AGND × GND（未植入时单跑 conn 就有），另 1 条来自植入的 short-020（异网重叠 0.02 mm）——少一条说明植入没生效或连通层漏了。track-via-gap：过孔在、同网走线差 0.527 mm 没够到（环半径 0.3 + 线半宽 0.127 + 净缝 0.1），机制名必须命中「走线没够到过孔」，只给 openNets 计数说明不了断在哪一环。"
+  "why": "shorts=1，唯一的跨网连通体必须是 short-020 植入的 $2N15165 和 $2N15174，重叠 0.02 mm。F206 复核原板后排除了 GND 与 AGND 的误报，e2 和 e14 均落在 e87 的避空区中，净距各为 0.45974 mm。track-via-gap 的同网走线到过孔中心差 0.527 mm，扣去环半径 0.3 和线半宽 0.127，净距 0.1 mm，仍须命中对应断口机制。"
  }
 }

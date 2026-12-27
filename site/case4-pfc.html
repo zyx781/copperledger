@@ -1061,15 +1061,15 @@ code { background:#f3f4f6; padding:1px 5px; border-radius:4px; font-family:ui-mo
       <p><span class="pill ok">pass</span>
        · 覆盖率 <b>100.000%</b>（2393 图元 / 54083 采样点）</p>
       <table><thead><tr><th>结果</th><th>检查项</th><th>说明</th></tr></thead><tbody>
-      <tr><td><span class="pill ok">ok</span></td><td>板框尺寸（Gerber .GKO ↔ IR outline，双向）</td><td class="mono">Gerber 120.00×145.00mm @0.0,0.0 vs IR 120.00×145.00mm @0.0,0.0；Δ宽 0 Δ高 0 mm，原点偏移 0.000 mm（容差 ±0.5）</td></tr>
+      <tr><td><span class="pill ok">ok</span></td><td>板框尺寸（Gerber ↔ IR outline，双向）</td><td class="mono">Gerber 120.00×145.00mm @0.0,0.0 vs IR 120.00×145.00mm @0.0,0.0；Δ宽 0 Δ高 0 mm，四边最大偏移 0.000001 mm（容差 ±0.5）</td></tr>
 <tr><td><span class="pill ok">ok</span></td><td>层 1：焊盘+过孔 ↔ Gerber flash</td><td class="mono">IR 1915（焊盘 329 + 过孔 1586） vs Gerber 1915，差 0</td></tr>
 <tr><td><span class="pill ok">ok</span></td><td>层 1：Gerber 铜落在 IR 铜范围内</td><td class="mono">Gerber 118.34×142.88mm @1.1,1.1 vs IR 118.45×142.88mm @1.1,1.1；Δ宽 -0.1016 Δ高 0 mm</td></tr>
 <tr><td><span class="pill ok">ok</span></td><td>层 2：焊盘+过孔 ↔ Gerber flash</td><td class="mono">IR 1718（焊盘 132 + 过孔 1586） vs Gerber 1718，差 0</td></tr>
 <tr><td><span class="pill ok">ok</span></td><td>层 2：Gerber 铜落在 IR 铜范围内</td><td class="mono">Gerber 114.41×138.98mm @5.0,1.0 vs IR 115.67×140.58mm @3.8,1.0；Δ宽 -1.2611 Δ高 -1.5999 mm</td></tr>
-<tr><td><span class="pill ok">ok</span></td><td>对账：版图铜都能在 Gerber 里找到对应</td><td class="mono">有网络的版图图元 2393，配上 2393（100.00%），配不上 0；按 F15 排除覆铜轮廓 31 个</td></tr>
+<tr><td><span class="pill ok">ok</span></td><td>对账：版图铜都能在 Gerber 里找到对应</td><td class="mono">有网络的版图图元 2393，配上 2393（100.00%），配不上 0，跳过覆铜轮廓或未确认填充 31 个</td></tr>
 <tr><td><span class="pill ok">ok</span></td><td>对账：制造输出里没有多余的跨网连接</td><td class="mono">Gerber 侧 156 个连通体，贴到网络的 68 个，没有一个同时含两个网络</td></tr>
-<tr><td><span class="pill ok">ok</span></td><td>对账：版图铜被 Gerber 铜完整覆盖</td><td class="mono">2393 个有网络的版图图元、54083 个采样点，覆盖率 100.000%（阈值 98.0%），覆盖不足的图元 0 个</td></tr>
-<tr><td><span class="pill ok">ok</span></td><td>对账：覆盖率范围</td><td class="mono">覆铜轮廓 31 个（编辑器通道的覆铜不是真实铜形状，不参与覆盖率）</td></tr>
+<tr><td><span class="pill ok">ok</span></td><td>对账：版图铜被 Gerber 铜完整覆盖（按图元采样检查）</td><td class="mono">2393 个有网络的版图图元、54083 个采样点，覆盖率 100.000%（阈值 98.0%），覆盖不足的图元 0 个</td></tr>
+<tr><td><span class="pill ok">ok</span></td><td>对账：覆盖率范围</td><td class="mono">覆铜轮廓或未确认填充 31 个，不参与覆盖率</td></tr>
       </tbody></table>
     </div>
   </section>

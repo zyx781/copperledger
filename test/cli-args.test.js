@@ -233,7 +233,8 @@ test('cases：文档里写的 `-v` 真的生效了（旧版把它当位置参数
   assert.ok(linesVerbose > linesBrief * 3, `-v 应当打印逐项明细：${linesBrief} 行 → ${linesVerbose} 行`);
   assert.match(verbose.stdout, /回归 连通 shorts.*实际 2 → 0/);
   assert.match(verbose.stdout, /回归 连通 openNets.*实际 91 → 91/);
-  assert.match(verbose.stdout, /断言 178\/178/);
+  assert.match(verbose.stdout, /连通短路网络.*实际 \["\$2N15165","\$2N15174"\]/);
+  assert.match(verbose.stdout, /断言 179\/179/);
 });
 
 test('从外部目录生成站点使用随包案例，输出相对调用方，指定的目录有误时不回退', t => {

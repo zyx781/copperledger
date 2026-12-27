@@ -11,7 +11,7 @@
  */
 
 import { ptSegDist, segSegDist } from '../geom/dist.js';
-import { polyBBox, pointInPolygon, ptPolyEdgeDist, ptPolySignedDist, polygonClearance } from '../geom/poly.js';
+import { polyBBox, pointInPolygon, ptPolyEdgeDist, ptPolySignedDist, polygonBoundaryDistance, polygonClearance } from '../geom/poly.js';
 import { segDistViaIndex } from '../geom/polyindex.js';
 
 /** 接触判定的数值容差（mm）。小于它即视为已接触。 */
@@ -135,27 +135,36 @@ export function regionContainsPoint(r, p) {
   return true;
 }
 
-/**
- * 把非区域形状归一成 {pts, radius, kind}，用于与洞做边界距离。
- * @param {Shape} s
- */
-function shapeSample(s) {
-  if (s.type === 'poly') return { kind: 'poly', pts: s.pts, radius: 0, seg: null };
-  if (s.type === 'circle') return { kind: 'circle', pts: [s.c], radius: s.r, seg: null };
-  return { kind: 'capsule', pts: [s.a, s.b], radius: s.r, seg: [s.a, s.b] };
+function capsuleEdgeGap(pts,o) {
+  // 大多边形（覆铜填充）走边索引：等价于"逐边 segSegDist / ptSegDist 取最小"，
+  // 但不再 O(顶点数)——实测 31323 顶点的覆铜上，这一步从 3.8 ms 降到微秒级。
+  const fast = segDistViaIndex(pts, o.a, o.b);
+  if (fast !== null) return fast - o.r;
+  let best = Infinity;
+  for (let i = 0, n = pts.length; i < n; i++) {
+    const e0 = pts[i];
+    const e1 = pts[(i + 1) % n];
+    const d = segSegDist(o.a, o.b, e0, e1);
+    if (d < best) best = d;
+    if (best <= 0) return -o.r;
+    const dv = ptSegDist(e0, o.a, o.b);
+    if (dv < best) best = dv;
+  }
+  return best - o.r;
 }
 
-/**
- * 形状到某个多边形**边界**的距离（永远 ≥ 0），再减去形状自身的半径。
- * @param {{x:number,y:number}[]} poly
- * @param {Shape} s
- */
-function gapToBoundary(poly, s) {
-  const sm = shapeSample(s);
-  let best = Infinity;
-  for (const p of sm.pts) best = Math.min(best, ptPolyEdgeDist(poly, p));
-  if (sm.seg) for (const v of poly) best = Math.min(best, ptSegDist(v, sm.seg[0], sm.seg[1]));
-  return best - sm.radius;
+// F206 洞内净距必须量到完整的边。对连通图形，一个锚点在洞内且边界间正间距
+// 才能判定整体避空。端点都在同一凹洞内的走线依然可能穿过中间的铜。
+function holeGap(holes,s) {
+  const start=s.type==='circle'?s.c:s.type==='poly'?s.pts[0]:s.a;
+  if (!start) return null;
+  for (const h of holes) {
+    if (h.length<3 || !pointInPolygon(h,start)) continue;
+    const gap=s.type==='circle'?ptPolyEdgeDist(h,s.c)-s.r:
+      s.type==='poly'?polygonBoundaryDistance(h,s.pts):capsuleEdgeGap(h,s);
+    if (gap>=0) return gap;
+  }
+  return null;
 }
 
 /**
@@ -173,13 +182,9 @@ function regionDist(r, other) {
   }
   if (solid > CONTACT_TOL) return solid;
 
-  // 2) 和铜有重叠：如果整体落在一个洞里，那其实是**反焊盘**，铜在洞外
-  const sm = shapeSample(other);
-  for (const h of r.holes) {
-    if (!sm.pts.every((p) => pointInPolygon(h, p))) continue;
-    const gap = gapToBoundary(h, other);
-    if (gap >= 0) return gap;
-  }
+  // 2) 壳内仍需检查完整边界是否落入同一个洞。
+  const gap=holeGap(r.holes,other);
+  if (gap!==null) return gap;
   // 3) 否则就是真的压在铜上 / 跨越了洞边界
   return -1e-3;
 }
@@ -192,11 +197,15 @@ function regionDist(r, other) {
  */
 export function shapeDist(s1, s2) {
   if (s1.type === 'region' && s2.type === 'region') {
-    // 两个覆铜区域之间：只比外壳（忽略洞），保守可能低估间距；
-    // 该口径写进 assumptions，不静默当成精确值。
+    // 壳相交或内含时，再核对一方是否完全落入另一方的避空区。
     let best = Infinity;
     for (const a of s1.shells) for (const b of s2.shells) {
-      const d = polygonClearance(a, b);
+      let d = polygonClearance(a, b);
+      if (d<=CONTACT_TOL) {
+        const gapA=holeGap(s1.holes,{type:'poly',pts:b});
+        const gapB=holeGap(s2.holes,{type:'poly',pts:a});
+        d=Math.max(d,gapA??d,gapB??d);
+      }
       if (d < best) best = d;
     }
     return best;
@@ -229,21 +238,7 @@ export function shapeDist(s1, s2) {
 
   // capsule：先看线段是否穿过多边形（含端点在内），否则取边/顶点到线段的最小距离再减半径
   if (pointInPolygon(p.pts, o.a) || pointInPolygon(p.pts, o.b)) return -1e-3;
-  // 大多边形（覆铜填充）走边索引：等价于"逐边 segSegDist / ptSegDist 取最小"，
-  // 但不再 O(顶点数)——实测 31323 顶点的覆铜上，这一步从 3.8 ms 降到微秒级。
-  const fast = segDistViaIndex(p.pts, o.a, o.b);
-  if (fast !== null) return fast - o.r;
-  let best = Infinity;
-  for (let i = 0, n = p.pts.length; i < n; i++) {
-    const e0 = p.pts[i];
-    const e1 = p.pts[(i + 1) % n];
-    const d = segSegDist(o.a, o.b, e0, e1);
-    if (d < best) best = d;
-    if (best <= 0) return -o.r;
-    const dv = ptSegDist(e0, o.a, o.b);
-    if (dv < best) best = dv;
-  }
-  return best - o.r;
+  return capsuleEdgeGap(p.pts,o);
 }
 
 /**

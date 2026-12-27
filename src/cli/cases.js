@@ -472,13 +472,24 @@ export function evaluateCases(opts = {}) {
     }
 
     // 5d) 连通重建摘要（可选）
-    if (meta.conn?.expect || meta.conn?.expectMechanisms || connForRegress.has(meta.name)) {
-      const c = buildConnectivity(ir, {});
+    if (meta.conn?.expect || meta.conn?.expectShortNets || meta.conn?.expectMechanisms || connForRegress.has(meta.name)) {
+      const c = buildConnectivity(ir, {topN:Math.max(40,meta.conn?.expectShortNets?.length??0)});
       for (const [k, want] of Object.entries(meta.conn?.expect ?? {})) {
         const got = c.summary[k];
         checks.push({
           name: `连通 ${k}`, ok: got === want,
           detail: `期望 ${want}，实际 ${got}`,
+        });
+      }
+
+      if (meta.conn?.expectShortNets) {
+        // 比较完整集合，不能由另一处同数量的短路顶替受控植入。
+        const normalize=sets=>sets.map(names=>JSON.stringify([...names].sort())).sort();
+        const want=normalize(meta.conn.expectShortNets);
+        const actual=normalize(c.shorts.map(t=>t.nets));
+        checks.push({
+          name:'连通短路网络',ok:c.summary.shorts===want.length && JSON.stringify(actual)===JSON.stringify(want),
+          detail:`期望 ${want.join('、')}，实际 ${actual.join('、')||'无'}`,
         });
       }
       // 断口机制（gapmech）：植入的"过孔没连上"这类几何，只有机制名能说明"断在哪一环"。

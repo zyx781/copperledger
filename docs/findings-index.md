@@ -1,7 +1,7 @@
 # Findings 索引（自动生成，勿手改）
 
 > 由 `node tools/findings-index.mjs` 从 [`findings.md`](findings.md) 的 `## F…` 标题与 `**状态：…**` 行生成；
-> `node tools/findings-index.mjs --check` 只比对不写。共 205 条。
+> `node tools/findings-index.mjs --check` 只比对不写。共 206 条。
 
 | # | 标题 | 状态 |
 |---|---|---|
@@ -210,3 +210,4 @@
 | **F203** | 原生断网与保存铺铜相冲突时指出重铺位置 | （无状态行） |
 | **F204** | 非金属化孔垫环按层分开并保留孔内避空 | （无状态行） |
 | **F205** | 端子判断与 Gerber 完整连通体逐组对应 | （无状态行） |
+| **F206** | 按完整边界核对避空，消除前板的假接地短路 | （无状态行） |

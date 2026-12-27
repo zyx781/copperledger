@@ -160,7 +160,7 @@ node bin/copperledger.js cases -v     # 展开每项断言
 在真实工程的前板上设置 12 项检查，覆盖间距临界值、异网重叠、同网接触、断口、微缝、过孔未连和网表不一致等情形。
 [植入清单](case7-seeded12/seed.json)与[期望值](case7-seeded12/case.json)可按项目名核对。
 
-- 判词中应有 1 条 `real-short`、2 条 `real-clearance`。连通分析另识别出 1 处 `track-via-gap`。
+- 判词中应有 1 条 `real-short`、2 条 `real-clearance`。连通重建必须且只能检出 `$2N15165` 与 `$2N15174` 构成的跨网连通体，另识别出 1 处 `track-via-gap`。原板 GND 与 AGND 的两对区域净距均为 0.45974 mm，见 F206。
 - 网表不一致使用全局计数。引擎给出的坐标为 (0, 0)，不能用它指认具体焊盘。
 - 板内没有足够的空白区域，部分植入位于板框外。这组检查只验证处理机制。
 

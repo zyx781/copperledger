@@ -206,8 +206,13 @@ export function polygonClearance(a, b) {
   return measurePolygons(a, b, true);
 }
 
-function measurePolygons(a, b, checkCrossings) {
-  if (pointInPolygon(a, b[0]) || pointInPolygon(b, a[0])) return -1e-3;
+/** 只量两条闭合边界。内含且不相交时返回真实间隙，供反焊盘与区域挖孔使用。 */
+export function polygonBoundaryDistance(a,b) {
+  return measurePolygons(a,b,true,true);
+}
+
+function measurePolygons(a, b, checkCrossings, boundaryOnly=false) {
+  if (!boundaryOnly && (pointInPolygon(a, b[0]) || pointInPolygon(b, a[0]))) return -1e-3;
 
   // 一边是大多边形（覆铜填充）时，用它的边索引 + 另一边的每条边去查：
   // min over b 的边 of segToPolyIndexed(a, 边) 就是全体边对的最小值，与下面的双重循环等价，
