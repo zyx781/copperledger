@@ -975,3 +975,16 @@ test('F205 NC 少层、缺少闪绘、标签不同、尺寸变动和额外导线
     assert.equal(g.plotComponent,undefined,mode);
   }
 });
+
+test('F207 覆铜描边待核时汇总对账也不能通过，明确差异仍优先', () => {
+  const ir=tinyIr(),g=irMatchedGerber();
+  const files=[summarize('a.GTL',g.top),summarize('a.GBL',g.bottom),summarize('a.GKO',g.outline)];
+  ir.exportMeta={channel:'epro2-offline',pours:{pendingStrokes:0}};
+  assert.equal(reconcile(ir,files).verdict,'pass');
+  ir.exportMeta.pours.pendingStrokes=3;
+  const rep=reconcile(ir,files);
+  assert.equal(rep.verdict,'incomplete');
+  assert.equal(rep.unknownCount,1);
+  assert.match(rep.checks.find(c=>c.ok===null).detail,/3 条 POURED/);
+  assert.equal(reconcile(ir,files.slice(1)).verdict,'mismatch');
+});

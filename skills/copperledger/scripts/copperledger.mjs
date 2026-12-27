@@ -99,9 +99,10 @@ function review(args) {
     ...(contactReview ? {
       contactReview:contactReview.counts,pendingPourPairs:pourInteraction.pendingPairs.length,
       footprintPairs:board.footprintContacts?.pairs ?? 0,
-      outsideGraphic, copperReviewRequired:!!(summary.pendingPourContacts || summary.multiNetGraphics || summary.unnamedPadContacts || summary.splitPads || outsideGraphic ||
+      outsideGraphic, copperReviewRequired:!!(summary.pendingPourStrokes || summary.pendingPourContacts || summary.multiNetGraphics || summary.unnamedPadContacts || summary.splitPads || outsideGraphic ||
         contactReview.counts.ncPad>(ncReview?.confirmedPairs??0)),
     } : {}),
+    ...(!contactReview && summary.pendingPourStrokes ? {copperReviewRequired:true} : {}),
     judgement: v ? { total: v.items.length, real: v.realCount, counts: v.counts } : null,
     warnings: [
       ...(contactReview?.counts.ncPad ? [`同脚号 NC 共 ${contactReview.counts.ncPad} 对，人工确认同一端子 ${ncReview?.confirmedPairs??0} 对。原始短路及门禁不变。`] : []),

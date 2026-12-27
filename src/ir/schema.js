@@ -110,6 +110,10 @@ export function validateIR(ir, opts = {}) {
   if (!Array.isArray(ir.prims)) push('prims must be an array');
   if (!Array.isArray(ir.layers)) push('layers must be an array');
   if (!Array.isArray(ir.nets)) push('nets must be an array');
+  const strokes = ir.exportMeta?.pours?.pendingStrokes;
+  if (strokes !== undefined && (!Number.isSafeInteger(strokes) || strokes < 0)) {
+    push('exportMeta.pours.pendingStrokes 必须是非负整数');
+  }
 
   // 器件实例（可选；旧 IR 没有）。有就必须逐项可校验——位号是用来和原理图对账的，
   // 允许它半残等于让对账悄悄跳过。

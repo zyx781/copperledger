@@ -174,3 +174,23 @@ test('F206 案例 7 的 AGND 两区完整位于 GND 避空内，均有 0.45974 m
     assert.equal(shapeDist(gnd,agnd),shapeDist(agnd,gnd));
   }
 });
+
+test('F207 同一记录里洞中有岛、岛上再开窗，顺序和绕向均不影响铜形', () => {
+  const [o,h,i,v] = [10,8,5,3].map(k=>rect(-k,-k,k,k));
+  for (const rings of [[o,h,i,v],[i,o,v,h].map(z=>z.slice().reverse())]) {
+    const result = classifyRings(rings);
+    assert.deepEqual(result.map(t=>[Math.abs(t.shell[0].x),t.holes.map(u=>Math.abs(u[0].x))]), [[10,[8]],[5,[3]]]);
+    const [base,island] = result.map(t=>region([t.shell],t.holes));
+    assert.equal(shapeDist(base,island),3);
+    assert.equal(regionContainsPoint(island,{x:4,y:0}),true);
+    assert.equal(regionContainsPoint(island,{x:1,y:0}),false);
+  }
+});
+
+test('F207 并列的两个孔各有一个岛，旁边一块铜不参与扣洞', () => {
+  const outer = rect(0,0,20,10), left = rect(1,1,9,9), right = rect(11,1,19,9);
+  const i = rect(2,2,8,8), j = rect(12,2,18,8), loose = rect(30,0,31,1);
+  const shells = classifyRings([outer,left,right,i,j,loose]);
+  assert.deepEqual(shells.map(t=>t.shell),[outer,i,j,loose]);
+  assert.deepEqual(shells.map(t=>t.holes),[[left,right],[],[],[]]);
+});

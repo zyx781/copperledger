@@ -6,6 +6,8 @@ import { docToBoard, inferTransform, inventoryBoards, listBoards, pickBoardDoc }
 import { assembleOutline, outlineArea, pointInOutline, stitchLoops } from '../src/ir/outline.js';
 import { area } from '../src/geom/poly.js';
 import { validateIR } from '../src/ir/schema.js';
+import { buildConnectivity } from '../src/verdict/connect.js';
+import { contactWarnings } from '../src/verdict/contactRisks.js';
 
 /** 造一行记录（DOCHEAD 没有 id） */
 const rec = (type, id, body, ticket = 1) =>
@@ -471,4 +473,55 @@ test('焊盘覆盖率：封装里找不到 padId 时，缺口要归到「绑定�
   assert.equal(m.padCoverage, 0.5);
   assert.ok(board.exportMeta.warnings.some((x) => x.includes('找不到对应 PAD')));
   assert.ok(board.exportMeta.warnings.some((x) => x.includes('焊盘覆盖率 50.0%')));
+});
+
+function boardWithPoured(parts) {
+  const lines = [
+    rec('DOCHEAD', undefined, { docType:'PCB', uuid:'pour' }),
+    rec('LAYER', '["LAYER",1]', { layerType:'TOP', layerName:'Top', use:true }),
+    rec('POUR', 'z', { netName:'A', layerId:1 }),
+    rec('POURED', '["POURED","z"]', { pourFill:parts }),
+  ];
+  const ds = splitDocuments(parseRecordStream(lines.join('\n')).records);
+  return docToBoard(ds[0],new Map(),{}).board;
+}
+
+test('F207 POURED 独立填充记录各自带孔，保留原填充编号和内层铜', () => {
+  const ring = k=>[-k,-k,'L',-k,k,k,k,k,-k,-k,-k];
+  const big = { id:'a',fill:true,path:[ring(10),ring(8)] };
+  const island = { id:'b',fill:true,path:[ring(6),ring(5)] };
+  const inner = { id:'c',fill:true,path:[ring(5.5)] };
+  for (const parts of [[big,island,inner],[inner,island,big]]) {
+    const board = boardWithPoured(parts);
+    const p = board.prims.filter(t=>t.kind==='pour');
+    assert.deepEqual(p.map(t=>[t.id,t.raw.fillId,t.holes.length]).sort(),[['z','a',1],['z','b',1],['z','c',0]]);
+    const meta = board.exportMeta.pours;
+    assert.deepEqual([meta.rings,meta.shells,meta.holes,meta.pendingStrokes],[5,3,2,0]);
+  }
+});
+
+test('F207 未建模的开放描边和空心闭环不填实，显式提示剩余覆盖范围', () => {
+  const board = boardWithPoured([
+    {id:'l',fill:false,strokeWidth:1,path:[[0,0,'L',1,0]]},
+    {id:'r',fill:false,strokeWidth:1,path:[[0,0,'L',5,0,5,5,0,5,0,0]]},
+  ]);
+  assert.equal(board.exportMeta.pours.pendingStrokes,2);
+  assert.ok(board.exportMeta.warnings.some(w=>w.includes('2 条 POURED')));
+  assert.equal(board.prims.filter(t=>t.kind==='pour').length,0);
+});
+
+test('F207 待核描边进入连通警告，独立于接触对和短路，旧 IR 不推断零条', () => {
+  const board=boardWithPoured([{id:'l',fill:false,strokeWidth:1,path:[[0,0,'L',1,0]]}]);
+  const c=buildConnectivity(board);
+  assert.equal(c.summary.pendingPourStrokes,1);
+  assert.equal(c.summary.pendingPourContacts,0);
+  assert.equal(c.summary.shorts,0);
+  assert.ok(contactWarnings(c).some(s=>s.includes('1 条待核覆铜描边')));
+  for (const invalid of [-1,0.5,'0',null,Number.MAX_SAFE_INTEGER+1]) {
+    board.exportMeta.pours.pendingStrokes=invalid;
+    assert.ok(validateIR(board).some(m=>m.includes('pendingStrokes')));
+    assert.throws(()=>buildConnectivity(board),/描边数量无效/);
+  }
+  delete board.exportMeta.pours.pendingStrokes;
+  assert.equal(buildConnectivity(board).summary.pendingPourStrokes,undefined);
 });

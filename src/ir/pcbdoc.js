@@ -114,8 +114,8 @@ export function inventoryBoards(docs, docsByUuid, opts = {}) {
  * 把一块覆铜的填充环分成"外壳 + 洞"。
  *
  * 依据（findings F22）：实测 5 块多环覆铜里，4 块的小环**全部落在大环内部**——
- * 那是反焊盘/挖空，不是独立铜岛。官方 `TPourFill` 文档说各元素是"独立单多边形"，
- * 但几何数据摆在那里：把洞当铜填上，一个 200V 焊盘会"陷进" PGND 覆铜 8 mm。
+ * 同一 TPourFill 内的这些小环是反焊盘或挖空。把洞当铜填上，一个 200V 焊盘
+ * 会落入 PGND 覆铜 8 mm。不同 TPourFill 则各自独立（F207）。
  *
  * 规则：按面积从大到小，一个环被 k 个更大的环包含 → k 为偶数是外壳、奇数是洞；
  * 洞归属于"包含它的最小外壳"。这样同时支持"多个独立铜岛，每个各自带洞"。
@@ -124,17 +124,25 @@ export function inventoryBoards(docs, docsByUuid, opts = {}) {
  * @returns {{shell:{x:number,y:number}[], holes:{x:number,y:number}[][]}[]}
  */
 export function classifyRings(rings) {
-  const items = rings.map((r) => ({ r, a: Math.abs(area(r)) })).sort((x, y) => y.a - x.a);
-  /** @type {{shell:{x:number,y:number}[], holes:{x:number,y:number}[][], a:number}[]} */
+  // F207 输入是同一填充记录的闭环。按从小到大的候选找最近父环。
+  // 只有偶数层是铜，位于洞中的岛要重新成为外壳。无需假定输入顺序或绕向。
+  const items = rings.map(r=>({r,a:area(r),box:polyBBox(r)})).sort((x,y)=>y.a-x.a);
   const shells = [];
-  for (const it of items) {
-    const container = shells
-      .filter((s) => pointInPolygon(s.shell, it.r[0]))
-      .sort((x, y) => x.a - y.a)[0];
-    if (container) container.holes.push(it.r); // 嵌在某个外壳里 → 是它的洞
-    else shells.push({ shell: it.r, holes: [], a: it.a });
+  for (const [i,it] of items.entries()) {
+    const b=it.box;
+    let parent;
+    for (let j=i-1;j>=0;j--) {
+      const q=items[j], box=q.box;
+      if (q.a<=it.a || box.minX>b.minX || box.maxX<b.maxX || box.minY>b.minY || box.maxY<b.maxY) continue;
+      if (pointInPolygon(q.r,it.r[0])) {parent=q;break;}
+    }
+    if (parent?.island) parent.island.holes.push(it.r);
+    else {
+      it.island={shell:it.r,holes:[]};
+      shells.push(it.island);
+    }
   }
-  return shells.map(({ shell, holes }) => ({ shell, holes }));
+  return shells;
 }
 
 /**
@@ -614,7 +622,7 @@ export function docToBoard(doc, docsByUuid, opts = {}) {
   // 这是本项目相对上一版的关键修正。覆铜边框只是"铜要铺到哪儿"的范围声明，
   // 真正的铜是 POURED 里那份剔除了反焊盘、加过热焊盘辐条的多边形（findings F15）。
   // 拿边框当铜会把整块板算成一个大短路。
-  const pourMeta = { pours: 0, rings: 0, shells: 0, holes: 0, empty: 0 };
+  const pourMeta = { pours: 0, rings: 0, shells: 0, holes: 0, empty: 0, pendingStrokes: 0 };
   const pouredByPour = new Map();
   for (const r of picks(doc, 'POURED')) {
     const k = keyedId(r.hdr.id);
@@ -633,38 +641,38 @@ export function docToBoard(doc, docsByUuid, opts = {}) {
       warnings.push(`覆铜 ${name || r.hdr.id} 没有计算结果（POURED），该块铜按"未建模"跳过`);
       continue;
     }
-    /** @type {{x:number,y:number}[][]} */
-    const rings = [];
-    let pourErrMm = 0;
+    // F207 不同 pourFill 记录各有独立的铜和避空，不能打散后跨记录扣洞。
     for (const part of filled.pourFill) {
       const parsed = parsePath(part.path, { scale: POURED_UNIT, arcSense });
       notePath(parsed, 'POURED');
-      pourErrMm = Math.max(pourErrMm, parsed.approxErrMm ?? 0);
-      for (const ring of parsed.rings) {
-        pourMeta.rings++;
-        if (ring.length >= 3) rings.push(ring);
+      const pourErrMm=parsed.approxErrMm??0;
+      pourMeta.rings+=parsed.rings.length;
+      if (part.fill===false || parsed.open?.length || part.strokeWidth>0) pourMeta.pendingStrokes++;
+      if (part.fill===false) continue;
+      const rings=parsed.rings.filter(ring=>ring.length>=3);
+      for (const shell of classifyRings(rings)) {
+        pourMeta.shells++;
+        pourMeta.holes += shell.holes.length;
+        copper.push({
+          uid: uid++,
+          id: String(r.hdr.id),
+          kind: 'pour',
+          net,
+          layerIds,
+          locked: !!b.locked,
+          name,
+          priority,
+          poly: shell.shell,
+          holes: shell.holes,
+          approxErrMm: pourErrMm,
+          raw: { from:'POURED', pourId:String(r.hdr.id), fillId:part.id, unit:'0.254mm',
+            rings:rings.length, holes:shell.holes.length, sagMm:pourErrMm },
+        });
       }
     }
-    // 环 → 外壳 / 洞（见 findings F22：小环落在大环内部，是反焊盘而不是独立铜岛）
-    for (const shell of classifyRings(rings)) {
-      pourMeta.shells++;
-      pourMeta.holes += shell.holes.length;
-      copper.push({
-        uid: uid++,
-        id: String(r.hdr.id),
-        kind: 'pour',
-        net,
-        layerIds,
-        locked: !!b.locked,
-        name,
-        priority,
-        poly: shell.shell,
-        holes: shell.holes,
-        approxErrMm: pourErrMm,
-        raw: { from: 'POURED', pourId: String(r.hdr.id), unit: '0.254mm', rings: rings.length, holes: shell.holes.length, sagMm: pourErrMm },
-      });
-    }
   }
+
+  if (pourMeta.pendingStrokes) warnings.push(`${pourMeta.pendingStrokes} 条 POURED 描边或开放路径的铜形没进 IR，不是没有。须核实描边宽度和最终制造层。`);
 
   // 泪滴：依附于焊盘/走线端部的小块铜，本版不建模（数量如实上报）
   for (const _r of picks(doc, 'TEARDROP')) teardrops++;

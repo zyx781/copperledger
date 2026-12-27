@@ -222,6 +222,13 @@ export function reconcile(ir, gerberLayers, opts = {}) {
     : gerberLayers.map(g => ({ ...g, layer:layerOfFile(g.name, opts.layerMap) }));
   const layersVerified=kicad && !checks.length;
   const gerberPads = kicad ? kicadPadLabels(ir,prepared,checks) : null;
+  const strokes=ir.exportMeta?.pours?.pendingStrokes;
+  if (strokes!==undefined && strokes!==0) {
+    checks.push({name:'覆铜描边覆盖范围',ok:null,
+      detail:Number.isSafeInteger(strokes) && strokes>0
+        ? `${strokes} 条 POURED 描边未计入铜形，须核对同版 Gerber 中的线宽及连接。`
+        : 'POURED 描边计数无效，请从原始工程重新导入。'});
+  }
   const outlineGerber = prepared.find(g => g.layer === 'outline');
   // KiCad 原始坐标已验证才比较位置。编辑器导出可以另设原点，保留原有尺寸口径。
   const outlineBox = kicad ? ir.kicadProfile?.bbox ?? irOutlineBox : irOutlineBox;

@@ -741,7 +741,7 @@ export function buildConnectivity(ir, opts = {}) {
       '覆铜分几何来源：filled（POURED/FILL 填充结果）按真实铜合并，与异网接触即短路（R07）',
       'outline（只有范围轮廓）不与异网铜合并：填铜会留反焊盘，轮廓无法区分"反焊盘"与"桥接"（F15）',
       'unknown（填充状态未确认）涉及异网时仅保留几何线索。覆铜之间必须双方都为 filled 才按实铜合并。',
-      '覆铜填充结果里的内环按反焊盘（洞）处理，洞内的点不算铜（F22）',
+      '每条覆铜填充记录按嵌套深度交替区分外壳和避空，洞中的铜岛独立计算（F22/F207）',
       '反焊盘按完整边界判定。两片带洞的铜也检查相互避空，结果依赖有效的内外环。洞形取自填充路径。',
       '过孔按 IR 声明的铜层参与连通，孔壁间距需另查',
       '多点走线按每对相邻点实化为胶囊，不再用首尾弦线代替（R08）',
@@ -794,6 +794,12 @@ export function buildConnectivity(ir, opts = {}) {
     report.npthPads=npthPads;
     report.summary.npthPads=npthPads.length;
     report.assumptions.push('非金属化孔保留的铜逐层计算，只通过外部铜回接，见 npthPads[].pieces。孔壁间距需另查。');
+  }
+  // F207 描边缺失是建模范围问题，和未定的接触对分开计数。旧 IR 不补零。
+  const strokes=ir.exportMeta?.pours?.pendingStrokes;
+  if (strokes!==undefined) {
+    if (!Number.isSafeInteger(strokes) || strokes<0) throw new Error('POURED 待核描边数量无效，请从原始工程重新导入。');
+    report.summary.pendingPourStrokes=strokes;
   }
   report.summary.pendingPourContacts=pourStats.uncertain;
   if (opts.full) report.components = components;

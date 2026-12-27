@@ -40,6 +40,7 @@ export function assertConnReport(doc, label) {
     ['multiNetGraphics',doc?.multiNetGraphics,undefined],
     ['unnamedPadContacts',doc?.unnamedPadContacts,undefined],
     ['splitPads',doc?.splitPads,undefined],
+    ['pendingPourStrokes',undefined,undefined],
   ]) {
     const count=doc?.summary?.[key];
     const supplied=[count,legacy].filter(n=>n!==undefined);
