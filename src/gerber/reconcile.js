@@ -421,7 +421,8 @@ export function reconcile(ir, gerberLayers, opts = {}) {
 
     if (kicad) {
       attachGerberLabels(gconn,join);
-      const evidence=padCopperEvidence(ir,gerberPads.rows,irConn.splitPads??[],prepared,gconn,layersVerified);
+      const evidence=padCopperEvidence(ir,gerberPads.rows,irConn.splitPads??[],prepared,gconn,
+        layersVerified,irConn.contactReview?.terminals,join.multiNet);
       if (evidence) {
         crossCheck.padCopper=evidence;
         const conflicts=evidence.pieces.filter(s=>s.samePartition===false);

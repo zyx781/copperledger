@@ -268,15 +268,17 @@ test('F193 技能复核外部已接通的分离焊盘，空报告也不能放行
   assert.equal(strict([{...alert,excluded:true}]).status,0);
 });
 
-test('F196 同一端子的决定只适用同板完整 UUID 组，技能、HTML、原生回放保留原始计数',t=>{
-  const {cwd,run}=workspace(t);
-  const input='nc.kicad_pcb',doc=join(cwd,'端子.json');
-  const pcb=`(kicad_pcb (layers (0 F.Cu signal) (31 B.Cu signal))
+const pcbNc196=`(kicad_pcb (layers (0 F.Cu signal) (31 B.Cu signal))
     (footprint Jack (at 0 0) (layer F.Cu) (property Reference J301)
       (pad 4 thru_hole circle (at 0 0) (size 0.45 0.45) (drill 0.2) (layers *.Cu)
         (net "unconnected-(J301-R2-Pad4)") (pinfunction R2) (pintype passive+no_connect) (uuid ring))
       (pad 4 smd rect (at 0.775 0.5) (size 2.05 2) (layers F.Cu)
         (net "unconnected-(J301-R2-Pad4)_1") (pinfunction R2) (pintype passive+no_connect) (uuid smd))))`;
+
+test('F196 同一端子的决定只适用同板完整 UUID 组，技能、HTML、原生回放保留原始计数',t=>{
+  const {cwd,run}=workspace(t);
+  const input='nc.kicad_pcb',doc=join(cwd,'端子.json');
+  const pcb=pcbNc196;
   writeFileSync(join(cwd,input),pcb);
   const a=run('review',input,'--out','raw');
   assert.equal(a.status,0,a.stderr);
@@ -320,4 +322,52 @@ test('F196 同一端子的决定只适用同板完整 UUID 组，技能、HTML�
     writeFileSync(doc,JSON.stringify({...sheet,terminals}));
     assert.equal(run('conn',first.ir,...args).status,2);
   }
+});
+
+test('F205 技能对账显式读取同版端子确认，原始失败和制造跨网数保留，拒绝旧版和覆盖输入',t=>{
+  const {cwd,run}=workspace(t);
+  const doc=join(cwd,'复核.json'),input=join(cwd,'board.kicad_pcb'),plots=join(cwd,'plots');
+  mkdirSync(plots);
+  writeFileSync(input,pcbNc196);
+  const file=side=>join(plots,`demo-${side}_Cu.gbr`);
+  for (const side of ['F','B']) {
+    writeFileSync(file(side),[
+      '%TF.GenerationSoftware,KiCad,Pcbnew,10.0.9*%',
+      `%TF.FileFunction,Copper,${side==='F'?'L1,Top':'L2,Bot'}*%`,
+      '%TF.SameCoordinates,Original*%','%TF.FilePolarity,Positive*%','%FSLAX46Y46*%','%MOMM*%',
+      '%ADD10C,0.45*%','%ADD11R,2.05X2*%','D10*','%TO.P,J301,4*%',
+      '%TO.N,unconnected-(J301-R2-Pad4)*%','X0Y0D03*',
+      ...(side==='F'?['D11*','%TO.N,unconnected-(J301-R2-Pad4)_1*%','X775000Y-500000D03*']:[]),
+      'M02*',
+    ].join('\n'));
+  }
+  const first=run('review',input,'--out','raw');
+  assert.equal(first.status,0,first.stderr);
+  const {ir,ncReview}=JSON.parse(first.stdout),sheet=ncReview.template;
+  sheet.terminals[0].decision='same-terminal';
+  writeFileSync(doc,JSON.stringify(sheet));
+  const cmd=['reconcile',ir,'--gerber',plots];
+  const raw=run(...cmd,'--json');
+  assert.equal(raw.status,1,raw.stderr);
+  assert.equal(JSON.parse(raw.stdout).crossCheck.ncReview,undefined);
+  const args=[...cmd,'--nc-review',doc];
+  const result=run(...args,'--out','result.json');
+  assert.equal(result.status,1,result.stderr);
+  assert.match(result.stdout,/1\/1 组/);
+  const checked=JSON.parse(read(join(cwd,'result.json'))),cross=checked.crossCheck;
+  assert.equal(checked.verdict,'mismatch');
+  assert.deepEqual(cross.join,JSON.parse(raw.stdout).crossCheck.join);
+  assert.deepEqual([cross.ir.shorts,cross.join.multiNetCount,cross.ncReview.confirmedTerminals,
+    cross.ncReview.matchedPlots,cross.padCopper.terminals[0].decision],[1,1,1,1,'same-terminal']);
+  assert.equal(run(...args,'--out',doc).status,2);
+  assert.deepEqual(JSON.parse(read(doc)),sheet);
+  writeFileSync(file('F'),read(file('F')).replace('2.05X2','2.15X2'));
+  const drift=run(...args,'--json');
+  assert.equal(drift.status,1,drift.stderr);
+  const cc=JSON.parse(drift.stdout).crossCheck;
+  assert.deepEqual([cc.ncReview.confirmedTerminals,cc.ncReview.matchedPlots,cc.padCopper.terminals[0].plotStatus],[1,0,'shape']);
+  writeFileSync(doc,JSON.stringify({...sheet,boardSha256:'0'.repeat(64)}));
+  const stale=run(...args);
+  assert.equal(stale.status,2);
+  assert.match(stale.stderr,/指纹不符/);
 });

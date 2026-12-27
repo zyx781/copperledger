@@ -937,3 +937,41 @@ test('F202 两边都是两组，但 1–2 与 2–3 的回接关系不同，必�
   assert.equal(p.plotComponents,2);
   assert.equal(p.samePartition,false);
 });
+
+const nc205=(mode='normal')=>{
+  const net='unconnected-(J301-R2-Pad4)';
+  const ir=kicadPcbToIr(`(kicad_pcb (layers (0 F.Cu signal) (31 B.Cu signal))
+    (footprint Jack (at 0 0) (layer F.Cu) (property Reference J301)
+      (pad 4 thru_hole circle (at 0 0) (size 0.45 0.45) (drill 0.2) (layers *.Cu)
+        (net "${net}") (pinfunction R2) (pintype passive+no_connect) (uuid ring))
+      (pad 4 smd roundrect (at 0.775 0.5) (size 3 2) (roundrect_rratio 0.25) (layers F.Cu)
+        (net "${net}_1") (pinfunction R2) (pintype passive+no_connect) (uuid smd))))`,
+    {reviewCopper:true,withReferences:true}).ir;
+  const ring=a=>`%ADD22C,${mode==='diameter'?'0.5':'0.45'}*%\nD22*\n`+
+    a('TO.P,J301,4')+a('TO.N,'+net)+'X0Y0D03*\n';
+  const top=g191('demo-F_Cu.gbr','Copper,L1,Top',a=>ring(a)+
+    a('TO.P,J301,4')+a('TO.N,'+(mode==='net'?'VCC':net+'_1'))+
+    am192('RoundRect',rr192,mode==='radius'?mods192.replace('0.5X-1','0.45X-1'):mods192,
+      mode==='offset'?'X775010Y-500000D03*':'X775000Y-500000D03*')+'\n'+a('TD')+
+    (mode==='extra'?'%ADD24C,0.1*%\nD24*\nX0Y0D02*\nX2000000Y0D01*\n':''));
+  const bot=g191('demo-B_Cu.gbr','Copper,L2,Bot',a=>mode==='missing'?'':ring(a));
+  return reconcile(ir,mode==='incomplete'?[top]:[top,bot]);
+};
+
+test('F205 NC 完整制造连通体与端子逐层对应，输出对应关系本身不代表人工确认',()=>{
+  const r=nc205(),[t]=r.crossCheck.padCopper.terminals;
+  assert.deepEqual([t.ref,t.pin,t.pairs,t.plotStatus,t.flashes],['J301','4',1,'matched',3]);
+  assert.equal(t.plotComponent,r.crossCheck.join.multiNet[0].comp);
+  assert.equal(r.verdict,'mismatch');
+  assert.equal(r.crossCheck.ncReview,undefined);
+  assert.equal(t.decision,undefined);
+});
+
+test('F205 NC 少层、缺少闪绘、标签不同、尺寸变动和额外导线都不能给制造对应结论',()=>{
+  for (const [mode,expected] of Object.entries({incomplete:'incomplete',missing:'missing',net:'labels',
+      diameter:'shape',radius:'shape',offset:'shape',extra:'extra'})) {
+    const [g]=nc205(mode).crossCheck.padCopper.terminals;
+    assert.equal(g.plotStatus,expected,mode);
+    assert.equal(g.plotComponent,undefined,mode);
+  }
+});

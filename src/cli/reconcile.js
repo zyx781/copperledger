@@ -17,16 +17,17 @@ import { summarizeGerber } from '../gerber/measure.js';
 import { reconcile } from '../gerber/reconcile.js';
 import { readArgs } from './args.js';
 import { canWriteOutputs } from './output.js';
+import { ncReviewNote, reviewNcGroups } from './ncReview.js';
 
 /** 常见铜层与板框扩展名 */
 const GERBER_RE = /\.(GTL|GBL|GKO|GBR|GM1|G\d+|GPT|GTP|GBP|GTS|GBS|GTO|GBO)$/i;
 
 const SPEC = {
   bool: ['--json'],
-  value: ['--gerber', '--out', '--tol', '--area-tol', '--coverage-min', '--unsupported'],
+  value: ['--gerber', '--out', '--tol', '--area-tol', '--coverage-min', '--unsupported', '--nc-review'],
 };
 const USAGE = 'copperledger reconcile <ir.json> --gerber <Gerber.zip|目录|单文件> [--json] [--out F] ' +
-  '[--tol mm] [--area-tol ratio] [--coverage-min ratio] [--unsupported policy]';
+  '[--tol mm] [--area-tol ratio] [--coverage-min ratio] [--unsupported policy] [--nc-review F]';
 
 /**
  * 把 --gerber 指向的东西读成 [{name, text}]。
@@ -68,7 +69,7 @@ export function cmdReconcile(argv) {
     return 2;
   }
   const asJson = !!a.json;
-  if (!canWriteOutputs([irPath, a.gerber], a.out)) return 2;
+  if (!canWriteOutputs([irPath, a.gerber, a['nc-review']], a.out)) return 2;
   const ir = JSON.parse(readFileSync(resolve(String(irPath)), 'utf8'));
 
   let files;
@@ -98,6 +99,18 @@ export function cmdReconcile(argv) {
     coverageMin: a['coverage-min'] ? Number(a['coverage-min']) : undefined,
     unsupportedPolicy: typeof a['unsupported'] === 'string' ? a['unsupported'] : undefined,
   });
+
+  const terminals=report.crossCheck?.padCopper?.terminals??[];
+  if (a['nc-review']) {
+    try {
+      const nc=reviewNcGroups(ir,terminals,report.crossCheck?.ir.shorts,a['nc-review']);
+      const matched=terminals.filter(t=>t.decision==='same-terminal' && t.plotStatus==='matched');
+      report.crossCheck.ncReview={...nc,matchedPlots:matched.length};
+    } catch (e) {
+      console.error(e.message);
+      return 2;
+    }
+  }
 
   if (a.out) {
     const outPath = resolve(String(a.out));
@@ -144,6 +157,17 @@ export function cmdReconcile(argv) {
     const {splitFlashes,rows}=report.gerberPads;
     if (splitFlashes.length) console.log('  分片闪绘     '+splitFlashes.length+' 个焊盘层，逐块定位 '+
       rows.filter(r=>r.method==='splitPiece').length+' 次。仍须单独检查焊盘内部和整板连通。');
+    const review=report.crossCheck?.ncReview;
+    if (review) {
+      console.log('  版图复核     '+ncReviewNote(review));
+      console.log(`  制造对应     已确认端子中 ${review.matchedPlots}/${review.confirmedTerminals} 组的铜层闪绘、标注和完整连通体对应。未验证钻孔，不抵消制造侧跨网记录。`);
+      const reasons={incomplete:'层或图形未读全',labels:'脚号或标注不一致',missing:'缺少逐层闪绘',
+        shape:'铜形未证实',separate:'分属多个制造连通体',extra:'连通体另含其他图元',nets:'跨网集合不符'};
+      for (const g of terminals.filter(t=>t.decision==='same-terminal').slice(0,20)) {
+        const detail=g.plotStatus==='matched'?`制造连通体 ${g.plotComponent}，${g.flashes} 次闪绘`:reasons[g.plotStatus];
+        console.log(`               ${g.ref}.${g.pin}  ${detail}`);
+      }
+    }
     const proofs=report.crossCheck?.padCopper;
     for (const s of (proofs?.pieces??[]).slice(0,20)) {
       const match=s.samePartition===null?'输入不全，分组未判定':s.samePartition?'分组一致':'分组冲突';

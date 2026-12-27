@@ -1,4 +1,4 @@
-import { circle, CONTACT_TOL, poly, primLayers, realizePrim, shapeDist } from '../verdict/shapes.js';
+import { circle, CONTACT_TOL, poly, primLayers, realizePrim, rotatedRect, shapeDist } from '../verdict/shapes.js';
 import { padPartition } from '../verdict/connect.js';
 import { summarizeGerber } from './measure.js';
 
@@ -255,10 +255,33 @@ export function attachGerberLabels(gconn,join) {
   }
 }
 
+// F205 复核文件只对版图生效。核对制造侧时要求每层铜形和全体成员逐个对应。
+function terminalShape(p,flash,ap) {
+  const tol=0.000002; // mm，允许 Gerber 坐标及宏参数末位的舍入
+  const near=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y)<=tol;
+  if (!p || !ap || !near(p,flash) || p.partsAbsMm?.length || p.polyAbsoluteMm?.length ||
+      ap.washerPad || (ap.smdPad && p.padType!=='smd')) return false;
+  const [type,w,h,r=0]=p.shapeMm??[];
+  if (type==='ELLIPSE' && w===h) {
+    return ap.shape==='C' && ap.params.length===1 && Math.abs(w-ap.params[0])<=tol;
+  }
+  if (type!=='RECT' || !(w>2*r && h>2*r)) return false;
+  const expected=rotatedRect(0,0,w-2*r,h-2*r,p.rotation??0);
+  let actual;
+  if (r>0 && ap.shape==='KICAD_MACRO' && ap.name==='RoundRect' && Math.abs(ap.radius-r)<=tol) {
+    actual=ap.points;
+  } else if (!r && ap.shape==='R' && ap.params.length===2) {
+    actual=rotatedRect(0,0,...ap.params,0);
+  } else return false;
+  // 四角允许不同起点与方向，禁止重复顶点或对角交叉。
+  return actual.length===4 && actual.some((a,i)=>near(a,expected[0]) && [1,-1].some(step=>
+    expected.every((b,j)=>near(actual[(i+step*j+4)%4],b))));
+}
+
 // F202 先独立重建制造连通体，再查已定位的闪绘。仅补充物理证据，不写回原网名。
-export function padCopperEvidence(ir,rows,splits,layers,gconn,layersVerified) {
+export function padCopperEvidence(ir,rows,splits,layers,gconn,layersVerified,groups=[],multiNet=[]) {
   const contacts=[], pieces=[];
-  if (!splits.length && !rows.some(r=>r.status==='unknownNet')) return null;
+  if (!groups.length && !splits.length && !rows.some(r=>r.status==='unknownNet')) return null;
   const stack=ir.layers.filter(l=>l.kind==='copper').map(l=>l.id);
   const copper=layers.filter(l=>typeof l.layer==='number');
   const complete=layersVerified && stack.length>0 && stack.every(id=>copper.filter(t=>t.layer===id).length===1) &&
@@ -317,5 +340,37 @@ export function padCopperEvidence(ir,rows,splits,layers,gconn,layersVerified) {
     }
     if (peers.length) contacts.push({uid:r.uid,index:r.index,layer:r.layer,ref:r.ref,pin:r.pin,peers});
   }
-  return {allCopperRead:complete,pieces,contacts};
+
+  const byLayer=new Map(copper.map(t=>[t.layer,t.parsed]));
+  function terminalEvidence(g) {
+    const flashes=rows.filter(r=>r.ref===g.ref && r.pin===g.pin);
+    if (!complete) return {plotStatus:'incomplete'};
+    if (flashes.some(t=>!g.uids.includes(t.uid) || t.status!=='same')) return {plotStatus:'labels'};
+    const seen=new Set(), nets=new Set();
+    let comp;
+    for (const uid of g.uids) {
+      const p=pads.get(uid);
+      if (!p?.net || nets.has(p.net)) return {plotStatus:'labels'};
+      nets.add(p.net);
+      const planes=primLayers(p,stack), targets=flashes.filter(t=>t.uid===uid);
+      if (!planes.length || planes.length!==targets.length) return {plotStatus:'missing'};
+      for (const layer of planes) {
+        const t=targets.find(r=>r.layer===layer);
+        const obj=t && plot(t), parsed=byLayer.get(layer);
+        if (!obj || seen.has(obj.uid)) return {plotStatus:'missing'};
+        const ap=parsed.apertures.get(parsed.flashes[t.index].ap);
+        if (!terminalShape(p,obj,ap)) return {plotStatus:'shape'};
+        const c=components.get(obj.uid);
+        if (!c || (comp && c!==comp)) return {plotStatus:'separate'};
+        comp=c;
+        seen.add(obj.uid);
+      }
+    }
+    if (!comp || comp.size!==seen.size || !comp.uids.every(uid=>seen.has(uid))) return {plotStatus:'extra'};
+    const match=multiNet.find(m=>m.comp===comp.id);
+    if (!match || match.nets.length!==nets.size || !match.nets.every(n=>nets.has(n))) return {plotStatus:'nets'};
+    return {plotStatus:'matched',plotComponent:comp.id,flashes:seen.size};
+  }
+  const terminals=groups.map(g=>({...g,...terminalEvidence(g)}));
+  return {allCopperRead:complete,pieces,contacts,...(terminals.length?{terminals}:{})};
 }

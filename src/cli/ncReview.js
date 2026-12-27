@@ -9,7 +9,11 @@ const identity=({ref,pin,pinFunction,uuids})=>({ref,pin,pinFunction,uuids});
 // 只读用户明确传入的复核文件。板文件指纹覆盖钻孔等未完整建模的属性，
 // 另核对实际输入的铜层，防止手工修改过的 IR 沿用同一份决定。
 export function applyNcReview(ir,conn,file) {
-  const groups=conn.contactReview?.terminals ?? [];
+  const review=reviewNcGroups(ir,conn.contactReview?.terminals??[],conn.summary.shorts,file);
+  if (review) conn.ncReview=review;
+}
+
+export function reviewNcGroups(ir,groups,shorts,file) {
   if (!groups.length && !file) return;
   const boardSha256=ir.import?.boardSha256;
   const {prims,layers,copperLayers,reviewLines,reviewPolygons}=ir;
@@ -47,8 +51,8 @@ export function applyNcReview(ir,conn,file) {
     }
     return {...info,decision};
   });
-  conn.ncReview={candidateTerminals:groups.length,confirmedTerminals,confirmedPairs,
-    remainingShorts:conn.summary.shorts-confirmedTerminals,
+  return {candidateTerminals:groups.length,confirmedTerminals,confirmedPairs,
+    remainingShorts:shorts-confirmedTerminals,
     template:bound ? {kind,boardSha256,copperSha256,terminals} : null};
 }
 
