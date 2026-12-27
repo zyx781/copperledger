@@ -472,3 +472,52 @@ test('F177 两片覆铜必须都确认填充才合并，正逆序输出相同的
     }
   }
 });
+
+test('F199 非金属化圆孔被钻头完整覆盖，不能把两条走线或正反面接通', () => {
+  const {ir,stats,warnings}=fourLayers(`
+    (segment (start -2 0) (end -0.4 0) (width 0.1) (layer F.Cu) (net 1))
+    (segment (start 0.4 0) (end 2 0) (width 0.1) (layer F.Cu) (net 2))
+    (segment (start 0 0) (end 0 2) (width 0.1) (layer B.Cu) (net 2))
+    (footprint X (layer F.Cu) (at 0 0)
+      (pad "" np_thru_hole circle (at 0 0) (size 1 1) (drill 1) (layers *.Cu *.Mask) (uuid h1))
+      (pad "" np_thru_hole circle (at 5 0) (size 1.3 1.3) (drill 1.5) (layers *.Cu))
+      (pad 1 smd circle (at 9 0) (size 1 1) (layers F.Cu)))`);
+  assert.equal(stats.npthDrillOnly,2);
+  assert.deepEqual([stats.pads,stats.padsModeled,stats.padCoverage],[1,1,1]);
+  assert.deepEqual(ir.npth.map(h=>[h.uid,h.hole.r,h.copper]),[[4,0.5,'none'],[5,0.75,'none']]);
+  assert.equal(ir.npth[0].uuid,'h1');
+  assert.equal(ir.prims.at(-1).uid,6);
+  assert.equal(buildConnectivity(ir).summary.components,4);
+  assert.equal(buildConnectivity(ir).summary.shorts,0);
+  assert.ok(warnings.some(w=>w.includes('保留钻孔记录')));
+});
+
+test('F199 长圆槽随焊盘转动，分列仅阻焊的孔与无铜却带网络声明的孔', () => {
+  const {ir,stats,warnings}=fourLayers(`(footprint X (layer F.Cu) (at 10 20 90)
+    (pad "" np_thru_hole oval (at 2 0 90) (size 0.85 0.6) (drill oval 0.85 0.6) (layers *.Cu))
+    (pad "" np_thru_hole circle (at 3 0) (size 1 1) (drill 1) (layers *.Mask))
+    (pad 9 np_thru_hole circle (at 4 0) (size 1 1) (drill 1) (layers *.Cu) (net 1)))`);
+  assert.deepEqual([stats.npthDrillOnly,stats.npthWithNet,stats.nonCopperPads,stats.pads],[2,1,1,0]);
+  assert.equal(stats.padCoverage,null);
+  const [slot,mask,named]=ir.npth;
+  assert.deepEqual([slot.hole.a,slot.hole.b,slot.hole.r],[{x:10,y:18.125},{x:10,y:17.875},0.3]);
+  assert.equal(mask.copper,'mask-only');
+  assert.deepEqual([named.padNumber,named.net],['9','A']);
+  assert.equal(ir.prims.length,0);
+  assert.ok(warnings.some(w=>w.includes('带有网络声明')));
+});
+
+test('F199 有焊环、偏移、特殊形状、分层焊盘、缺失钻孔或镀通孔均不能整块扣铜', () => {
+  const {ir,stats,warnings}=fourLayers(`(footprint X (layer F.Cu) (at 0 0)
+    (pad 1 np_thru_hole circle (at 0 0) (size 1.1 1.1) (drill 1) (layers *.Cu))
+    (pad 2 np_thru_hole oval (at 2 0) (size 1.1 1) (drill oval 1 1.2) (layers *.Cu))
+    (pad 3 np_thru_hole circle (at 4 0) (size 1 1) (drill 1 (offset 0.25 0)) (layers *.Cu))
+    (pad 4 np_thru_hole rect (at 6 0) (size 1 1) (drill 1.5) (layers *.Cu))
+    (pad 5 np_thru_hole circle (at 8 0) (size 1 1) (drill 1) (layers *.Cu) (padstack (mode custom)))
+    (pad 6 np_thru_hole circle (at 10 0) (size 1 1) (layers *.Cu))
+    (pad 7 thru_hole circle (at 12 0) (size 1 1) (drill 1) (layers *.Cu)))`);
+  assert.deepEqual([stats.npthDrillOnly,stats.npthCopperReview,stats.npthUnknown],[0,6,1]);
+  assert.equal(ir.npth.length,6);
+  assert.equal(ir.prims.length,7);
+  assert.ok(warnings.some(w=>w.includes('钻孔几何没进 IR，不是没有')));
+});

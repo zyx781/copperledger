@@ -111,6 +111,8 @@ function loadBoard(src) {
         padsUnsupported: stats.padsUnsupported,
         footprintCopper: {...stats.footprintCopper, contacts:footprintContacts(ir).length},
         nonCopperPads: stats.nonCopperPads,
+        ...(stats.npthDrillOnly ? {npthDrillOnly:stats.npthDrillOnly} : {}),
+        ...(stats.npthCopperReview ? {npthCopperReview:stats.npthCopperReview} : {}),
         chamferedPads: stats.chamferedPads,
         offsetPads: stats.offsetPads,
         partialVias: stats.partialVias,

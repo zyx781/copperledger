@@ -78,6 +78,19 @@ const children = (node, name) => node.filter((x) => Array.isArray(x) && x[0] ===
 /** 取子节点的数值参数 */
 const nums = (node) => (node ?? []).slice(1).filter((x) => typeof x === 'string' && /^-?\d/.test(x)).map(Number);
 
+// F199 圆、长圆都是轴对齐的胶囊，钻孔与焊盘共用旋转角。只有轮廓被钻孔
+// 完整包住，且没有额外铜形或偏移，才能断言该 NPTH 不提供焊盘铜。
+function drillOnlyPad(pad, shape, size, drill) {
+  if (!drill || !['circle','oval'].includes(shape) || size.length!==2 ||
+      size.some(n=>!(n>0) || !Number.isFinite(n)) || (shape==='circle' && size[0]!==size[1])) return false;
+  if (child(pad,'padstack') || child(pad,'primitives') || child(pad,'offset') ||
+      children(pad,'drill').length!==1 || children(pad,'size').length!==1 || child(pad,'size').length!==3) return false;
+  const oval=drill[1]==='oval', dims=oval ? 4 : 2;
+  if (drill.length!==dims || drill.slice(1).some(Array.isArray)) return false;
+  const width=Number(drill[oval ? 2 : 1]), height=oval ? Number(drill[3]) : width;
+  return Number.isFinite(width) && Number.isFinite(height) && size[0]<=width && size[1]<=height;
+}
+
 /**
  * 读图元的 `(uuid …)`。
  *
@@ -393,6 +406,7 @@ export function kicadPcbToIr(text, opts = {}) {
   const stats = {
     segments: 0, arcs: 0, vias: 0, zones: 0, zonesWithoutFill: 0,
     footprints: 0, pads: 0, padsUnsupported: 0, netsDeclared: 0,
+    npthDrillOnly: 0, npthWithNet: 0, npthUnknown: 0, npthCopperReview: 0,
     nonCopperPads: 0, chamferedPads: 0, offsetPads: 0, partialVias: 0,
     invalidLayers: 0, ringLayersRemoved: 0, ringSettingsUnknown: 0,
     arcSagittaMaxMm: 0, zonePolygons: 0,
@@ -542,6 +556,7 @@ export function kicadPcbToIr(text, opts = {}) {
   let uid = 0;
   const push = (p) => { p.uid = ++uid; prims.push(p); return p; };
   const rings = [];
+  const npth = [];
   const ringSettings = (node, prim, radians=0) => {
     if (child(node, 'remove_unused_layers')?.[1] !== 'yes') return;
     const ends = child(node, 'keep_end_layers')?.[1];
@@ -740,8 +755,29 @@ export function kicadPcbToIr(text, opts = {}) {
       const through = layerNames.includes('*.Cu');
       const padLayers = layerNames.flatMap(n => n === 'F&B.Cu' ? [1,2] : [layerIdOf(n)]).filter(l => l !== null);
       // 开钢网和阻焊开窗也使用 pad 记录。只有声明铜层的对象才能参与铜的连通性。
-      if (!through && !padLayers.length && layerNames.length &&
-          layerNames.every(n => /^(?:F|B|\*)\.(?:Mask|Paste|SilkS|Adhes)$/.test(n))) {
+      const noCopper=!through && !padLayers.length && layerNames.length &&
+          layerNames.every(n => /^(?:F|B|\*)\.(?:Mask|Paste|SilkS|Adhes)$/.test(n));
+      if (type==='np_thru_hole') {
+        const drill=child(pad,'drill'), point=rot(px,py);
+        const center={x:fx+point.x,y:fy+point.y};
+        const valid=[px,py,center.x,center.y,angle].every(Number.isFinite);
+        const hole=valid ? ringDrill(center,drill,-angle*Math.PI/180) : null;
+        const covered=hole && (through || (padLayers.length && padLayers.every(id=>copperLayerIds.includes(id)))) &&
+          drillOnlyPad(pad,shape,size,drill);
+        // 保留机械孔，包括仅声明阻焊层者。纯钻孔占用原编号，后续铜对象的 uid 不漂移。
+        const record={...part,uuid:uuidOf(pad),padNumber:String(padName),net,center:valid ? center : null,
+          hole,sourceLayers:layerNames,outline:shape,sizeMm:size,copper:noCopper ? 'mask-only' : covered ? 'none' : 'unresolved'};
+        npth.push(record);
+        if (!hole) stats.npthUnknown++;
+        if (noCopper || covered) {
+          if (net) stats.npthWithNet++;
+          if (noCopper) stats.nonCopperPads++;
+          else { stats.npthDrillOnly++; record.uid=++uid; }
+          continue;
+        }
+        stats.npthCopperReview++;
+      }
+      if (noCopper) {
         stats.nonCopperPads++;
         continue;
       }
@@ -924,6 +960,10 @@ export function kicadPcbToIr(text, opts = {}) {
   stats.padCoverage = stats.pads ? +(stats.padsModeled / stats.pads).toFixed(4) : null;
   if (stats.invalidLayers) warnings.push(`${stats.invalidLayers} 个过孔或焊盘铜层范围无效，没进 IR，不是没有。`);
   if (stats.nonCopperPads) warnings.push(`${stats.nonCopperPads} 条 pad 记录仅用于锡膏、阻焊等非铜层，已从铜焊盘统计中分列。`);
+  if (stats.npthDrillOnly) warnings.push(`${stats.npthDrillOnly} 个非金属化孔完整覆盖了焊盘轮廓，已保留钻孔记录，不作为铜焊盘或跨层连接。未核对孔壁间距。`);
+  if (stats.npthWithNet) warnings.push(`${stats.npthWithNet} 个没有焊盘铜的非金属化孔带有网络声明，已分列，需核对设计意图。`);
+  if (stats.npthUnknown) warnings.push(`${stats.npthUnknown} 个非金属化孔的钻孔几何没进 IR，不是没有。`);
+  if (stats.npthCopperReview) warnings.push(`${stats.npthCopperReview} 个非金属化孔可能保留焊环或形状未确认，沿用焊盘近似，须另查孔内和跨层连接。`);
   if (stats.ringSettingsUnknown) warnings.push(`${stats.ringSettingsUnknown} 个对象的去环设置不全，去环信息没进 IR，不是没有，暂按保留铜环处理。`);
   if (stats.ringLayersRemoved) warnings.push(`按端层、填充连接和同网走线去除 ${stats.ringLayersRemoved} 个未用层铜环。孔壁间距仍需独立复核。`);
   if (stats.padsUnsupported > 0) {
@@ -958,6 +998,7 @@ export function kicadPcbToIr(text, opts = {}) {
     copperLayers: copperLayerIds,
     nets: [...declaredNets.keys()].sort().map((name, i) => ({ name, index: i })),
     prims,
+    ...(npth.length ? {npth} : {}),
     rules: [],
     approx: {
       source: 'kicad-filled-polygons',
@@ -981,7 +1022,7 @@ export function kicadPcbToIr(text, opts = {}) {
   };
 
   if (!cuNames.length) warnings.push('文件里没有铜层声明，layers 为空');
-  if (!prims.length) warnings.push('没有解析出任何图元');
+  if (!prims.length) warnings.push(npth.length ? '没有解析出铜图元，机械孔单列。' : '没有解析出任何图元');
   if (stats.footprintsNoPosition) {
     warnings.push(
       `${stats.footprintsNoPosition} 个器件既没有 (at) 也没有可用的 (transform (translate …))，位置无法确定 → 这些器件的焊盘一个都没收（不是"没有焊盘"）`,
