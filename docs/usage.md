@@ -728,7 +728,11 @@ Drill_PTH_Through.DRL    Drill_PTH_Through_Via.DRL  PCB下单必读.txt …
 node bin/copperledger.js reconcile cases/case4-pfc/ir.json --gerber cases/case4-pfc/gerber.zip
 ```
 
-`--gerber` 吃 zip 也吃解包目录。实测输出：
+对账可读 ZIP 或解包目录。嘉立创原生 4.5 格式绝对毫米坐标、等比例且未旋转镜像时，程序从同一 PCB 的 `exportMeta.canvasOriginMm` 恢复板坐标。只加一次画布原点，光圈局部几何不变。导出层坐标声明不一致时重新按同一设置导出。旧 IR 缺原点时先重新导入。
+
+`layers[].gerber.padRegions` 记录嘉立创 Pad 组中导出为 G36 的多边形焊盘。程序按层逐个核对完整轮廓，唯一对应后才从应有 D03 数和待核覆铜面积中扣除。原始闪绘数和区域总面积保留。
+
+以下是 PFC 样例的输出。
 
 ```
 ok   板框尺寸（Gerber .GKO ↔ IR outline，双向）  Gerber 120.00×145.00mm vs IR 120.00×145.00mm，Δ宽 0 Δ高 0
@@ -901,7 +905,7 @@ GET  /api/export/:id/report.html|verdict.json|model.json|opens.csv
 最小门禁（离线，无客户端）：
 
 ```yaml
-- run: node --test                                                   # 921 条单测（71 个文件）
+- run: node --test                                                   # 926 条单测（71 个文件）
 - run: node bin/copperledger.js selftest
 - run: node bin/copperledger.js cases
 - run: node bin/copperledger.js site --out site                # 静态站点能生成（页数/零外链在 CI 里另查）

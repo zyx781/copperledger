@@ -723,3 +723,23 @@ test('F214 保留泪滴闭合路径、旋向和网名，断开的路径不能变
   assert.equal(buildConnectivity(board).summary.shorts,1);
   assert.ok(validateIR({...board,prims:[{...p,poly:[{}, {}, {}]}]}).length>0);
 });
+
+test('F215 板级画布原点只登记到元数据，不改变板坐标或套用封装原点',()=>{
+  const read=cs=>{
+    const lines=[rec('DOCHEAD',undefined,{docType:'PCB',uuid:'origin'}),
+      rec('LAYER','["LAYER",1]',{layerType:'TOP',use:true}),
+      rec('LINE','l1',{layerId:1,netName:'N',startX:100,startY:200,endX:200,endY:200,width:5}),
+      ...cs.map((c,i)=>rec('CANVAS','c'+i,c))];
+    const [doc]=splitDocuments(parseRecordStream(lines.join('\n')).records);
+    return docToBoard(doc,new Map()).board;
+  };
+  const c={originX:-45,originY:1809},b=read([c]);
+  assert.deepEqual(b.exportMeta.canvasOriginMm,{x:-45*.0254,y:1809*.0254});
+  assert.deepEqual(b.prims,read([]).prims);
+  assert.equal(b.prims.length,1);
+  for(const cs of [[],[c,c],[{...c,originY:'1809'}]]) {
+    const meta=read(cs).exportMeta;
+    assert.equal(meta.canvasOriginMm,undefined);
+    assert.equal(!!meta.canvasOriginInvalid,cs.length>0);
+  }
+});

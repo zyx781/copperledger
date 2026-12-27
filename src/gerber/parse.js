@@ -29,7 +29,7 @@ import { readMacro, macroAperture, isMacroFlash } from './macros.js';
  * @typedef {{x:number,y:number}} Pt
  * @typedef {{kind:'flash', x:number,y:number, ap:number, pad?:{ref:string,pin:string,net:string|null}, netName?:string, component?:string}} Flash
  * @typedef {{kind:'draw', a:Pt, b:Pt, ap:number, component?:string, netName?:string}} Draw
- * @typedef {{kind:'region', pts:Pt[], component?:string, netName?:string, teardrop?:boolean}} Region
+ * @typedef {{kind:'region', pts:Pt[], component?:string, netName?:string, teardrop?:boolean, padRegion?:boolean, arcApprox?:boolean}} Region
  * @typedef {Flash|Draw|Region} GerberPrim
  */
 
@@ -43,7 +43,7 @@ import { readMacro, macroAperture, isMacroFlash } from './macros.js';
  *   flashes:Flash[], draws:Draw[], regions:Region[],
  *   bbox:null|{minX:number,minY:number,maxX:number,maxY:number},
  *   stats:Record<string,number>, unsupported:string[], comments:string[], fileAttributes:Record<string,string[]>,
- *   attributeIssues:string[], standardFrame:boolean
+ *   attributeIssues:string[], standardFrame:boolean, easyEdaFrame?:boolean
  * }}
  */
 export function parseGerber(text) {
@@ -80,6 +80,7 @@ export function parseGerber(text) {
   let regionMode = false;
   // F214 只有嘉立创导出头和完整的同名分组可以提供泪滴来源，注释不改变实际几何。
   let jlc = false, dropStart = -1, dropError = false;
+  let padStart = -1, padError = false, arcApprox = false;
   let regionComponent = null, regionNet = null;
   /** @type {Pt[]} */
   let contour = [];
@@ -100,7 +101,7 @@ export function parseGerber(text) {
   // 弧点表排除起点、包含终点，区域已有起点，独立绘线须从当前坐标起画。
   const interpolateArc = (x,y,cmd) => {
     const a={x:curX,y:curY}, b={x,y};
-    const pts=singleQuadrant ? null : arcPoints(a,b,interpolate===3,cmd,coord,scale*10**(-decDigits));
+    const pts=singleQuadrant ? null : arcPoints(a,b,interpolate===3,cmd,coord,scale*10**(-decDigits), regionMode && padStart>=0);
     if (!pts) {
       unsupported.push(`${singleQuadrant ? 'G74 单象限' : '圆心或半径无效'}的圆弧没进 IR，不是没有，暂以弦表示: ${cmd}`);
       return [b];
@@ -122,7 +123,7 @@ export function parseGerber(text) {
       }
       for (const cmd of body.split('*').filter((s) => s.trim())) {
         const c = cmd.trim();
-        if (/^(?:LM|LR|LS|OF|MI|SF|IR|AS|SR|LPC|IPNEG)/.test(c)) standardFrame = false;
+        if (/^(?:LM|LR|LS|OF|MI|SF|IR|AS|SR|IPNEG)/.test(c)) standardFrame = false;
         if (c.startsWith('FS')) {
           if (formatSeen || !/^FSLAX(\d)(\d)Y\1\2$/.test(c)) standardFrame = false;
           formatSeen = true;
@@ -203,6 +204,11 @@ export function parseGerber(text) {
         comments.push(comment);
         if (/^EasyEDA Pro v\d+\.\d+\.\d+(?:,|$)/.test(comment)) jlc = true;
         if (jlc && / (Start|End)$/.test(comment)) {
+          if (comment === 'Pad Start' && padStart < 0 && !regionMode) padStart = regions.length;
+          else if (comment === 'Pad End' && padStart >= 0 && !regionMode) {
+            for (let i=padStart; i<regions.length; i++) regions[i].padRegion = true;
+            padStart = -1;
+          } else if (padStart >= 0 || comment.startsWith('Pad ')) padError = true;
           if (comment === 'TearDrop Start' && dropStart < 0 && !regionMode) dropStart = regions.length;
           else if (comment === 'TearDrop End' && dropStart >= 0 && !regionMode) {
             for (let i=dropStart; i<regions.length; i++) regions[i].teardrop = true;
@@ -221,12 +227,16 @@ export function parseGerber(text) {
         else if (g === 2) interpolate = 2;
         else if (g === 3) interpolate = 3;
         else if (g === 36) {
+          if (padStart>=0 && regionMode) padError=true;
+          arcApprox = false;
           regionMode = true;
           contour = [];
           regionComponent = attributes.graphic();
           regionNet = attributes.net();
         }
         else if (g === 37) {
+          if (padStart>=0 && (!regionMode || contour.length<4 || contour[0].x!==contour.at(-1).x ||
+              contour[0].y!==contour.at(-1).y)) padError=true;
           // 只用单一、闭合的直线轮廓定位封装图形，不给近似形状附加身份。
           let component = null, netName = null;
           // 区域轮廓常常把起点重复写在末尾，去掉这个重复点（与板框环的处理一致）
@@ -242,7 +252,7 @@ export function parseGerber(text) {
             }
           }
           if (contour.length >= 3) {
-            regions.push({ kind: 'region', pts: contour, ...(component ? {component} : {}), ...(netName ? {netName} : {}) });
+            regions.push({ kind: 'region', pts: contour, ...(padStart>=0 && arcApprox ? {arcApprox:true} : {}), ...(component ? {component} : {}), ...(netName ? {netName} : {}) });
             stats.regions++;
             stats.regionContours++;
           }
@@ -275,6 +285,8 @@ export function parseGerber(text) {
       const op = dm ? Number(dm[1]) : 0;
 
       if (regionMode) {
+        if (padStart>=0 && ((op===2 && contour.length) || op===3 || (op===1 && !contour.length))) padError=true;
+        if (op===1 && interpolate!==1) arcApprox=true;
         if ((op===2 && contour.length) || (op===1 && interpolate!==1) ||
             attributes.graphic()!==regionComponent || attributes.net()!==regionNet) regionComponent=regionNet=null;
         if (op === 2) { contour = [{ x: nx, y: ny }]; }
@@ -327,6 +339,10 @@ export function parseGerber(text) {
   for (const d of draws) { extend(d.a.x, d.a.y); extend(d.b.x, d.b.y); }
   for (const r of regions) for (const p of r.pts) extend(p.x, p.y);
 
+  if (padError || padStart >= 0) {
+    for (const r of regions) delete r.padRegion;
+    unsupported.push('嘉立创焊盘分组或区域轮廓不完整，不能作为焊盘核数。');
+  }
   if (dropError || dropStart >= 0) {
     for (const r of regions) delete r.teardrop;
     unsupported.push('嘉立创泪滴分组不完整，独立泪滴归属没进 IR，不是没有。');
@@ -357,7 +373,11 @@ export function parseGerber(text) {
     comments,
     fileAttributes: attributes.file,
     attributeIssues: attributes.issues,
-    standardFrame: standardFrame && formatSeen && unitSeen,
+    standardFrame: standardFrame && formatSeen && unitSeen && !stats.lpcPolarityBlocks,
+    // LPC 改变曝光极性，不改变坐标系。仍保留不支持项，不能用于放行。
+    ...(jlc ? {easyEdaFrame: standardFrame && formatSeen && unitSeen && scale===1 &&
+      intDigits===4 && decDigits===5 && comments.filter(s=>s.startsWith('Scale:')).join('')===
+        'Scale: 100 percent, Rotated: No, Reflected: No'} : {}),
   };
 }
 
@@ -371,8 +391,9 @@ export function parseGerber(text) {
  * @param {string} cmd 原始命令（用于取 I/J）
  * @param {(s:string)=>number} coordFn
  * @param {number} resolution 坐标最小单位（mm）
+ * @param {boolean} precisePad 明确的焊盘区域按 0.0001 mm 弓高细分
  */
-function arcPoints(a, b, ccw, cmd, coordFn, resolution) {
+function arcPoints(a, b, ccw, cmd, coordFn, resolution, precisePad=false) {
   const im = /I([+-]?\d+)/.exec(cmd);
   const jm = /J([+-]?\d+)/.exec(cmd);
   if (!im && !jm) return null;
@@ -390,7 +411,10 @@ function arcPoints(a, b, ccw, cmd, coordFn, resolution) {
     while (a1 >= a0) a1 -= Math.PI * 2;
   }
   const sweep = a1 - a0;
-  const steps = Math.max(4, Math.min(256, Math.ceil(Math.abs(sweep) / (Math.PI / 36))));
+  // 大半径的安装孔分瓣焊盘用固定 5° 弦会超出对账误差。限制弓高，同时限制异常输入的展开量。
+  const step=precisePad ? Math.min(Math.PI/36,2*Math.acos(Math.max(-1,1-0.0001/r))) : Math.PI/36;
+  const steps=Math.max(4,Math.ceil(Math.abs(sweep)/step));
+  if (steps>(precisePad?2048:256)) return null;
   const out = [];
   for (let i = 1; i <= steps; i++) {
     const t = a0 + (sweep * i) / steps;

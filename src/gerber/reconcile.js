@@ -32,6 +32,7 @@ import { compareShorts, gerberConnectivity, joinNetsOntoGerber } from './connect
 import { kicadGerberLayers, kicadPadLabels, attachGerberLabels, padCopperEvidence } from './kicad.js';
 import { kicadFootprintCopper } from './footprint.js';
 import { irCopperCoverage } from './coverage.js';
+import { easyEdaLayers, easyEdaRegionPads } from './easyeda.js';
 
 /**
  * Gerber 扩展名 → IR 层号（外层固定，内层用 .G<n>）。
@@ -229,8 +230,9 @@ export function reconcile(ir, gerberLayers, opts = {}) {
   const unsupportedSemantics = [];
 
   const kicad = ir.channel === 'kicad-offline' || ir.exportMeta?.channel === 'kicad-offline';
-  const prepared = kicad ? kicadGerberLayers(ir, gerberLayers, checks, opts.layerMap)
-    : gerberLayers.map(g => ({ ...g, layer:layerOfFile(g.name, opts.layerMap) }));
+  const eda = kicad ? null : easyEdaLayers(ir,
+    gerberLayers.map(g => ({ ...g, layer:layerOfFile(g.name, opts.layerMap) })),checks);
+  const prepared = eda ? eda.layers : kicadGerberLayers(ir,gerberLayers,checks,opts.layerMap);
   const layersVerified=kicad && !checks.length;
   const gerberPads = kicad ? kicadPadLabels(ir,prepared,checks) : null;
   const strokes=ir.exportMeta?.pours?.pendingStrokes;
@@ -263,7 +265,7 @@ export function reconcile(ir, gerberLayers, opts = {}) {
     const offsetMm=bg ? Math.max(...['minX','maxX','minY','maxY'].map(k=>Math.abs(bg[k]-bi[k]))) : null;
     // 宽高及位置使用原值比较，仅展示时舍入。
     const sizeOk=bg && ['X','Y'].every(k=>Math.abs((bg['max'+k]-bg['min'+k])-(bi['max'+k]-bi['min'+k]))<=tolMm);
-    const ok=!!sizeOk && (!kicad || offsetMm<=tolMm);
+    const ok=!!sizeOk && ((!kicad && !eda?.origin) || offsetMm<=tolMm);
     const note=profile ? `；Gerber 按 ${profile.tolMm} mm 拼接，非零接缝 ${profile.seams} 处，最大 ${profile.maxGapMm.toFixed(7)} mm。仅比较外接尺寸与位置。` : '';
     checks.push({
       name: '板框尺寸（Gerber ↔ IR outline，双向）',
@@ -297,14 +299,21 @@ export function reconcile(ir, gerberLayers, opts = {}) {
 
     // 只对一一定位的独立铜块追加计数。重复曝光或缺块仍保留原判词。
     const extra = gerberPads?.splitFlashes.filter(f=>f.layer===layerId).reduce((n,f)=>n+f.pieces-1,0) ?? 0;
-    const flashWant = box.pads + box.vias + extra;
+    const padRegions=eda && !eda.unconfirmed ? easyEdaRegionPads(ir,g,copperLayers) : null;
+    const inRegions=padRegions?.matched.length??0;
+    if(padRegions) checks.push({
+      name:`层 ${layerId}：嘉立创多边形焊盘 ↔ Gerber Pad 区域`,
+      ok:inRegions===padRegions.count,
+      detail:`Pad 组 ${padRegions.count} 个区域，逐个按闭合轮廓唯一定位 ${inRegions} 个。其余不抵扣闪绘数和覆铜面积。`,
+    });
+    const flashWant = box.pads + box.vias + extra - inRegions;
     const flashDiff = s.flashes - flashWant;
     const missingPart = gerberPads?.rows.some(p=>p.layer===layerId && p.reason==='splitFlashMismatch');
     const flashOk = flashDiff!==0 ? false : missingPart ? null : true;
     checks.push({
       name: `层 ${layerId}：焊盘+过孔 ↔ Gerber flash`,
       ok: flashOk,
-      detail: `IR ${flashWant}（焊盘 ${box.pads} + 过孔 ${box.vias}${extra?' + 分片闪绘 '+extra:''}） vs Gerber ${s.flashes}，差 ${flashDiff}` +
+      detail: `IR ${flashWant}（焊盘 ${box.pads} + 过孔 ${box.vias}${extra?' + 分片闪绘 '+extra:''}${inRegions?' − 区域焊盘 '+inRegions:''}） vs Gerber ${s.flashes}，差 ${flashDiff}` +
         (missingPart ? '。分片焊盘尚未逐块定位，数量相符也不能确认曝光完整。' : ''),
     });
 
@@ -318,7 +327,7 @@ export function reconcile(ir, gerberLayers, opts = {}) {
     const irBoxForCmp = box.bboxInBoard ?? box.bbox;
     const cmp = bboxCompare(s.bbox, irBoxForCmp, tolMm);
     // 同尺寸 + 只是平移 = 坐标系原点不同，不是"Gerber 多画了铜"（F108）。
-    const alignedByTranslation = !kicad && cmp.contained === false && cmp.sameExtent === true;
+    const alignedByTranslation = !kicad && !eda?.origin && cmp.contained === false && cmp.sameExtent === true;
     const offBoardNote = box.bboxInBoard && box.bbox
       && (box.bboxInBoard.minX !== box.bbox.minX || box.bboxInBoard.maxX !== box.bbox.maxX
         || box.bboxInBoard.minY !== box.bbox.minY || box.bboxInBoard.maxY !== box.bbox.maxY)
@@ -339,7 +348,7 @@ export function reconcile(ir, gerberLayers, opts = {}) {
     // F214 保留所有区域的原始统计，带明确分组的泪滴单独核对，不能用多余泪滴补足缺失的覆铜。
     const tdCount = s.teardrops ?? 0, tdIr = box.teardrops ?? 0;
     const tdArea = s.areaTeardropMm2 ?? 0, tdWant = box.areaTeardropMm2 ?? 0;
-    const otherArea = s.areaRegionMm2 - tdArea;
+    const otherArea = s.areaRegionMm2 - tdArea - (padRegions?.areaMm2??0);
     if (offlineFills && (tdCount || tdIr)) {
       const paired = tdIr === tdCount && tdWant > 0 && Math.abs(tdArea/tdWant-1) <= areaTol;
       checks.push({
@@ -356,7 +365,7 @@ export function reconcile(ir, gerberLayers, opts = {}) {
       checks.push({
         name: `层 ${layerId}：覆铜填充面积 ↔ Gerber region`,
         ok: ok !== false,
-        detail: `IR ${box.areaPourMm2.toFixed(2)} mm²（${box.pours} 块填充）vs Gerber ${otherArea.toFixed(2)} mm²（${s.regions-tdCount} 块非泪滴区域），比 ${ratio === null ? 'n/a' : ratio.toFixed(4)}`,
+        detail: `IR ${box.areaPourMm2.toFixed(2)} mm²（${box.pours} 块填充）vs Gerber ${otherArea.toFixed(2)} mm²（${s.regions-tdCount-inRegions} 块剩余区域），比 ${ratio === null ? 'n/a' : ratio.toFixed(4)}`,
       });
     }
 
@@ -368,6 +377,7 @@ export function reconcile(ir, gerberLayers, opts = {}) {
         areaFlashMm2: s.areaFlashMm2, areaDrawMm2: s.areaDrawMm2, areaRegionMm2: s.areaRegionMm2,
         areaTotalMm2: s.areaTotalMm2,
         ...(tdCount ? {teardrops:tdCount,areaTeardropMm2:tdArea} : {}),
+        ...(padRegions ? {padRegions} : {}),
         approximated: s.approximated,
         bbox: s.bbox,
         unsupported: s.unsupported,
@@ -392,7 +402,7 @@ export function reconcile(ir, gerberLayers, opts = {}) {
       pourCheck,
       // 覆铜：编辑器通道的 IR 只有轮廓、Gerber 是真实填充 —— 口径不同，只报数不判定
       pourNote: box.pours
-        ? `IR 覆铜 ${box.pours} 块、面积 ${box.areaPourMm2.toFixed(2)} mm²（${offlineFills ? '填充结果' : kicad ? '板文件保存的填充，部分可能待核，不按面积判定' : '只有轮廓，与 Gerber 的填充不可比'}）。Gerber 非泪滴区域 ${s.regions-tdCount} 块、面积 ${otherArea.toFixed(2)} mm²`
+        ? `IR 覆铜 ${box.pours} 块、面积 ${box.areaPourMm2.toFixed(2)} mm²（${offlineFills ? '填充结果' : kicad ? '板文件保存的填充，部分可能待核，不按面积判定' : '只有轮廓，与 Gerber 的填充不可比'}）。Gerber 剩余区域 ${s.regions-tdCount-inRegions} 块、面积 ${otherArea.toFixed(2)} mm²`
         : box.pourStrokePaths ? `本层有 ${box.pourStrokePaths} 条覆铜描边路径，无填充区域` : 'IR 里这一层没有覆铜',
     });
   }
@@ -410,7 +420,7 @@ export function reconcile(ir, gerberLayers, opts = {}) {
   //   ① 版图判为不同网络的铜，制造输出里是不是连成了一体？（漏判）
   //   ② 版图判为短路的网络，制造输出里是否真的连着？（印证）
   let crossCheck = null;
-  const canCross = opts.crossCheck !== false && gerberLayers.every((l) => l.parsed);
+  const canCross = !eda?.unconfirmed && opts.crossCheck !== false && gerberLayers.every((l) => l.parsed);
   if (canCross) {
     const gconn = gerberConnectivity(prepared);
     const join = joinNetsOntoGerber(ir, gconn);
@@ -532,6 +542,7 @@ export function reconcile(ir, gerberLayers, opts = {}) {
     gerberFiles: prepared.map(g => ({ name:g.name, layer:g.layer, ...g.summary,
       ...(kicad ? { fileAttributes:g.parsed?.fileAttributes, boardFrame:g.layer !== null } : {}) })),
     ...(kicad ? { gerberPads } : {}),
+    ...(eda?.origin ? {canvasOriginMm:eda.origin} : {}),
     layers,
     crossCheck,
     unsupportedSemantics,
@@ -553,6 +564,7 @@ export function reconcile(ir, gerberLayers, opts = {}) {
         + '已用 X86-PC（4 层，真实导出 `Gerber_InnerLayer1.G1`/`Gerber_InnerLayer2.G2`）实测确认：'
         + '按此映射，四个铜层的覆铜面积比 0.9993～1.0006（F108）',
       kicad ? '若使用镜像或自定义导出原点，请重新按原点导出。相同网名或相同坐标不能证明工程版本相同。'
+        : eda?.origin ? `嘉立创板坐标 = Gerber 坐标 + CANVAS 原点 (${eda.origin.x}, ${eda.origin.y}) mm。光圈内的相对坐标不变，未按图形拟合偏移。`
         : 'Gerber 按导出原点落坐标、IR 用板内坐标：两者常差一个常数平移；「铜落在范围内」在"同尺寸 + 平移"时判通过并报出平移量，'
         + 'IR 侧只用与板框相交的铜（板外图元编辑器不画，F89/F108）',
       '覆盖率为采样点命中率，走线步长不超过 0.2 mm，容差 0.02 mm，不保证整段连续',

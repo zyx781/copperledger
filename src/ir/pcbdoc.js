@@ -320,7 +320,8 @@ export function polygonPadAbs(def, comp, h, opts = {}) {
   if (shapeType !== 'POLYGON') return null;
   const path = def.defaultPad?.path;
   if (!Array.isArray(path) || !path.length) return null;
-  const parsed = parsePath(path, { scale: MIL, arcSense: opts.arcSense ?? -1 });
+  // F215 与 Gerber Pad 区域共用 0.0001 mm 弓高预算，避免大半径分瓣焊盘的两条弦误差叠加。
+  const parsed = parsePath(path, { scale: MIL, arcSense: opts.arcSense ?? -1, tolMm:0.0001 });
   if (opts.notePath) opts.notePath(parsed, 'PAD');
   if (opts.info) opts.info.approxErrMm = parsed.approxErrMm;
   // 取最大的那个闭合环：多边形焊盘有洞的情形语料里没有，出现了也按外环处理（写进注释，不静默）
@@ -1123,8 +1124,13 @@ export function docToBoard(doc, docsByUuid, opts = {}) {
 
   board.keepouts = keepouts;
 
+  const canvases = picks(doc,'CANVAS');
+  const canvas = canvases.length===1 && canvases[0].body;
+  const hasOrigin = canvas && [canvas.originX,canvas.originY].every(Number.isFinite);
+  if (canvases.length && !hasOrigin) warnings.push('画布原点无效或不唯一，不能据此换算 Gerber 坐标。');
   board.exportMeta = {
     channel: 'epro2-offline',
+    ...(hasOrigin ? {canvasOriginMm:{x:canvas.originX*MIL,y:canvas.originY*MIL}} : canvases.length ? {canvasOriginInvalid:true} : {}),
     docUuid: doc.uuid,
     copperLayers,
     regions: regionMeta,

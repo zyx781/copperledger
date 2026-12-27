@@ -1065,3 +1065,93 @@ test('F214 泪滴与覆铜分别核数核面积，缺失、错标、面积偏小
     assert.ok(run(variant).checks.some(t=>t.name.includes('泪滴数量')&&t.ok===false));
   assert.ok(run(td214,'').checks.some(t=>t.name.includes('覆铜填充面积')&&t.ok===false));
 });
+
+const native215=(name,text)=>{
+  const parsed=parseGerber(producer214+'G04 Scale: 100 percent, Rotated: No, Reflected: No*'+text);
+  return {name,parsed,summary:summarizeGerber(parsed)};
+};
+// tinyIr 的过孔直径 0.5 mm，旧计数样例共用的 0.14142 mm 光圈不能用于覆盖率验证。
+function plots215() {
+  const g=irMatchedGerber();
+  for (const layer of ['top','bottom'])g[layer]=g[layer].replace('X0Y200000D03*','%ADD11C,0.5*%D11*X0Y200000D03*');
+  return g;
+}
+const epro215=origin=>({...tinyIr(),exportMeta:{channel:'epro2-offline',canvasOriginMm:origin}});
+
+test('F215 嘉立创各层加回同一个画布原点，保留原始坐标，不按包围盒拟合',()=>{
+  const ir=epro215({x:-1.143,y:45.9486}),g=plots215();
+  const offset=text=>text.replace(/X(-?\d+)Y(-?\d+)D/g,(_,x,y)=>'X'+(+x+114300)+'Y'+(+y-4594860)+'D');
+  const layers=[native215('b.GTL',offset(g.top)),native215('b.GBL',offset(g.bottom)),native215('b.GKO',offset(g.outline))];
+  const before=structuredClone(layers);
+  for(let i=0;i<2;i++){
+    const r=reconcile(ir,layers);
+    assert.equal(r.verdict,'pass',JSON.stringify(r.checks.filter(c=>!c.ok)));
+    assert.deepEqual(r.canvasOriginMm,ir.exportMeta.canvasOriginMm);
+    assert.equal(r.crossCheck.coverage.coverage,1);
+    assert.deepEqual(layers,before);
+  }
+  const wrong=epro215({x:1.143,y:45.9486});
+  assert.equal(reconcile(wrong,layers).verdict,'mismatch');
+  const moved=[layers[0],layers[1],native215('b.GKO',g.outline)];
+  assert.ok(reconcile(ir,moved).checks.some(c=>c.name.includes('板框') && c.ok===false));
+});
+
+test('F215 缺少原点、缩放、非同一坐标系均不硬套补偿，平移不消除 LPC 风险',()=>{
+  const g=irMatchedGerber(),ir=epro215({x:2,y:1});
+  const old=epro215(undefined);
+  const all=[native215('b.GTL',g.top),native215('b.GBL',g.bottom),native215('b.GKO',g.outline)];
+  assert.equal(reconcile(old,all).canvasOriginMm,undefined);
+  old.exportMeta.canvasOriginInvalid=true;
+  assert.equal(reconcile(old,all).verdict,'incomplete');
+  for(const top of [native215('b.GTL','G04 Scale: 50 percent, Rotated: No, Reflected: No*'+g.top),
+      native215('b.GTL',g.top.replace('MOMM','MOIN')),summarize('b.GTL',g.top)]){
+    const r=reconcile(ir,[top,...all.slice(1)]);
+    assert.equal(r.canvasOriginMm,undefined);
+    assert.equal(r.crossCheck,null);
+    assert.ok(r.checks.some(c=>c.name.includes('画布原点') && c.ok===null));
+  }
+  const clear=native215('b.GTL',g.top.replace('M02*','%LPC*%M02*'));
+  assert.equal(clear.parsed.standardFrame,false);
+  assert.equal(clear.parsed.easyEdaFrame,true);
+  assert.ok(clear.summary.unsupported.some(t=>t.includes('LPC')));
+});
+
+test('F215 Pad 闭合区域逐一对应多边形焊盘，换起点和方向有效，缺口、重复和错层不抵扣',()=>{
+  const ir=epro215({x:0,y:0}),g=plots215();
+  ir.prims[0].shapeMm=['POLYGON',0,0,0];
+  ir.prims[0].polyAbsoluteMm.push({...ir.prims[0].polyAbsoluteMm[0]});
+  const path='G36*X5000Y5000D02*X5000Y-5000D01*X-5000Y-5000D01*X-5000Y5000D01*X5000Y5000D01*G37*';
+  const pad=path=>'G04 Pad Start*'+path+'G04 Pad End*';
+  const run=(region,board=ir)=>reconcile(board,[native215('b.GTL',g.top.replace('X0Y0D03*',region)),
+    native215('b.GBL',g.bottom),native215('b.GKO',g.outline)]);
+  const ok=run(pad(path));
+  assert.equal(ok.verdict,'pass',JSON.stringify(ok.checks.filter(c=>!c.ok)));
+  assert.equal(ok.layers[0].gerber.flashes,2);
+  assert.equal(ok.layers[0].gerber.padRegions.matched[0].id,'p1');
+  assert.equal(ok.layers[0].gerber.regions,1);
+  for(const p of [path,pad(path+path),pad(path.replace('X-5000Y-5000','X-2000Y-5000')),pad(path).replace('Pad End','Via End'),
+    pad(path.replace('X5000Y5000D01*','')),pad(path.replace('X-5000Y-5000D01','X-5000Y-5000D02'))]){
+    assert.ok(run(p).checks.some(c=>c.name.includes('Gerber flash') && c.ok===false));
+  }
+  const other=structuredClone(ir);
+  other.prims[0].layerIds=[2];
+  assert.ok(run(pad(path),other).checks.some(t=>t.name.includes('多边形焊盘')&&t.ok===false));
+  const two=structuredClone(ir);
+  two.prims.push({...two.prims[0],uid:4,id:'p4'});
+  assert.equal(run(pad(path),two).layers[0].gerber.padRegions.matched.length,0);
+});
+
+test('F215 安装孔分瓣焊盘的圆弧细分误差受控，不能把额外铜归入区域焊盘',()=>{
+  // 4 mm 圆弧按固定 5° 离散时弓高约 0.0038 mm，已超过实例化精度。
+  const ir=epro215({x:0,y:0}),g=irMatchedGerber();
+  const sector=[{x:5,y:5}];
+  for(let i=0;i<=26;i++) sector.push({x:5+4*Math.cos(i*Math.PI/52),y:5+4*Math.sin(i*Math.PI/52)});
+  ir.prims.push({kind:'pad',uid:4,id:'mh',layerIds:[1],shapeMm:['POLYGON',0,0,0],x:6,y:6,
+    polyAbsoluteMm:sector,net:'F',approxErrMm:4*(1-Math.cos(Math.PI/104))});
+  const zone='G04 Pad Start*G36*G01X500000Y500000D02*G01X900000Y500000D01*'+
+    'G03X500000Y900000I-400000J0D01*G01X500000Y500000D01*G37*G04 Pad End*';
+  const check=(z)=>reconcile(ir,[native215('b.GTL',g.top.replace('M02*',z+'M02*')),
+    native215('b.GBL',g.bottom),native215('b.GKO',g.outline)]).layers[0].gerber.padRegions;
+  assert.equal(check(zone).matched[0].id,'mh');
+  assert.equal(check(zone.replaceAll('X500000Y500000','X501000Y500000')).matched.length,0);
+});
