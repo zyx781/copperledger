@@ -5,6 +5,7 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { readGerberSource } from '../src/cli/reconcile.js';
+import { docToBoard } from '../src/ir/pcbdoc.js';
 import { kicadPcbToIr } from '../src/ir/kicadpcb.js';
 import { kicadGerberLayers } from '../src/gerber/kicad.js';
 import { irCopperCoverage } from '../src/gerber/coverage.js';
@@ -1230,4 +1231,68 @@ test('F216 内电层的正片与孔同时应用原点补偿，不改原始结果
   const r=reconcile(other,[native215('b.GTL',shift(g.top)),native215('b.GBL',shift(g.bottom)),native215('b.GKO',shift(g.outline)),inner]);
   assert.equal(r.verdict,'pass',JSON.stringify(r.checks.filter(c=>!c.ok)));
   assert.deepEqual(inner.parsed.regions[0].holes[0][0],{x:1,y:1});
+});
+
+const gen220 = 'G04 Gerber Generator version 0.3*';
+const circle220 = '%ADD20C,0.51308*%G04 Circle Start*G54D20*G01X254000Y254000D03*G04 Circle End*';
+function source220(width = .2) {
+  const ir = epro215({x:0,y:0});
+  const doc = {uuid:'P', records:[
+    {hdr:{type:'LAYER',id:'["LAYER",1]'},body:{layerType:'TOP',use:true}},
+    {hdr:{type:'FILL',id:'F'},body:{width, layerId:1, netName:'A', fillStyle:'SOLID',
+      path:[['CIRCLE',100,100,10]]}},
+  ]};
+  const p = docToBoard(doc, new Map()).board.prims[0];
+  ir.prims.push({...p,uid:4});
+  return ir;
+}
+function run220(ir, block = circle220, header = gen220) {
+  const g = plots215();
+  return reconcile(ir, [native215('a.GTL', header + g.top.replace('M02*', block+'M02*')),
+    native215('a.GBL', g.bottom), native215('a.GKO', g.outline)]);
+}
+
+test('F220 · 嘉立创 D03 圆形填充按已验证的导出版本、圆心和外径单独核数', () => {
+  for (const width of [.1,.2,1,4]) {
+    const ir = source220(width);
+    assert.equal(ir.prims.at(-1).raw.wMm, width*.0254);
+    const r = run220(ir);
+    assert.equal(r.verdict,'pass',JSON.stringify(r.checks.filter(c=>!c.ok)));
+    assert.equal(r.layers[0].gerber.flashes,4);
+    assert.equal(r.layers[0].gerber.regions,0);
+    assert.equal(r.layers[0].gerber.circleFills.matched[0].id,'F');
+    assert.equal(r.layers[0].ir.pours,1);
+    assert.equal(r.layers[0].pourCheck.ok,true);
+  }
+});
+
+test('F220 · 圆形的错位、缺失、重复或其他格式不能抵扣，原始多边形被改动也失效', () => {
+  const ir = source220();
+  for (const t of ['', circle220+circle220, circle220.replace('0.51308','0.508'),
+    circle220.replace('X254000','X254010'), circle220.replace('C,','R,'),
+    circle220.replace('0.51308','0.51308X0.2'), circle220.replaceAll('Circle','Pad'),
+    circle220.replace('Circle End','Via End')]) {
+    assert.ok(run220(ir,t).checks.some(c=>c.name.includes('圆形填充') && c.ok===false));
+  }
+  assert.equal(run220(ir,circle220,gen220.replace('0.3','0.4')).verdict,'mismatch');
+  for (const change of [p=>p.poly[0].x+=.01, p=>p.layerIds=[2], p=>p.holes=[p.poly], p=>p.raw.from='POLY']) {
+    const altered = structuredClone(ir);
+    change(altered.prims.at(-1));
+    assert.equal(run220(altered).verdict,'mismatch');
+  }
+  const clone = structuredClone(ir);
+  clone.prims.push({...structuredClone(clone.prims.at(-1)),uid:5,id:'F2'});
+  assert.equal(run220(clone).layers[0].gerber.circleFills.matched.length,0);
+});
+
+test('F220 · 跨层同址圆铜不推定为通孔，残缺的组保留原闪绘及不支持提示', () => {
+  const text = gen220 + '%FSLAX45Y45*%%MOMM*%' + circle220 + 'M02*';
+  const layers = [native215('x.GTL',text),native215('x.GBL',text)];
+  const conn = gerberConnectivity(layers);
+  assert.equal(conn.meta.throughConnections,0);
+  assert.equal(conn.meta.components,2);
+  const broken = native215('x.GTL', text.replace('G04 Circle End*','')).parsed;
+  assert.equal(broken.flashes.length,1);
+  assert.ok(!broken.flashes[0].circleFill);
+  assert.ok(broken.unsupported.some(t=>t.includes('圆形分组')));
 });

@@ -114,6 +114,55 @@ export function easyEdaRegionPads(ir,g,copperLayers) {
   return {count:regions.length,matched,areaMm2:matched.reduce((n,p)=>n+p.areaMm2,0)};
 }
 
+// 只认源文件明确的独立实心圆。导入后的多边形若被改动，旧注释不能再作证据。
+function isOriginalCircle(p, layer) {
+  const c = p.raw?.circleMm;
+  if (p.kind !== 'pour' || p.raw?.from !== 'FILL' || p.raw.fillStyle !== 'SOLID' ||
+      p.layerIds?.length !== 1 || p.layerIds[0] !== layer || !c ||
+      ![c.x, c.y, c.r].every(Number.isFinite) || !(c.r > 0) || p.stroke || p.edgeWidth ||
+      p.holes?.length || !Array.isArray(p.poly) || p.poly.length < 8) return false;
+  return p.poly.every((point, i) => {
+    const angle = 2 * Math.PI * i / p.poly.length;
+    return Math.hypot(point.x - c.x - c.r * Math.cos(angle), point.y - c.y - c.r * Math.sin(angle)) < 1e-8;
+  });
+}
+
+export function easyEdaCircleFills(ir, g) {
+  if (ir.exportMeta?.channel !== 'epro2-offline' || !g.parsed?.easyEdaFrame) return null;
+  const flashes = g.parsed.flashes.filter(f => f.circleFill);
+  const fills = (ir.prims ?? []).filter(p => isOriginalCircle(p, g.layer));
+  if (!flashes.length && !fills.length) return null;
+  // F220 专业版 4.1.123 / Gerber 0.3 的 D03 外径为路径直径加固定 0.2 mil。
+  // 独立控制样本把源宽度从 0.1 改至 4 mil，外径增量未变。其他版本不套用。
+  const version = g.parsed.comments.filter(t => t.startsWith('EasyEDA Pro v'));
+  const generator = g.parsed.comments.filter(t => t.startsWith('Gerber Generator version'));
+  const verified = version.length === 1 && /^EasyEDA Pro v4\.1\.123(?:,|$)/.test(version[0]) &&
+    generator.length === 1 && generator[0] === 'Gerber Generator version 0.3';
+  const diameterExtraMm = verified ? 0.00508 : 0;
+  // 坐标和直径均保留 5 位小数。缺失、重复、错层或带孔光圈均不抵扣。
+  const used = new Map();
+  const candidates = flashes.map(f => {
+    const ap = g.parsed.apertures.get(f.ap);
+    if (ap?.shape !== 'C' || ap.params.length !== 1 || !(ap.diameter > 0)) return [];
+    const parts = fills.filter(p => {
+      const c = p.raw.circleMm;
+      return distance(c, f) <= 0.00001 && Math.abs(2*c.r + diameterExtraMm - ap.diameter) <= 0.00001;
+    });
+    for (const p of parts) used.set(p, (used.get(p) ?? 0) + 1);
+    return parts;
+  });
+  const matched = [];
+  candidates.forEach(([p, ...rest], i) => {
+    if (!p || rest.length || used.get(p) !== 1) return;
+    const f = flashes[i], diameter = g.parsed.apertures.get(f.ap).diameter;
+    matched.push({ uid: p.uid, id: p.id, ap: f.ap, x: f.x, y: f.y, diameter,
+      irAreaMm2: polyArea(p.poly), plotAreaMm2: Math.PI*diameter*diameter/4 });
+  });
+  return { expected: fills.length, found: flashes.length, diameterExtraMm, matched,
+    irAreaMm2: matched.reduce((s, m) => s + m.irAreaMm2, 0),
+    plotAreaMm2: matched.reduce((s, m) => s + m.plotAreaMm2, 0) };
+}
+
 // 平面孔归其所在正片。删除、移位或复用等面积的孔不能由全层面积抵消。
 export function checkPlaneZones(ir,g) {
   if(ir.exportMeta?.channel!=='epro2-offline')return null;

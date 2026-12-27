@@ -33,7 +33,7 @@ import { compareShorts, gerberConnectivity, joinNetsOntoGerber } from './connect
 import { kicadGerberLayers, kicadPadLabels, attachGerberLabels, padCopperEvidence } from './kicad.js';
 import { kicadFootprintCopper } from './footprint.js';
 import { irCopperCoverage } from './coverage.js';
-import { easyEdaLayers, easyEdaRegionPads, checkPlaneZones } from './easyeda.js';
+import { easyEdaLayers, easyEdaRegionPads, easyEdaCircleFills, checkPlaneZones } from './easyeda.js';
 
 /**
  * Gerber 扩展名 → IR 层号（外层固定，内层用 .G<n>）。
@@ -317,19 +317,26 @@ function compareLayers(ir,gerberLayers,opts){
       ok:inRegions===padRegions.count,
       detail:`Pad 组 ${padRegions.count} 个区域，逐个按闭合轮廓唯一定位 ${inRegions} 个。其余不抵扣闪绘数和覆铜面积。`,
     });
-    const flashWant = box.pads + box.vias + extra - inRegions;
+    const circles = eda && !eda.unconfirmed ? easyEdaCircleFills(ir, g) : null;
+    const inFlashes = circles?.matched.length ?? 0;
+    if (circles) checks.push({
+      name: `层 ${layerId}：嘉立创圆形填充 ↔ Gerber Circle 闪绘`,
+      ok: inFlashes === circles.expected && inFlashes === circles.found,
+      detail: `IR ${circles.expected} 个实心圆，Circle 组 ${circles.found} 个闪绘，按位置与直径唯一对应 ${inFlashes} 个。`,
+    });
+    const flashWant = box.pads + box.vias + extra - inRegions + inFlashes;
     const flashDiff = s.flashes - flashWant;
     const missingPart = gerberPads?.rows.some(p=>p.layer===layerId && p.reason==='splitFlashMismatch');
     const flashOk = flashDiff!==0 ? false : missingPart ? null : true;
     checks.push({
       name: `层 ${layerId}：焊盘+过孔 ↔ Gerber flash`,
       ok: flashOk,
-      detail: `IR ${flashWant}（焊盘 ${box.pads} + 过孔 ${box.vias}${extra?' + 分片闪绘 '+extra:''}${inRegions?' − 区域焊盘 '+inRegions:''}） vs Gerber ${s.flashes}，差 ${flashDiff}` +
+      detail: `IR ${flashWant}（焊盘 ${box.pads} + 过孔 ${box.vias}${extra?' + 分片闪绘 '+extra:''}${inRegions?' − 区域焊盘 '+inRegions:''}${inFlashes?' + 圆形填充 '+inFlashes:''}） vs Gerber ${s.flashes}，差 ${flashDiff}` +
         (missingPart ? '。分片焊盘尚未逐块定位，数量相符也不能确认曝光完整。' : ''),
     });
 
     const irSolid = box.areaPadMm2 + box.areaViaMm2 + box.areaTrackMm2 + (box.areaRectMm2??0);
-    const gSolid = s.areaFlashMm2 + s.areaDrawMm2;
+    const gSolid = s.areaFlashMm2 + s.areaDrawMm2 - (circles?.plotAreaMm2 ?? 0);
 
     // draw 还含填充边界和辐条，不能当成走线总面积。保留原始比值作诊断。
     // F212 的边界宽度只用于铜形核对。G36 面积不累加 D01，F214 另查泪滴。
@@ -372,14 +379,18 @@ function compareLayers(ir,gerberLayers,opts){
       });
     }
     let pourCheck = null;
+    const remaining = box.pours - inFlashes;
+    const regionWant = remaining ? box.areaPourMm2 - (circles?.irAreaMm2 ?? 0) : 0;
+    const irFillNote = inFlashes ? `，扣除 ${inFlashes} 个单独核实的圆形闪绘后 ${regionWant.toFixed(2)} mm²` : '';
     if (offlineFills && box.pours > 0) {
-      const ratio = box.areaPourMm2 > 0 ? otherArea / box.areaPourMm2 : null;
-      const ok = ratio === null ? null : Math.abs(ratio - 1) <= areaTol;
+      const ratio = regionWant > 0 ? otherArea / regionWant : null;
+      const ok = !remaining ? s.regions === tdCount + inRegions :
+        ratio === null ? null : Math.abs(ratio - 1) <= areaTol;
       pourCheck = { ratio, ok };
       checks.push({
         name: `层 ${layerId}：覆铜填充面积 ↔ Gerber region`,
         ok: ok !== false,
-        detail: `IR ${box.areaPourMm2.toFixed(2)} mm²（${box.pours} 块填充）vs Gerber ${otherArea.toFixed(2)} mm²（${s.regions-tdCount-inRegions} 块剩余区域），比 ${ratio === null ? 'n/a' : ratio.toFixed(4)}`,
+        detail: `IR ${box.areaPourMm2.toFixed(2)} mm²（${box.pours} 块填充${irFillNote}）vs Gerber ${otherArea.toFixed(2)} mm²（${s.regions-tdCount-inRegions} 块剩余区域），比 ${ratio === null ? 'n/a' : ratio.toFixed(4)}`,
       });
     }
 
@@ -392,6 +403,7 @@ function compareLayers(ir,gerberLayers,opts){
         areaTotalMm2: s.areaTotalMm2,
         ...(tdCount ? {teardrops:tdCount,areaTeardropMm2:tdArea} : {}),
         ...(padRegions ? {padRegions} : {}),
+        ...(circles ? {circleFills:circles} : {}),
         ...(planes ? {planes,rawRegions:s.rawRegions} : {}),
         approximated: s.approximated,
         bbox: s.bbox,
@@ -417,7 +429,7 @@ function compareLayers(ir,gerberLayers,opts){
       pourCheck,
       // 覆铜：编辑器通道的 IR 只有轮廓、Gerber 是真实填充 —— 口径不同，只报数不判定
       pourNote: box.pours
-        ? `IR 覆铜 ${box.pours} 块、面积 ${box.areaPourMm2.toFixed(2)} mm²（${offlineFills ? '填充结果' : kicad ? '板文件保存的填充，部分可能待核，不按面积判定' : '只有轮廓，与 Gerber 的填充不可比'}）。Gerber 剩余区域 ${s.regions-tdCount-inRegions} 块、面积 ${otherArea.toFixed(2)} mm²`
+        ? `IR 覆铜 ${box.pours} 块、面积 ${box.areaPourMm2.toFixed(2)} mm²（${offlineFills ? '填充结果' : kicad ? '板文件保存的填充，部分可能待核，不按面积判定' : '只有轮廓，与 Gerber 的填充不可比'}${irFillNote}）。Gerber 剩余区域 ${s.regions-tdCount-inRegions} 块、面积 ${otherArea.toFixed(2)} mm²`
         : box.pourStrokePaths ? `本层有 ${box.pourStrokePaths} 条覆铜描边路径，无填充区域` : 'IR 里这一层没有覆铜',
     });
   }

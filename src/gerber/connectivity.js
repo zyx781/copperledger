@@ -51,7 +51,10 @@ export function gerberConnectivity(layers) {
     for (const p of t.prims) {
       prims.push(p);
       if (p.kind !== 'pad' || p.raw?.macro) continue;
-      const ap = parsed.apertures.get(parsed.flashes[p.raw.flashIndex].ap);
+      const flash = parsed.flashes[p.raw.flashIndex];
+      // 独立圆形填充重复在多个层上也不能证明有钻孔。
+      if (parsed.easyEdaFrame && flash.circleFill) continue;
+      const ap = parsed.apertures.get(flash.ap);
       if (ap.smdPad || ap.washerPad || !ap.params?.length || !(ap.params[0] > 0)) continue;
       // 不把近邻坐标四舍五入成同一孔。保留光圈类型、多边形边数、转角和孔参数。
       const key = [p.x, p.y, ap.shape, ...ap.params].join('|');

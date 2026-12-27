@@ -22,7 +22,7 @@
  *
  *  - 坐标 / 线宽 / 焊盘尺寸：**mil**
  *  - `POURED` 覆铜结果路径：**10 mil = 0.254 mm**
- *  - `POUR.width` / `FILL.width`：**mm**
+ *  - `POUR.width`：**mm**。`FILL.width`：**mil**，不能直接充当圆形闪绘的外径增量（F220）。
  */
 
 import { ARC_SAGITTA_MM, arcPointsWithSag, keyedId, parsePath, picks } from './epru.js';
@@ -656,6 +656,10 @@ export function docToBoard(doc, docsByUuid, opts = {}) {
     }
     const parsed = parsePath(b.path, { scale: MIL, arcSense });
     notePath(parsed, 'FILL');
+    // F220 保留独立实心圆的中心、半径。不能凭近圆的多边形猜出原始命令。
+    const path = b.path?.length === 1 && Array.isArray(b.path[0]) ? b.path[0] : b.path;
+    const circle = b.fillStyle === 'SOLID' && Array.isArray(path) && path.length === 4 && path[0] === 'CIRCLE' &&
+      path.slice(1).every(Number.isFinite) && path[3] > 0 && parsed.rings.length === 1;
     for (const ring of parsed.rings) {
       pushCopperPoly(ring, {
         id: String(r.hdr.id),
@@ -663,7 +667,9 @@ export function docToBoard(doc, docsByUuid, opts = {}) {
         layerId: Number(b.layerId ?? 0),
         locked: !!b.locked,
         approxErrMm: parsed.approxErrMm ?? 0,
-        raw: { from: 'FILL', fillStyle: b.fillStyle, unit: 'mil', wMm: b.width },
+        raw: { from: 'FILL', fillStyle: b.fillStyle, unit: 'mil', wMil: b.width,
+          ...(Number.isFinite(b.width) ? {wMm: b.width * MIL} : {}),
+          ...(circle ? {circleMm:{x:path[1]*MIL, y:path[2]*MIL, r:path[3]*MIL}} : {}) },
       });
     }
   }

@@ -28,7 +28,7 @@ import { readMacro, macroAperture, isMacroFlash } from './macros.js';
 /**
  * @typedef {{shape:string, params:number[], diameter?:number, name?:string, points?:Pt[], radius?:number, viaPad?:boolean, smdPad?:boolean, washerPad?:boolean} } Aperture
  * @typedef {{x:number,y:number}} Pt
- * @typedef {{kind:'flash', x:number,y:number, ap:number, pad?:{ref:string,pin:string,net:string|null}, netName?:string, component?:string}} Flash
+ * @typedef {{kind:'flash', x:number,y:number, ap:number, circleFill?:boolean, pad?:{ref:string,pin:string,net:string|null}, netName?:string, component?:string}} Flash
  * @typedef {{kind:'draw', a:Pt, b:Pt, ap:number, component?:string, netName?:string}} Draw
  * @typedef {{kind:'region', pts:Pt[], component?:string, netName?:string, teardrop?:boolean, padRegion?:boolean, arcApprox?:boolean, planeZone?:boolean, holes?:Pt[][]}} Region
  * @typedef {Flash|Draw|Region} GerberPrim
@@ -83,6 +83,7 @@ export function parseGerber(text) {
   // F214 只有嘉立创导出头和完整的同名分组可以提供泪滴来源，注释不改变实际几何。
   let jlc = false, dropStart = -1, dropError = false;
   let padStart = -1, padError = false, arcApprox = false;
+  let circleStart = -1, circleError = false;
   let regionComponent = null, regionNet = null;
   /** @type {Pt[]} */
   let contour = [];
@@ -205,6 +206,12 @@ export function parseGerber(text) {
         if (/^EasyEDA Pro v\d+\.\d+\.\d+(?:,|$)/.test(comment)) jlc = true;
         if (jlc && / (Start|End)$/.test(comment)) {
           plane.comment(comment,!regions.length && !draws.length && !flashes.length,regionMode);
+          if (comment === 'Circle Start' && circleStart < 0 && !regionMode) circleStart = flashes.length;
+          else if (comment === 'Circle End' && circleStart >= 0 && !regionMode) {
+            // Circle 还可包含空心圆的 G02/G03 描边，只标注这个组中的 D03。
+            for (let i = circleStart; i < flashes.length; i++) flashes[i].circleFill = true;
+            circleStart = -1;
+          } else if (circleStart >= 0 || comment.startsWith('Circle ')) circleError = true;
           if (comment === 'Pad Start' && padStart < 0 && !regionMode) padStart = regions.length;
           else if (comment === 'Pad End' && padStart >= 0 && !regionMode) {
             for (let i=padStart; i<regions.length; i++) regions[i].padRegion = true;
@@ -347,6 +354,10 @@ export function parseGerber(text) {
   for (const d of draws) { extend(d.a.x, d.a.y); extend(d.b.x, d.b.y); }
   for (const r of regions) for (const p of r.pts) extend(p.x, p.y);
 
+  if (circleError || circleStart >= 0) {
+    for (const f of flashes) delete f.circleFill;
+    unsupported.push('嘉立创圆形分组不完整，闪绘归属没进 IR，不是没有。');
+  }
   if (padError || padStart >= 0) {
     for (const r of regions) delete r.padRegion;
     unsupported.push('嘉立创焊盘分组或区域轮廓不完整，不能作为焊盘核数。');
