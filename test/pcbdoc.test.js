@@ -743,3 +743,64 @@ test('F215 板级画布原点只登记到元数据，不改变板坐标或套用
     assert.equal(!!meta.canvasOriginInvalid,cs.length>0);
   }
 });
+
+const shell216=[0,0,'L',400,0,400,400,0,400,0,0];
+const void216=[100,200,'ARC',1800,300,200,'ARC',1800,100,200];
+const zone216=paths=>({id:'Z',netName:'GND',width:0,path:paths});
+function plane216(fills,x=200){
+  const lines=[
+    rec('DOCHEAD',undefined,{docType:'PCB',uuid:'plane'}),
+    rec('LAYER','["LAYER",1]',{layerType:'TOP',use:true}),
+    rec('LAYER','["LAYER",2]',{layerType:'BOTTOM',use:true}),
+    rec('LAYER','["LAYER",15]',{layerType:'PLANE',use:true,layerName:'PWR'}),
+    rec('VIA','V',{netName:'SIG',centerX:x,centerY:200,viaDiameter:16,viaHoleDiameter:8}),
+    rec('POLY','DIV',{layerId:15,netName:'SIG',polyType:'NORMAL',path:shell216,width:10}),
+    ...fills.map(parts=>rec('LAYER_FILL','["LAYER_FILL",15]',{fill:parts})),
+  ];
+  const [d]=splitDocuments(parseRecordStream(lines.join('\n')).records);
+  const b=docToBoard(d,new Map()).board;
+  assert.deepEqual(validateIR(b),[]);
+  return b;
+}
+
+test('F216 内电层对应保存的平面，圆弧角度按十分之一度，分割线不产生铜',()=>{
+  const filled=[[zone216([shell216,void216])]];
+  const b=plane216(filled);
+  assert.deepEqual(b.exportMeta.planes,{modeled:1,holes:1,pendingLayers:[]});
+  assert.equal(b.prims.length,2);
+  assert.deepEqual(b.prims.find(p=>p.kind==='via').layerIds,[1,2,15]);
+  const z=b.prims.find(p=>p.kind==='pour');
+  assert.equal(z.net,'GND');
+  assert.equal(z.raw.from,'LAYER_FILL');
+  assert.ok(Math.abs(area(z.holes[0])-Math.PI*2.54**2)<.003);
+  assert.equal(buildConnectivity(b).summary.shorts,0);
+  assert.equal(buildConnectivity(plane216(filled,30)).summary.shorts,1);
+  assert.equal(buildConnectivity(plane216([[zone216([shell216])]])).summary.shorts,1);
+});
+
+test('F216 缺填充、重复声明、开放、跨界、自交和无效孔均整层待核，保留过孔',()=>{
+  const z=zone216([shell216]);
+  const options=[[],[[]],[[z],[z]],[[z,z]],[[{...z,width:1}]],[[{...z,path:null}]],
+    [[zone216([[0,0,'L',5,0,5,2]])]],[[zone216([shell216,[0,0,'L',60,50,60,20,0,0]])]],
+    [[zone216([shell216,void216,void216])]],[[zone216([shell216,[500,500,'L',600,500,600,600,500,500]])]],
+    [[zone216([[0,0,'L',300,300,0,300,400,0,0,0]])]],[[zone216([shell216,[1,1,'ARC',3600,1,1]])]]];
+  for(const data of options){
+    const b=plane216(data),c=buildConnectivity(b);
+    assert.deepEqual(b.prims.map(t=>t.kind),['via']);
+    assert.deepEqual(b.exportMeta.planes.pendingLayers,[15]);
+    assert.equal(c.summary.pendingPlaneLayers,1);
+    assert.ok(contactWarnings(c).some(s=>s.includes('内电层')));
+    assert.ok(b.exportMeta.warnings.some(s=>s.includes('内电层')));
+  }
+  const bad=plane216([]);
+  bad.exportMeta.planes.pendingLayers=[null];
+  assert.ok(validateIR(bad).some(s=>s.includes('planes')));
+});
+
+test('F216 平面允许在避空中重新加铜，后续孔不得误擦先前的铜',()=>{
+  const add={...zone216([[170,170,'L',230,170,230,230,170,230,170,170]]),id:'inner',netName:'SIG'};
+  const b=plane216([[zone216([shell216,void216]),add]]);
+  assert.equal(b.exportMeta.planes.modeled,2);
+  assert.equal(buildConnectivity(b).summary.shorts,0);
+  assert.equal(plane216([[add,zone216([shell216,void216])]]).exportMeta.planes.modeled,0);
+});

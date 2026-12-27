@@ -1155,3 +1155,79 @@ test('F215 安装孔分瓣焊盘的圆弧细分误差受控，不能把额外铜
   assert.equal(check(zone).matched[0].id,'mh');
   assert.equal(check(zone.replaceAll('X500000Y500000','X501000Y500000')).matched.length,0);
 });
+
+function box216(x,y,w) {
+  const xy=(a,b)=>'X'+Math.round(a*1e5)+'Y'+Math.round(b*1e5);
+  const path=[[x,y],[x+w,y],[x+w,y+w],[x,y+w],[x,y]];
+  return 'G36*'+path.map(([a,b],i)=>xy(a,b)+(i?'D01*':'D02*')).join('')+'G37*';
+}
+const head216='G04 Layer: InnerLayer1*%FSLAX45Y45*%%MOMM*%G04 PlaneZone Start*';
+const expose216=(p)=>head216+p+'G04 PlaneZone End*M02*';
+const planePlot216=(p)=>native215('b.G1',expose216(p));
+const dark216=box216(0,0,8),clear216=box216(2,2,1);
+const cut216=q=>'%LPC*%'+q+'%LPD*%';
+
+test('F216 内电层正片挖孔后可以重加铜，面积和铜形不含擦除区域',()=>{
+  const plot=planePlot216(dark216+cut216(clear216)+box216(2.25,2.25,.5));
+  const {parsed,summary}=plot;
+  assert.deepEqual(parsed.unsupported,[]);
+  assert.deepEqual([summary.rawRegions,summary.planeZones,summary.planeHoles,summary.areaRegionMm2],[3,2,1,63.25]);
+  const {prims}=gerberToPrims(parsed,15);
+  assert.equal(prims.length,2);
+  assert.equal(prims[0].holes.length,1);
+  const probe={type:'circle',c:{x:2.5,y:2.5},r:.1,bbox:{minX:2.4,minY:2.4,maxX:2.6,maxY:2.6}};
+  assert.ok(shapeDist(realizePrim(prims[0],[15]).shapes[0],probe)>0);
+  assert.ok(shapeDist(realizePrim(prims[1],[15]).shapes[0],probe)<=0);
+});
+
+test('F216 反例覆盖非局部 LPC、跨界、重叠、越序、缺分组和普通文字擦除',()=>{
+  const ok=dark216+cut216(clear216);
+  const bad=[cut216(clear216),dark216+cut216(box216(7.5,7.5,1)),dark216+cut216(clear216+box216(2.5,2.5,1)),
+    box216(2.4,2.4,.2)+ok,dark216+cut216('X0Y0D02*X10Y0D01*'),dark216+cut216('X0Y0D03*'),
+    dark216+cut216(clear216.replace('X200000Y200000D01*','')),ok.replace('%LPD*%','')].map(expose216);
+  bad.push(expose216(ok).replace('PlaneZone End','Other End'),expose216(ok).replaceAll('PlaneZone','Text'),
+    expose216(ok).replace('InnerLayer1','TopLayer'),expose216(ok).replace('G04 PlaneZone Start*',clear216+'G04 PlaneZone Start*'));
+  for (const text of bad){
+    const g=native215('b.G1',text).parsed;
+    assert.ok(g.unsupported.some(s=>s.includes('LPC')));
+    assert.equal(g.unconfirmedErasures,true);
+    assert.equal(gerberToPrims(g,15).prims.length,0);
+  }
+  const stray=parseGerber('%MOMM*%%FSLAX45Y45*%%ADD10C,1*%D10*%LPC*%X0Y0D03*'+clear216+'M02*');
+  assert.deepEqual([stray.flashes.length,stray.regions.length],[0,0]);
+});
+
+test('F216 制造对账逐环核对避空，等面积移孔、缺孔和错层均不能通过',()=>{
+  const board=epro215({x:0,y:0}),g=plots215();
+  const ring=(x,y,w)=>[{x,y},{x:x+w,y},{x:x+w,y:y+w},{x,y:y+w}];
+  board.layers.push({id:15,type:'PLANE',kind:'copper',name:'Inner1'});
+  board.prims.push({uid:4,id:'P',kind:'pour',layerIds:[15],net:'G',poly:ring(0,0,8),holes:[ring(2,2,1)],
+    geometrySource:'filled',raw:{from:'LAYER_FILL'}});
+  board.exportMeta.planes={modeled:1,holes:1,pendingLayers:[]};
+  const check=(file)=>reconcile(board,[native215('b.GTL',g.top),native215('b.GBL',g.bottom),native215('b.GKO',g.outline),file]);
+  const good=check(planePlot216(dark216+cut216(clear216)));
+  assert.equal(good.verdict,'pass',JSON.stringify(good.checks.filter(c=>!c.ok)));
+  assert.equal(good.layers[2].pourCheck.ratio,1);
+  for(const file of [planePlot216(dark216+cut216(box216(3,2,1))),planePlot216(dark216),
+    native215('b.G1',expose216(dark216+cut216(clear216)).replace('InnerLayer1','InnerLayer2'))]) {
+    const r=check(file);
+    assert.ok(r.checks.some(c=>c.name.includes('逐环核对')&&c.ok===false));
+  }
+  const unknown=check(planePlot216(cut216(clear216)));
+  assert.equal(unknown.crossCheck,null);
+  assert.ok(unknown.unknownCount);
+  board.exportMeta.planes.pendingLayers=[15];
+  assert.equal(check(planePlot216(dark216+cut216(clear216))).verdict,'incomplete');
+});
+
+test('F216 内电层的正片与孔同时应用原点补偿，不改原始结果',()=>{
+  const g=plots215(),other=epro215({x:1,y:1});
+  const shift=t=>t.replace(/X(-?\d+)Y(-?\d+)D/g,(_,x,y)=>'X'+(+x-100000)+'Y'+(+y-100000)+'D');
+  other.layers.push({id:15,type:'PLANE',kind:'copper',name:'P'});
+  const inner=planePlot216(shift(dark216+cut216(clear216)));
+  const sq=(x,w)=>[{x,y:x},{x:x+w,y:x},{x:x+w,y:x+w},{x,y:x+w}];
+  other.prims.push({uid:4,id:'Z',kind:'pour',net:'G',layerIds:[15],geometrySource:'filled',poly:sq(0,8),holes:[sq(2,1)],raw:{from:'LAYER_FILL'}});
+  const r=reconcile(other,[native215('b.GTL',shift(g.top)),native215('b.GBL',shift(g.bottom)),native215('b.GKO',shift(g.outline)),inner]);
+  assert.equal(r.verdict,'pass',JSON.stringify(r.checks.filter(c=>!c.ok)));
+  assert.deepEqual(inner.parsed.regions[0].holes[0][0],{x:1,y:1});
+});

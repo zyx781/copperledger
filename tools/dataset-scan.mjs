@@ -172,6 +172,7 @@ function loadBoard(src) {
         pourSemanticsUnresolved: m.pours?.empty ?? 0,
         arcSagittaMaxMm: sagFor.length ? Math.max(...sagFor) : null,
         teardropsSkipped: m.teardropsSkipped ?? 0,
+        ...(m.planes ? {planes:m.planes} : {}),
         ...(m.teardropsModeled ? {teardropsModeled: m.teardropsModeled} : {}),
         ...(m.pours?.outlinedFills ? { outlinedFills: m.pours.outlinedFills } : {}),
         ...(m.pours?.strokes ? { pourStrokes: m.pours.strokes, pourStrokePaths: m.pours.strokePaths } : {}),

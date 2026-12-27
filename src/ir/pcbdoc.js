@@ -30,6 +30,7 @@ import { assembleOutline, outlineArea, outlineBBox, outlinePolys, pointInOutline
 import { area, pointInPolygon, polyBBox, ptPolySignedDist } from '../geom/poly.js';
 import { ptSegDist } from '../geom/dist.js';
 import { createBoard } from './schema.js';
+import { savedPlanes } from './planes.js';
 
 /** mil → mm */
 export const MIL = 0.0254;
@@ -41,6 +42,7 @@ const LAYER_KIND = {
   TOP: 'copper',
   BOTTOM: 'copper',
   SIGNAL: 'copper',
+  PLANE: 'copper',
   TOP_SILK: 'silk',
   BOT_SILK: 'silk',
   TOP_SOLDER_MASK: 'mask',
@@ -641,7 +643,13 @@ export function docToBoard(doc, docsByUuid, opts = {}) {
     }
   }
 
-  // 多边形（POLY）：**铜层上的 POLY 就是一块带网络的铜**。
+  // F216 内电层的 POLY 是平面分割线，实际铜形只取本层保存的 LAYER_FILL。
+  const planes=savedPlanes(doc,layers,arcSense,MIL);
+  for (const zone of planes.prims) copper.push({...zone,uid:uid++});
+  if (planes.meta?.pendingLayers.length) {
+    warnings.push('内电层 '+planes.meta.pendingLayers.join('、')+' 的保存填充缺失或无法可靠还原，整层平面待核。焊盘与过孔仍保留。');
+  }
+  // 多边形（POLY）：信号铜层上的 POLY 是一块带网络的铜。
   //
   // 2026-12-09 由嘉立创官方"全类型测试工程"（full-objects.epro2）暴露：
   //   POLY { layerId: 1, netName: "SIG1", polyType: "NORMAL", path: [200,2100,'L',400,2100,400,2000,200,2000] }
@@ -651,7 +659,7 @@ export function docToBoard(doc, docsByUuid, opts = {}) {
   for (const r of picks(doc, 'POLY')) {
     const b = r.body;
     const layerId = Number(b.layerId ?? 0);
-    if (!copperLayers.includes(layerId)) continue;
+    if (!copperLayers.includes(layerId) || layers.some(l=>l.id===layerId && l.type==='PLANE')) continue;
     const parsed = parsePath(b.path, { scale: MIL, arcSense });
     notePath(parsed, 'POLY');
     for (const ring of parsed.rings) {
@@ -1134,6 +1142,7 @@ export function docToBoard(doc, docsByUuid, opts = {}) {
     docUuid: doc.uuid,
     copperLayers,
     regions: regionMeta,
+    ...(planes.meta ? {planes:planes.meta} : {}),
     arcSense,
     transform,
     transformSearch,

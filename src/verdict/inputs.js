@@ -41,6 +41,7 @@ export function assertConnReport(doc, label) {
     ['unnamedPadContacts',doc?.unnamedPadContacts,undefined],
     ['splitPads',doc?.splitPads,undefined],
     ['pendingPourStrokes',undefined,undefined],
+    ['pendingPlaneLayers',undefined,undefined],
   ]) {
     const count=doc?.summary?.[key];
     const supplied=[count,legacy].filter(n=>n!==undefined);

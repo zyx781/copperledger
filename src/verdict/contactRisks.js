@@ -3,6 +3,7 @@
 export const contactLabels = {
   pendingPourContacts:'待核覆铜接触',
   pendingPourStrokes:'待核覆铜描边',
+  pendingPlaneLayers:'待核内电层',
   multiNetGraphics:'未解释的跨网封装铜图形',
   unnamedPadContacts:'封装铜与无网名焊盘接触',
   splitPads:'自定义焊盘内有分离铜块',
@@ -12,6 +13,7 @@ export function reviewCounts(conn) {
   return {
     pendingPourContacts:conn?.summary?.pendingPourContacts ?? conn?.pourInteraction?.uncertain,
     pendingPourStrokes:conn?.summary?.pendingPourStrokes,
+    pendingPlaneLayers:conn?.summary?.pendingPlaneLayers,
     multiNetGraphics:conn?.summary?.multiNetGraphics,
     unnamedPadContacts:conn?.summary?.unnamedPadContacts,
     splitPads:conn?.summary?.splitPads,
@@ -21,6 +23,7 @@ export function reviewCounts(conn) {
 export function contactWarnings(conn) {
   const {pendingPourContacts:p,multiNetGraphics:g,unnamedPadContacts:u}=reviewCounts(conn);
   const notes=[];
+  if (conn?.summary?.pendingPlaneLayers) notes.push(`有 ${conn.summary.pendingPlaneLayers} 个内电层未确认完整填充，须核对避空和同版制造输出。`);
   if (conn?.summary?.pendingPourStrokes) notes.push(`有 ${conn.summary.pendingPourStrokes} 条待核覆铜描边。热焊盘等处的连通和间距可能变化，请核对同版 Gerber。`);
   if (conn?.summary?.splitPads) {
     const rows=conn.splitPads??[];

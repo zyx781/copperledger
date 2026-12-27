@@ -73,6 +73,7 @@ KiCad 10.0.9 的有效间距记录达到 499 条时先复核报告完整性。�
 - 优先核对 `summary.splitPads`、`summary.pendingPourContacts`、`summary.multiNetGraphics`、`summary.unnamedPadContacts` 和技能摘要的 `copperReviewRequired`。出现待核覆铜、未解释的跨网封装铜或封装铜接触有脚号的无网名焊盘时，`conn` 返回 1。封装值可供核对设计意图，不自动豁免。短路数为零也要先说明风险。仅在副本中重填，对照最终 Gerber 并复跑连通，检查新增孤立铜。
 - 先核对板和原生报告是否同版。KiCad 两个测试版本中，交换桥脚与外部焊盘的 UUID 可改变告警。检查 `cmp.objectConflicts` 与 `cmp.bridgePadChecks`，即使严格匹配也不能据此豁免桥外接触。不要用换编号修板。
 - 嘉立创离线工程先用 `import --list --json` 的 `selectableBoards` 选现行 PCB。原始清单中 `deleted: true` 仅供追溯。
+- 内电层先看 `exportMeta.planes.pendingLayers`、`summary.pendingPlaneLayers` 及 `layers[].gerber.planes`。只有明确的 PlaneZone 局部避空会进入孔洞核对。普通擦除或负片范围存疑时，`crossCheck` 缺失不能按零短路报告。
 - 嘉立创制造对账时检查 `canvasOriginMm` 和 `layers[].gerber.padRegions`。非零原点只按本板 CANVAS 换算一次。若层间坐标声明不一致，要求同设置导出，勿用包围盒拟合消除错位。区域焊盘只按逐一匹配的完整轮廓核数。
 - 核对 `exportMeta.teardropsModeled` 和 `teardropsSkipped`。泪滴按原有铜层、网络和闭合路径建模，制造对账另查带明确 `TearDrop` 分组的区域。未建模泪滴或分组缺失时，回看同版 Gerber，勿用总面积抵消局部差异。
 - 用 `exportMeta.pours.strokes`、`strokePaths` 核对已建模的覆铜描边和子路径。`pendingStrokes` 或 `conn.summary.pendingPourStrokes` 非零时，核对热焊盘及同版 Gerber。`outlinedFills` 统计带边界描边的实心填充，`edgeWidth` 单位为毫米。按光圈复核时分开查看区域、孔边和辐条。旧 IR 缺少这些字段时重新导入，不能据零短路判断覆盖完整。

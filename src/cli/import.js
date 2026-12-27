@@ -231,6 +231,7 @@ export function cmdImport(argv) {
     + `  无网络 ${m.instance.padInstanceNoNet}，特殊焊盘 ${m.instance.specialPads}`);
   console.log(`  覆铜      ${m.pours.pours} 块 → 填充多边形 ${m.pours.rings} 片（无结果 ${m.pours.empty}）`);
   console.log(`  弧走线    离散成 ${m.arcTrackSegments} 段 capsule（圆弧旋向 ${m.arcSense > 0 ? '+' : '-'}，由 F20 实验定）`);
+  if (m.planes) console.log(`  内电层    ${m.planes.modeled} 块保存铜形，${m.planes.holes} 个避空孔，待核 ${m.planes.pendingLayers.length} 层`);
   if (m.teardropsModeled) console.log(`  泪滴补铜  ${m.teardropsModeled} 个独立区域`);
   if (m.pours.strokePaths) console.log(`  覆铜描边  ${m.pours.strokes} 条记录，${m.pours.strokePaths} 条独立路径`);
   if (m.nonCopperFills?.length) console.log(`  非铜填充  ${m.nonCopperFills.length} 条，来源见 exportMeta.nonCopperFills`);

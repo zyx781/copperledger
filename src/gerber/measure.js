@@ -113,6 +113,7 @@ export function summarizeGerber(g) {
   for (const r of g.regions) {
     const a=polyArea(r.pts);
     areaRegion += a;
+    for(const hole of r.holes??[])areaRegion-=polyArea(hole);
     if (r.teardrop) { teardrops++; areaDrop+=a; }
   }
 
@@ -120,6 +121,7 @@ export function summarizeGerber(g) {
     flashes: g.flashes.length,
     draws: g.draws.length,
     regions: g.regions.length,
+    ...(g.stats?.planeZones?{planeZones:g.stats.planeZones,planeHoles:g.stats.planeHoles,rawRegions:g.stats.regions}:{}),
     areaFlashMm2: +areaFlash.toFixed(4),
     areaDrawMm2: +areaDraw.toFixed(4),
     areaRegionMm2: +areaRegion.toFixed(4),

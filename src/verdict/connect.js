@@ -801,6 +801,7 @@ export function buildConnectivity(ir, opts = {}) {
     if (!Number.isSafeInteger(strokes) || strokes<0) throw new Error('POURED 待核描边数量无效，请从原始工程重新导入。');
     report.summary.pendingPourStrokes=strokes;
   }
+  if (ir.exportMeta?.planes) report.summary.pendingPlaneLayers=ir.exportMeta.planes.pendingLayers.length;
   report.summary.pendingPourContacts=pourStats.uncertain;
   if (opts.full) report.components = components;
 

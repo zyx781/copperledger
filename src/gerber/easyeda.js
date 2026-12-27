@@ -25,13 +25,36 @@ export function easyEdaLayers(ir, layers, checks) {
     const bbox=b && {minX:b.minX+x,maxX:b.maxX+x,minY:b.minY+y,maxY:b.maxY+y};
     const parsed={...p,bbox,flashes:p.flashes.map(move),
       draws:p.draws.map(d=>({...d,a:move(d.a),b:move(d.b)})),
-      regions:p.regions.map(r=>({...r,pts:r.pts.map(move)}))};
+      regions:p.regions.map(r=>({...r,pts:r.pts.map(move),...(r.holes?{holes:r.holes.map(h=>h.map(move))}:{})}))};
     return {...g,parsed,summary:{...g.summary,bbox}};
   })};
 }
 
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 const clean=ps=>ps.filter((p,i)=>distance(p,ps[(i+ps.length-1)%ps.length])>1e-10);
+
+// 长弧由不同精度的弦组成，逐段长度误差会累积。在两个折线端点之间沿对方的边
+// 单调投影。每次推进至少一个顶点，配对位置在各自边内线性前进，整段偏差都受限。
+function walkTogether(a,b,limit) {
+  const project=(p,x,y)=>{
+    const dx=y.x-x.x,dy=y.y-x.y,den=dx*dx+dy*dy;
+    if(!(den>0))return null;
+    const t=((p.x-x.x)*dx+(p.y-x.y)*dy)/den;
+    // 光圈坐标取整后，下一顶点可能略靠后。停在已走到的端点，不能倒退。
+    return t<0 ? x : t<1 ? {x:x.x+t*dx,y:x.y+t*dy} : null;
+  };
+  let i=0,j=0,u=a[0],v=b[0];
+  while(i<a.length && j<b.length){
+    const x=a[(i+1)%a.length],y=b[(j+1)%b.length];
+    if(distance(x,y)<=limit){i++;j++;u=x;v=y;continue;}
+    const fy=project(x,v,y),fx=project(y,u,x);
+    const d1=fy ? distance(x,fy) : Infinity, d2=fx ? distance(fx,y) : Infinity;
+    if(Math.min(d1,d2)>limit)return false;
+    if(d1<=d2){i++;u=x;v=fy;}
+    else{j++;u=fx;v=y;}
+  }
+  return i===a.length && j===b.length;
+}
 
 // 两条折线按归一化弧长同时遍历。在合并后的每个断点比较位置，断点之间线性插值，
 // 两点距离的最大值必在区间端点。允许改变起点和方向，不接受只对包围盒或面积的近似。
@@ -59,7 +82,7 @@ function sameOutline(a,b,limit) {
         if(t===dr[i+1]) i++;
         if(t===db[j+1]) j++;
       }
-      if(i===r.length && j===b.length) return true;
+      if((i===r.length && j===b.length) || walkTogether(r,b,limit)) return true;
     }
   }
   return false;
@@ -89,4 +112,34 @@ export function easyEdaRegionPads(ir,g,copperLayers) {
     if(p && !more.length && used.get(p)===1)matched.push({index:i,uid:p.uid,id:p.id,areaMm2:polyArea(regions[i].pts)});
   }
   return {count:regions.length,matched,areaMm2:matched.reduce((n,p)=>n+p.areaMm2,0)};
+}
+
+// 平面孔归其所在正片。删除、移位或复用等面积的孔不能由全层面积抵消。
+export function checkPlaneZones(ir,g) {
+  if(ir.exportMeta?.channel!=='epro2-offline')return null;
+  const layers=ir.layers.filter(l=>l.id===g.layer && l.type==='PLANE');
+  const zones=(ir.prims??[]).filter(p=>p.raw?.from==='LAYER_FILL' && p.layerIds?.includes(g.layer));
+  const plots=g.parsed?.regions?.filter(r=>r.planeZone)??[];
+  if(!plots.length && !zones.length && !layers.length)return null;
+  const countHoles=zs=>zs.reduce((n,z)=>n+(z.holes?.length??0),0);
+  const report={expected:zones.length,found:plots.length,matched:0,irHoles:countHoles(zones),plotHoles:countHoles(plots)};
+  const pending=ir.exportMeta.planes?.pendingLayers?.includes(g.layer);
+  if(pending || !g.parsed || g.parsed.unconfirmedErasures)return {...report,ok:null};
+  const header=g.parsed.comments?.includes('Layer: InnerLayer'+(g.layer-14));
+  if(!header || layers.length!==1 || !zones.length || !plots.length)return {...report,ok:false};
+  const available=new Set(plots);
+  // 两侧圆弧的离散误差及坐标取整。只允许改变绘制顺序、环的方向和起始顶点。
+  const match=(a,b)=>sameOutline(a,b,0.00055);
+  for(const z of zones) {
+    const candidates=plots.filter(r=>r.holes?.length===z.holes.length && match(z.poly,r.pts));
+    if(candidates.length!==1 || !available.delete(candidates[0]))continue;
+    const holes=new Set(candidates[0].holes);
+    let ok=true;
+    for(const h of z.holes) {
+      const matches=candidates[0].holes.filter(p=>match(h,p));
+      if(matches.length!==1 || !holes.delete(matches[0])){ok=false;break;}
+    }
+    if(ok && !holes.size)report.matched++;
+  }
+  return {...report,ok:report.matched===zones.length && report.matched===plots.length};
 }

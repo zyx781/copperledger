@@ -10,8 +10,8 @@
  *  - `G01` 直线、`G02/G03` 圆弧（离散成折线）、`G36/G37` 区域填充、
  *    `G70/G71` 单位、`G75` 多象限、`D01/D02/D03`、`Dnn` 选光圈、`M02`
  *  - TF、TO.P、TO.N、TD 属性含 KiCad 的 G04 #@! 写法。只记录闪绘焊盘标注。
- *  - `%LPD*%` / `%LPC*%` 极性：**LPC（擦除）不支持**，记录未建模项，由上层降级。
- *  - `%AM…%` 光圈宏：识别四种 KiCad 模板的闪绘，其余宏明确列出。
+ *  - `%LPD*%` / `%LPC*%` 仅支持嘉立创内电层 PlaneZone 经过包含性检查的局部擦除。其他 LPC 降级。
+ *  - `%AM…%` 光圈宏：识别 KiCad 和嘉立创各四类模板的闪绘，其余宏明确列出。
  *
  * ## 为什么只做子集
  *
@@ -22,6 +22,7 @@
  */
 
 import { gerberAttributes } from './attributes.js';
+import { planeExposure } from './plane.js';
 import { readMacro, macroAperture, isMacroFlash } from './macros.js';
 
 /**
@@ -29,7 +30,7 @@ import { readMacro, macroAperture, isMacroFlash } from './macros.js';
  * @typedef {{x:number,y:number}} Pt
  * @typedef {{kind:'flash', x:number,y:number, ap:number, pad?:{ref:string,pin:string,net:string|null}, netName?:string, component?:string}} Flash
  * @typedef {{kind:'draw', a:Pt, b:Pt, ap:number, component?:string, netName?:string}} Draw
- * @typedef {{kind:'region', pts:Pt[], component?:string, netName?:string, teardrop?:boolean, padRegion?:boolean, arcApprox?:boolean}} Region
+ * @typedef {{kind:'region', pts:Pt[], component?:string, netName?:string, teardrop?:boolean, padRegion?:boolean, arcApprox?:boolean, planeZone?:boolean, holes?:Pt[][]}} Region
  * @typedef {Flash|Draw|Region} GerberPrim
  */
 
@@ -43,7 +44,7 @@ import { readMacro, macroAperture, isMacroFlash } from './macros.js';
  *   flashes:Flash[], draws:Draw[], regions:Region[],
  *   bbox:null|{minX:number,minY:number,maxX:number,maxY:number},
  *   stats:Record<string,number>, unsupported:string[], comments:string[], fileAttributes:Record<string,string[]>,
- *   attributeIssues:string[], standardFrame:boolean, easyEdaFrame?:boolean
+ *   attributeIssues:string[], standardFrame:boolean, easyEdaFrame?:boolean, unconfirmedErasures?:boolean
  * }}
  */
 export function parseGerber(text) {
@@ -78,6 +79,7 @@ export function parseGerber(text) {
   let interpolate = 1; // 1 = linear, 2/3 = arc
   let singleQuadrant = false;
   let regionMode = false;
+  const plane=planeExposure();
   // F214 只有嘉立创导出头和完整的同名分组可以提供泪滴来源，注释不改变实际几何。
   let jlc = false, dropStart = -1, dropError = false;
   let padStart = -1, padError = false, arcApprox = false;
@@ -101,7 +103,7 @@ export function parseGerber(text) {
   // 弧点表排除起点、包含终点，区域已有起点，独立绘线须从当前坐标起画。
   const interpolateArc = (x,y,cmd) => {
     const a={x:curX,y:curY}, b={x,y};
-    const pts=singleQuadrant ? null : arcPoints(a,b,interpolate===3,cmd,coord,scale*10**(-decDigits), regionMode && padStart>=0);
+    const pts=singleQuadrant ? null : arcPoints(a,b,interpolate===3,cmd,coord,scale*10**(-decDigits), regionMode && (padStart>=0 || plane.active));
     if (!pts) {
       unsupported.push(`${singleQuadrant ? 'G74 单象限' : '圆心或半径无效'}的圆弧没进 IR，不是没有，暂以弦表示: ${cmd}`);
       return [b];
@@ -171,11 +173,9 @@ export function parseGerber(text) {
           }
         } else if (c.startsWith('AM')) {
           unsupported.push('光圈宏未独立成块。没进 IR，不是没有。');
-        } else if (c === 'LPD') {
-          continue;
-        } else if (c === 'LPC') {
-          unsupported.push('LPC 擦除极性不支持。没进 IR，不是没有。');
-          stats.lpcPolarityBlocks++;
+        } else if (c === 'LPD' || c === 'LPC') {
+          plane.polarity(c==='LPC',regionMode);
+          if(c==='LPC')stats.lpcPolarityBlocks++;
         } else if (c.startsWith('TF') || c.startsWith('TA') || c.startsWith('TO') || c.startsWith('TD')) {
           attributes.read(c);
         } else if (c.startsWith('SR')) {
@@ -204,6 +204,7 @@ export function parseGerber(text) {
         comments.push(comment);
         if (/^EasyEDA Pro v\d+\.\d+\.\d+(?:,|$)/.test(comment)) jlc = true;
         if (jlc && / (Start|End)$/.test(comment)) {
+          plane.comment(comment,!regions.length && !draws.length && !flashes.length,regionMode);
           if (comment === 'Pad Start' && padStart < 0 && !regionMode) padStart = regions.length;
           else if (comment === 'Pad End' && padStart >= 0 && !regionMode) {
             for (let i=padStart; i<regions.length; i++) regions[i].padRegion = true;
@@ -227,6 +228,7 @@ export function parseGerber(text) {
         else if (g === 2) interpolate = 2;
         else if (g === 3) interpolate = 3;
         else if (g === 36) {
+          if (plane.active && regionMode) plane.fail();
           if (padStart>=0 && regionMode) padError=true;
           arcApprox = false;
           regionMode = true;
@@ -237,6 +239,8 @@ export function parseGerber(text) {
         else if (g === 37) {
           if (padStart>=0 && (!regionMode || contour.length<4 || contour[0].x!==contour.at(-1).x ||
               contour[0].y!==contour.at(-1).y)) padError=true;
+          if (plane.active && (!regionMode || contour.length<4 ||
+              Math.hypot(contour[0].x-contour.at(-1).x,contour[0].y-contour.at(-1).y)>0.000015)) plane.fail();
           // 只用单一、闭合的直线轮廓定位封装图形，不给近似形状附加身份。
           let component = null, netName = null;
           // 区域轮廓常常把起点重复写在末尾，去掉这个重复点（与板框环的处理一致）
@@ -252,7 +256,8 @@ export function parseGerber(text) {
             }
           }
           if (contour.length >= 3) {
-            regions.push({ kind: 'region', pts: contour, ...(padStart>=0 && arcApprox ? {arcApprox:true} : {}), ...(component ? {component} : {}), ...(netName ? {netName} : {}) });
+            if(plane.active || plane.clear) plane.region(contour,regions);
+            else regions.push({ kind: 'region', pts: contour, ...(padStart>=0 && arcApprox ? {arcApprox:true} : {}), ...(component ? {component} : {}), ...(netName ? {netName} : {}) });
             stats.regions++;
             stats.regionContours++;
           }
@@ -284,6 +289,7 @@ export function parseGerber(text) {
       const ny = ym ? coord(ym[1]) : curY;
       const op = dm ? Number(dm[1]) : 0;
 
+      if (plane.active && (!regionMode || !(op===2 && !contour.length || op===1 && contour.length))) plane.fail();
       if (regionMode) {
         if (padStart>=0 && ((op===2 && contour.length) || op===3 || (op===1 && !contour.length))) padError=true;
         if (op===1 && interpolate!==1) arcApprox=true;
@@ -296,6 +302,8 @@ export function parseGerber(text) {
             contour.push(...interpolateArc(nx,ny,cmd));
           }
         }
+      } else if (plane.clear) {
+        plane.fail();
       } else if (op === 3) {
         const pad = attributes.pad();
         // 内层的通孔闪绘可能只有 .C 和 .N。不能凭位号补猜脚号，也不能丢失网络。
@@ -360,6 +368,11 @@ export function parseGerber(text) {
     }
   }
 
+  const easyEdaFrame=jlc && standardFrame && formatSeen && unitSeen && scale===1 &&
+    intDigits===4 && decDigits===5 && comments.filter(s=>s.startsWith('Scale:')).join('')===
+      'Scale: 100 percent, Rotated: No, Reflected: No';
+  const inner=comments.filter(s=>s.startsWith('Layer:')).join('');
+  const unconfirmedErasures=plane.finish(easyEdaFrame && /^Layer: InnerLayer(?:[1-9]|[12]\d|30)$/.test(inner),unsupported,stats);
   return {
     unit: 'mm',
     format: { intDigits, decDigits, absolute },
@@ -374,10 +387,8 @@ export function parseGerber(text) {
     fileAttributes: attributes.file,
     attributeIssues: attributes.issues,
     standardFrame: standardFrame && formatSeen && unitSeen && !stats.lpcPolarityBlocks,
-    // LPC 改变曝光极性，不改变坐标系。仍保留不支持项，不能用于放行。
-    ...(jlc ? {easyEdaFrame: standardFrame && formatSeen && unitSeen && scale===1 &&
-      intDigits===4 && decDigits===5 && comments.filter(s=>s.startsWith('Scale:')).join('')===
-        'Scale: 100 percent, Rotated: No, Reflected: No'} : {}),
+    ...(jlc ? {easyEdaFrame} : {}),
+    ...(unconfirmedErasures ? {unconfirmedErasures} : {}),
   };
 }
 
@@ -391,7 +402,7 @@ export function parseGerber(text) {
  * @param {string} cmd 原始命令（用于取 I/J）
  * @param {(s:string)=>number} coordFn
  * @param {number} resolution 坐标最小单位（mm）
- * @param {boolean} precisePad 明确的焊盘区域按 0.0001 mm 弓高细分
+ * @param {boolean} precisePad 明确的焊盘和平面区域按 0.0001 mm 弓高细分
  */
 function arcPoints(a, b, ccw, cmd, coordFn, resolution, precisePad=false) {
   const im = /I([+-]?\d+)/.exec(cmd);

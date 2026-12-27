@@ -112,6 +112,12 @@ export function validateIR(ir, opts = {}) {
   if (!Array.isArray(ir.prims)) push('prims must be an array');
   if (!Array.isArray(ir.layers)) push('layers must be an array');
   if (!Array.isArray(ir.nets)) push('nets must be an array');
+  const planes=ir.exportMeta?.planes;
+  if (planes!==undefined && (!Array.isArray(planes?.pendingLayers) ||
+      !planes.pendingLayers.every(Number.isSafeInteger) || new Set(planes.pendingLayers).size!==planes.pendingLayers.length ||
+      ![planes.modeled,planes.holes].every(n=>Number.isSafeInteger(n)&&n>=0))) {
+    push('exportMeta.planes 内电层计数或待核层号无效');
+  }
   const strokes = ir.exportMeta?.pours?.pendingStrokes;
   if (strokes !== undefined && (!Number.isSafeInteger(strokes) || strokes < 0)) {
     push('exportMeta.pours.pendingStrokes 必须是非负整数');

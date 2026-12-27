@@ -32,7 +32,7 @@ import { compareShorts, gerberConnectivity, joinNetsOntoGerber } from './connect
 import { kicadGerberLayers, kicadPadLabels, attachGerberLabels, padCopperEvidence } from './kicad.js';
 import { kicadFootprintCopper } from './footprint.js';
 import { irCopperCoverage } from './coverage.js';
-import { easyEdaLayers, easyEdaRegionPads } from './easyeda.js';
+import { easyEdaLayers, easyEdaRegionPads, checkPlaneZones } from './easyeda.js';
 
 /**
  * Gerber 扩展名 → IR 层号（外层固定，内层用 .G<n>）。
@@ -242,6 +242,8 @@ export function reconcile(ir, gerberLayers, opts = {}) {
         ? `${strokes} 条 POURED 描边未计入铜形，须核对同版 Gerber 中的线宽及连接。`
         : 'POURED 描边计数无效，请从原始工程重新导入。'});
   }
+  const pending=ir.exportMeta?.planes?.pendingLayers;
+  if(pending?.length)checks.push({name:'内电层填充覆盖范围',ok:null,detail:`层 ${pending.join('、')} 缺少可验证的 LAYER_FILL，平面铜待核。`});
   const outlineGerber = prepared.find(g => g.layer === 'outline');
   // KiCad 原始坐标已验证才比较位置。编辑器导出可以另设原点，保留原有尺寸口径。
   const outlineBox = kicad ? ir.kicadProfile?.bbox ?? irOutlineBox : irOutlineBox;
@@ -346,6 +348,9 @@ export function reconcile(ir, gerberLayers, opts = {}) {
     // 覆铜：只有离线通道的 IR 是**填充结果**，这时面积才与 Gerber 的 region 可比
     const offlineFills = ir.exportMeta?.channel === 'epro2-offline';
     // F214 保留所有区域的原始统计，带明确分组的泪滴单独核对，不能用多余泪滴补足缺失的覆铜。
+    const planes=eda && !eda.unconfirmed ? checkPlaneZones(ir,g) : null;
+    if(planes)checks.push({name:`层 ${layerId}：内电层正片和避空孔逐环核对`,ok:planes.ok,
+      detail:`IR ${planes.expected} 块 / ${planes.irHoles} 孔，Gerber ${planes.found} 块 / ${planes.plotHoles} 孔，外形和所属孔均对应 ${planes.matched} 块。`});
     const tdCount = s.teardrops ?? 0, tdIr = box.teardrops ?? 0;
     const tdArea = s.areaTeardropMm2 ?? 0, tdWant = box.areaTeardropMm2 ?? 0;
     const otherArea = s.areaRegionMm2 - tdArea - (padRegions?.areaMm2??0);
@@ -378,6 +383,7 @@ export function reconcile(ir, gerberLayers, opts = {}) {
         areaTotalMm2: s.areaTotalMm2,
         ...(tdCount ? {teardrops:tdCount,areaTeardropMm2:tdArea} : {}),
         ...(padRegions ? {padRegions} : {}),
+        ...(planes ? {planes,rawRegions:s.rawRegions} : {}),
         approximated: s.approximated,
         bbox: s.bbox,
         unsupported: s.unsupported,
@@ -420,7 +426,7 @@ export function reconcile(ir, gerberLayers, opts = {}) {
   //   ① 版图判为不同网络的铜，制造输出里是不是连成了一体？（漏判）
   //   ② 版图判为短路的网络，制造输出里是否真的连着？（印证）
   let crossCheck = null;
-  const canCross = !eda?.unconfirmed && opts.crossCheck !== false && gerberLayers.every((l) => l.parsed);
+  const canCross = !eda?.unconfirmed && opts.crossCheck !== false && prepared.every(l=>l.parsed && (l.layer===null || !l.parsed.unconfirmedErasures));
   if (canCross) {
     const gconn = gerberConnectivity(prepared);
     const join = joinNetsOntoGerber(ir, gconn);
@@ -556,7 +562,7 @@ export function reconcile(ir, gerberLayers, opts = {}) {
       '三源指：PCB 网络声明（PAD_NET/net 字段）／版图铜几何／制造输出。原理图网表与 PCB 的完整一致性是独立能力，不在本对账里',
       '面积按图元面积之和统计，未扣除重叠，绝对值不等于实际铜面积',
       '矩形/长圆光圈沿线段扫过的面积是近似（见 approximated.draws）',
-      '已核对 KiCad 与嘉立创各四类宏闪绘。其他不支持的宏、LPC 擦除极性和步进重复默认 incomplete，policy=fail 时 mismatch。',
+      '已核对 KiCad 与嘉立创各四类宏闪绘。嘉立创内电层仅接受经包含性检查的 PlaneZone 局部避空。其他宏、擦除极性和步进重复默认 incomplete，policy=fail 时 mismatch。',
       '总面积按图元求和，仅作参考。嘉立创离线覆铜区域及明确分组的泪滴分别核对，D01 描边不重复加入 G36 区域面积。',
       '仅 epro2-offline 比较覆铜面积。KiCad 实填区域按图元参与贴合，未确认的填充另列。',
       kicad ? '按 KiCad 文件用途和板层顺序对齐，Gerber 的 Y 取反到板坐标。未拟合平移或旋转。焊盘标注按位号、脚号、层和中心点核对，位置容差 0.001 mm。'

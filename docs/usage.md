@@ -732,6 +732,8 @@ node bin/copperledger.js reconcile cases/case4-pfc/ir.json --gerber cases/case4-
 
 `layers[].gerber.padRegions` 记录嘉立创 Pad 组中导出为 G36 的多边形焊盘。程序按层逐个核对完整轮廓，唯一对应后才从应有 D03 数和待核覆铜面积中扣除。原始闪绘数和区域总面积保留。
 
+内电层 `PLANE` 的 `exportMeta.planes` 列出已建模区域、孔数和 `pendingLayers`。原生 `PlaneZone` 的每个擦除孔须完全位于所属正片中，且不能抹去其他铜形。对账逐块检查外形和所属的孔。普通文字擦除、跨区减铜或缺失极性切换时，整板制造连通对照 `crossCheck` 留空，检查 `unsupportedSemantics`。原始版图连通仍可独立运行。
+
 以下是 PFC 样例的输出。
 
 ```
@@ -749,7 +751,7 @@ ok   对账：版图铜被 Gerber 铜完整覆盖          2393 图元 / 54083 �
 | 参数 | 作用 |
 |---|---|
 | `--coverage-min 0.99` | 每个图元逐层采样的命中率下限，默认 0.98 |
-| `--unsupported unknown\|fail\|ignore` | 遇到擦除、模板外光圈宏、步进重复或负像时的处理策略（默认 `unknown` → 结论 `incomplete`） |
+| `--unsupported unknown\|fail\|ignore` | 遇到未支持的擦除、模板外光圈宏、步进重复或负像时的处理策略（默认 `unknown` → 结论 `incomplete`） |
 | `--tol N` | 尺寸容差 mm |
 | `--json` / `--out F` | 同上 |
 
@@ -905,7 +907,7 @@ GET  /api/export/:id/report.html|verdict.json|model.json|opens.csv
 最小门禁（离线，无客户端）：
 
 ```yaml
-- run: node --test                                                   # 926 条单测（71 个文件）
+- run: node --test                                                   # 933 条单测（71 个文件）
 - run: node bin/copperledger.js selftest
 - run: node bin/copperledger.js cases
 - run: node bin/copperledger.js site --out site                # 静态站点能生成（页数/零外链在 CI 里另查）

@@ -56,6 +56,10 @@ export function gerberToPrims(g, layerId) {
   /** @type {any[]} */
   const prims = [];
   const meta = { flashes: 0, draws: 0, regions: 0, approxDraws: 0, approxFlashes: 0, skipped: 0 };
+  if (g.unconfirmedErasures) {
+    meta.skipped=g.flashes.length+g.draws.length+g.regions.length;
+    return {prims,meta};
+  }
   let uid = 1;
 
   for (const [index,f] of g.flashes.entries()) {
@@ -127,6 +131,7 @@ export function gerberToPrims(g, layerId) {
       layerIds: [layerId], locked: false,
       name: '', priority: 0,
       poly: r.pts,
+      ...(r.planeZone ? {holes:r.holes??[],geometrySource:'filled'} : {}),
       ...(r.component || r.netName ? {raw:{component:r.component,netName:r.netName,regionIndex:index}} : {}),
     });
     meta.regions++;
