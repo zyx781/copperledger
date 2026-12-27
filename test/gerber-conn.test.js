@@ -206,3 +206,20 @@ test('F198 正反面同形表贴焊盘保持独立，光圈用途以定义时为
     }
   }
 });
+
+test('F204 WasherPad 是非金属化孔垫环，保留每层铜而不推定贯通，属性清除后不污染下一光圈',()=>{
+  for (const attr of ['%TA.AperFunction,WasherPad*%','G04 #@! TA.AperFunction,WasherPad*']) {
+    const ring=layer=>flashLayer(layer,'C,6','X0Y0',[attr,'%TD.P*%']);
+    const normal=flashLayer(2,'C,6');
+    assert.equal(ring(1).parsed.apertures.get(10).washerPad,true);
+    for (const pair of [[ring(1),ring(2)],[ring(1),normal]]) {
+      const {board,meta}=gerberConnectivity(pair);
+      assert.deepEqual([meta.throughConnections,meta.components,meta.prims],[0,2,2]);
+      assert.deepEqual(board.prims.map(p=>p.layerIds),[[1],[2]]);
+    }
+    for (const end of ['%TD*%','%TD.AperFunction*%','%TA.AperFunction,ViaPad*%']) {
+      const reset=flashLayer(1,'C,6','X0Y0',[attr,end]);
+      assert.equal(gerberConnectivity([reset,normal]).meta.throughConnections,1);
+    }
+  }
+});

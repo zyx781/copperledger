@@ -609,3 +609,70 @@ test('F201 新图元可经 IR 校验及 SVG 显示，保持 KiCad 正面坐标�
   assert.ok(validateIR(ir).length>0);
   assert.ok(realizePrim(ir.prims[0],ir.copperLayers).unrealized);
 });
+
+const washer204=(extra='',type='np_thru_hole',layers='F&B.Cu')=>fourLayers(`
+  (footprint X (layer F.Cu) (at 0 0)
+    (pad 1 ${type} circle (at 0 0) (size 6 6) (drill 3) (layers ${layers}) (uuid washer)))
+  (segment (start 2 0) (end 4 0) (width 0.25) (layer F.Cu) (net 1))
+  (segment (start 2 0) (end 4 0) (width 0.25) (layer B.Cu) (net 2))
+  ${extra}`);
+
+test('F204 非金属化孔余铜逐层计算，两面碰到不同网络不构成贯通短路',()=>{
+  const {ir,stats,warnings}=washer204();
+  assert.equal(stats.npthRings,1);
+  assert.equal(ir.npth[0].copper,'ring');
+  assert.ok(warnings.some(w=>w.includes('同心圆环')));
+  const res=buildConnectivity(ir,{full:true});
+  assert.deepEqual([res.summary.shorts,res.summary.components,res.summary.splitPads],[0,2,0]);
+  const [p]=res.npthPads;
+  assert.equal(ir.npth[0].uid,p.uid);
+  assert.ok(p.approxErrMm>0);
+  assert.deepEqual([p.uuid,p.boardComponents.length,p.pieces.map(t=>t.layer)],['washer',2,[1,2]]);
+  assert.deepEqual(res.components.map(c=>c.size),[2,2]);
+  assert.deepEqual(res.components.map(c=>c.kinds.pad),[1,1]);
+  const plated=buildConnectivity(washer204('','thru_hole').ir);
+  assert.equal(plated.summary.shorts,1);
+  assert.equal(plated.npthPads,undefined);
+});
+
+test('F204 同心圆环不填实中心，外缘不漏切点，误差上界随孔径记录',()=>{
+  const {ir}=washer204('(segment (start -0.4 0) (end 0.4 0) (width 0.2) (layer F.Cu) (net 2))');
+  const p=ir.prims.find(p=>p.kind==='pad');
+  const s=realizePrim(p,[1,2]).shapes[0];
+  assert.equal(s.type,'region');
+  const err=primApproxErrMm(p);
+  assert.ok(err>0 && err<0.00023);
+  const c=(x,r)=>({type:'circle',c:{x,y:0},r});
+  const d=shapeDist(s,c(0,0.2));
+  assert.ok(d>=1.3-err && d<=1.3);
+  assert.ok(shapeDist(s,c(3.25,0.25))<=1e-9);
+  assert.ok(shapeDist(s,c(1.49,0.2))<=0);
+  assert.equal(buildConnectivity(ir).summary.shorts,0);
+  const tiny=fourLayers(`(footprint X (layer F.Cu) (at 0 0)
+    (pad 1 np_thru_hole circle (at 0 0) (size 0.991 0.991) (drill 0.9906) (layers *.Cu)))`).ir;
+  assert.equal(tiny.npth[0].copper,'ring');
+  assert.ok(primApproxErrMm(tiny.prims[0])<0.00004);
+  assert.equal(buildConnectivity(tiny).npthPads[0].boardComponents.length,4);
+});
+
+test('F204 另有真实过孔时允许外部回接，保留原始 uid 和单次接触计数',()=>{
+  const {ir}=washer204('(via (at 2 0) (size 0.6) (drill 0.3) (layers F.Cu B.Cu) (net 1))');
+  const res=buildConnectivity(ir,{full:true});
+  assert.equal(res.npthPads[0].boardComponents.length,1);
+  assert.equal(res.summary.shorts,1);
+  assert.equal(res.summary.contactPairs,5);
+  assert.equal(res.components[0].size,4);
+  assert.equal(res.components[0].kinds.pad,1);
+  assert.equal(new Set(res.components[0].uids).size,4);
+});
+
+test('F204 偏孔、槽孔与分层定义保留未确认提示，仍不能把非金属孔当作导通过孔',()=>{
+  for (const declaration of ['(drill 3 (offset 0.1 0))','(drill oval 3 2)','(drill 3) (padstack (mode custom))']) {
+    const {ir,stats,warnings}=fourLayers(`(footprint X (layer F.Cu) (at 0 0)
+      (pad 1 np_thru_hole circle (at 0 0) (size 6 6) ${declaration} (layers *.Cu)))`);
+    assert.equal(stats.npthRings,0);
+    assert.equal(ir.npth[0].copper,'unresolved');
+    assert.ok(warnings.some(w=>w.includes('余铜形状未确认')));
+    assert.equal(buildConnectivity(ir).summary.components,4);
+  }
+});

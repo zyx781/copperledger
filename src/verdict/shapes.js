@@ -427,6 +427,8 @@ export function primApproxErrMm(prim, irFallbackMm = null) {
       const ry = h / 2;
       const rhoMax = (Math.max(rx, ry) ** 2) / Math.min(rx, ry);
       extra = rhoMax * (1 - Math.cos(Math.PI / 24));
+    } else if (prim.padType==='np_thru_hole' && prim.raw?.npthRadiusMm>0 && type==='ELLIPSE' && w===h) {
+      extra=w/2*(RING_FACTOR-1);
     } else if (type === 'RECT') {
       const radius = typeof s[3] === 'number' ? Math.min(s[3], w / 2, h / 2) : 0;
       if (radius > 0) extra = radius * (1 - Math.cos(Math.PI / 32));
@@ -434,6 +436,17 @@ export function primApproxErrMm(prim, irFallbackMm = null) {
   }
   // 多边形覆盖自带的折线误差（例如异形焊盘点流本身就是数据，不加罚）
   return base + extra;
+}
+
+// F204 同心非金属化孔。外圆取外切正多边形、内孔取内接，避免离散后漏掉切线处的铜。
+const RING_EDGES=256;
+const RING_FACTOR=1/Math.cos(Math.PI/RING_EDGES);
+function npthRing(outer,r) {
+  const rim=(radius,phase)=>Array.from({length:RING_EDGES},(_,i)=>{
+    const a=(2*i+phase)*Math.PI/RING_EDGES;
+    return {x:outer.c.x+radius*Math.cos(a),y:outer.c.y+radius*Math.sin(a)};
+  });
+  return region([rim(outer.r*RING_FACTOR,1)],[rim(r,0)]);
 }
 
 /** 闭合铜图形的填充并上各条居中描边，描边端点为圆。 */
@@ -494,6 +507,9 @@ export function realizePrim(prim, copperLayers) {
       return { shapes: out, layers };
     }
     const s = padToShape(prim);
+    if (s?.type==='circle' && prim.padType==='np_thru_hole' && prim.raw?.npthRadiusMm>0 && prim.raw.npthRadiusMm<s.r) {
+      return {shapes:[npthRing(s,prim.raw.npthRadiusMm)],layers};
+    }
     if (!s) return { shapes: [], layers, unrealized: `pad 形状未实化: ${prim.shape?.[0] ?? '?'}` };
     return { shapes: [s], layers };
   }

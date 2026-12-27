@@ -114,15 +114,17 @@ function boardProfile(top, layerNameOf) {
 
 // F199 圆、长圆都是轴对齐的胶囊，钻孔与焊盘共用旋转角。只有轮廓被钻孔
 // 完整包住，且没有额外铜形或偏移，才能断言该 NPTH 不提供焊盘铜。
-function drillOnlyPad(pad, shape, size, drill) {
+function simpleNpth(pad, shape, size, drill) {
   if (!drill || !['circle','oval'].includes(shape) || size.length!==2 ||
-      size.some(n=>!(n>0) || !Number.isFinite(n)) || (shape==='circle' && size[0]!==size[1])) return false;
+      size.some(n=>!(n>0) || !Number.isFinite(n)) || (shape==='circle' && size[0]!==size[1])) return null;
   if (child(pad,'padstack') || child(pad,'primitives') || child(pad,'offset') ||
-      children(pad,'drill').length!==1 || children(pad,'size').length!==1 || child(pad,'size').length!==3) return false;
+      children(pad,'drill').length!==1 || children(pad,'size').length!==1 || child(pad,'size').length!==3) return null;
   const oval=drill[1]==='oval', dims=oval ? 4 : 2;
-  if (drill.length!==dims || drill.slice(1).some(Array.isArray)) return false;
+  if (drill.length!==dims || drill.slice(1).some(Array.isArray)) return null;
   const width=Number(drill[oval ? 2 : 1]), height=oval ? Number(drill[3]) : width;
-  return Number.isFinite(width) && Number.isFinite(height) && size[0]<=width && size[1]<=height;
+  if (![width,height].every(n=>Number.isFinite(n) && n>0)) return null;
+  if (size[0]<=width && size[1]<=height) return 'none';
+  return shape==='circle' && width===height && width<size[0] ? 'ring' : null;
 }
 
 /**
@@ -440,7 +442,7 @@ export function kicadPcbToIr(text, opts = {}) {
   const stats = {
     segments: 0, arcs: 0, vias: 0, zones: 0, zonesWithoutFill: 0,
     footprints: 0, pads: 0, padsUnsupported: 0, netsDeclared: 0,
-    npthDrillOnly: 0, npthWithNet: 0, npthUnknown: 0, npthCopperReview: 0,
+    npthDrillOnly: 0, npthWithNet: 0, npthUnknown: 0, npthCopperReview: 0, npthRings: 0,
     nonCopperPads: 0, chamferedPads: 0, offsetPads: 0, partialVias: 0,
     invalidLayers: 0, ringLayersRemoved: 0, ringSettingsUnknown: 0,
     arcSagittaMaxMm: 0, zonePolygons: 0,
@@ -798,25 +800,30 @@ export function kicadPcbToIr(text, opts = {}) {
       // 开钢网和阻焊开窗也使用 pad 记录。只有声明铜层的对象才能参与铜的连通性。
       const noCopper=!through && !padLayers.length && layerNames.length &&
           layerNames.every(n => /^(?:F|B|\*)\.(?:Mask|Paste|SilkS|Adhes)$/.test(n));
+      let npthRadius;
       if (type==='np_thru_hole') {
         const drill=child(pad,'drill'), point=rot(px,py);
         const center={x:fx+point.x,y:fy+point.y};
         const valid=[px,py,center.x,center.y,angle].every(Number.isFinite);
         const hole=valid ? ringDrill(center,drill,-angle*Math.PI/180) : null;
-        const covered=hole && (through || (padLayers.length && padLayers.every(id=>copperLayerIds.includes(id)))) &&
-          drillOnlyPad(pad,shape,size,drill);
+        const copper=hole && (through || (padLayers.length && padLayers.every(id=>copperLayerIds.includes(id))))
+          ? simpleNpth(pad,shape,size,drill) : null;
         // 保留机械孔，包括仅声明阻焊层者。纯钻孔占用原编号，后续铜对象的 uid 不漂移。
         const record={...part,uuid:uuidOf(pad),padNumber:String(padName),net,center:valid ? center : null,
-          hole,sourceLayers:layerNames,outline:shape,sizeMm:size,copper:noCopper ? 'mask-only' : covered ? 'none' : 'unresolved'};
+          hole,sourceLayers:layerNames,outline:shape,sizeMm:size,copper:noCopper ? 'mask-only' : copper ?? 'unresolved'};
         npth.push(record);
         if (!hole) stats.npthUnknown++;
-        if (noCopper || covered) {
+        if (noCopper || copper==='none') {
           if (net) stats.npthWithNet++;
           if (noCopper) stats.nonCopperPads++;
           else { stats.npthDrillOnly++; record.uid=++uid; }
           continue;
         }
         stats.npthCopperReview++;
+        if (copper==='ring') {
+          npthRadius=hole.r;
+          stats.npthRings++;
+        }
       }
       if (noCopper) {
         stats.nonCopperPads++;
@@ -964,10 +971,12 @@ export function kicadPcbToIr(text, opts = {}) {
         approxErrMm: padErr,
         raw: { from: 'kicad:pad', shape, unit: 'mm', uuid: uuidOf(pad), ...part,
           ...(dx || dy ? {drillCenter:anchor} : {}),
+          ...(npthRadius ? {npthRadiusMm:npthRadius} : {}),
           ...(opts.withReferences || reviewCopper ? {
             pinFunction:child(pad,'pinfunction')?.[1], pinType:child(pad,'pintype')?.[1],
           } : {}) },
       });
+      if (type==='np_thru_hole') npth.at(-1).uid=prim.uid;
       ringSettings(pad, prim, pr);
     }
   }
@@ -1008,7 +1017,8 @@ export function kicadPcbToIr(text, opts = {}) {
   if (stats.npthDrillOnly) warnings.push(`${stats.npthDrillOnly} 个非金属化孔完整覆盖了焊盘轮廓，已保留钻孔记录，不作为铜焊盘或跨层连接。未核对孔壁间距。`);
   if (stats.npthWithNet) warnings.push(`${stats.npthWithNet} 个没有焊盘铜的非金属化孔带有网络声明，已分列，需核对设计意图。`);
   if (stats.npthUnknown) warnings.push(`${stats.npthUnknown} 个非金属化孔的钻孔几何没进 IR，不是没有。`);
-  if (stats.npthCopperReview) warnings.push(`${stats.npthCopperReview} 个非金属化孔可能保留焊环或形状未确认，沿用焊盘近似，须另查孔内和跨层连接。`);
+  if (stats.npthRings) warnings.push(`${stats.npthRings} 个非金属化孔已按同心圆环逐层计算。需另查孔径公差、孔壁间距和钻孔输出。`);
+  if (stats.npthCopperReview>stats.npthRings) warnings.push(`${stats.npthCopperReview-stats.npthRings} 个非金属化孔的余铜形状未确认，沿用焊盘外形逐层近似，须另查孔内铜。`);
   if (stats.ringSettingsUnknown) warnings.push(`${stats.ringSettingsUnknown} 个对象的去环设置不全，去环信息没进 IR，不是没有，暂按保留铜环处理。`);
   if (stats.ringLayersRemoved) warnings.push(`按端层、填充连接和同网走线去除 ${stats.ringLayersRemoved} 个未用层铜环。孔壁间距仍需独立复核。`);
   if (stats.padsUnsupported > 0) {

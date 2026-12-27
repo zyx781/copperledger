@@ -24,7 +24,7 @@
 import { footprintContacts, footprintSummary, unnamedPadContact } from './kicadContacts.js';
 import { connectedPairReview, ncTerminalGroups } from './kicadIntent.js';
 import { UniformGrid, suggestCellSize } from '../geom/grid.js';
-import { realizePrim, regionContainsPoint, shapeDist, pourGeometrySource, boardPourSource, CONTACT_TOL, MICROGAP_MM, NEAR_MISS_MM, MISSING_VIA_TOL_MM } from './shapes.js';
+import { primApproxErrMm, realizePrim, regionContainsPoint, shapeDist, pourGeometrySource, boardPourSource, CONTACT_TOL, MICROGAP_MM, NEAR_MISS_MM, MISSING_VIA_TOL_MM } from './shapes.js';
 import { pointInPolygon } from '../geom/poly.js';
 import { gapMechanism, mechanismNote, gapFix } from './gapmech.js';
 
@@ -371,7 +371,7 @@ export function buildConnectivity(ir, opts = {}) {
 
   /** @type {{uid:number, id:string, kind:string, net:string, layers:number[], shapes:any[], bbox:any}[]} */
   const entries = [];
-  const splitPads = [];
+  const splitPads = [], npthPads = [];
   /** @type {{uid:number, kind:string, net:string, reason:string}[]} */
   const unrealized = [];
   /** @type {Record<string, number>} 覆铜几何来源统计 */
@@ -402,17 +402,23 @@ export function buildConnectivity(ir, opts = {}) {
       continue;
     }
     const split=padPartition(p,r.shapes);
-    if (split) {
-      const pieces=split.pieces.map((indices,i)=>{
+    const npth=p.kind==='pad' && p.padType==='np_thru_hole' && r.layers.length>1;
+    if (split || npth) {
+      // F204 非金属化孔的正反面铜没有镀层连接。若铜形本身分片，还须逐层展开分片。
+      const parts=split?.pieces ?? [r.shapes.map((_,i)=>i)];
+      const planes=npth ? r.layers.map(layer=>[layer]) : [r.layers];
+      const pieces=planes.flatMap((layers,n)=>parts.map((indices,i)=>{
         const shapes=indices.map(k=>r.shapes[k]);
         const box=unionBBox(shapes);
         const k=entries.length;
-        entries.push({uid:p.uid,id:`${p.id}/${i+1}`,kind:p.kind,net:p.net??'',
-          layers:r.layers,shapes,bbox:box,ends:[],split:true});
-        return {indices,entry:k,bbox:box};
-      });
-      splitPads.push({uid:p.uid,uuid:p.raw.uuid,ref:p.raw.designator,pin:p.padNumber,net:p.net,
-        x:p.x,y:p.y,layers:r.layers,gapMm:split.gapMm,approxErrMm:p.approxErrMm??null,pieces});
+        entries.push({uid:p.uid,id:`${p.id}/${n*parts.length+i+1}`,kind:p.kind,net:p.net??'',
+          layers,shapes,bbox:box,ends:[],split:true});
+        return {indices,entry:k,bbox:box,...(npth?{layer:layers[0]}:{})};
+      }));
+      const record={uid:p.uid,uuid:p.raw?.uuid,ref:p.raw?.designator,pin:p.padNumber,net:p.net,
+        x:p.x,y:p.y,layers:r.layers,approxErrMm:npth ? primApproxErrMm(p) : p.approxErrMm??null,pieces};
+      if (split) splitPads.push({...record,gapMm:split.gapMm});
+      if (npth) npthPads.push(split ? {...record,pieces:pieces.map(t=>({...t}))} : record);
       continue;
     }
     entries.push({
@@ -592,14 +598,15 @@ export function buildConnectivity(ir, opts = {}) {
     if (g) g.push(i); else groups.set(r, [i]);
   }
 
+  const expanded=[...splitPads,...npthPads];
   let cid = 0;
   const components = [];
   const membersByComp=[], componentByRoot=new Map();
   for (const [root, idxs] of groups) {
-    if (splitPads.length) componentByRoot.set(root,cid);
+    if (expanded.length) componentByRoot.set(root,cid);
     membersByComp.push(idxs);
     const uids=idxs.map(i=>entries[i].uid);
-    const unique=splitPads.length ? [...new Set(uids)] : uids;
+    const unique=expanded.length ? [...new Set(uids)] : uids;
     const nets = new Set();
     const kinds = {};
     let bb = { minX: Infinity, minY: Infinity, maxX: -Infinity, maxY: -Infinity };
@@ -624,7 +631,7 @@ export function buildConnectivity(ir, opts = {}) {
     });
   }
 
-  for (const split of splitPads) {
+  for (const split of expanded) {
     for (const piece of split.pieces) {
       piece.component=componentByRoot.get(uf.find(piece.entry));
       delete piece.entry;
@@ -632,7 +639,7 @@ export function buildConnectivity(ir, opts = {}) {
     split.boardComponents=[...new Set(split.pieces.map(p=>p.component))];
   }
   // 铜块可以各自碰到同一走线。对外按原始图元对计数，一对只列一次。
-  const physicalContacts=splitPads.length ? distinctContacts(entries,contacts) : contacts;
+  const physicalContacts=expanded.length ? distinctContacts(entries,contacts) : contacts;
 
   // --- 三类比对 ---
   const shorts = [];
@@ -676,7 +683,7 @@ export function buildConnectivity(ir, opts = {}) {
       net,
       parts: comps.length,
       ...standaloneFills(net, comps, entryByUid, entries, pourSrcByUid, unrealizedNets),
-      prims: splitPads.length ? new Set(comps.flatMap(c=>c.uids)).size : comps.reduce((a, c) => a + c.size, 0),
+      prims: expanded.length ? new Set(comps.flatMap(c=>c.uids)).size : comps.reduce((a, c) => a + c.size, 0),
       /** 断口诊断（F57）：差多少、属于哪一类、现场在哪 */
       gap,
       components: comps
@@ -782,6 +789,11 @@ export function buildConnectivity(ir, opts = {}) {
     report.splitPads=splitPads;
     report.summary.splitPads=splitPads.length;
     if (splitPads.length) report.assumptions.push('分离的自定义焊盘按铜块计算连通。一个原始 uid 可以出现在多个连通体，见 splitPads[].pieces。器件内部是否相通需另查。');
+  }
+  if (npthPads.length) {
+    report.npthPads=npthPads;
+    report.summary.npthPads=npthPads.length;
+    report.assumptions.push('非金属化孔保留的铜逐层计算，只通过外部铜回接，见 npthPads[].pieces。孔壁间距需另查。');
   }
   report.summary.pendingPourContacts=pourStats.uncertain;
   if (opts.full) report.components = components;

@@ -1,7 +1,7 @@
 # Findings 索引（自动生成，勿手改）
 
 > 由 `node tools/findings-index.mjs` 从 [`findings.md`](findings.md) 的 `## F…` 标题与 `**状态：…**` 行生成；
-> `node tools/findings-index.mjs --check` 只比对不写。共 203 条。
+> `node tools/findings-index.mjs --check` 只比对不写。共 204 条。
 
 | # | 标题 | 状态 |
 |---|---|---|
@@ -208,3 +208,4 @@
 | **F201** | 带网矩形铜补回 USB1 外壳通路 | （无状态行） |
 | **F202** | 分片焊盘按制造连通体交叉复核 | （无状态行） |
 | **F203** | 原生断网与保存铺铜相冲突时指出重铺位置 | （无状态行） |
+| **F204** | 非金属化孔垫环按层分开并保留孔内避空 | （无状态行） |

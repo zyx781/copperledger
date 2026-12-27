@@ -37,7 +37,7 @@ CL review "ir.json" --drc "drc.json"
 
 排除项看 `capture.exclusionSource` 和 `cmp.contactExclusions`。仅将 `rows[].report` 中标记 `excluded` 的记录描述为本次已排除。`project` 是同 UUID 对在工程中保存过的接触条目，`mask` 是阻焊桥条目。分开报告本次标记数、无法定位数及无法解析的条目数，不凭工程历史或阻焊桥记录豁免短路。使用配套网表时先检查元件和网络都非空。
 
-KiCad 10.0.9 的有效间距记录达到 499 条时先复核报告完整性。不要把单方记录直接计为误报。`repeatedAfterMatch` 记录和已配对原始判词完全一致的额外条目。查 `cmp.unmatchedContactDetails` 时，区分声明的网络桥、碰到桥焊盘的外部铜、同封装同脚号异网，均不自动豁免。去环后仍需单独检查孔壁间距。
+KiCad 10.0.9 的有效间距记录达到 499 条时先复核报告完整性。不要把单方记录直接计为误报。`repeatedAfterMatch` 记录和已配对原始判词完全一致的额外条目。查 `cmp.unmatchedContactDetails` 时，区分声明的网络桥、碰到桥焊盘的外部铜、同封装同脚号异网，均不自动豁免。去环后仍需单独检查孔壁间距。非金属化孔先看 `ir.npth`，余铜分层见 `conn.npthPads`。对照钻孔输出、层别和制造精度。Gerber 上的 `WasherPad` 只表示铜垫环，不能据此推定正反面相通。
 
 同脚号 NC 只有在用户逐端子确认后才使用 `--nc-review 端子.json`，可用于 `review`、`conn` 和 `kicad-drc`。在同版板的 `conn.json` 中将 `ncReview.template` 单独另存，仅给已核对脚位、孔环和制造铜的组填入 `"decision":"same-terminal"`。不从其他位号或其他版本移植决定。报告分别列出原始短路、已确认端子与未解释的短路连通体，原始门禁仍保留。
 
