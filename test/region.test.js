@@ -194,3 +194,40 @@ test('F207 并列的两个孔各有一个岛，旁边一块铜不参与扣洞', 
   assert.deepEqual(shells.map(t=>t.shell),[outer,i,j,loose]);
   assert.deepEqual(shells.map(t=>t.holes),[[left,right],[],[],[]]);
 });
+
+test('F208 多孔区域筛选后仍精查凹形边界和跨孔铜，反向测距一致', () => {
+  const holes=Array.from({length:80},(_,i)=>rect(1,i*4+1,4,i*4+3));
+  const cut=[{x:1,y:81},{x:4,y:81},{x:4,y:83},{x:3,y:83},
+    {x:3,y:82},{x:2,y:82},{x:2,y:83},{x:1,y:83}];
+  holes[20]=cut;
+  const outer=rect(0,0,5,321), r=region([outer],holes);
+  const across=capsule({x:1.5,y:82.5},{x:3.5,y:82.5},.1);
+  assert.ok(shapeDist(r,across)<=0);
+  for (const i of [0,8,20,34,55,79]) {
+    const p={x:1.5,y:4*i+1.5}, s=circle(p,.125);
+    assert.equal(shapeDist(r,s),.375);
+    assert.equal(shapeDist(s,r),.375);
+    assert.equal(regionContainsPoint(r,p),false);
+    assert.equal(regionContainsPoint(r,{x:2,y:4*i+3.5}),true);
+  }
+  assert.equal(regionContainsPoint(r,{x:2.5,y:82.5}),true);
+  assert.equal(regionContainsPoint(r,{x:1.5,y:82.5}),false);
+});
+
+test('F208 分桶前后孔边界、极薄间隙及多外壳结论一致，重新实化独立建索引', () => {
+  const holes=Array.from({length:16},(_,i)=>rect(1,2*i,3,2*i+1));
+  const shells=[rect(0,-1,5,32),rect(8,1,11,3)];
+  const all=region(shells,holes);
+  for (let i=0;i<holes.length;i++) {
+    const local=region(shells,[holes[i]]);
+    for (const y of [2*i,2*i+1]) for (const dy of [-.0002,-1e-7,0,1e-7,.0002]) {
+      const p={x:2,y:y+dy}, s=circle(p,.0001);
+      assert.equal(regionContainsPoint(all,p),regionContainsPoint(local,p));
+      assert.equal(shapeDist(s,all),shapeDist(s,local));
+    }
+  }
+  const p={x:2,y:4.5};
+  assert.equal(regionContainsPoint(all,p),false);
+  assert.equal(regionContainsPoint(region(shells,holes.slice(4)),p),true);
+  assert.equal(shapeDist(circle({x:10,y:2},.5),all)<0,true);
+});

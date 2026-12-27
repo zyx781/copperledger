@@ -19,7 +19,7 @@
  * 顶点数少于 `INDEX_MIN_VERTICES` 时不建索引（开销大于收益，老路径原样保留）。
  */
 
-import { ptSegDist, segSegDist } from './dist.js';
+import { EPS, ptSegDist, segSegDist } from './dist.js';
 
 /** 低于这个顶点数不建索引 */
 export const INDEX_MIN_VERTICES = 128;
@@ -190,4 +190,53 @@ export function segDistViaIndexNoCross(poly, s0, s1) {
     ptSegDist(a, s0, s1),
     ptSegDist(b, s0, s1),
   ));
+}
+// F208 两组大轮廓。按连续边递归平分，各节点包含起止端点和全部中间点。
+// 不简化折线。末组还要覆盖从末顶点到首顶点的闭合边。
+function edgeGroup(pts, lo, hi) {
+  if (hi-lo<=8) {
+    let minX=Infinity,minY=Infinity,maxX=-Infinity,maxY=-Infinity;
+    for (let i=lo;i<=hi;i++) {
+      const p=pts[i%pts.length];
+      minX=Math.min(minX,p.x); maxX=Math.max(maxX,p.x);
+      minY=Math.min(minY,p.y); maxY=Math.max(maxY,p.y);
+    }
+    return {lo,hi,minX,minY,maxX,maxY};
+  }
+  const mid=Math.floor((lo+hi)/2);
+  const a=edgeGroup(pts,lo,mid), b=edgeGroup(pts,mid,hi);
+  return {lo,hi,a,b,minX:Math.min(a.minX,b.minX),minY:Math.min(a.minY,b.minY),
+    maxX:Math.max(a.maxX,b.maxX),maxY:Math.max(a.maxY,b.maxY)};
+}
+
+function lowerBound(u,v) {
+  return Math.max(u.minX-v.maxX,v.minX-u.maxX,u.minY-v.maxY,v.minY-u.maxY,0);
+}
+
+// 两坐标轴间隔的最大值是欧氏距离下界。保留 EPS 余量给共线、端点容差。
+// 近的一支先查，只有不可能缩短当前最小距离的分支才会略过。
+/** @param {Pt[]} x @param {Pt[]} y @returns {number} */
+export function groupedBoundaryDistance(x,y) {
+  let best=Infinity;
+  function visit(u,v,lower) {
+    if (best<=EPS || lower>best+EPS) return;
+    if (!u.a && !v.a) {
+      for (let i=u.lo;i<u.hi;i++) {
+        for (let j=v.lo;j<v.hi;j++) {
+          best=Math.min(best,segSegDist(x[i],x[(i+1)%x.length],y[j],y[(j+1)%y.length]));
+          if (best<=EPS) return;
+        }
+      }
+      return;
+    }
+    // 只拆一侧，两个子问题恰好覆盖全部候选边对。
+    const splitU = u.a && (!v.a || u.hi-u.lo >= v.hi-v.lo);
+    const u1 = splitU ? u.a : u, v1 = splitU ? v : v.a;
+    const u2 = splitU ? u.b : u, v2 = splitU ? v : v.b;
+    const d1 = lowerBound(u1,v1), d2 = lowerBound(u2,v2);
+    if (d1<=d2) { visit(u1,v1,d1); visit(u2,v2,d2); }
+    else { visit(u2,v2,d2); visit(u1,v1,d1); }
+  }
+  visit(edgeGroup(x,0,x.length),edgeGroup(y,0,y.length),0);
+  return best<=EPS?0:best;
 }

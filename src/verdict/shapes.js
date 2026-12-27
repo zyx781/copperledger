@@ -10,7 +10,7 @@
  *   poly    —— 点集（矩形焊盘、椭圆近似、异形焊盘、覆铜）
  */
 
-import { ptSegDist, segSegDist } from '../geom/dist.js';
+import { EPS, ptSegDist, segSegDist } from '../geom/dist.js';
 import { polyBBox, pointInPolygon, ptPolyEdgeDist, ptPolySignedDist, polygonBoundaryDistance, polygonClearance } from '../geom/poly.js';
 import { segDistViaIndex } from '../geom/polyindex.js';
 
@@ -124,6 +124,36 @@ export function region(shells, holes = []) {
   return { type: 'region', shells, holes, bbox: bb };
 }
 
+
+// F208 仅在本次实化的区域上索引孔。按纵向区间分桶，原顺序不变，
+// 边界两侧保留容差。候选仍逐一用完整轮廓判定，不能用包围盒代替避空。
+const holeRows=new WeakMap();
+function candidateHoles(r,p) {
+  const holes=r.holes;
+  if (holes.length<16 || !Number.isFinite(p.y)) return holes;
+  let rows=holeRows.get(r);
+  if (!rows || rows.holes!==holes || rows.size!==holes.length) {
+    const boxes=holes.map(polyBBox);
+    let min=Infinity, max=-Infinity;
+    for (const box of boxes) {
+      min=Math.min(min,box.minY); max=Math.max(max,box.maxY);
+    }
+    if (!(max>min) || !Number.isFinite(max-min)) return holes;
+    const count=Math.min(128,Math.ceil(Math.sqrt(holes.length)*2));
+    const step=(max-min)/count;
+    const buckets=Array.from({length:count},()=>[]);
+    const index=y=>Math.max(0,Math.min(count-1,Math.floor((y-min)/step)));
+    for (let i=0;i<boxes.length;i++) {
+      const box=boxes[i], lo=index(box.minY-2*EPS), hi=index(box.maxY+2*EPS);
+      for (let j=lo;j<=hi;j++) buckets[j].push(holes[i]);
+    }
+    rows={holes,size:holes.length,index,buckets};
+    holeRows.set(r,rows);
+  }
+  return rows.buckets[rows.index(p.y)];
+}
+
+
 /**
  * 点是否落在铜上（在外壳内、且不在任何洞里）。
  * @param {Region} r
@@ -131,7 +161,7 @@ export function region(shells, holes = []) {
  */
 export function regionContainsPoint(r, p) {
   if (!r.shells.some((s) => pointInPolygon(s, p))) return false;
-  for (const h of r.holes) if (pointInPolygon(h, p)) return false;
+  for (const h of candidateHoles(r,p)) if (pointInPolygon(h, p)) return false;
   return true;
 }
 
@@ -155,10 +185,10 @@ function capsuleEdgeGap(pts,o) {
 
 // F206 洞内净距必须量到完整的边。对连通图形，一个锚点在洞内且边界间正间距
 // 才能判定整体避空。端点都在同一凹洞内的走线依然可能穿过中间的铜。
-function holeGap(holes,s) {
+function holeGap(r,s) {
   const start=s.type==='circle'?s.c:s.type==='poly'?s.pts[0]:s.a;
   if (!start) return null;
-  for (const h of holes) {
+  for (const h of candidateHoles(r,start)) {
     if (h.length<3 || !pointInPolygon(h,start)) continue;
     const gap=s.type==='circle'?ptPolyEdgeDist(h,s.c)-s.r:
       s.type==='poly'?polygonBoundaryDistance(h,s.pts):capsuleEdgeGap(h,s);
@@ -176,14 +206,16 @@ function regionDist(r, other) {
   // 1) 先按"外壳是实心的"算：>0 说明根本不挨着
   let solid = Infinity;
   for (const sh of r.shells) {
-    const d = shapeDist(poly(sh), other);
+    // 单外壳已经有精确包围盒，避免每次测距重扫全部顶点。
+    const shell = r.shells.length===1 ? { type:'poly', pts:sh, bbox:r.bbox } : poly(sh);
+    const d = shapeDist(shell, other);
     if (d < solid) solid = d;
     if (solid <= CONTACT_TOL) break;
   }
   if (solid > CONTACT_TOL) return solid;
 
   // 2) 壳内仍需检查完整边界是否落入同一个洞。
-  const gap=holeGap(r.holes,other);
+  const gap=holeGap(r,other);
   if (gap!==null) return gap;
   // 3) 否则就是真的压在铜上 / 跨越了洞边界
   return -1e-3;
@@ -202,8 +234,8 @@ export function shapeDist(s1, s2) {
     for (const a of s1.shells) for (const b of s2.shells) {
       let d = polygonClearance(a, b);
       if (d<=CONTACT_TOL) {
-        const gapA=holeGap(s1.holes,{type:'poly',pts:b});
-        const gapB=holeGap(s2.holes,{type:'poly',pts:a});
+        const gapA=holeGap(s1,{type:'poly',pts:b});
+        const gapB=holeGap(s2,{type:'poly',pts:a});
         d=Math.max(d,gapA??d,gapB??d);
       }
       if (d < best) best = d;

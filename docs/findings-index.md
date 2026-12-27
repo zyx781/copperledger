@@ -1,7 +1,7 @@
 # Findings 索引（自动生成，勿手改）
 
 > 由 `node tools/findings-index.mjs` 从 [`findings.md`](findings.md) 的 `## F…` 标题与 `**状态：…**` 行生成；
-> `node tools/findings-index.mjs --check` 只比对不写。共 207 条。
+> `node tools/findings-index.mjs --check` 只比对不写。共 208 条。
 
 | # | 标题 | 状态 |
 |---|---|---|
@@ -212,3 +212,4 @@
 | **F205** | 端子判断与 Gerber 完整连通体逐组对应 | （无状态行） |
 | **F206** | 按完整边界核对避空，消除前板的假接地短路 | （无状态行） |
 | **F207** | 按原始填充记录恢复孔内铜岛，描边单列待核 | （无状态行） |
+| **F208** | 保留完整铜形，加速多孔区域与大轮廓测距 | （无状态行） |

@@ -1,8 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { buildEdgeIndex, edgeIndexFor, pointDistViaIndex, segDistViaIndex, INDEX_MIN_VERTICES } from '../src/geom/polyindex.js';
-import { ptPolyEdgeDist, polyPolyDist, polyBBox, pointInPolygon } from '../src/geom/poly.js';
-import { ptSegDist, EPS } from '../src/geom/dist.js';
+import { ptPolyEdgeDist, polyPolyDist, polyBBox, pointInPolygon, polygonBoundaryDistance, polygonClearance } from '../src/geom/poly.js';
+import { ptSegDist, segSegDist, EPS } from '../src/geom/dist.js';
 
 /** 确定性伪随机（不引入依赖，也不受 Math.random 影响） */
 function rng(seed) {
@@ -171,4 +171,58 @@ test('边索引：buildEdgeIndex 的格与边对应关系可自查（每条边�
   const seen = new Set();
   for (const list of idx.buckets.values()) for (const e of list) seen.add(e);
   assert.equal(seen.size, poly.length, '每条边都必须至少被索引到一格，否则会漏掉最近边');
+});
+// F208 用未分组的逐边计算作独立基线，不能调用待测的边索引。
+function bruteBoundary(a,b) {
+  let d=Infinity;
+  for (let i=0;i<a.length;i++) for (let j=0;j<b.length;j++) {
+    d=Math.min(d,segSegDist(a[i],a[(i+1)%a.length],b[j],b[(j+1)%b.length]));
+    if (d<=EPS) return 0;
+  }
+  return d;
+}
+
+test('F208 大轮廓精算按边分组，嵌套、相交、分离与逐对测量相同', () => {
+  for (let i=0;i<16;i++) {
+    const a=star(129+i,0,0,10,.13,121+i);
+    const b=star(191-i,[0,8,23,0][i%4],[0,2,6,-18][i%4],4,.15,94+i);
+    const gap=bruteBoundary(a,b);
+    assert.equal(polygonBoundaryDistance(a,b),gap);
+    assert.equal(polygonBoundaryDistance(b,a),gap);
+    assert.equal(Math.max(0,polygonClearance(a,b)),i%4===0?0:gap);
+  }
+});
+
+test('F208 闭合边上的近接和相切仍查到，分组与容差临界点连续', () => {
+  const wall=[{x:0,y:0},...Array.from({length:150},(_,k)=>({x:4,y:k/149})),{x:0,y:1}];
+  const box=g=>[{x:-g,y:.3},...Array.from({length:161},(_,k)=>({x:-2,y:.3+.4*k/160})),{x:-g,y:.7}];
+  for (const d of [.25,EPS*20,EPS*1.1,EPS,EPS/2,0,-.01]) {
+    const b=box(d), expected=bruteBoundary(wall,b);
+    assert.equal(polygonBoundaryDistance(wall,b),expected);
+    assert.equal(polygonBoundaryDistance(b,wall),expected);
+    if (d===.25) assert.equal(expected,.25);
+    if (d<=EPS) assert.equal(expected,0);
+  }
+});
+
+test('F208 射线候选与直接测边一致，水平边、重复点和反向闭合边保留原容差', () => {
+  const a=[{x:-4,y:-2},{x:3,y:-2},{x:3,y:4},{x:1,y:4},
+    {x:1,y:0},{x:1,y:0},{x:-1,y:0},{x:-1,y:4},{x:-4,y:4}];
+  const inside=(p,points)=>{
+    let hits=0;
+    for (let i=0;i<points.length;i++) {
+      const start=points[i],end=points[(i+1)%points.length];
+      if (ptSegDist(p,start,end)<=EPS) return true;
+      if ((start.y>p.y)!==(end.y>p.y) && start.x>p.x) hits++;
+    }
+    return hits%2===1;
+  };
+  for (const points of [a,a.slice().reverse()]) {
+    for (const x of [-5,-4,-1,.5,1,3,4]) for (const base of [-2,0,2,4]) {
+      for (const offset of [-2*EPS,-EPS,0,EPS,2*EPS]) {
+        const p={x,y:base+offset};
+        assert.equal(pointInPolygon(points,p),inside(p,points));
+      }
+    }
+  }
 });

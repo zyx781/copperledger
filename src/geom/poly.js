@@ -4,7 +4,7 @@
  */
 
 import { EPS, ptSegDist, segSegDist } from './dist.js';
-import { pointDistViaIndex, segDistViaIndex, segDistViaIndexNoCross, edgeIndexFor, INDEX_MIN_VERTICES } from './polyindex.js';
+import { pointDistViaIndex, segDistViaIndex, segDistViaIndexNoCross, edgeIndexFor, INDEX_MIN_VERTICES, groupedBoundaryDistance } from './polyindex.js';
 
 /**
  * 有向面积。逆时针为正。
@@ -58,18 +58,16 @@ export function polyBBox(poly) {
 export function pointInPolygon(poly, p) {
   const n = poly.length;
   if (n < 3) return false;
-  // 先判边界，避免浮点抖动把边界点算到外侧
-  for (let i = 0; i < n; i++) {
-    if (ptSegDist(p, poly[i], poly[(i + 1) % n]) <= EPS) return true;
-  }
-  let inside = false;
-  for (let i = 0, j = n - 1; i < n; j = i++) {
-    const a = poly[i];
-    const b = poly[j];
-    const intersect =
-      ((a.y > p.y) !== (b.y > p.y)) &&
-      (p.x < ((b.x - a.x) * (p.y - a.y)) / (b.y - a.y) + a.x);
-    if (intersect) inside = !inside;
+  // F208 水平射线只经过纵向覆盖 p 的边。向外多留一倍 EPS，
+  // 仅跳过确定不可能命中边界的线段，最终判定仍用原方向的 ptSegDist。
+  const lo=p.y-2*EPS, hi=p.y+2*EPS;
+  let inside=false;
+  for (let i=0,j=n-1; i<n; j=i++) {
+    const a=poly[i], b=poly[j];
+    if ((a.y<lo && b.y<lo) || (a.y>hi && b.y>hi)) continue;
+    if (ptSegDist(p,b,a)<=EPS) return true;
+    if ((a.y>p.y)!==(b.y>p.y) &&
+        p.x<((b.x-a.x)*(p.y-a.y))/(b.y-a.y)+a.x) inside=!inside;
   }
   return inside;
 }
@@ -238,7 +236,7 @@ function measurePolygons(a, b, checkCrossings, boundaryOnly=false) {
 
 /**
  * 索引加速版：把"小多边形"的每条边拿去查"大多边形"的边索引，取最小值。
- * 两边都大时不走这条路（否则查询次数 × 每次的候选边数又会变回乘法）。
+ * 两边都大时，精算走双边分组以避免重复扫描远处的边。
  *
  * 精算使用带相交判定的索引查询，历史对照保留四次点到线段距离。
  *
@@ -248,6 +246,7 @@ function measurePolygons(a, b, checkCrossings, boundaryOnly=false) {
  */
 function polyPolyDistIndexed(a, b, checkCrossings) {
   const [big, small] = a.length >= b.length ? [a, b] : [b, a];
+  if (checkCrossings && small.length > INDEX_MIN_VERTICES) return groupedBoundaryDistance(a,b);
   if (edgeIndexFor(big) === null) return null;
   if (small.length > INDEX_MIN_VERTICES) return null;
   let best = Infinity;
