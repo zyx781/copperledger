@@ -22,7 +22,7 @@
  */
 
 import { gerberAttributes } from './attributes.js';
-import { readMacro, macroAperture } from './macros.js';
+import { readMacro, macroAperture, isMacroFlash } from './macros.js';
 
 /**
  * @typedef {{shape:string, params:number[], diameter?:number, name?:string, points?:Pt[], radius?:number, viaPad?:boolean, smdPad?:boolean, washerPad?:boolean} } Aperture
@@ -321,11 +321,11 @@ export function parseGerber(text) {
   for (const f of flashes) {
     const ap=apertures.get(f.ap);
     if (!ap) unsupported.push(`闪绘缺少光圈 D${f.ap}。没进 IR，不是没有。`);
-    else if (ap.shape==='KICAD_MACRO') stats.macroFlashes++;
+    else if (isMacroFlash(ap)) stats.macroFlashes++;
   }
   for (const d of draws) {
     const ap=apertures.get(d.ap);
-    if (!ap || ap.shape==='KICAD_MACRO') {
+    if (!ap || isMacroFlash(ap)) {
       unsupported.push(`走线 D${d.ap} 缺少可扫掠的标准光圈。没进 IR，不是没有。`);
     }
   }

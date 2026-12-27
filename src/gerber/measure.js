@@ -16,6 +16,7 @@ export function flashArea(ap) {
   if (!ap) return { area: 0, approximated: false };
   const p = ap.params ?? [];
   switch (ap.shape) {
+    case 'JLC_MACRO':
     case 'KICAD_MACRO': {
       // 圆角宏是凸轮廓沿边外扩再加整圆。长圆用往返两段的周长。
       const {points, radius} = ap;

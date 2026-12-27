@@ -1,5 +1,5 @@
 /**
- * 只认 KiCad 实测的四种正片光圈模板，按 Gerber 4.5.1 的图元构造。
+ * 只认 KiCad 和嘉立创实测的正片光圈模板，按 Gerber 4.5.1 的图元构造。
  * 比较整个宏体。文件里的变量、运算符和宏名一律不作为代码执行。
  * 闪绘在局部坐标系中用简单多边形，或中心线/凸多边形外扩半径表示。
  */
@@ -15,6 +15,27 @@ const templates = new Map([
   ['RotRect', ['21,1,$1,$2,0,0,$3']],
   ['HorizOval', ['20,1,$1,$2,$3,$4,$5,0', '1,1,$1,$2,$3', '1,1,$1,$4,$5']],
 ]);
+
+// F213 嘉立创的 RoundRect 使用直径和两个角心，不能用 KiCad 的同名参数布局。
+const jlcTemplates = new Map([
+  ['Rect', ['21,1,$1,$2,0,0,$3']],
+  ['Oval', ['1,1,$1,$2,$3', '1,1,$1,$4,$5', '20,1,$1,$2,$3,$4,$5,0']],
+  ['RoundRect', [
+    '1,1,$1,$2,$3',
+    '1,1,$1,$4,$5',
+    '1,1,$1,0-$2,0-$3',
+    '1,1,$1,0-$4,0-$5',
+    '20,1,$1,$2,$3,$4,$5,0',
+    '20,1,$1,$4,$5,0-$2,0-$3,0',
+    '20,1,$1,0-$2,0-$3,0-$4,0-$5,0',
+    '20,1,$1,0-$4,0-$5,$2,$3,0',
+    '4,1,4,$2,$3,$4,$5,0-$2,0-$3,0-$4,0-$5,$2,$3,0',
+  ]],
+]);
+
+export function isMacroFlash(ap) {
+  return ap?.shape === 'KICAD_MACRO' || ap?.shape === 'JLC_MACRO';
+}
 
 const numeric = s => /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)$/.test(s) && Number.isFinite(Number(s));
 const same = (a,b) => a.x === b.x && a.y === b.y;
@@ -49,11 +70,14 @@ export function readMacro(body) {
   const ops=cmds.filter(s=>!/^0(?:\s|$)/.test(s));
   const expected=templates.get(name);
   if (expected && ops.length===expected.length && ops.every((s,i)=>s===expected[i])) return {name};
-  if (!/^FreePoly\d+$/.test(name) || ops.length!==1) return null;
+  const jlc=jlcTemplates.get(name);
+  if (jlc && ops.length===jlc.length && ops.every((s,i)=>s===jlc[i])) return {name,jlc:true};
+  const fixed=/^PolygonMacro\d+$/.test(name);
+  if ((!fixed && !/^FreePoly\d+$/.test(name)) || ops.length!==1) return null;
   const fields=ops[0].split(',').map(s=>s.trim());
   const n=Number(fields[2]);
   if (fields[0]!=='4' || fields[1]!=='1' || !/^\d+$/.test(fields[2]) || n<3 || n>513 ||
-      fields.length!==2*(n+1)+4 || fields.at(-1)!=='$1') return null;
+      fields.length!==2*(n+1)+4 || fields.at(-1)!==(fixed ? '0' : '$1')) return null;
   const raw=fields.slice(3,-1);
   if (!raw.every(numeric)) return null;
   const pts=pairs(raw.map(Number),1);
@@ -61,7 +85,9 @@ export function readMacro(body) {
   pts.pop();
   // 部分 KiCad 宏尾部重复了一次闭合点，不在轮廓中引入零长度边。
   if (same(pts[0],pts.at(-1))) pts.pop();
-  return simpleOutline(pts) ? {name,pts} : null;
+  // H610 的定值宏在相邻弧段交接处重复写同一个点。只压缩精确重合的连续顶点。
+  const ring=fixed ? pts.filter((p,i)=>!i || !same(p,pts[i-1])) : pts;
+  return simpleOutline(ring) ? {name,pts:ring,...(fixed ? {fixed:true,jlc:true} : {})} : null;
 }
 
 function rotate(pts,degrees,scale) {
@@ -71,23 +97,30 @@ function rotate(pts,degrees,scale) {
 }
 
 export function macroAperture(macro,modifiers,scale) {
-  if (!macro || !modifiers) return null;
-  const tokens=modifiers.split('X');
+  if (!macro || (macro.fixed ? modifiers!==undefined : !modifiers)) return null;
+  const tokens=macro.fixed ? [] : modifiers.split('X');
   if (!tokens.every(numeric)) return null;
   const p=tokens.map(Number);
   let points, radius=0;
-  if (macro.name==='RoundRect') {
+  if (macro.fixed) {
+    points=rotate(macro.pts,0,scale);
+  } else if (macro.jlc && macro.name==='RoundRect') {
+    if (p.length!==5 || !(p[0]>0)) return null;
+    points=pairs([...p.slice(1),...p.slice(1).map(x=>-x)],scale);
+    if (!simpleOutline(points)) return null;
+    radius=p[0]*scale/2;
+  } else if (macro.name==='RoundRect') {
     if (!(p[0]>0) || !(p.length===9 || (p.length===10 && p[9]===0))) return null;
     points=pairs(p.slice(1,9),scale);
     radius=p[0]*scale;
     // 四个圆心必须顺着凸四边形环绕，避免自交或凹角造成错误面积。
     if (!simpleOutline(points) || points.some((_,i)=>turn(points,i)*turn(points,0)<=0)) return null;
-  } else if (macro.name==='HorizOval') {
-    if (!(p[0]>0) || !(p.length===5 || (p.length===6 && p[5]===0))) return null;
+  } else if (macro.name==='HorizOval' || macro.name==='Oval') {
+    if (!(p[0]>0) || !(p.length===5 || (!macro.jlc && p.length===6 && p[5]===0))) return null;
     points=pairs(p.slice(1,5),scale);
     if (same(points[0],points[1])) return null;
     radius=p[0]*scale/2;
-  } else if (macro.name==='RotRect') {
+  } else if (macro.name==='RotRect' || macro.name==='Rect') {
     if (p.length!==3 || !(p[0]>0 && p[1]>0)) return null;
     const x=p[0]/2, y=p[1]/2;
     points=rotate([{x,y},{x:-x,y},{x:-x,y:-y},{x,y:-y}],p[2],scale);
@@ -96,5 +129,5 @@ export function macroAperture(macro,modifiers,scale) {
     points=rotate(macro.pts,p[0],scale);
   }
   if (!Number.isFinite(radius) || !points.every(q=>Number.isFinite(q.x)&&Number.isFinite(q.y))) return null;
-  return {shape:'KICAD_MACRO', name:macro.name, params:[], points, radius};
+  return {shape:macro.jlc ? 'JLC_MACRO' : 'KICAD_MACRO', name:macro.name, params:[], points, radius};
 }

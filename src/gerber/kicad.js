@@ -1,3 +1,4 @@
+import { isMacroFlash } from './macros.js';
 import { circle, CONTACT_TOL, poly, primLayers, realizePrim, rotatedRect, shapeDist } from '../verdict/shapes.js';
 import { padPartition } from '../verdict/connect.js';
 import { summarizeGerber } from './measure.js';
@@ -8,7 +9,7 @@ function boardFrame(g) {
   const flip = p => ({ ...p, y:-p.y });
   const apertures = new Map(g.apertures);
   for (const [key,ap] of apertures) {
-    if (ap.shape === 'KICAD_MACRO') {
+    if (isMacroFlash(ap)) {
       apertures.set(key,{ ...ap, points:ap.points.map(flip) });
       continue;
     }

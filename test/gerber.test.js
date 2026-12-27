@@ -988,3 +988,45 @@ test('F207 覆铜描边待核时汇总对账也不能通过，明确差异仍优
   assert.match(rep.checks.find(c=>c.ok===null).detail,/3 条 POURED/);
   assert.equal(reconcile(ir,files.slice(1)).verdict,'mismatch');
 });
+
+const jlcRR='1,1,$1,$2,$3*1,1,$1,$4,$5*1,1,$1,0-$2,0-$3*1,1,$1,0-$4,0-$5*20,1,$1,$2,$3,$4,$5,0*20,1,$1,$4,$5,0-$2,0-$3,0*20,1,$1,0-$2,0-$3,0-$4,0-$5,0*20,1,$1,0-$4,0-$5,$2,$3,0*4,1,4,$2,$3,$4,$5,0-$2,0-$3,0-$4,0-$5,$2,$3,0';
+const jlcOval='1,1,$1,$2,$3*1,1,$1,$4,$5*20,1,$1,$2,$3,$4,$5,0';
+const fixedPoly=(body,mods='')=>parseGerber('%FSLAX45Y45*%%MOMM*%%AMPolygonMacro4*'+body+'*%'+
+  '%ADD20PolygonMacro4'+mods+'*%D20*X0Y0D03*M02*');
+
+test('F213 嘉立创 D1 旋转矩形和倾斜长圆按正片模板还原',()=>{
+  const rect=g192('Rect',rot192,'1.80086X1.69926X135.0');
+  assert.deepEqual(rect.unsupported,[]);
+  assert.equal(rect.apertures.get(20).shape,'JLC_MACRO');
+  const d=probe192(rect);
+  assert.ok(d(-.6,.6)<0);
+  assert.ok(d(.85,.85)>0);
+  near192(flashArea(rect.apertures.get(20)).area,1.80086*1.69926);
+  const oval=g192('Oval',jlcOval,'0.5X-1X-1X1X1');
+  assert.equal(oval.stats.macroFlashes,1);
+  near192(probe192(oval)(1,1.25),0);
+  near192(flashArea(oval.apertures.get(20)).area,Math.SQRT2+Math.PI/16);
+});
+
+test('F213 嘉立创圆角矩形取直径和两个角心，与 KiCad 同名宏分开识别',()=>{
+  const rr=g192('RoundRect',jlcRR,'1X-1X0.5X1X0.5');
+  assert.deepEqual(rr.unsupported,[]);
+  near192(flashArea(rr.apertures.get(20)).area,5+Math.PI/4);
+  near192(probe192(rr)(1.5,0),0);
+  assert.ok(g192('RoundRect',rr192,'1X-1X0.5X1X0.5').unsupported.length);
+  assert.ok(g192('RoundRect',jlcRR,mods192).unsupported.length);
+  assert.ok(g192('RoundRect',jlcRR.replace('0-$3','0+$3'),'1X-1X0.5X1X0.5').unsupported.length);
+});
+
+test('F213 定值多边形校验闭合点和边数，允许 H610 弧交接处连续重写同一点',()=>{
+  const p='4,1,5,0,0,2,0,2,0,2,1,0,1,0,0,0';
+  const g=fixedPoly(p);
+  assert.deepEqual(g.unsupported,[]);
+  assert.equal(g.apertures.get(20).points.length,4);
+  near192(flashArea(g.apertures.get(20)).area,2);
+  assert.ok(probe192(g)(1,.5)<0);
+  for(const bad of [p.replace('4,1,5','4,0,5'),p.replace('4,1,5','4,1,4'),p.slice(0,-1)+'90',
+      '4,1,4,0,0,2,1,0,1,2,0,0,0,0']) assert.ok(fixedPoly(bad).unsupported.length);
+  assert.ok(fixedPoly(p,',0').unsupported.length);
+  assert.ok(g192('Oval',jlcOval,'0.5X-1X-1X1X1','X1000Y2000D01*').unsupported.length);
+});

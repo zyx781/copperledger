@@ -32,6 +32,7 @@
  * @param {number} n
  * @param {number} rotDeg
  */
+import { isMacroFlash } from './macros.js';
 export function regularPolygon(x, y, d, n, rotDeg = 0) {
   const sides = Math.max(3, Math.round(n));
   const r = d / 2;
@@ -66,7 +67,7 @@ export function gerberToPrims(g, layerId) {
       uid: uid++, id: `f${f.ap}@${f.x},${f.y}`, kind: 'pad', net: '',
       layerIds: [layerId], locked: false, x: f.x, y: f.y, rotation: 0,
     };
-    if (ap.shape === 'KICAD_MACRO') {
+    if (isMacroFlash(ap)) {
       const pts=ap.points.map(q=>({x:f.x+q.x,y:f.y+q.y}));
       const r=ap.radius;
       prim.raw={macro:ap.name};
@@ -102,7 +103,7 @@ export function gerberToPrims(g, layerId) {
 
   for (const [index,d] of g.draws.entries()) {
     const ap = g.apertures.get(d.ap);
-    if (!ap || ap.shape === 'MACRO' || ap.shape === 'KICAD_MACRO') { meta.skipped++; continue; }
+    if (!ap || ap.shape === 'MACRO' || isMacroFlash(ap)) { meta.skipped++; continue; }
     const p = ap.params ?? [];
     let width;
     if (ap.shape === 'C') width = p[0] ?? 0;
