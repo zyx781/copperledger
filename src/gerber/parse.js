@@ -25,10 +25,28 @@ import { gerberAttributes } from './attributes.js';
 import { planeExposure } from './plane.js';
 import { readMacro, macroAperture, isMacroFlash } from './macros.js';
 
+// 以闪绘中心和路径坐标为准，与解析时的检查使用同一口径。
+export function gerberBounds({flashes,draws,regions}) {
+  let bbox = null;
+  const extend = (x, y) => {
+    if (!bbox) bbox = { minX: x, minY: y, maxX: x, maxY: y };
+    else {
+      if (x < bbox.minX) bbox.minX = x;
+      if (x > bbox.maxX) bbox.maxX = x;
+      if (y < bbox.minY) bbox.minY = y;
+      if (y > bbox.maxY) bbox.maxY = y;
+    }
+  };
+  for (const f of flashes) extend(f.x, f.y);
+  for (const d of draws) { extend(d.a.x, d.a.y); extend(d.b.x, d.b.y); }
+  for (const r of regions) for (const p of r.pts) extend(p.x, p.y);
+  return bbox;
+}
+
 /**
  * @typedef {{shape:string, params:number[], diameter?:number, name?:string, points?:Pt[], radius?:number, viaPad?:boolean, smdPad?:boolean, washerPad?:boolean} } Aperture
  * @typedef {{x:number,y:number}} Pt
- * @typedef {{kind:'flash', x:number,y:number, ap:number, circleFill?:boolean, pad?:{ref:string,pin:string,net:string|null}, netName?:string, component?:string}} Flash
+ * @typedef {{kind:'flash', x:number,y:number, ap:number, circleFill?:boolean, viaGroup?:boolean, pad?:{ref:string,pin:string,net:string|null}, netName?:string, component?:string}} Flash
  * @typedef {{kind:'draw', a:Pt, b:Pt, ap:number, component?:string, netName?:string}} Draw
  * @typedef {{kind:'region', pts:Pt[], component?:string, netName?:string, teardrop?:boolean, padRegion?:boolean, arcApprox?:boolean, planeZone?:boolean, holes?:Pt[][]}} Region
  * @typedef {Flash|Draw|Region} GerberPrim
@@ -84,6 +102,7 @@ export function parseGerber(text) {
   let jlc = false, dropStart = -1, dropError = false;
   let padStart = -1, padError = false, arcApprox = false;
   let circleStart = -1, circleError = false;
+  let viaGroup = null, viaError = false, viaSeen = false;
   let regionComponent = null, regionNet = null;
   /** @type {Pt[]} */
   let contour = [];
@@ -206,6 +225,14 @@ export function parseGerber(text) {
         if (/^EasyEDA Pro v\d+\.\d+\.\d+(?:,|$)/.test(comment)) jlc = true;
         if (jlc && / (Start|End)$/.test(comment)) {
           plane.comment(comment,!regions.length && !draws.length && !flashes.length,regionMode);
+          if (comment === 'Via Start' && !viaSeen && !regionMode) {
+            viaSeen = true;
+            viaGroup = {start:flashes.length, draws:draws.length, regions:regions.length};
+          } else if (comment === 'Via End' && viaGroup && !regionMode &&
+                     viaGroup.draws===draws.length && viaGroup.regions===regions.length) {
+            for(let i=viaGroup.start;i<flashes.length;i++)flashes[i].viaGroup=true;
+            viaGroup=null;
+          } else if (viaGroup || comment.startsWith('Via ')) viaError=true;
           if (comment === 'Circle Start' && circleStart < 0 && !regionMode) circleStart = flashes.length;
           else if (comment === 'Circle End' && circleStart >= 0 && !regionMode) {
             // Circle 还可包含空心圆的 G02/G03 描边，只标注这个组中的 D03。
@@ -339,21 +366,12 @@ export function parseGerber(text) {
   }
 
   stats.emptyComponents=attributes.emptyComponents();
-  // bbox 与"是否有形状"的粗检
-  let bbox = null;
-  const extend = (x, y) => {
-    if (!bbox) bbox = { minX: x, minY: y, maxX: x, maxY: y };
-    else {
-      if (x < bbox.minX) bbox.minX = x;
-      if (x > bbox.maxX) bbox.maxX = x;
-      if (y < bbox.minY) bbox.minY = y;
-      if (y > bbox.maxY) bbox.maxY = y;
-    }
-  };
-  for (const f of flashes) extend(f.x, f.y);
-  for (const d of draws) { extend(d.a.x, d.a.y); extend(d.b.x, d.b.y); }
-  for (const r of regions) for (const p of r.pts) extend(p.x, p.y);
+  const bbox=gerberBounds({flashes,draws,regions});
 
+  if (viaError || viaGroup) {
+    for (const f of flashes) delete f.viaGroup;
+    unsupported.push('嘉立创过孔分组不完整或含其他几何，过孔归属没进 IR，不是没有。');
+  }
   if (circleError || circleStart >= 0) {
     for (const f of flashes) delete f.circleFill;
     unsupported.push('嘉立创圆形分组不完整，闪绘归属没进 IR，不是没有。');

@@ -22,6 +22,7 @@ import { ncReviewNote, reviewNcGroups } from './ncReview.js';
 /** 常见铜层与板框扩展名 */
 const GERBER_RE = /\.(GTL|GBL|GKO|GBR|GM1|G\d+|GPT|GTP|GBP|GTS|GBS|GTO|GBO)$/i;
 
+const VIA_DRILL = /^Drill_PTH_Through_Via\.DRL$/i;
 const SPEC = {
   bool: ['--json'],
   value: ['--gerber', '--out', '--tol', '--area-tol', '--coverage-min', '--unsupported', '--nc-review'],
@@ -34,12 +35,17 @@ const USAGE = 'copperledger reconcile <ir.json> --gerber <Gerber.zip|目录|单�
  * @param {string} p
  */
 export function readGerberSource(p) {
+  return readSources(p, false);
+}
+
+function readSources(p, includeDrills) {
+  const accept=n=>GERBER_RE.test(n) || (includeDrills && VIA_DRILL.test(basename(n)));
   const abs = resolve(p);
   if (!existsSync(abs)) throw new Error(`找不到 ${abs}`);
   const st = statSync(abs);
   if (st.isDirectory()) {
     return readdirSync(abs)
-      .filter((n) => GERBER_RE.test(n))
+      .filter(accept)
       .sort()
       .map((n) => ({ name: n, text: readFileSync(join(abs, n), 'utf8') }));
   }
@@ -47,12 +53,25 @@ export function readGerberSource(p) {
   if (buf[0] === 0x50 && buf[1] === 0x4b) {
     const entries = listZipEntries(buf);
     return entries
-      .filter((e) => e.size > 0 && GERBER_RE.test(e.name))
-      .map((e) => ({ name: basename(e.name), text: readZipEntry(buf, e).toString('utf8') }));
+      .filter((e) => accept(e.name) && (e.size > 0 || VIA_DRILL.test(basename(e.name))))
+      .map((e) => ({ name: basename(e.name), ...(includeDrills ? {folder:dirname(e.name)} : {}), text: readZipEntry(buf, e).toString('utf8') }));
   }
   // 单个文件
   if (GERBER_RE.test(abs)) return [{ name: basename(abs), text: buf.toString('utf8') }];
   throw new Error(`${abs} 既不是 Gerber、也不是含 Gerber 的 zip/目录`);
+}
+
+// 钻孔文件不能交给 Gerber 解析器，也不在不同的制板子目录之间拼配证据。
+export function readReconcileSource(p) {
+  const sources=readSources(p,true);
+  const files=sources.filter(f=>GERBER_RE.test(f.name));
+  const viaDrills=sources.filter(f=>VIA_DRILL.test(f.name)).map(f=>
+    files.every(g=>g.folder===f.folder) ? f : {...f,text:''});
+  const parsed=files.map(f=>{
+    const g=parseGerber(f.text);
+    return {name:f.name,summary:summarizeGerber(g),parsed:g};
+  });
+  return {parsed,viaDrills};
 }
 
 /**
@@ -72,28 +91,22 @@ export function cmdReconcile(argv) {
   if (!canWriteOutputs([irPath, a.gerber, a['nc-review']], a.out)) return 2;
   const ir = JSON.parse(readFileSync(resolve(String(irPath)), 'utf8'));
 
-  let files;
+  let parsed, viaDrills;
   try {
-    files = readGerberSource(String(a.gerber));
+    ({parsed,viaDrills} = readReconcileSource(String(a.gerber)));
     if (a.out && statSync(a.gerber).isDirectory() &&
-        !canWriteOutputs(files.map(f => join(a.gerber, f.name)), a.out)) return 2;
+        !canWriteOutputs([...parsed,...viaDrills].map(f => join(a.gerber, f.name)), a.out)) return 2;
   } catch (e) {
     console.error(`读取 Gerber 失败: ${e?.message ?? e}`);
     return 2;
   }
-  if (!files.length) {
+  if (!parsed.length) {
     console.error(`在 ${a.gerber} 里没找到 Gerber 文件（认的扩展名：${GERBER_RE}）`);
     return 2;
   }
 
-  /** @type {{name:string, summary:any, parsed:any}[]} */
-  const parsed = [];
-  for (const f of files) {
-    const g = parseGerber(f.text);
-    parsed.push({ name: f.name, summary: summarizeGerber(g), parsed: g });
-  }
-
   const report = reconcile(ir, parsed, {
+    viaDrills,
     tolMm: a.tol ? Number(a.tol) : undefined,
     areaTolRatio: a['area-tol'] ? Number(a['area-tol']) : undefined,
     coverageMin: a['coverage-min'] ? Number(a['coverage-min']) : undefined,
@@ -124,7 +137,7 @@ export function cmdReconcile(argv) {
   }
 
   console.log(`三源对账：${report.project || '(未命名)'}（IR 通道 ${report.irChannel}）`);
-  console.log(`  Gerber 文件 ${files.length} 个，认出的铜层 ${report.layers.length} 个\n`);
+  console.log(`  Gerber 文件 ${parsed.length} 个，认出的铜层 ${report.layers.length} 个\n`);
 
   console.log('  层  文件                              flash   draw  region   面积 mm²    近似');
   for (const l of report.layers) {

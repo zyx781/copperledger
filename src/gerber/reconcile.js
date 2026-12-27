@@ -33,6 +33,8 @@ import { compareShorts, gerberConnectivity, joinNetsOntoGerber } from './connect
 import { kicadGerberLayers, kicadPadLabels, attachGerberLabels, padCopperEvidence } from './kicad.js';
 import { kicadFootprintCopper } from './footprint.js';
 import { irCopperCoverage } from './coverage.js';
+import { gerberBounds } from './parse.js';
+import { checkViaDrills } from './easyeda-drill.js';
 import { easyEdaLayers, easyEdaRegionPads, easyEdaCircleFills, checkPlaneZones } from './easyeda.js';
 
 /**
@@ -212,7 +214,7 @@ export function bboxCompare(inner, outer, tolMm) {
  * @param {any} ir
  * @param {{name:string, summary:any, parsed?:any}[]} gerberLayers 已解析并汇总的 Gerber 层
  * @param {{tolMm?:number, areaTolRatio?:number, coverageMin?:number,
- *          unsupportedPolicy?:'unknown'|'fail'|'ignore', layerMap?:Record<string,number>}} [opts]
+ *          viaDrills?:{name:string,text:string}[], unsupportedPolicy?:'unknown'|'fail'|'ignore', layerMap?:Record<string,number>}} [opts]
  */
 export function reconcile(ir, gerberLayers, opts = {}) {
   return withPolygonQueries(()=>compareLayers(ir,gerberLayers,opts));
@@ -238,6 +240,7 @@ function compareLayers(ir,gerberLayers,opts){
   const eda = kicad ? null : easyEdaLayers(ir,
     gerberLayers.map(g => ({ ...g, layer:layerOfFile(g.name, opts.layerMap) })),checks);
   const prepared = eda ? eda.layers : kicadGerberLayers(ir,gerberLayers,checks,opts.layerMap);
+  const drill=eda && checkViaDrills(ir,eda,copperLayers,opts.viaDrills,checks);
   const layersVerified=kicad && !checks.length;
   const gerberPads = kicad ? kicadPadLabels(ir,prepared,checks) : null;
   if (ir.exportMeta?.pendingPolys) checks.push({
@@ -328,26 +331,30 @@ function compareLayers(ir,gerberLayers,opts){
       ok: inFlashes === circles.expected && inFlashes === circles.found,
       detail: `IR ${circles.expected} 个实心圆，Circle 组 ${circles.found} 个闪绘，按位置与直径唯一对应 ${inFlashes} 个。`,
     });
-    const flashWant = box.pads + box.vias + extra - inRegions + inFlashes;
+    const mounts = drill?.excluded?.size ? g.parsed.flashes.filter(f=>drill.excluded.has(f)) : [];
+    const flashWant = box.pads + box.vias + extra - inRegions + inFlashes + mounts.length;
     const flashDiff = s.flashes - flashWant;
     const missingPart = gerberPads?.rows.some(p=>p.layer===layerId && p.reason==='splitFlashMismatch');
     const flashOk = flashDiff!==0 ? false : missingPart ? null : true;
     checks.push({
       name: `层 ${layerId}：焊盘+过孔 ↔ Gerber flash`,
       ok: flashOk,
-      detail: `IR ${flashWant}（焊盘 ${box.pads} + 过孔 ${box.vias}${extra?' + 分片闪绘 '+extra:''}${inRegions?' − 区域焊盘 '+inRegions:''}${inFlashes?' + 圆形填充 '+inFlashes:''}） vs Gerber ${s.flashes}，差 ${flashDiff}` +
+      detail: `IR ${flashWant}（焊盘 ${box.pads} + 过孔 ${box.vias}${extra?' + 分片闪绘 '+extra:''}${inRegions?' − 区域焊盘 '+inRegions:''}${inFlashes?' + 圆形填充 '+inFlashes:''}${mounts.length?' + 等径孔曝光 '+mounts.length:''}） vs Gerber ${s.flashes}，差 ${flashDiff}` +
         (missingPart ? '。分片焊盘尚未逐块定位，数量相符也不能确认曝光完整。' : ''),
     });
 
     const irSolid = box.areaPadMm2 + box.areaViaMm2 + box.areaTrackMm2 + (box.areaRectMm2??0);
-    const gSolid = s.areaFlashMm2 + s.areaDrawMm2 - (circles?.plotAreaMm2 ?? 0);
+    const drilledArea=mounts.reduce((a,f)=>a+Math.PI*(g.parsed.apertures.get(f.ap).diameter/2)**2,0);
+    const gSolid = s.areaFlashMm2 + s.areaDrawMm2 - (circles?.plotAreaMm2 ?? 0) - drilledArea;
 
     // draw 还含填充边界和辐条，不能当成走线总面积。保留原始比值作诊断。
     // F212 的边界宽度只用于铜形核对。G36 面积不累加 D01，F214 另查泪滴。
 
     // 与 Gerber 比"板内铜"：板外焊盘（F89）编辑器不画，混进来会把差值算成缺铜（F108）。
     const irBoxForCmp = box.bboxInBoard ?? box.bbox;
-    const cmp = bboxCompare(s.bbox, irBoxForCmp, tolMm);
+    const copperBox=mounts.length ? gerberBounds({...g.parsed,
+      flashes:g.parsed.flashes.filter(f=>!drill.excluded.has(f))}) : s.bbox;
+    const cmp = bboxCompare(copperBox, irBoxForCmp, tolMm);
     // 同尺寸 + 只是平移 = 坐标系原点不同，不是"Gerber 多画了铜"（F108）。
     const alignedByTranslation = !kicad && !eda?.origin && cmp.contained === false && cmp.sameExtent === true;
     const offBoardNote = box.bboxInBoard && box.bbox
@@ -360,7 +367,7 @@ function compareLayers(ir,gerberLayers,opts){
       // 这一项只查"Gerber 没画出 IR 范围之外的铜"，是单向的；
       // 反向（IR 的铜是否都出现在 Gerber 里）由下面的覆盖检查负责（R14）。
       ok: cmp.contained !== false || alignedByTranslation,
-      detail: `Gerber ${fmtBox(s.bbox)} vs IR ${fmtBox(irBoxForCmp)}；Δ宽 ${cmp.dw} Δ高 ${cmp.dh} mm`
+      detail: `Gerber ${fmtBox(copperBox)} vs IR ${fmtBox(irBoxForCmp)}；Δ宽 ${cmp.dw} Δ高 ${cmp.dh} mm`
         + (alignedByTranslation ? `；同尺寸但原点不同，整体平移 (${cmp.dx}, ${cmp.dy}) mm —— 按平移后比较，判通过` : '')
         + offBoardNote,
     });
@@ -408,6 +415,7 @@ function compareLayers(ir,gerberLayers,opts){
         ...(tdCount ? {teardrops:tdCount,areaTeardropMm2:tdArea} : {}),
         ...(padRegions ? {padRegions} : {}),
         ...(circles ? {circleFills:circles} : {}),
+        ...(mounts.length ? {mechanicalFlashes:mounts.length,copperBox} : {}),
         ...(planes ? {planes,rawRegions:s.rawRegions} : {}),
         approximated: s.approximated,
         bbox: s.bbox,
@@ -453,7 +461,10 @@ function compareLayers(ir,gerberLayers,opts){
   let crossCheck = null;
   const canCross = !eda?.unconfirmed && opts.crossCheck !== false && prepared.every(l=>l.parsed && (l.layer===null || !l.parsed.unconfirmedErasures));
   if (canCross) {
-    const gconn = gerberConnectivity(prepared);
+    // 原图、面积汇总及原始闪绘总数保留，只有铜连通与采样跳过已核实的等径孔圆盘。
+    const exposed=drill?.excluded?.size ? prepared.map(g=>!Number.isInteger(g.layer) ? g :
+      {...g,parsed:{...g.parsed,flashes:g.parsed.flashes.filter(f=>!drill.excluded.has(f))}}) : prepared;
+    const gconn = gerberConnectivity(exposed);
     const join = joinNetsOntoGerber(ir, gconn);
     const irConn = buildConnectivity(ir, {});
     const shorts = compareShorts(irConn, join);
@@ -574,6 +585,7 @@ function compareLayers(ir,gerberLayers,opts){
       ...(kicad ? { fileAttributes:g.parsed?.fileAttributes, boardFrame:g.layer !== null } : {}) })),
     ...(kicad ? { gerberPads } : {}),
     ...(eda?.origin ? {canvasOriginMm:eda.origin} : {}),
+    ...(drill ? {viaDrills:drill.report} : {}),
     layers,
     crossCheck,
     unsupportedSemantics,

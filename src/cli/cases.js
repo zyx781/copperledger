@@ -22,10 +22,8 @@ import { checkIsolation } from '../verdict/elec.js';
 import { checkCurrent } from '../verdict/current.js';
 import { buildConnectivity } from '../verdict/connect.js';
 import { mechanismFamily } from '../verdict/gapmech.js';
-import { parseGerber } from '../gerber/parse.js';
-import { summarizeGerber } from '../gerber/measure.js';
 import { reconcile } from '../gerber/reconcile.js';
-import { readGerberSource } from './reconcile.js';
+import { readReconcileSource } from './reconcile.js';
 import { cmdSchematic } from './schematic.js';
 import { readArgs } from './args.js';
 
@@ -515,12 +513,8 @@ export function evaluateCases(opts = {}) {
       if (!existsSync(gPath)) {
         checks.push({ name: '对账输入', ok: false, detail: `缺少 ${gPath}` });
       } else {
-        const files = readGerberSource(gPath);
-        const parsed = files.map((f) => {
-          const g = parseGerber(f.text);
-          return { name: f.name, summary: summarizeGerber(g), parsed: g };
-        });
-        const rep = reconcile(ir, parsed, meta.reconcile.opts ?? {});
+        const {parsed,viaDrills}=readReconcileSource(gPath);
+        const rep = reconcile(ir, parsed, {...meta.reconcile.opts,viaDrills});
         const exp2 = meta.reconcile.expect ?? {};
         if (exp2.verdict) {
           checks.push({

@@ -730,6 +730,8 @@ node bin/copperledger.js reconcile cases/case4-pfc/ir.json --gerber cases/case4-
 
 对账可读 ZIP 或解包目录。嘉立创原生 4.5 格式绝对毫米坐标、等比例且未旋转镜像时，程序从同一 PCB 的 `exportMeta.canvasOriginMm` 恢复板坐标。只加一次画布原点，光圈局部几何不变。导出层坐标声明不一致时重新按同一设置导出。旧 IR 缺原点时先重新导入。
 
+`viaDrills` 记录嘉立创专业版 4.1.123、生成器 0.3 的过孔表核对结果。请保留同目录的 `Drill_PTH_Through_Via.DRL`，选公制 4:5、绝对坐标。读取器逐孔检查孔心、孔径和重复次数，单独报告等径安装孔的闪绘。没有这份文件时，普通铜层核对不提供钻孔结论。仅凭钻孔表不能确认孔壁电气连接。焊盘孔、非金属化孔和其他钻孔格式不在此项内。
+
 `layers[].gerber.padRegions` 记录嘉立创 Pad 组中导出为 G36 的多边形焊盘。程序按层逐个核对完整轮廓，唯一对应后才从应有 D03 数和待核覆铜面积中扣除。原始闪绘数和区域总面积保留。
 
 内电层 `PLANE` 的 `exportMeta.planes` 列出已建模区域、孔数和 `pendingLayers`。原生 `PlaneZone` 的每个擦除孔须完全位于所属正片中，且不能抹去其他铜形。对账逐块检查外形和所属的孔。普通文字擦除、跨区减铜或缺失极性切换时，整板制造连通对照 `crossCheck` 留空，检查 `unsupportedSemantics`。原始版图连通仍可独立运行。
@@ -907,7 +909,7 @@ GET  /api/export/:id/report.html|verdict.json|model.json|opens.csv
 最小门禁（离线，无客户端）：
 
 ```yaml
-- run: node --test                                                   # 955 条单测（71 个文件）
+- run: node --test                                                   # 960 条单测（71 个文件）
 - run: node bin/copperledger.js selftest
 - run: node bin/copperledger.js cases
 - run: node bin/copperledger.js site --out site                # 静态站点能生成（页数/零外链在 CI 里另查）

@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { readGerberSource } from '../src/cli/reconcile.js';
+import { readGerberSource, readReconcileSource } from '../src/cli/reconcile.js';
 import { docToBoard } from '../src/ir/pcbdoc.js';
 import { kicadPcbToIr } from '../src/ir/kicadpcb.js';
 import { kicadGerberLayers } from '../src/gerber/kicad.js';
@@ -1295,4 +1295,100 @@ test('F220 · 跨层同址圆铜不推定为通孔，残缺的组保留原闪绘
   assert.equal(broken.flashes.length,1);
   assert.ok(!broken.flashes[0].circleFill);
   assert.ok(broken.unsupported.some(t=>t.includes('圆形分组')));
+});
+
+const file223='Drill_PTH_Through_Via.DRL';
+const drill223=[';TYPE=PLATED',';Layer: PTH_Through_Via',';EasyEDA Pro Client v4.1.123, 2026-12-27 15:23:43',
+  ';Gerber Generator version 0.3','M48','METRIC,LZ,0000.00000',';Hole size 1 = 0.20000 METRIC','T01C0.20000',
+  ';Hole size 2 = 3.20000 METRIC','T02C3.20000','%','G05','G90','T01','X0Y2','T02','X4Y3','M30'].join('\n');
+function sample223(){
+  const ir=epro215({x:0,y:0});
+  ir.bindingExceptions=[{id:'M',ref:'M1',num:'e1',padId:'e1',net:'',reason:'zero-annulus',kind:'mechanical-hole',
+    conductive:false,x:4.00000062,y:3.00000062,diameter:3.19999868}];
+  const g=plots215(),obj='%ADD12C,3.2*%D12*X400000Y300000D03*';
+  const via='G04 Via Start*X0Y200000D03*'+obj+'G04 Via End*';
+  const layer=t=>'G04 Gerber Generator version 0.3*'+t.replace('X0Y200000D03*',via);
+  const all=[layer(g.top),layer(g.bottom),g.outline];
+  const plots=()=>all.map((t,i)=>native215(['a.GTL','a.GBL','a.GKO'][i],t));
+  const run=(text=drill223)=>reconcile(ir,plots(),{viaDrills:[{name:file223,text}]});
+  return {ir,all,obj,plots,run};
+}
+test('F223 过孔钻孔与等径安装孔逐层核对，闪绘保留计数，孔内圆盘不参与贴合',()=>{
+  const {ir,plots}=sample223(),layers=plots(),before=structuredClone(layers[0].parsed.flashes);
+  const r=reconcile(ir,layers,{viaDrills:[{name:file223,text:drill223.replaceAll('\n','\r\n')}]});
+  assert.equal(r.verdict,'pass',JSON.stringify(r.checks.filter(c=>!c.ok)));
+  assert.deepEqual([r.viaDrills.matched,r.viaDrills.excludedFlashes,r.viaDrills.mechanical[0].line],[2,2,17]);
+  assert.deepEqual(r.layers.map(l=>[l.gerber.flashes,l.gerber.mechanicalFlashes]),[[4,1],[2,1]]);
+  assert.deepEqual(layers[0].parsed.flashes,before);
+  assert.equal(r.crossCheck.gerber.prims,4);
+  const p=ir.prims[0];
+  ir.prims.push({...p,id:'p3',uid:4,x:4,y:3,polyAbsoluteMm:p.polyAbsoluteMm.map(t=>({x:t.x+4,y:t.y+3}))});
+  const missing=reconcile(ir,layers,{viaDrills:[{name:file223,text:drill223}]});
+  assert.equal(missing.crossCheck.join.unmatched,1);
+  assert.equal(missing.verdict,'mismatch');
+});
+test('F223 钻孔校验包括非零原点、半个末位、错径、偏移及同位同径重复孔次数',()=>{
+  const {ir,run}=sample223();
+  ir.prims[2].x=-0.000005;
+  assert.equal(run().viaDrills.confirmed,true);
+  for(const text of [drill223.replace('X0Y2','X0.00001Y2'),drill223.replaceAll('0.20000','0.20001'),
+    drill223.replace('X0Y2','X0Y2\nX0Y2')]){
+    const r=run(text);
+    assert.equal(r.viaDrills.confirmed,false);
+    assert.equal(r.viaDrills.excludedFlashes,0);
+    assert.equal(r.verdict,'mismatch');
+  }
+  const tie=run(drill223.replace('X0Y2','X0Y2\nX-0.00001Y2')).viaDrills;
+  assert.deepEqual(tie.ambiguous,['v1']);
+  assert.equal(tie.excludedFlashes,0);
+  ir.prims.push({...ir.prims[2],id:'v2',uid:4});
+  assert.equal(run().viaDrills.missing.length,1);
+  const twice=run(drill223.replace('X0Y2','X0Y2\nX0Y2')).viaDrills;
+  assert.deepEqual([twice.confirmed,twice.matched,twice.repeated],[true,3,2]);
+  ir.prims.pop();
+  ir.exportMeta.canvasOriginMm={x:2,y:-1};
+  ir.prims[2].x=2;ir.prims[2].y=1;
+  ir.bindingExceptions[0].x=6;ir.bindingExceptions[0].y=2;
+  assert.equal(run().viaDrills.excludedFlashes,2);
+});
+test('F223 不使用格式冲突、截断、多份、过时或缺失的过孔表，不误读其他厂商',()=>{
+  const {ir,plots,run}=sample223(),d={name:file223,text:drill223};
+  for(const bad of [drill223.replace('G90','G91'),drill223.replace('LZ','TZ'),drill223.replace('4.1.123','4.1.122'),
+    drill223.replace('T01C0.20000','T01C0.30000'),drill223.replace('M30',''),drill223.replace('T02\n','T01\n'),
+    drill223.replace('X4Y3','X4Y3G85X8Y3'),drill223.replace('METRIC,LZ','INCH,LZ')]){
+    assert.equal(run(bad).viaDrills.confirmed,false);
+  }
+  for(const files of [[d,d],[],[{...d,name:'Drill_PTH_Through.DRL'}]]){
+    const r=reconcile(ir,plots(),{viaDrills:files});
+    assert.equal(r.verdict,'mismatch');
+    assert.equal(r.viaDrills.confirmed,false);
+  }
+  assert.equal(reconcile(tinyIr(),plots(),{viaDrills:[d]}).viaDrills,undefined);
+});
+test('F223 仅限完整 Via 组的同径无网圆形曝光，缺层、重复、错组、编号冲突均不扣铜',()=>{
+  for(const edit of [
+    s=>s.replace('G04 Via End*',''),s=>s.replaceAll('G04 Via ','G04 Pad '),
+    s=>s.replace('X400000Y300000D03*','X400000Y300000D03*X400000Y300000D03*'),
+    s=>s.replace('X400000Y300000D03*',''),s=>s.replace('C,3.2','C,3.2X0.3'),
+    s=>s.replace('C,3.2','C,3.1'),s=>s.replace('X400000Y','X400010Y'),
+    s=>s.replace('G04 Via Start*','G04 Via Start*G04 Via End*G04 Via Start*')
+  ]){
+    const {all,run}=sample223();all[1]=edit(all[1]);
+    const r=run();
+    assert.equal(r.viaDrills.excludedFlashes,0);
+    assert.notEqual(r.verdict,'pass');
+  }
+  const {ir,run}=sample223();ir.bindingExceptions[0].net='B';
+  assert.equal(run().viaDrills.excludedFlashes,0);
+});
+test('F223 同目录读取专用过孔表，不把 DRL 混成 Gerber，也不混入焊盘或 NPTH 钻孔',()=>{
+  const dir=mkdtempSync(join(tmpdir(),'copperledger-f223-'));
+  try {
+    for(const name of [file223,'Drill_PTH_Through.DRL','Drill_NPTH_Through.DRL'])writeFileSync(join(dir,name),drill223);
+    writeFileSync(join(dir,'a.GTL'),plots215().top);
+    const {parsed,viaDrills}=readReconcileSource(dir);
+    assert.equal(readGerberSource(dir).length,1);
+    assert.equal(parsed.length,1);
+    assert.deepEqual(viaDrills,[{name:file223,text:drill223}]);
+  } finally { rmSync(dir,{recursive:true,force:true}); }
 });
