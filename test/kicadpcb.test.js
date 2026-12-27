@@ -551,3 +551,61 @@ test('F200 开口、自交、分叉、退化弧、多轮廓或封装内板边均
     assert.ok(warnings.some(s=>s.includes('板框尺寸没进 IR，不是没有')));
   }
 });
+
+test('F201 有网名的板级矩形铜连接 USB 外壳，省略它就会多报两个孤岛',()=>{
+  const body=`
+    (footprint X (layer F.Cu) (at 0 0)
+      (pad 1 thru_hole oval (at 0 0) (size 1 2.1) (layers *.Cu) (net 1))
+      (pad 2 thru_hole oval (at 8 0) (size 1 2.1) (layers *.Cu) (net 1))
+      (pad 3 thru_hole oval (at 8 4) (size 1 1.8) (layers *.Cu) (net 1))
+      (pad 4 thru_hole oval (at 0 4) (size 1 1.8) (layers *.Cu) (net 1)))
+    (segment (start 0 4) (end 8 4) (width 0.25) (layer B.Cu) (net 1))`;
+  const rect=(x,net)=>`(gr_rect (start ${x-0.9} -1) (end ${x+0.3} 5) (stroke (width 0.2) (type solid))
+      (fill yes) (layer F.Cu) (net ${net}) (uuid rect${x}))`;
+  assert.equal(buildConnectivity(fourLayers(body).ir).opens[0].parts,3);
+  const {ir,stats}=fourLayers(body+rect(0,'1')+rect(8,'"A"'));
+  assert.deepEqual([stats.copperRects,stats.copperGraphics.total],[2,0]);
+  const c=buildConnectivity(ir);
+  assert.equal(c.summary.components,1);
+  assert.equal(c.opens.length,0);
+  assert.equal(c.summary.shorts,0);
+  const [a,b]=ir.prims.slice(-2);
+  assert.equal(a.raw.uuid,'rect0');
+  assert.equal(b.raw.from,'kicad:gr_rect');
+  assert.equal(realizePrim(a,ir.copperLayers).shapes.length,5);
+});
+
+test('F201 描边在两侧各出一半铜，中心是否导通取决于填充和实际图层',()=>{
+  const run=(fill,x,layer,width=0.2)=>fourLayers(`
+    (gr_rect (start 4 4) (end 0 0) (stroke (width ${width}) (type default)) (fill ${fill}) (layer F.Cu) (net 1))
+    (footprint X (at 0 0) (layer F.Cu)
+      (pad 2 smd circle (at ${x} 2) (size 0.2 0.2) (layers ${layer}) (net 2)))`).ir;
+  for(const [fill,x,layer,width,expected] of [
+    ['solid',2,'F.Cu',0,1], ['yes',2,'B.Cu',0.2,0], ['no',2,'F.Cu',0.2,0],
+    ['none',4.19,'F.Cu',0.2,1], ['yes',4.201,'F.Cu',0.2,0]
+  ]) assert.equal(buildConnectivity(run(fill,x,layer,width)).summary.shorts,expected);
+});
+
+test('F201 空网络、未声明层、异形和虚线矩形不推测铜形，保留未建模计数',()=>{
+  const rect=(extra,style='solid',layer='F.Cu')=>`(gr_rect (start 0 0) (end 4 4) (stroke (width 0.2) (type ${style}))
+    (fill yes) (layer ${layer}) ${extra})`;
+  const {ir,stats,warnings}=fourLayers(rect('')+rect('(net 1)','dash')+rect('(net 1) (radius 1)')+
+    rect('(net 1)','solid','In4.Cu')+rect('(net 1) (net 2)')+rect('(net 1)','solid','F.Mask'));
+  assert.equal(ir.prims.length,0);
+  assert.equal(stats.copperGraphics.total,5);
+  assert.equal(stats.copperRects,0);
+  assert.ok(warnings.some(s=>s.includes('没进 IR，不是没有')));
+});
+
+test('F201 新图元可经 IR 校验及 SVG 显示，保持 KiCad 正面坐标方向',async()=>{
+  const {validateIR}=await import('../src/ir/schema.js');
+  const {boardSvg}=await import('../src/report/html.js');
+  const {ir}=fourLayers('(gr_rect (start 1 1) (end 3 3) (width 0.1) (fill no) (layer F.Cu) (net 1))');
+  assert.deepEqual(validateIR(ir),[]);
+  const svg=boardSvg(ir);
+  const coords=svg.match(/<path d="M[\d.]+,([\d.]+) L[\d.]+,[\d.]+ L[\d.]+,([\d.]+)[^"]*" fill="none" stroke="#0d9488"/);
+  assert.ok(coords && +coords[1]<+coords[2]);
+  ir.prims[0].width=0;
+  assert.ok(validateIR(ir).length>0);
+  assert.ok(realizePrim(ir.prims[0],ir.copperLayers).unrealized);
+});

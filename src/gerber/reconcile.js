@@ -137,6 +137,15 @@ export function summarizeIr(ir, opts = {}) {
           pts.push(...shellPts);
         }
       }
+      if (p.kind==='copperRect') {
+        // 矩形与半径 r 的圆盘做外扩。空心矩形需扣除内框，不能把四角或填充交叠重复相加。
+        const [a,,b]=p.points,r=p.width/2,w=Math.abs(a.x-b.x),h=Math.abs(a.y-b.y);
+        const outer=w*h+2*r*(w+h)+Math.PI*r*r;
+        const inner=p.filled ? 0 : Math.max(0,w-2*r)*Math.max(0,h-2*r);
+        box.copperRects=(box.copperRects??0)+1;
+        box.areaRectMm2=(box.areaRectMm2??0)+outer-inner;
+        pts.push({x:Math.min(a.x,b.x)-r,y:Math.min(a.y,b.y)-r},{x:Math.max(a.x,b.x)+r,y:Math.max(a.y,b.y)+r});
+      }
       extend(box, pts);
       if (p.kind === 'pad') { box.pads++; box.areaPadMm2 += area; }
       else if (p.kind === 'via') { box.vias++; box.areaViaMm2 += area; }
@@ -145,6 +154,7 @@ export function summarizeIr(ir, opts = {}) {
     }
   }
   for (const box of perLayer.values()) {
+    if (box.copperRects) box.areaRectMm2=+box.areaRectMm2.toFixed(4);
     for (const k of ['areaPadMm2', 'areaViaMm2', 'areaTrackMm2', 'areaPourMm2']) {
       box[k] = +box[k].toFixed(4);
     }
@@ -279,7 +289,7 @@ export function reconcile(ir, gerberLayers, opts = {}) {
         (missingPart ? '。分片焊盘尚未逐块定位，数量相符也不能确认曝光完整。' : ''),
     });
 
-    const irSolid = box.areaPadMm2 + box.areaViaMm2 + box.areaTrackMm2;
+    const irSolid = box.areaPadMm2 + box.areaViaMm2 + box.areaTrackMm2 + (box.areaRectMm2??0);
     const gSolid = s.areaFlashMm2 + s.areaDrawMm2;
 
     // 面积只报数，**不判定**。原因是实测出来的：这块板的 Gerber 把覆铜导出成
@@ -336,6 +346,7 @@ export function reconcile(ir, gerberLayers, opts = {}) {
       ir: {
         pads: box.pads, vias: box.vias, tracks: box.tracks, pours: box.pours,
         ...(extra ? {extraPieceFlashes:extra} : {}),
+        ...(box.copperRects ? {copperRects:box.copperRects,areaRectMm2:box.areaRectMm2} : {}),
         areaPadMm2: box.areaPadMm2, areaViaMm2: box.areaViaMm2, areaTrackMm2: box.areaTrackMm2,
         areaPourMm2: box.areaPourMm2,
         bbox: box.bbox,

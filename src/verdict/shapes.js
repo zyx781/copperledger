@@ -436,6 +436,15 @@ export function primApproxErrMm(prim, irFallbackMm = null) {
   return base + extra;
 }
 
+/** 闭合铜图形的填充并上各条居中描边，描边端点为圆。 */
+export function closedGraphicShapes({points,width,filled}) {
+  const parts=filled ? [poly(points)] : [];
+  if (width>0) {
+    for (let i=0; i<points.length; i++) parts.push(capsule(points[i],points[(i+1)%points.length],width/2));
+  }
+  return parts;
+}
+
 /**
  * 把 IR 图元实化成 { shapes, layers }。
  * @param {any} prim
@@ -446,6 +455,11 @@ export function realizePrim(prim, copperLayers) {
   const layers = primLayers(prim, copperLayers);
   if (!layers.length) return { shapes: [], layers: [] };
 
+  if (prim.kind==='copperRect') {
+    if (prim.points?.length!==4 || typeof prim.filled!=='boolean' || !Number.isFinite(prim.width) ||
+        prim.width<0 || (!prim.filled && !prim.width)) return {shapes:[],layers,unrealized:'铜矩形缺少几何或线宽'};
+    return {shapes:closedGraphicShapes(prim),layers};
+  }
   if (prim.kind === 'track') {
     if (!prim.points || prim.points.length < 2 || !(prim.width > 0)) return { shapes: [], layers, unrealized: 'track 缺几何' };
     // R08：多点走线必须**每对相邻点**都实化，不能只取首尾弦线。

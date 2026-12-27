@@ -839,3 +839,15 @@ test('F200 已声明原始坐标的 KiCad 同尺寸错位板框须拦住，不�
   assert.equal(joined.plot.seams,1);
   assert.ok(Math.abs(joined.plot.maxGapMm-0.000084)<1e-9);
 });
+
+test('F201 板级铜矩形计入完整外缘和铜面积，四个角和填充不重复加算',()=>{
+  for (const fill of ['yes','no']) {
+    const {ir}=kicadPcbToIr(`(kicad_pcb (layers (0 F.Cu signal) (2 B.Cu signal))
+      (gr_rect (start 3 4) (end 1 1) (stroke (width 0.2) (type solid)) (fill ${fill}) (layer F.Cu) (net "A")))`);
+    const b=summarizeIr(ir).get(1);
+    assert.equal(b.copperRects,1);
+    assert.deepEqual([b.bbox.minX,b.bbox.maxY],[0.9,4.1]);
+    assert.equal(b.areaRectMm2,+(6+1+0.01*Math.PI-(fill==='no'?1.8*2.8:0)).toFixed(4));
+    assert.deepEqual([b.tracks,b.pours,b.pads],[0,0,0]);
+  }
+});

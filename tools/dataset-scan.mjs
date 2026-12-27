@@ -134,6 +134,7 @@ function loadBoard(src) {
         customProxies: stats.customProxies ?? 0,
         // 板级铜层图形（`gr_poly` 之类）没建模：0 图元的板上必须靠它区分"没铜"与"没读"（F122）
         copperGraphics: stats.copperGraphics ?? null,
+        ...(stats.copperRects ? {copperRects:stats.copperRects} : {}),
         copperImages: stats.copperImages ?? 0,
         padLossReason: [
           (stats.padsUnsupported ?? 0) > 0 ? `trapezoid/读不懂 ${stats.padsUnsupported} 个` : '',

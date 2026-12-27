@@ -2,107 +2,107 @@
 
 # jlc-official  —  嘉立创EDA 官方样本工程（easyeda/easyeda-viewer 仓库自带，epro2 = 专业版离线导出包）——本工具的原生通道，没有格式转换这一层
 board                  层   图元     连接体     短路    断网    网表一致      布通网一致      焊盘覆盖     接触对    解析ms    扫描ms
-jlc-x86                4   48958  1853    14    5     100.0%    100.0%     99.9%    22     14860   20555
-jlc-esp32s31           6   5619   238     21    21    91.2%     100.0%     100.0%   40     457     3160
-jlc-h610               6   44550  2176    9     9     100.0%    100.0%     77.4%    90     4766    89632
-jlc-ra6e2              2   2361   52      0     3     100.0%    100.0%     93.7%    0      77      286
-jlc-full-objects       4   185    78      0     3     100.0%    -          100.0%   0      31      3
-jlc-viewer-fulltest    4   184    78      0     3     100.0%    -          100.0%   0      20      2
+jlc-x86                4   48958  1853    14    5     100.0%    100.0%     99.9%    22     10782   25309
+jlc-esp32s31           6   5619   238     21    21    91.2%     100.0%     100.0%   40     502     3473
+jlc-h610               6   44550  2176    9     9     100.0%    100.0%     77.4%    90     5512    98905
+jlc-ra6e2              2   2361   52      0     3     100.0%    100.0%     93.7%    0      118     277
+jlc-full-objects       4   185    78      0     3     100.0%    -          100.0%   0      32      1
+jlc-viewer-fulltest    4   184    78      0     3     100.0%    -          100.0%   0      25      1
 jlc-reuseblock-a3967   不适用：解析结果 0 图元：文件里没有可判的铜，不能记成通过
 
 # kicad-demo  —  KiCad 官方 demo 工程（.kicad_pcb）——外部格式通道，用来交叉检验原生通道之外的第二条路
 board                  层   图元     连接体     短路    断网    网表一致      布通网一致      焊盘覆盖     接触对    解析ms    扫描ms
-kicad-ecc83            2   93     13      0     0     100.0%    100.0%     100.0%   0      17      10
-kicad-ecc83-v2         2   88     14      0     0     100.0%    100.0%     100.0%   0      8       17
-kicad-pic-programmer   2   619    115     0     0     100.0%    100.0%     100.0%   0      141     292
-kicad-interf-u         2   1217   179     0     0     100.0%    100.0%     100.0%   0      116     357
-kicad-complex-hierarchy 2   696    53      0     0     -         -          100.0%   0      110     354
-kicad-sonde-xilinx     2   326    42      0     0     100.0%    100.0%     100.0%   0      25      59
-kicad-coldfire         4   4034   287     0     0     100.0%    100.0%     100.0%   0      620     2780
-kicad-stickhub         2   1664   47      0     0     100.0%    100.0%     100.0%   0      67      708
-kicad-multichannel     2   941    127     0     0     100.0%    100.0%     100.0%   0      243     1890
-kicad-video            4   10866  660     0     0     100.0%    100.0%     100.0%   0      4337    9749
-kicad-demo-cm5-minima-cm5-minima-3 6   3176   227     0     1     100.0%    100.0%     100.0%   0      445     6553
+kicad-ecc83            2   93     13      0     0     100.0%    100.0%     100.0%   0      33      17
+kicad-ecc83-v2         2   88     14      0     0     100.0%    100.0%     100.0%   0      12      22
+kicad-pic-programmer   2   619    115     0     0     100.0%    100.0%     100.0%   0      104     311
+kicad-interf-u         2   1217   179     0     0     100.0%    100.0%     100.0%   0      123     313
+kicad-complex-hierarchy 2   696    53      0     0     -         -          100.0%   0      92      337
+kicad-sonde-xilinx     2   326    42      0     0     100.0%    100.0%     100.0%   0      18      60
+kicad-coldfire         4   4034   287     0     0     100.0%    100.0%     100.0%   0      573     2521
+kicad-stickhub         2   1664   47      0     0     100.0%    100.0%     100.0%   0      58      681
+kicad-multichannel     2   941    127     0     0     100.0%    100.0%     100.0%   0      199     1772
+kicad-video            4   10866  660     0     0     100.0%    100.0%     100.0%   0      4338    9988
+kicad-demo-cm5-minima-cm5-minima-3 6   3176   227     0     1     100.0%    100.0%     100.0%   0      439     5638
 kicad-demo-constraints-constraints 不适用：解析结果 0 图元：文件里没有可判的铜，不能记成通过
-kicad-demo-microwave-microwave 2   8      8       0     0     -         -          100.0%   0      11      0
-kicad-demo-multichannel-multichannel-mixer-unrouted 2   494    275     0     61    23.1%     100.0%     100.0%   0      215     213
-kicad-demo-openair-max-one-air-max 4   2805   163     0     1     99.0%     100.0%     100.0%   0      424     10144
-kicad-demo-royalblue54l-feather-royalblue54l-feather 8   1813   95      0     0     100.0%    100.0%     100.0%   0      432     3339
-kicad-demo-royalblue54l-feather-nfc-antenna-royalblue54l-nfc-antenna-royalblue54l-nfc-antenna 2   164    1       0     0     100.0%    100.0%     100.0%   0      3       0
-kicad-demo-tiny-tapeout-tinytapeout-demo 4   3405   116     2     1     99.1%     99.0%      100.0%   3      693     3609
+kicad-demo-microwave-microwave 2   8      8       0     0     -         -          100.0%   0      8       0
+kicad-demo-multichannel-multichannel-mixer-unrouted 2   494    275     0     61    23.1%     100.0%     100.0%   0      192     183
+kicad-demo-openair-max-one-air-max 4   2807   161     0     0     100.0%    100.0%     100.0%   0      376     8381
+kicad-demo-royalblue54l-feather-royalblue54l-feather 8   1813   95      0     0     100.0%    100.0%     100.0%   0      462     3154
+kicad-demo-royalblue54l-feather-nfc-antenna-royalblue54l-nfc-antenna-royalblue54l-nfc-antenna 2   164    1       0     0     100.0%    100.0%     100.0%   0      5       0
+kicad-demo-tiny-tapeout-tinytapeout-demo 4   3405   116     2     1     99.1%     99.0%      100.0%   3      808     3677
 
 # kicad-qa  —  KiCad 官方 QA 数据（qa/data/pcbnew）：KiCad 自己的回归测试板，覆盖边角语义
 board                  层   图元     连接体     短路    断网    网表一致      布通网一致      焊盘覆盖     接触对    解析ms    扫描ms
 kicad-qa-issue25650-issue25650 不适用：解析结果 0 图元，但文件里有 1 个铜层图形（gr_arc 1）未建模：**是没读，不是没有铜**（F122）
-kicad-qa-keepout-disallow-keepout-disallow 2   3      3       0     0     -         -          -        0      1       0
+kicad-qa-keepout-disallow-keepout-disallow 2   3      3       0     0     -         -          -        0      0       0
 kicad-qa-sliver        不适用：解析结果 0 图元，但文件里有 3 个铜层图形（gr_poly 3）未建模：**是没读，不是没有铜**（F122）
 kicad-qa-teardrop-arc-anchor 2   4      1       0     0     100.0%    100.0%     100.0%   0      0       0
 kicad-qa-net-chains-chain-bridging-3pad-2net 2   5      3       0     1     50.0%     100.0%     100.0%   0      1       0
 kicad-qa-net-chains-stub-length-two-net 2   4      2       0     0     100.0%    100.0%     100.0%   0      0       0
 kicad-qa-issue22102    2   3      3       0     0     100.0%    -          100.0%   0      1       0
 kicad-qa-reference-images-load-save 不适用：解析结果 0 图元：文件里没有矢量铜，但铜层上有 3 张位图（`(image)`）未建模——非矢量铜，不判
-kicad-qa-npth-mask-bridge-test 2   22     3       0     0     100.0%    100.0%     100.0%   0      1       1
+kicad-qa-npth-mask-bridge-test 2   22     3       0     0     100.0%    100.0%     100.0%   0      1       0
 kicad-qa-issue5750     2   5      2       0     0     -         -          100.0%   0      1       0
 kicad-qa-ipc2581-round-unequal-drill 6   24     23      0     2     -         -          100.0%   0      2       0
-kicad-qa-issue24264-issue24264 2   4      4       0     0     -         -          100.0%   0      1       1
-kicad-qa-issue25265    2   12     10      0     2     0.0%      -          100.0%   0      2       2
+kicad-qa-issue24264-issue24264 2   4      4       0     0     -         -          100.0%   0      1       0
+kicad-qa-issue25265    2   12     10      0     2     0.0%      -          100.0%   0      1       2
 kicad-qa-issue24875-issue24875 2   17     3       0     1     -         -          100.0%   0      1       0
-kicad-qa-issue6879     2   16     4       0     0     100.0%    100.0%     100.0%   0      2       0
-kicad-qa-net-chain-bridging-tuning-profiles 2   46     34      0     0     100.0%    100.0%     100.0%   0      2       0
-kicad-qa-issue1358     2   52     19      0     2     93.8%     100.0%     100.0%   0      3       3
+kicad-qa-issue6879     2   16     4       0     0     100.0%    100.0%     100.0%   0      1       0
+kicad-qa-net-chain-bridging-tuning-profiles 2   46     34      0     0     100.0%    100.0%     100.0%   0      1       1
+kicad-qa-issue1358     2   52     19      0     2     93.8%     100.0%     100.0%   0      2       3
 kicad-qa-issue7975     2   43     30      0     0     100.0%    100.0%     100.0%   0      3       3
-kicad-qa-issue25065-issue25065 2   75     51      0     0     100.0%    100.0%     100.0%   0      2       1
-kicad-qa-issue25580    4   184    33      0     7     0.0%      -          100.0%   0      6       10
-kicad-qa-issue20479-we-ic-led 2   6      6       0     0     -         -          100.0%   0      3       0
-kicad-qa-issue14130    2   68     5       0     0     100.0%    100.0%     100.0%   0      8       3
-kicad-qa-issue24835-issue24835-min 6   533    487     0     9     96.6%     100.0%     100.0%   0      7       6
-kicad-qa-issue16182    4   185    35      0     7     76.5%     72.7%      100.0%   0      11      50
-kicad-qa-issue23851-issue23851 2   119    39      0     0     100.0%    100.0%     100.0%   0      19      12
-kicad-qa-bad-triangulation-case 2   70     41      0     0     -         -          -        0      13      1
-kicad-qa-line-ending-drc-line-ending-drc-pass 2   294    246     0     0     100.0%    100.0%     100.0%   0      16      1
-kicad-qa-pns-regressions-boards-pic-programmer 2   591    93      0     0     100.0%    100.0%     100.0%   0      81      292
-kicad-qa-odbpp-pad-backdrill 4   1123   118     4     0     100.0%    100.0%     100.0%   6      527     30
-kicad-qa-issue832      2   2420   193     0     0     100.0%    100.0%     100.0%   0      151     1068
-kicad-qa-issue7325     2   1662   128     0     0     100.0%    100.0%     100.0%   0      387     1642
-kicad-qa-issue6284     2   3376   182     0     0     100.0%    100.0%     100.0%   0      1033    6687
+kicad-qa-issue25065-issue25065 2   75     51      0     0     100.0%    100.0%     100.0%   0      1       0
+kicad-qa-issue25580    4   184    33      0     7     0.0%      -          100.0%   0      3       8
+kicad-qa-issue20479-we-ic-led 2   6      6       0     0     -         -          100.0%   0      2       1
+kicad-qa-issue14130    2   68     5       0     0     100.0%    100.0%     100.0%   0      4       1
+kicad-qa-issue24835-issue24835-min 6   533    487     0     9     96.6%     100.0%     100.0%   0      6       3
+kicad-qa-issue16182    4   185    35      0     7     76.5%     72.7%      100.0%   0      5       41
+kicad-qa-issue23851-issue23851 2   119    39      0     0     100.0%    100.0%     100.0%   0      13      8
+kicad-qa-bad-triangulation-case 2   70     41      0     0     -         -          -        0      8       0
+kicad-qa-line-ending-drc-line-ending-drc-pass 2   294    246     0     0     100.0%    100.0%     100.0%   0      12      2
+kicad-qa-pns-regressions-boards-pic-programmer 2   591    93      0     0     100.0%    100.0%     100.0%   0      77      254
+kicad-qa-odbpp-pad-backdrill 4   1123   118     4     0     100.0%    100.0%     100.0%   6      395     26
+kicad-qa-issue832      2   2420   193     0     0     100.0%    100.0%     100.0%   0      160     727
+kicad-qa-issue7325     2   1662   128     0     0     100.0%    100.0%     100.0%   0      269     1142
+kicad-qa-issue6284     2   3376   182     0     0     100.0%    100.0%     100.0%   0      772     5106
 
 # oshwhub-user  —  oshwhub 公开分享的 pro 工程（真实用户与官方团队混合；只能经编辑器客户端 API 取，见 F59）
 board                  层   图元     连接体     短路    断网    网表一致      布通网一致      焊盘覆盖     接触对    解析ms    扫描ms
-oshwhub-tspi3m         10  31169  908     1     2     100.0%    100.0%     99.4%    6      8973    27403
-oshwhub-liangshan-pai  2   4079   217     0     5     99.2%     99.2%      51.1%    0      394     1238
-oshwhub-eda-pager      2   1669   132     3     4     91.7%     100.0%     75.2%    22     188     291
-oshwhub-htx-bench      2   686    54      0     0     100.0%    100.0%     95.7%    0      160     71
-oshwhub-moji2          2   1235   76      0     1     100.0%    100.0%     100.0%   0      145     272
-oshwhub-usb-card       4   2204   91      0     1     100.0%    100.0%     76.6%    0      98      549
-oshwhub-sw3538-pd      4   2481   125     0     0     100.0%    100.0%     100.0%   0      264     650
-oshwhub-mocintosh-dock 4   7596   217     2     1     100.0%    100.0%     92.6%    10     245     719
-oshwhub-sample1        4   1805   149     0     1     100.0%    100.0%     100.0%   0      294     183
-oshwhub-sample2        4   1753   87      0     0     100.0%    100.0%     100.0%   0      265     498
-oshwhub-sample3        3   1394   118     2     3     97.7%     100.0%     100.0%   2      487     322
-oshwhub-sample4        4   1746   125     0     1     100.0%    100.0%     100.0%   0      281     160
-oshwhub-sample5        2   995    94      0     1     100.0%    100.0%     100.0%   0      124     53
-oshwhub-sample6        3   3603   190     1     1     100.0%    100.0%     95.9%    1      400     1449
-oshwhub-sample7        2   1175   48      0     0     100.0%    100.0%     98.8%    0      67      199
-oshwhub-sample8        2   731    134     0     1     100.0%    100.0%     100.0%   0      138     211
-oshwhub-sample9        6   6468   432     13    0     100.0%    100.0%     100.0%   10     1479    2478
-oshwhub-b1             4   2992   211     1     2     100.0%    100.0%     100.0%   2      342     3438
-oshwhub-b2             2   1454   152     0     1     100.0%    100.0%     100.0%   0      154     373
-oshwhub-b3             4   2397   154     0     0     100.0%    100.0%     99.1%    0      537     737
-oshwhub-b4             2   1092   149     0     1     100.0%    100.0%     78.0%    0      276     402
-oshwhub-b5             2   1571   148     0     1     100.0%    100.0%     100.0%   0      123     518
-oshwhub-b6             2   1646   251     0     1     100.0%    100.0%     97.8%    0      76      1038
-oshwhub-b7             4   4326   170     1     4     100.0%    100.0%     74.1%    25     293     1487
-oshwhub-b8             4   883    80      0     0     100.0%    100.0%     92.8%    0      67      162
-oshwhub-b9             2   1202   83      0     1     100.0%    100.0%     50.4%    0      144     190
-oshwhub-b10            4   2541   332     0     1     100.0%    100.0%     84.2%    0      223     594
-oshwhub-b11            4   879    114     0     1     100.0%    100.0%     84.1%    0      79      223
-oshwhub-b12            2   906    125     0     1     100.0%    100.0%     83.2%    0      133     339
-oshwhub-b13            4   362    39      0     1     100.0%    100.0%     62.3%    0      32      110
+oshwhub-tspi3m         10  31169  908     1     2     100.0%    100.0%     99.4%    6      6218    16851
+oshwhub-liangshan-pai  2   4079   217     0     5     99.2%     99.2%      51.1%    0      241     791
+oshwhub-eda-pager      2   1669   132     3     4     91.7%     100.0%     75.2%    22     125     269
+oshwhub-htx-bench      2   686    54      0     0     100.0%    100.0%     95.7%    0      133     46
+oshwhub-moji2          2   1235   76      0     1     100.0%    100.0%     100.0%   0      104     159
+oshwhub-usb-card       4   2204   91      0     1     100.0%    100.0%     76.6%    0      59      311
+oshwhub-sw3538-pd      4   2481   125     0     0     100.0%    100.0%     100.0%   0      171     470
+oshwhub-mocintosh-dock 4   7596   217     2     1     100.0%    100.0%     92.6%    10     215     354
+oshwhub-sample1        4   1805   149     0     1     100.0%    100.0%     100.0%   0      176     111
+oshwhub-sample2        4   1753   87      0     0     100.0%    100.0%     100.0%   0      190     368
+oshwhub-sample3        3   1394   118     2     3     97.7%     100.0%     100.0%   2      341     182
+oshwhub-sample4        4   1746   125     0     1     100.0%    100.0%     100.0%   0      140     89
+oshwhub-sample5        2   995    94      0     1     100.0%    100.0%     100.0%   0      86      44
+oshwhub-sample6        3   3603   190     1     1     100.0%    100.0%     95.9%    1      274     917
+oshwhub-sample7        2   1175   48      0     0     100.0%    100.0%     98.8%    0      44      119
+oshwhub-sample8        2   731    134     0     1     100.0%    100.0%     100.0%   0      96      153
+oshwhub-sample9        6   6468   432     13    0     100.0%    100.0%     100.0%   10     961     1270
+oshwhub-b1             4   2992   211     1     2     100.0%    100.0%     100.0%   2      294     1720
+oshwhub-b2             2   1454   152     0     1     100.0%    100.0%     100.0%   0      90      245
+oshwhub-b3             4   2397   154     0     0     100.0%    100.0%     99.1%    0      348     344
+oshwhub-b4             2   1092   149     0     1     100.0%    100.0%     78.0%    0      158     234
+oshwhub-b5             2   1571   148     0     1     100.0%    100.0%     100.0%   0      79      390
+oshwhub-b6             2   1646   251     0     1     100.0%    100.0%     97.8%    0      54      589
+oshwhub-b7             4   4326   170     1     4     100.0%    100.0%     74.1%    25     259     949
+oshwhub-b8             4   883    80      0     0     100.0%    100.0%     92.8%    0      31      92
+oshwhub-b9             2   1202   83      0     1     100.0%    100.0%     50.4%    0      84      124
+oshwhub-b10            4   2541   332     0     1     100.0%    100.0%     84.2%    0      150     415
+oshwhub-b11            4   879    114     0     1     100.0%    100.0%     84.1%    0      71      141
+oshwhub-b12            2   906    125     0     1     100.0%    100.0%     83.2%    0      91      195
+oshwhub-b13            4   362    39      0     1     100.0%    100.0%     62.3%    0      19      77
 
 jlc-official：6 块板、101857 个图元；纯走线网络 2131 个（另 162 个依赖覆铜、单独计），其中几何连通与设计网表不一致 16 个（99.2% 一致）
               只算"设计者真的布通了"的 1951 个网络（其余 296 个网有焊盘没连线）：分歧 0 个 → 100.0% 一致
               焊盘覆盖：最低 77.4%（jlc-h610）/ 中位 100.0%；3/6 块不完整 → 这些板的一致率只覆盖已进 IR 的焊盘
-kicad-demo：17 块板、32409 个图元；纯走线网络 1320 个（另 157 个依赖覆铜、单独计），其中几何连通与设计网表不一致 62 个（95.3% 一致）
+kicad-demo：17 块板、32411 个图元；纯走线网络 1320 个（另 157 个依赖覆铜、单独计），其中几何连通与设计网表不一致 61 个（95.4% 一致）
             只算"设计者真的布通了"的 1154 个网络（其余 213 个网有焊盘没连线）：分歧 1 个 → 99.9% 一致
             焊盘覆盖：最低 100.0%（kicad-ecc83）/ 中位 100.0%；有分母的 17/17 份均为 100%
 kicad-qa：29 块板、10966 个图元；纯走线网络 1098 个（另 26 个依赖覆铜、单独计），其中几何连通与设计网表不一致 17 个（98.5% 一致）
@@ -112,9 +112,9 @@ oshwhub-user：30 块板、93040 个图元；纯走线网络 2809 个（另 331 
               只算"设计者真的布通了"的 2603 个网络（其余 458 个网有焊盘没连线）：分歧 1 个 → 100.0% 一致
               焊盘覆盖：最低 50.4%（oshwhub-b9）/ 中位 98.8%；18/30 块不完整 → 这些板的一致率只覆盖已进 IR 的焊盘
 
-断口机制（全语料 176 个断口）：no-wire-on-net 63 / pad-to-pad 31 / via-standoff 14 / track-endpoint 10 / pour-split 9 / missing-via 9 / pour-unreached:track 8 / route-break 7 / pour-unreached:pad 7 / track-interior 5 / pour-unreached:via 3 / track-via-gap 3 / via-via-gap 3 / other 3 / pour-antipad 1
+断口机制（全语料 175 个断口）：no-wire-on-net 63 / pad-to-pad 30 / via-standoff 14 / track-endpoint 10 / pour-split 9 / missing-via 9 / pour-unreached:track 8 / route-break 7 / pour-unreached:pad 7 / track-interior 5 / pour-unreached:via 3 / track-via-gap 3 / via-via-gap 3 / other 3 / pour-antipad 1
   未分类 other:* 占 1.7%（other 3）
-  可给修复方向 141 条：其中 1 条（1%）净间距 < 0.05mm，低于工艺可执行尺度——这些标 ·微缝，不当作"再拉一点"的活
+  可给修复方向 140 条：其中 1 条（1%）净间距 < 0.05mm，低于工艺可执行尺度——这些标 ·微缝，不当作"再拉一点"的活
 注意：分歧未逐条复核前，不能当作"本工具的准确率"，也不能当作"板子有缺陷"。
 
 焊盘覆盖不完整：21/82 块板（这些焊盘没进 IR，不会以"未连接"的形式报出来）

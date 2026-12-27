@@ -8,7 +8,7 @@
  *     （本仓库自己生成的稳定序号）。判定结果只引用 `uid`，因为工程内 id 与
  *     DRC 返回的对象 id 属于两套命名空间（见 docs/findings.md F2）。
  *
- * @typedef {'track'|'via'|'pad'|'pour'|'text'|'outline'} PrimKind
+ * @typedef {'track'|'via'|'pad'|'pour'|'copperRect'|'text'|'outline'} PrimKind
  * @typedef {'signal'|'power'|'gnd'|'unknown'} NetRole
  *
  * @typedef {Object} Net
@@ -36,7 +36,8 @@
  * @typedef {BasePrim & {kind:'pad', x:number, y:number, shape:'rect'|'circle'|'oval'|'poly', width:number, height:number, rotation:number, poly?:{x:number,y:number}[]}} PadPrim
  * @typedef {BasePrim & {kind:'pour', name:string, priority:number, poly:{x:number,y:number}[], holes:{x:number,y:number}[][]}} PourPrim
  * @typedef {BasePrim & {kind:'outline', poly:{x:number,y:number}[]}} OutlinePrim
- * @typedef {TrackPrim|ViaPrim|PadPrim|PourPrim|OutlinePrim} Prim
+ * @typedef {BasePrim & {kind:'copperRect', points:{x:number,y:number}[], width:number, filled:boolean}} CopperRectPrim
+ * @typedef {TrackPrim|ViaPrim|PadPrim|PourPrim|OutlinePrim|CopperRectPrim} Prim
  *
  * @typedef {Object} RuleCell
  * @property {string} group
@@ -208,6 +209,11 @@ export function validateIR(ir, opts = {}) {
         if (p.geometrySource !== undefined && !['filled', 'outline', 'unknown'].includes(p.geometrySource)) {
           push(`${at}.geometrySource: 只能是 filled / outline / unknown`);
         }
+      } else if (p.kind === 'copperRect') {
+        if (!Array.isArray(p.points) || p.points.length!==4) push(`${at}.points: 矩形需要 4 点`);
+        else p.points.forEach((q,k)=>checkPt(errs,`${at}.points[${k}]`,q));
+        if (typeof p.filled!=='boolean' || !Number.isFinite(p.width) || p.width<0 || (!p.filled && !p.width))
+          push(`${at}: 铜矩形需要填充或有效描边`);
       } else if (p.kind === 'outline') {
         if (!Array.isArray(p.poly) || p.poly.length < 3) push(`${at}.poly: 需要 ≥ 3 点`);
       } else if (p.kind !== 'text') {

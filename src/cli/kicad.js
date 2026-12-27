@@ -74,7 +74,7 @@ export function cmdKicad(argv) {
 
   console.log(`KiCad 板 → IR：${ir.project}`);
   console.log(`  铜层      ${ir.copperLayers.join(',')}（F.Cu=1 / B.Cu=2 / In<k>=100+k）`);
-  console.log(`  图元      ${ir.prims.length}（走线 ${stats.segments}、弧 ${stats.arcs}、过孔 ${stats.vias}、覆铜 ${stats.zonePolygons}、焊盘 ${stats.pads}）`);
+  console.log(`  图元      ${ir.prims.length}（走线 ${stats.segments}、弧 ${stats.arcs}、过孔 ${stats.vias}、覆铜 ${stats.zonePolygons}、焊盘 ${stats.pads}${stats.copperRects?`、带网矩形铜 ${stats.copperRects}`:''}）`);
   if (stats.pads) {
     console.log(`  焊盘      ${stats.padsModeled} / 声明 ${stats.pads}`
       + `（覆盖率 ${stats.padCoverage === null ? 'n/a' : (stats.padCoverage * 100).toFixed(1) + '%'}）`

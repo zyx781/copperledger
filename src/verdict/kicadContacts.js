@@ -1,15 +1,8 @@
-import { capsule, poly, realizePrim, shapeDist, CONTACT_TOL, primApproxErrMm } from './shapes.js';
+import { closedGraphicShapes, realizePrim, shapeDist, CONTACT_TOL, primApproxErrMm } from './shapes.js';
 
 export function graphicShapes(graphic) {
   if (graphic.kind === 'track') return realizePrim(graphic, graphic.layerIds).shapes;
-  const {points, width, filled} = graphic;
-  const parts = filled ? [poly(points)] : [];
-  if (width > 0) {
-    for (let i=0; i<points.length; i++) {
-      parts.push(capsule(points[i], points[(i+1) % points.length], width/2));
-    }
-  }
-  return parts;
+  return closedGraphicShapes(graphic);
 }
 
 function box(parts) {

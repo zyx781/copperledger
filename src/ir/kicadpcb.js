@@ -8,7 +8,7 @@
  * 检查"几何连通重建"的结果是否与"设计意图"一致（见 tools/dataset-scan.mjs）。
  *
  * 支持范围（写进 IR 的 `import.notes`，不支持的会**计数上报**，不静默丢）：
- *   支持  segment / arc / via / zone(filled_polygon) / footprint+pad(rect,roundrect,circle,oval,custom)
+ *   支持  gr_rect（明确网络、填充及实线宽度） / segment / arc / via / zone(filled_polygon) / footprint+pad(rect,roundrect,circle,oval,custom)
  *   不支持 trapezoid、teardrop、其他非铜层图形、多板框拼接
  *   未处理 孔壁间距、覆铜 islands 之外的局部挖空语义（只取 filled_polygon 外环）
  *
@@ -16,7 +16,7 @@
  */
 
 import { profileBounds } from './profile.js';
-import { footprintCopper } from './kicadGraphics.js';
+import { boardCopperRect, footprintCopper } from './kicadGraphics.js';
 import { ARC_SAGITTA_MM } from './epru.js';
 import { pointInPolygon } from '../geom/poly.js';
 import { applyRingLayers, chamferOutline, ringDrill } from './kicadCopper.js';
@@ -467,8 +467,9 @@ export function kicadPcbToIr(text, opts = {}) {
     footprintsScaled: 0,
     /** 器件位置来自 (transform ...) 而不是 (at)（KiCad 2026 起的新写法） */
     footprintsViaTransform: 0,
+    copperRects: 0,
     /**
-     * 落在**铜层**的板级图形（`gr_poly` / `gr_rect` / `gr_circle` / 有宽度的 `gr_line|gr_arc`）——本工具没建模（F122）。
+     * 落在铜层、未能建模的板级图形（F122）。已确认带网矩形铜另计。
      * 这类图形在 KiCad 里就是铜：`kicad-qa-sliver` 板上那 3 个 `gr_poly (fill solid) (layer "F.Cu")` 就是铜。
      * 只计数、不猜几何：**"0 图元"不等于"没有铜"**，调用方必须把这个数带进结论。
      */
@@ -511,7 +512,34 @@ export function kicadPcbToIr(text, opts = {}) {
   }));
   const copperLayerIds = layers.map((l) => l.id);
 
-  // ── 板级图形落在铜层上：本工具不建模，但必须**计数**（F122）──
+  // 网络表：文件头部的 (net 0 "") / (net 1 "GND")
+  //
+  // 关键细节：不同 KiCad 版本写法不一样——焊盘可能写 `(net 3 "GND")`，
+  // 而同一份文件里的走线/过孔可能只写 `(net 3)`。只认字符串名会让**走线全部变成无网络**，
+  // 于是"异网短路""网表一致率"全部失真（实测把一致率从 65% 打到 100% 孤儿焊盘）。
+  // 所以这里先建 编号 → 名字 的表，解析对象时两种写法都能落到同一个网络名上。
+  const netNames = new Map();
+  for (const nn of children(top, 'net')) {
+    const code = nn[1];
+    const nm = nn[2];
+    if (typeof code === 'string' && /^\d+$/.test(code) && typeof nm === 'string') netNames.set(code, nm);
+  }
+  const declaredNets = new Map();
+  for (const nm of netNames.values()) if (nm) declaredNets.set(nm, true);
+  stats.netsDeclared = declaredNets.size;
+
+  /** 对象上的网络名：KiCad 9 用 (net "NAME")，旧版/同一文件里的走线用 (net 3)；两种都要认得 */
+  const netOf = (node) => {
+    const nn = child(node, 'net');
+    if (!nn) return '';
+    const args = nn.slice(1);
+    const name = args.find((x) => typeof x === 'string' && !/^-?\d+$/.test(x));
+    if (name) return name;
+    const code = args.find((x) => typeof x === 'string' && /^\d+$/.test(x));
+    return code !== undefined ? (netNames.get(code) ?? '') : '';
+  };
+  const boardRects=[];
+  // ── 板级图形按显式网络建模，未支持的铜仍计数（F122、F201）──
   //
   // 为什么非要数：`kicad-qa-sliver` 板上一个走线/焊盘/覆铜都没有，只有 3 个
   // `(gr_poly (fill solid) (layer "F.Cu"))`——那就是铜。不数的话，报告写"解析结果 0 图元"，
@@ -540,8 +568,13 @@ export function kicadPcbToIr(text, opts = {}) {
       // 只有 yes/solid 是"填了"；用白名单而不是 `!== 'no'`，否则 `none` 会被当成填充。
       const filled = fillVal === 'yes' || fillVal === 'solid';
       // 只有"填了的闭合图形"或"有宽度的线/弧"才真的是铜；`gr_text` 之类落在铜层也只是字
+      if (tag==='gr_rect') {
+        const layer=layerIdOf(layerName);
+        const rect=copperLayerIds.includes(layer) && boardCopperRect(node,layer,netOf(node),uuidOf(node));
+        if (rect) { boardRects.push(rect); continue; }
+      }
       const isCopper = (CLOSED.has(tag) && filled) || (!CLOSED.has(tag) && width > 0);
-      if (!isCopper) continue;
+      if (!isCopper && !(tag==='gr_rect' && (width>0 || Number(child(node,'width')?.[1])>0))) continue;
       stats.copperGraphics.total++;
       if (filled) stats.copperGraphics.filled++;
       stats.copperGraphics.byTag[tag] = (stats.copperGraphics.byTag[tag] ?? 0) + 1;
@@ -549,37 +582,11 @@ export function kicadPcbToIr(text, opts = {}) {
     }
     if (stats.copperGraphics.total) {
       const detail = Object.entries(stats.copperGraphics.byTag).map(([t, n]) => `${t} ${n}`).join(' / ');
-      warnings.push(`有 ${stats.copperGraphics.total} 个铜层图形（${detail}）未建模：本工具只解析走线/过孔/焊盘/覆铜填充。`
+      warnings.push(`有 ${stats.copperGraphics.total} 个铜层图形（${detail}）未建模，相关铜形没进 IR，不是没有。`
         + '**没读不等于没有铜**——这类板的"0 图元"不能读成"这块板没有铜"（F122）');
     }
   }
 
-  // 网络表：文件头部的 (net 0 "") / (net 1 "GND")
-  //
-  // 关键细节：不同 KiCad 版本写法不一样——焊盘可能写 `(net 3 "GND")`，
-  // 而同一份文件里的走线/过孔可能只写 `(net 3)`。只认字符串名会让**走线全部变成无网络**，
-  // 于是"异网短路""网表一致率"全部失真（实测把一致率从 65% 打到 100% 孤儿焊盘）。
-  // 所以这里先建 编号 → 名字 的表，解析对象时两种写法都能落到同一个网络名上。
-  const netNames = new Map();
-  for (const nn of children(top, 'net')) {
-    const code = nn[1];
-    const nm = nn[2];
-    if (typeof code === 'string' && /^\d+$/.test(code) && typeof nm === 'string') netNames.set(code, nm);
-  }
-  const declaredNets = new Map();
-  for (const nm of netNames.values()) if (nm) declaredNets.set(nm, true);
-  stats.netsDeclared = declaredNets.size;
-
-  /** 对象上的网络名：KiCad 9 用 (net "NAME")，旧版/同一文件里的走线用 (net 3)；两种都要认得 */
-  const netOf = (node) => {
-    const nn = child(node, 'net');
-    if (!nn) return '';
-    const args = nn.slice(1);
-    const name = args.find((x) => typeof x === 'string' && !/^-?\d+$/.test(x));
-    if (name) return name;
-    const code = args.find((x) => typeof x === 'string' && /^\d+$/.test(x));
-    return code !== undefined ? (netNames.get(code) ?? '') : '';
-  };
   const layerNameOf = (node) => {
     const ln = child(node, 'layer');
     return canonicalLayer(ln?.slice(1).find((x) => typeof x === 'string') ?? '');
@@ -965,6 +972,10 @@ export function kicadPcbToIr(text, opts = {}) {
     }
   }
 
+  // 放在原有图元之后，保留原对象编号。图形未经过自动避让，异网重叠仍按实铜。
+  stats.copperRects=boardRects.length;
+  for (const rect of boardRects) push({id:'rect'+(uid+1),...rect});
+
   /* ── 覆铜语义自检 ──
    KiCad 的 filled_polygon 本应是"已经挖掉反焊盘的真实铜"。如果它其实只是**外轮廓**，
    那么把异网焊盘算成"压在铜里"就会造出一批假短路。这里先量一遍：某个覆铜多边形里
@@ -1047,6 +1058,7 @@ export function kicadPcbToIr(text, opts = {}) {
       from: 'kicad_pcb',
       stats,
       notes: [
+        '带明确网名、填充状态和实线宽度的板级铜矩形，按填充和居中描边的并集建模。',
         '只取 filled_polygon 作为覆铜（真实填充结果），未填充的 zone 会计数上报',
         '过孔按起止层及其间铜层建模，去环时另存钻孔跨度，未检查孔壁到铜间距',
         'custom 焊盘 = 锚点形状 ∪ 各图元（KiCad pad.cpp 的 MergePrimitivesAsPolygon；F64）：'

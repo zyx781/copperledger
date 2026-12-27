@@ -35,14 +35,14 @@ const GEOMETRIC_ON_BOARD = new Set(CLASSES);
  * @param {number} h
  * @param {number} pad
  */
-function makeProjector(bbox, w, h, pad = 24) {
+function makeProjector(bbox, w, h, pad = 24, yDown = false) {
   const bw = bbox.maxX - bbox.minX || 1;
   const bh = bbox.maxY - bbox.minY || 1;
   const s = Math.min((w - pad * 2) / bw, (h - pad * 2) / bh);
   const ox = pad + (w - pad * 2 - bw * s) / 2;
   const oy = pad + (h - pad * 2 - bh * s) / 2;
-  // SVG 的 y 向下，板子的 y 向上 → 翻转
-  return (p) => ({ x: ox + (p.x - bbox.minX) * s, y: oy + (bbox.maxY - p.y) * s });
+  // KiCad 板坐标与 SVG 同向，其他通道仍沿用纵轴向上。
+  return (p) => ({ x: ox + (p.x - bbox.minX) * s, y: oy + (yDown ? p.y - bbox.minY : bbox.maxY - p.y) * s });
 }
 
 /** 板框包围盒（没有板框就退化到图元范围） */
@@ -62,7 +62,7 @@ function boardBBox(ir) {
   }
   let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
   for (const p of ir.prims ?? []) {
-    const pts = p.kind === 'track' ? p.points : p.kind === 'pad' || p.kind === 'via' ? [{ x: p.x, y: p.y }] : [];
+    const pts = p.kind === 'track' || p.kind==='copperRect' ? p.points : p.kind === 'pad' || p.kind === 'via' ? [{ x: p.x, y: p.y }] : [];
     for (const q of pts) {
       minX = Math.min(minX, q.x); maxX = Math.max(maxX, q.x);
       minY = Math.min(minY, q.y); maxY = Math.max(maxY, q.y);
@@ -106,7 +106,7 @@ export function boardSvg(ir, verdict, conn, opts = {}) {
   for (const o of conn?.opens ?? []) {
     for (const c of o.components ?? []) if (placed(c.position)) include(c.position);
   }
-  const P = makeProjector(bbox, W, H);
+  const P = makeProjector(bbox, W, H, 24, ir.channel==='kicad-offline'||ir.exportMeta?.channel==='kicad-offline');
 
   const layers = [];
   const sw = Math.max(1, (W / (bbox.maxX - bbox.minX || 1)) * 0.08);
@@ -128,6 +128,13 @@ export function boardSvg(ir, verdict, conn, opts = {}) {
       const c = P({ x: p.x, y: p.y });
       layers.push(`<circle cx="${c.x.toFixed(1)}" cy="${c.y.toFixed(1)}" r="${p.kind === 'via' ? 1.6 : 1.2}" fill="#94a3b8" fill-opacity="0.55" />`);
     }
+  }
+
+  for (const p of ir.prims ?? []) {
+    if (p.kind!=='copperRect' || p.points?.length!==4) continue;
+    const d=p.points.map((q,i)=>(i?'L':'M')+P(q).x.toFixed(2)+','+P(q).y.toFixed(2)).join(' ')+' Z';
+    const w=Math.abs(P({x:p.width,y:0}).x-P({x:0,y:0}).x);
+    layers.push(`<path d="${d}" fill="${p.filled?'#0d9488':'none'}" stroke="#0d9488" stroke-width="${w.toFixed(3)}" stroke-linejoin="round" opacity="0.7" />`);
   }
 
   // 覆铜：外壳 + 洞用 evenodd 一起画，洞里不能填色（洞是反焊盘，那里没有铜）
