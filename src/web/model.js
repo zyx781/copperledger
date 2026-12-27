@@ -35,13 +35,13 @@ function drawingBounds(prims) {
     maxX = Math.max(maxX,x+r); maxY = Math.max(maxY,y+r);
   }
   for (const p of prims) {
-    if (p.t === 'track') for (const [x,y] of p.pts) include(x,y,p.w/2);
+    if (p.pts) for (const [x,y] of p.pts) include(x,y,p.w/2);
     if (p.t === 'via') include(p.x,p.y,p.d/2);
     if (p.t === 'pad') {
       include(p.x,p.y,Math.hypot(p.g.w ?? 0,p.g.h ?? 0)/2);
       for (const [x,y] of p.g.ring ?? []) include(x,y);
     }
-    if (p.t === 'pour') for (const [x,y] of p.rings[0]) include(x,y);
+    if (p.t === 'pour' && p.rings) for (const [x,y] of p.rings[0]) include(x,y);
   }
   return Number.isFinite(minX) ? { minX:minX-1,minY:minY-1,maxX:maxX+1,maxY:maxY+1 }
     : { minX:0,minY:0,maxX:1,maxY:1 };
@@ -109,7 +109,7 @@ export function compactPrim(p) {
     n: p.net ?? '',
     l: Array.isArray(p.layerIds) ? p.layerIds.slice(0, 4) : [],
   };
-  if (p.kind === 'track') {
+  if (p.kind === 'track' || (p.kind === 'pour' && p.stroke === true)) {
     if (!Array.isArray(p.points) || p.points.length < 2) return null;
     // 多点走线按每一段展开：画布只认线段，弧已经在 IR 里离散成 capsule 了
     return { ...base, pts: p.points.map(pt), w: round(p.width ?? 0, 3) };

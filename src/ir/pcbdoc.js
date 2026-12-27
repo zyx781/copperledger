@@ -53,6 +53,40 @@ const LAYER_KIND = {
   MULTI: 'copper',
 };
 
+// F211 嘉立创原生 Gerber 的圆形光圈直径与 POURED 坐标共用单位。
+// 每条子路径独立，只有显式回到起点的描边才闭合。不能补弦、填实或连接不同路径。
+function pouredStrokes(part, arcSense) {
+  const width = part.strokeWidth * POURED_UNIT;
+  if (!Number.isFinite(part.strokeWidth) || !(width > 0) ||
+      !Array.isArray(part.path) || !part.path.length) return null;
+  const paths = [];
+  for (const src of part.path) {
+    if (!Array.isArray(src) || !Number.isFinite(src[0]) || !Number.isFinite(src[1]) ||
+        (src[2] !== 'L' && src[2] !== 'ARC')) return null;
+    const point = i => ({ x: src[i] * POURED_UNIT, y: src[i + 1] * POURED_UNIT });
+    const points = [point(0)];
+    let approxErrMm = 0;
+    for (let i = 2; i < src.length;) {
+      const arc = src[i] === 'ARC';
+      if (arc || src[i] === 'L') i++;
+      const angle = arc ? src[i++] : 0;
+      if (!Number.isFinite(src[i]) || !Number.isFinite(src[i + 1])) return null;
+      const a = points.at(-1), b = point(i);
+      if (a.x === b.x && a.y === b.y) return null;
+      if (arc) {
+        if (!Number.isFinite(angle)) return null;
+        const result = arcPointsWithSag(a, b, angle, arcSense);
+        if (!result.steps || !Number.isFinite(result.sagitta)) return null;
+        approxErrMm = Math.max(approxErrMm, result.sagitta);
+        points.push(...result.pts);
+      } else points.push(b);
+      i += 2;
+    }
+    paths.push({ points, width, approxErrMm });
+  }
+  return paths;
+}
+
 /** F209 旧工程保留已删除板上的图元。以该文档最后一条显式删除状态为准。 */
 export function isDeletedBoard(doc) {
   return doc.docType === 'PCB' &&
@@ -638,6 +672,8 @@ export function docToBoard(doc, docsByUuid, opts = {}) {
   // 真正的铜是 POURED 里那份剔除了反焊盘、加过热焊盘辐条的多边形（findings F15）。
   // 拿边框当铜会把整块板算成一个大短路。
   const pourMeta = { pours: 0, rings: 0, shells: 0, holes: 0, empty: 0, pendingStrokes: 0 };
+  pourMeta.strokes = 0;
+  pourMeta.strokePaths = 0;
   const pouredByPour = new Map();
   for (const r of picks(doc, 'POURED')) {
     const k = keyedId(r.hdr.id);
@@ -658,12 +694,29 @@ export function docToBoard(doc, docsByUuid, opts = {}) {
     }
     // F207 不同 pourFill 记录各有独立的铜和避空，不能打散后跨记录扣洞。
     for (const part of filled.pourFill) {
+      if (part.fill === false) {
+        const paths = pouredStrokes(part, arcSense);
+        if (!paths) {
+          pourMeta.pendingStrokes++;
+          continue;
+        }
+        pourMeta.strokes++;
+        pourMeta.strokePaths += paths.length;
+        for (const [pathIndex, path] of paths.entries()) {
+          copper.push({
+            uid: uid++, id: String(r.hdr.id), kind: 'pour', stroke: true,
+            geometrySource: 'filled', net, layerIds, locked: !!b.locked, name, priority, ...path,
+            raw: { from: 'POURED', pourId: String(r.hdr.id), fillId: part.id,
+              pathIndex, strokeWidth: part.strokeWidth, unit: '0.254mm', sagMm: path.approxErrMm },
+          });
+        }
+        continue;
+      }
       const parsed = parsePath(part.path, { scale: POURED_UNIT, arcSense });
       notePath(parsed, 'POURED');
       const pourErrMm=parsed.approxErrMm??0;
       pourMeta.rings+=parsed.rings.length;
-      if (part.fill===false || parsed.open?.length || part.strokeWidth>0) pourMeta.pendingStrokes++;
-      if (part.fill===false) continue;
+      if (parsed.open?.length || part.strokeWidth>0) pourMeta.pendingStrokes++;
       const rings=parsed.rings.filter(ring=>ring.length>=3);
       for (const shell of classifyRings(rings)) {
         pourMeta.shells++;
@@ -1191,10 +1244,11 @@ function nearestCopperDist(p, cands, copperLayers, padLayers) {
     const cl = (c.layerIds ?? []).includes(12) ? copperLayers : (c.layerIds ?? []);
     if (!cl.some((l) => want.includes(l))) continue;
     let d;
-    if (c.kind === 'track') {
-      const a = c.points[0];
-      const b = c.points[c.points.length - 1];
-      d = ptSegDist(p, a, b) - c.width / 2;
+    if (c.kind === 'track' || (c.kind === 'pour' && c.stroke)) {
+      d = Infinity;
+      for (let i=1; i<c.points.length; i++) {
+        d = Math.min(d, ptSegDist(p, c.points[i-1], c.points[i]) - c.width / 2);
+      }
     } else if (c.kind === 'via') {
       d = Math.hypot(p.x - c.x, p.y - c.y) - c.diameter / 2;
     } else if (c.kind === 'pour') {

@@ -172,6 +172,7 @@ function loadBoard(src) {
         pourSemanticsUnresolved: m.pours?.empty ?? 0,
         arcSagittaMaxMm: sagFor.length ? Math.max(...sagFor) : null,
         teardropsSkipped: m.teardropsSkipped ?? 0,
+        ...(m.pours?.strokes ? { pourStrokes: m.pours.strokes, pourStrokePaths: m.pours.strokePaths } : {}),
         ...(m.nonCopperFills?.length ? { nonCopperFills: m.nonCopperFills.length } : {}),
         // 焊盘覆盖率（F61）：声明侧 PAD_NET 绑定 vs 实际进 IR 的焊盘
         padsDeclared: m.instance?.padBindings ?? null,

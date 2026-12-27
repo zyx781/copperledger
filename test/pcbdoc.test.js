@@ -5,6 +5,9 @@ import { parseRecordStream, splitDocuments } from '../src/ir/epru.js';
 import { docToBoard, inferTransform, inventoryBoards, listBoards, pickBoardDoc } from '../src/ir/pcbdoc.js';
 import { assembleOutline, outlineArea, pointInOutline, stitchLoops } from '../src/ir/outline.js';
 import { area } from '../src/geom/poly.js';
+import { circle, realizePrim, shapeDist } from '../src/verdict/shapes.js';
+import { compactPrim } from '../src/web/model.js';
+import { boardSvg } from '../src/report/html.js';
 import { validateIR } from '../src/ir/schema.js';
 import { buildConnectivity } from '../src/verdict/connect.js';
 import { contactWarnings } from '../src/verdict/contactRisks.js';
@@ -500,10 +503,10 @@ test('F207 POURED 独立填充记录各自带孔，保留原填充编号和内�
   }
 });
 
-test('F207 未建模的开放描边和空心闭环不填实，显式提示剩余覆盖范围', () => {
+test('F207 线宽无效的开放描边和空心闭环不填实，显式提示剩余覆盖范围', () => {
   const board = boardWithPoured([
-    {id:'l',fill:false,strokeWidth:1,path:[[0,0,'L',1,0]]},
-    {id:'r',fill:false,strokeWidth:1,path:[[0,0,'L',5,0,5,5,0,5,0,0]]},
+    {id:'l',fill:false,strokeWidth:0,path:[[0,0,'L',1,0]]},
+    {id:'r',fill:false,strokeWidth:-1,path:[[0,0,'L',5,0,5,5,0,5,0,0]]},
   ]);
   assert.equal(board.exportMeta.pours.pendingStrokes,2);
   assert.ok(board.exportMeta.warnings.some(w=>w.includes('2 条 POURED')));
@@ -511,7 +514,7 @@ test('F207 未建模的开放描边和空心闭环不填实，显式提示剩余
 });
 
 test('F207 待核描边进入连通警告，独立于接触对和短路，旧 IR 不推断零条', () => {
-  const board=boardWithPoured([{id:'l',fill:false,strokeWidth:1,path:[[0,0,'L',1,0]]}]);
+  const board=boardWithPoured([{id:'l',fill:false,path:[[0,0,'L',1,0]]}]);
   const c=buildConnectivity(board);
   assert.equal(c.summary.pendingPourStrokes,1);
   assert.equal(c.summary.pendingPourContacts,0);
@@ -560,4 +563,66 @@ test('F210 丝印与阻焊填充单列，保留铜面、槽孔和未识别层的
   assert.equal(board.exportMeta.slotFillsSkipped, 1);
   assert.deepEqual(board.prims.map(p => p.id), ['f1', 'f7', 'f8']);
   assert.equal(buildConnectivity(board).summary.unrealized, 2);
+});
+
+test('F211 嘉立创 USB2.18 的 1 单位辐条为 0.254 mm，圆端和边缘均可接触', () => {
+  const board=boardWithPoured([{id:'e6096',fill:false,strokeWidth:1,path:[[-127.02,158,'L',-132.015,158]]}]);
+  const [p]=board.prims;
+  assert.deepEqual(validateIR(board),[]);
+  assert.deepEqual([p.kind,p.stroke,p.net,p.width,p.geometrySource,p.raw.fillId,p.raw.pathIndex],
+    ['pour',true,'A',.254,'filled','e6096',0]);
+  assert.equal(board.exportMeta.pours.pendingStrokes,0);
+  assert.equal(buildConnectivity(board).summary.pendingPourStrokes,0);
+  const {shapes:[s]}=realizePrim(p,[1]);
+  assert.equal(s.type,'capsule');
+  assert.equal(s.r,.127);
+  assert.ok(shapeDist(s,circle({x:-33.63087,y:40.132},0)) < -.0279);
+  assert.ok(shapeDist(s,circle({x:-33.7,y:40.132},0)) > .04);
+  assert.equal(compactPrim(p).t,'pour');
+  assert.equal(compactPrim(p).w,.254);
+  assert.match(boardSvg(board),/class="pour-stroke"[^>]*stroke-linecap="round"/);
+  for (const mutation of [{width:0},{geometrySource:'outline'},{poly:[]},{points:[p.points[0]]}]) {
+    assert.ok(validateIR({...board,prims:[{...p,...mutation}]}).length);
+  }
+});
+
+test('F211 独立子路径不搭桥，沿折线拐角和显式闭环描边，内部保持空白', () => {
+  const b=boardWithPoured([{id:'x',fill:false,strokeWidth:1,path:[
+    [0,0,'L',5,0,5,5,0,5,0,0], [10,0,'L',15,0,15,5],
+  ]}]);
+  assert.deepEqual([b.exportMeta.pours.strokes,b.exportMeta.pours.strokePaths],[1,2]);
+  assert.deepEqual(b.prims.map(p=>p.raw.pathIndex),[0,1]);
+  const conn=buildConnectivity(b);
+  assert.equal(conn.summary.components,2);
+  assert.equal(conn.summary.unrealized,0);
+  const [closed,open]=b.prims.map(p=>realizePrim(p,[1]).shapes);
+  assert.equal(closed.length,4);
+  assert.equal(open.length,2);
+  assert.ok(closed.every(s=>shapeDist(s,circle({x:.635,y:.635},.1))>.4));
+  assert.ok(open.every(s=>shapeDist(s,circle({x:3.175,y:.635},.1))>.4));
+  assert.ok(open.some(s=>shapeDist(s,circle({x:3.81,y:.635},.01))<0));
+});
+
+test('F211 空心圆弧按原旋向离散，跨网接触遵循填充铜口径', () => {
+  const b=boardWithPoured([{id:'arc',fill:false,strokeWidth:.5,path:[[0,0,'ARC',180,4,0]]}]);
+  const [curve]=b.prims;
+  assert.ok(curve.approxErrMm>0 && curve.approxErrMm<=.002);
+  const shapes=realizePrim(curve,[1]).shapes;
+  assert.ok(shapes.some(s=>shapeDist(s,circle({x:.508,y:-.508},0))<0));
+  assert.ok(shapes.every(s=>shapeDist(s,circle({x:.508,y:0},0))>.4));
+  b.prims.push({kind:'track',uid:2,id:'t2',net:'B',layerIds:[1],points:[{x:.45,y:-.508},{x:.57,y:-.508}],width:.1});
+  assert.equal(buildConnectivity(b).summary.shorts,1);
+  b.prims[1].layerIds=[2];
+  assert.equal(buildConnectivity(b).summary.shorts,0);
+});
+
+test('F211 不猜测无效描边的半条路径或线宽，不闭合断开的子路径', () => {
+  const ok=[0,0,'L',1,1];
+  const bad=[[0,0,'L'],[0,0,'L',0,0],[0,0,'ARC',360,0,0],[0,0,'M',2,2],[0,0,'L',1,1,'Z'],[1,1,'L',null,2]];
+  const parts=bad.map((p,i)=>({id:String(i),fill:false,strokeWidth:1,path:[ok,p]}));
+  parts.push({id:'s',fill:false,strokeWidth:'1',path:[ok]},{id:'empty',fill:false,strokeWidth:1,path:[]});
+  const b=boardWithPoured(parts);
+  assert.equal(b.prims.length,0);
+  assert.equal(b.exportMeta.pours.pendingStrokes,parts.length);
+  assert.equal(buildConnectivity(b).summary.pendingPourStrokes,parts.length);
 });

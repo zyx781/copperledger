@@ -37,7 +37,8 @@
  * @typedef {BasePrim & {kind:'pour', name:string, priority:number, poly:{x:number,y:number}[], holes:{x:number,y:number}[][]}} PourPrim
  * @typedef {BasePrim & {kind:'outline', poly:{x:number,y:number}[]}} OutlinePrim
  * @typedef {BasePrim & {kind:'copperRect', points:{x:number,y:number}[], width:number, filled:boolean}} CopperRectPrim
- * @typedef {TrackPrim|ViaPrim|PadPrim|PourPrim|OutlinePrim|CopperRectPrim} Prim
+ * @typedef {BasePrim & {kind:'pour', stroke:true, name:string, priority:number, points:{x:number,y:number}[], width:number}} PourStrokePrim
+ * @typedef {TrackPrim|ViaPrim|PadPrim|PourPrim|PourStrokePrim|OutlinePrim|CopperRectPrim} Prim
  *
  * @typedef {Object} RuleCell
  * @property {string} group
@@ -163,7 +164,9 @@ export function validateIR(ir, opts = {}) {
       else if (!p.layerIds.every((l) => Number.isFinite(l))) push(`${at}.layerIds: 元素必须是数值`);
       if (p.net !== undefined && p.net !== null && typeof p.net !== 'string') push(`${at}.net: 必须是字符串`);
 
-      if (p.kind === 'track') {
+      if (p.kind === 'track' || (p.kind === 'pour' && p.stroke === true)) {
+        if (p.kind === 'pour' && (p.poly != null || p.holes != null || p.geometrySource !== 'filled'))
+          push(`${at}: 覆铜描边必须来自计算结果，不能同时指定填充多边形或洞`);
         if (!Array.isArray(p.points) || p.points.length < 2) push(`${at}.points: 需要 ≥ 2 点`);
         else p.points.forEach((q, k) => checkPt(errs, `${at}.points[${k}]`, q));
         if (!(Number.isFinite(p.width) && p.width > 0)) push(`${at}.width: 必须是 > 0 的数值`);
@@ -201,6 +204,7 @@ export function validateIR(ir, opts = {}) {
           });
         }
       } else if (p.kind === 'pour') {
+        if (p.stroke !== undefined && p.stroke !== false) push(`${at}.stroke: 必须是布尔值`);
         if (!Array.isArray(p.poly) || p.poly.length < 3) push(`${at}.poly: 需要 ≥ 3 点`);
         else p.poly.forEach((q, k) => checkPt(errs, `${at}.poly[${k}]`, q));
         if (p.holes !== undefined && p.holes !== null) {

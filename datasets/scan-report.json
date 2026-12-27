@@ -1,5 +1,5 @@
 {
- "generatedAt": "2026-12-27T07:33:31.998Z",
+ "generatedAt": "2026-12-27T07:42:08.855Z",
  "corpus": {
   "manifest": "datasets/manifest.json",
   "boards": 87,
@@ -17,9 +17,9 @@
    "loader": "epro2",
    "docUuid": "c79c9d432c293f85",
    "bytes": 27011696,
-   "parseMs": 6094,
-   "connMs": 8906,
-   "sweepMs": 7717,
+   "parseMs": 5591,
+   "connMs": 8650,
+   "sweepMs": 7832,
    "sweepSkip": null,
    "copperLayers": 4,
    "prims": 48974,
@@ -99,9 +99,9 @@
    "loader": "epro2",
    "docUuid": "68c42f56805b0d99",
    "bytes": 2140556,
-   "parseMs": 363,
-   "connMs": 1820,
-   "sweepMs": 1611,
+   "parseMs": 466,
+   "connMs": 2211,
+   "sweepMs": 1779,
    "sweepSkip": null,
    "copperLayers": 6,
    "prims": 5621,
@@ -504,17 +504,17 @@
    "loader": "epro2",
    "docUuid": "21339f5bdd88441886f7ddfd0ae97f1c",
    "bytes": 7002211,
-   "parseMs": 4560,
-   "connMs": 25185,
-   "sweepMs": 16885,
+   "parseMs": 7625,
+   "connMs": 36961,
+   "sweepMs": 17813,
    "sweepSkip": null,
    "copperLayers": 6,
-   "prims": 45588,
+   "prims": 53691,
    "kinds": {
     "track": 32427,
     "via": 6646,
     "pad": 5052,
-    "pour": 1463
+    "pour": 9566
    },
    "import": {
     "padsUnsupported": 0,
@@ -522,6 +522,8 @@
     "pourSemanticsUnresolved": 0,
     "arcSagittaMaxMm": 0.001999866830974188,
     "teardropsSkipped": 0,
+    "pourStrokes": 8103,
+    "pourStrokePaths": 8103,
     "padsDeclared": 6529,
     "padsInIr": 5052,
     "padCoverage": 0.7738,
@@ -530,16 +532,15 @@
    },
    "boardAreaMm2": 40460.82,
    "connectivity": {
-    "components": 2432,
+    "components": 1900,
     "shorts": 11,
-    "openNets": 9,
-    "floating": 266,
+    "openNets": 8,
+    "floating": 104,
     "unrealized": 0,
-    "contactPairs": 83314,
+    "contactPairs": 111129,
     "openMechanisms": {
-     "pour-unreached:track": 3,
-     "pour-split": 2,
-     "pour-antipad": 1,
+     "pour-unreached:track": 4,
+     "pour-split": 1,
      "track-via-gap": 1,
      "pad-to-pad": 1,
      "missing-via": 1
@@ -553,8 +554,8 @@
     "netsWithPads": 929,
     "pourDependentNets": 70,
     "netsSplit": 0,
-    "netsWithDanglingCopper": 5,
-    "netsSplitPourDependent": 3,
+    "netsWithDanglingCopper": 6,
+    "netsSplitPourDependent": 1,
     "agreement": 1,
     "agreementRouted": 1,
     "pourFreeNets": 859,
@@ -570,44 +571,6 @@
     "routed": "routed",
     "splits": [],
     "splitsPourDependent": [
-     {
-      "net": "GND",
-      "pads": 1672,
-      "groups": 367,
-      "primGroups": 608,
-      "pourDependent": true,
-      "sample": [
-       {
-        "x": 262.73,
-        "y": -379,
-        "n": 1305
-       },
-       {
-        "x": 243.97,
-        "y": -330.64,
-        "n": 2
-       }
-      ]
-     },
-     {
-      "net": "GND_AUD",
-      "pads": 34,
-      "groups": 7,
-      "primGroups": 7,
-      "pourDependent": true,
-      "sample": [
-       {
-        "x": 126.3,
-        "y": -424.55,
-        "n": 28
-       },
-       {
-        "x": 115.44,
-        "y": -456.44,
-        "n": 1
-       }
-      ]
-     },
      {
       "net": "+3.3VA",
       "pads": 12,
@@ -635,7 +598,6 @@
     "unresolvedPrims": 0
    },
    "warnings": [
-    "8103 条 POURED 描边或开放路径的铜形没进 IR，不是没有。须核实描边宽度和最终制造层。",
     "604 个器件没有 Footprint 属性（封装未绑定或未随包导出），它们的 1477 个焊盘一个都没进 IR——不是\"这些器件没有焊盘\"",
     "焊盘覆盖率 77.4%：PAD_NET 声明 6529 个焊盘，实际进 IR 5052 个（缺 1477 个）——连通/短路/一致率只覆盖已进 IR 的这部分，缺的焊盘不会以\"未连接\"的形式报出来"
    ]
@@ -647,9 +609,9 @@
    "loader": "epro2",
    "docUuid": "dd88ba56c6a8406e84b9fe4562b25cde",
    "bytes": 1370446,
-   "parseMs": 49,
-   "connMs": 116,
-   "sweepMs": 84,
+   "parseMs": 62,
+   "connMs": 143,
+   "sweepMs": 109,
    "sweepSkip": null,
    "copperLayers": 2,
    "prims": 2369,
@@ -752,7 +714,7 @@
    "loader": "epro2",
    "docUuid": "d49778642d5238d5",
    "bytes": 1133264,
-   "parseMs": 17,
+   "parseMs": 22,
    "connMs": 5,
    "sweepMs": 1,
    "sweepSkip": null,
@@ -855,8 +817,8 @@
    "loader": "epro2",
    "docUuid": "d49778642d5238d5",
    "bytes": 882158,
-   "parseMs": 13,
-   "connMs": 4,
+   "parseMs": 16,
+   "connMs": 3,
    "sweepMs": 1,
    "sweepSkip": null,
    "copperLayers": 4,
@@ -973,8 +935,8 @@
    "note": "单端胆机功放板，2 层，未布线为主，含覆铜",
    "loader": "kicadpcb",
    "bytes": 158878,
-   "parseMs": 8,
-   "connMs": 6,
+   "parseMs": 13,
+   "connMs": 7,
    "sweepMs": 4,
    "sweepSkip": null,
    "copperLayers": 2,
@@ -1069,9 +1031,9 @@
    "note": "同上第二版",
    "loader": "kicadpcb",
    "bytes": 173660,
-   "parseMs": 4,
+   "parseMs": 6,
    "connMs": 4,
-   "sweepMs": 3,
+   "sweepMs": 4,
    "sweepSkip": null,
    "copperLayers": 2,
    "prims": 88,
@@ -1165,9 +1127,9 @@
    "note": "PIC 编程器，2 层，370 段走线 + 6 过孔 + GND 覆铜",
    "loader": "kicadpcb",
    "bytes": 643403,
-   "parseMs": 19,
-   "connMs": 56,
-   "sweepMs": 64,
+   "parseMs": 36,
+   "connMs": 67,
+   "sweepMs": 75,
    "sweepSkip": null,
    "copperLayers": 2,
    "prims": 619,
@@ -1264,9 +1226,9 @@
    "note": "接口板，2 层",
    "loader": "kicadpcb",
    "bytes": 622284,
-   "parseMs": 40,
-   "connMs": 73,
-   "sweepMs": 44,
+   "parseMs": 32,
+   "connMs": 84,
+   "sweepMs": 48,
    "sweepSkip": null,
    "copperLayers": 2,
    "prims": 1217,
@@ -1360,9 +1322,9 @@
    "note": "层次原理图工程，器件较多",
    "loader": "kicadpcb",
    "bytes": 883812,
-   "parseMs": 43,
-   "connMs": 73,
-   "sweepMs": 66,
+   "parseMs": 32,
+   "connMs": 76,
+   "sweepMs": 82,
    "sweepSkip": null,
    "copperLayers": 2,
    "prims": 696,
@@ -1456,9 +1418,9 @@
    "note": "Xilinx 下载线，2 层",
    "loader": "kicadpcb",
    "bytes": 336473,
-   "parseMs": 9,
-   "connMs": 17,
-   "sweepMs": 11,
+   "parseMs": 10,
+   "connMs": 24,
+   "sweepMs": 14,
    "sweepSkip": null,
    "copperLayers": 2,
    "prims": 326,
@@ -1552,9 +1514,9 @@
    "note": "开发板，2 层，密度较高（2.7 MB）",
    "loader": "kicadpcb",
    "bytes": 2770404,
-   "parseMs": 120,
-   "connMs": 372,
-   "sweepMs": 372,
+   "parseMs": 144,
+   "connMs": 514,
+   "sweepMs": 461,
    "sweepSkip": null,
    "copperLayers": 4,
    "prims": 4034,
@@ -1648,9 +1610,9 @@
    "note": "USB Hub，4 层，含内层覆铜",
    "loader": "kicadpcb",
    "bytes": 1063630,
-   "parseMs": 28,
-   "connMs": 266,
-   "sweepMs": 221,
+   "parseMs": 53,
+   "connMs": 403,
+   "sweepMs": 355,
    "sweepSkip": null,
    "copperLayers": 2,
    "prims": 1664,
@@ -1748,9 +1710,9 @@
    "note": "多通道混音器，多通道原理图（2 MB）",
    "loader": "kicadpcb",
    "bytes": 2000139,
-   "parseMs": 48,
-   "connMs": 104,
-   "sweepMs": 62,
+   "parseMs": 88,
+   "connMs": 176,
+   "sweepMs": 141,
    "sweepSkip": null,
    "copperLayers": 2,
    "prims": 941,
@@ -1844,9 +1806,9 @@
    "note": "视频板，2 层，5.8 MB（KiCad 语料里最大的一块）",
    "loader": "kicadpcb",
    "bytes": 5787523,
-   "parseMs": 582,
-   "connMs": 1401,
-   "sweepMs": 1030,
+   "parseMs": 673,
+   "connMs": 1038,
+   "sweepMs": 971,
    "sweepSkip": null,
    "copperLayers": 4,
    "prims": 10866,
@@ -1940,9 +1902,9 @@
    "note": "KiCad 官方 demo：cm5_minima/CM5_MINIMA_3.kicad_pcb",
    "loader": "kicadpcb",
    "bytes": 3382011,
-   "parseMs": 103,
-   "connMs": 648,
-   "sweepMs": 557,
+   "parseMs": 106,
+   "connMs": 534,
+   "sweepMs": 444,
    "sweepSkip": null,
    "copperLayers": 6,
    "prims": 3176,
@@ -2158,8 +2120,8 @@
    "loader": "kicadpcb",
    "bytes": 1942567,
    "parseMs": 41,
-   "connMs": 73,
-   "sweepMs": 35,
+   "connMs": 61,
+   "sweepMs": 31,
    "sweepSkip": null,
    "copperLayers": 2,
    "prims": 494,
@@ -2507,9 +2469,9 @@
    "note": "KiCad 官方 demo：openair-max/One-Air-Max.kicad_pcb",
    "loader": "kicadpcb",
    "bytes": 2433726,
-   "parseMs": 86,
-   "connMs": 673,
-   "sweepMs": 443,
+   "parseMs": 84,
+   "connMs": 547,
+   "sweepMs": 416,
    "sweepSkip": null,
    "copperLayers": 4,
    "prims": 2807,
@@ -2605,9 +2567,9 @@
    "note": "KiCad 官方 demo：royalblue54L_feather/RoyalBlue54L-Feather.kicad_pcb",
    "loader": "kicadpcb",
    "bytes": 3549654,
-   "parseMs": 122,
-   "connMs": 636,
-   "sweepMs": 646,
+   "parseMs": 102,
+   "connMs": 608,
+   "sweepMs": 537,
    "sweepSkip": null,
    "copperLayers": 8,
    "prims": 1813,
@@ -2705,9 +2667,9 @@
    "note": "KiCad 官方 demo：royalblue54L_feather/nfc_antenna/RoyalBlue54L-NFC-Antenna/RoyalBlue54L-NFC-Antenna.kicad_pcb",
    "loader": "kicadpcb",
    "bytes": 147777,
-   "parseMs": 2,
-   "connMs": 1,
-   "sweepMs": 2,
+   "parseMs": 3,
+   "connMs": 0,
+   "sweepMs": 1,
    "sweepSkip": null,
    "copperLayers": 2,
    "prims": 164,
@@ -2809,9 +2771,9 @@
    "note": "KiCad 官方 demo：tiny_tapeout/tinytapeout-demo.kicad_pcb",
    "loader": "kicadpcb",
    "bytes": 4541774,
-   "parseMs": 181,
-   "connMs": 982,
-   "sweepMs": 702,
+   "parseMs": 188,
+   "connMs": 896,
+   "sweepMs": 647,
    "sweepSkip": null,
    "copperLayers": 4,
    "prims": 3405,
@@ -3071,7 +3033,7 @@
    "loader": "kicadpcb",
    "bytes": 4109,
    "parseMs": 0,
-   "connMs": 1,
+   "connMs": 0,
    "sweepMs": 0,
    "sweepSkip": null,
    "copperLayers": 2,
@@ -3170,7 +3132,7 @@
    "bytes": 5731,
    "parseMs": 0,
    "connMs": 0,
-   "sweepMs": 0,
+   "sweepMs": 1,
    "sweepSkip": null,
    "copperLayers": 2,
    "prims": 5,
@@ -3290,7 +3252,7 @@
    "bytes": 7891,
    "parseMs": 0,
    "connMs": 0,
-   "sweepMs": 1,
+   "sweepMs": 0,
    "sweepSkip": null,
    "copperLayers": 2,
    "prims": 4,
@@ -3386,7 +3348,7 @@
    "note": "KiCad 官方 QA 板：issue22102.kicad_pcb",
    "loader": "kicadpcb",
    "bytes": 10615,
-   "parseMs": 0,
+   "parseMs": 1,
    "connMs": 0,
    "sweepMs": 0,
    "sweepSkip": null,
@@ -3505,7 +3467,7 @@
    "note": "KiCad 官方 QA 板：npth_mask_bridge_test.kicad_pcb",
    "loader": "kicadpcb",
    "bytes": 20223,
-   "parseMs": 0,
+   "parseMs": 1,
    "connMs": 2,
    "sweepMs": 1,
    "sweepSkip": null,
@@ -3804,7 +3766,7 @@
    "bytes": 27586,
    "parseMs": 0,
    "connMs": 0,
-   "sweepMs": 1,
+   "sweepMs": 0,
    "sweepSkip": null,
    "copperLayers": 2,
    "prims": 4,
@@ -3900,7 +3862,7 @@
    "bytes": 34745,
    "parseMs": 1,
    "connMs": 2,
-   "sweepMs": 2,
+   "sweepMs": 1,
    "sweepSkip": null,
    "copperLayers": 2,
    "prims": 12,
@@ -4019,8 +3981,8 @@
    "note": "KiCad 官方 QA 板：issue24875/issue24875.kicad_pcb",
    "loader": "kicadpcb",
    "bytes": 37334,
-   "parseMs": 2,
-   "connMs": 0,
+   "parseMs": 0,
+   "connMs": 1,
    "sweepMs": 0,
    "sweepSkip": null,
    "copperLayers": 2,
@@ -4120,8 +4082,8 @@
    "note": "KiCad 官方 QA 板：issue6879.kicad_pcb",
    "loader": "kicadpcb",
    "bytes": 42480,
-   "parseMs": 2,
-   "connMs": 1,
+   "parseMs": 1,
+   "connMs": 0,
    "sweepMs": 0,
    "sweepSkip": null,
    "copperLayers": 2,
@@ -4221,7 +4183,7 @@
    "bytes": 50560,
    "parseMs": 1,
    "connMs": 0,
-   "sweepMs": 0,
+   "sweepMs": 1,
    "sweepSkip": null,
    "copperLayers": 2,
    "prims": 46,
@@ -4318,7 +4280,7 @@
    "loader": "kicadpcb",
    "bytes": 61063,
    "parseMs": 2,
-   "connMs": 4,
+   "connMs": 3,
    "sweepMs": 1,
    "sweepSkip": null,
    "copperLayers": 2,
@@ -4456,9 +4418,9 @@
    "note": "KiCad 官方 QA 板：issue7975.kicad_pcb",
    "loader": "kicadpcb",
    "bytes": 67478,
-   "parseMs": 1,
+   "parseMs": 2,
    "connMs": 2,
-   "sweepMs": 2,
+   "sweepMs": 1,
    "sweepSkip": null,
    "copperLayers": 2,
    "prims": 43,
@@ -4552,7 +4514,7 @@
    "note": "KiCad 官方 QA 板：issue25065/issue25065.kicad_pcb",
    "loader": "kicadpcb",
    "bytes": 74531,
-   "parseMs": 2,
+   "parseMs": 3,
    "connMs": 0,
    "sweepMs": 1,
    "sweepSkip": null,
@@ -4650,9 +4612,9 @@
    "note": "KiCad 官方 QA 板：issue25580.kicad_pcb",
    "loader": "kicadpcb",
    "bytes": 84727,
-   "parseMs": 2,
-   "connMs": 30,
-   "sweepMs": 6,
+   "parseMs": 3,
+   "connMs": 19,
+   "sweepMs": 7,
    "sweepSkip": null,
    "copperLayers": 4,
    "prims": 184,
@@ -4886,8 +4848,8 @@
    "loader": "kicadpcb",
    "bytes": 95586,
    "parseMs": 2,
-   "connMs": 0,
-   "sweepMs": 0,
+   "connMs": 1,
+   "sweepMs": 1,
    "sweepSkip": null,
    "copperLayers": 2,
    "prims": 6,
@@ -4981,9 +4943,9 @@
    "note": "KiCad 官方 QA 板：issue14130.kicad_pcb",
    "loader": "kicadpcb",
    "bytes": 133935,
-   "parseMs": 6,
-   "connMs": 5,
-   "sweepMs": 1,
+   "parseMs": 4,
+   "connMs": 2,
+   "sweepMs": 2,
    "sweepSkip": null,
    "copperLayers": 2,
    "prims": 68,
@@ -5082,8 +5044,8 @@
    "note": "KiCad 官方 QA 板：issue24835/issue24835-min.kicad_pcb",
    "loader": "kicadpcb",
    "bytes": 148627,
-   "parseMs": 9,
-   "connMs": 2,
+   "parseMs": 5,
+   "connMs": 3,
    "sweepMs": 3,
    "sweepSkip": null,
    "copperLayers": 6,
@@ -5302,9 +5264,9 @@
    "note": "KiCad 官方 QA 板：issue16182.kicad_pcb",
    "loader": "kicadpcb",
    "bytes": 175689,
-   "parseMs": 9,
-   "connMs": 73,
-   "sweepMs": 39,
+   "parseMs": 6,
+   "connMs": 56,
+   "sweepMs": 36,
    "sweepSkip": null,
    "copperLayers": 4,
    "prims": 185,
@@ -5518,8 +5480,8 @@
    "note": "KiCad 官方 QA 板：issue23851/issue23851.kicad_pcb",
    "loader": "kicadpcb",
    "bytes": 208150,
-   "parseMs": 13,
-   "connMs": 5,
+   "parseMs": 6,
+   "connMs": 2,
    "sweepMs": 2,
    "sweepSkip": null,
    "copperLayers": 2,
@@ -5614,9 +5576,9 @@
    "note": "KiCad 官方 QA 板：bad_triangulation_case.kicad_pcb",
    "loader": "kicadpcb",
    "bytes": 302968,
-   "parseMs": 21,
-   "connMs": 76,
-   "sweepMs": 0,
+   "parseMs": 11,
+   "connMs": 44,
+   "sweepMs": 1,
    "sweepSkip": null,
    "copperLayers": 2,
    "prims": 70,
@@ -5710,8 +5672,8 @@
    "note": "KiCad 官方 QA 板：line_ending_drc/line_ending_drc_pass.kicad_pcb",
    "loader": "kicadpcb",
    "bytes": 384036,
-   "parseMs": 8,
-   "connMs": 2,
+   "parseMs": 7,
+   "connMs": 0,
    "sweepMs": 1,
    "sweepSkip": null,
    "copperLayers": 2,
@@ -5814,9 +5776,9 @@
    "note": "KiCad 官方 QA 板：pns_regressions/boards/pic_programmer.kicad_pcb",
    "loader": "kicadpcb",
    "bytes": 631181,
-   "parseMs": 25,
-   "connMs": 59,
-   "sweepMs": 58,
+   "parseMs": 21,
+   "connMs": 41,
+   "sweepMs": 35,
    "sweepSkip": null,
    "copperLayers": 2,
    "prims": 591,
@@ -5913,9 +5875,9 @@
    "note": "KiCad 官方 QA 板：odbpp/pad_backdrill.kicad_pcb",
    "loader": "kicadpcb",
    "bytes": 867242,
-   "parseMs": 34,
-   "connMs": 37,
-   "sweepMs": 26,
+   "parseMs": 24,
+   "connMs": 25,
+   "sweepMs": 22,
    "sweepSkip": null,
    "copperLayers": 4,
    "prims": 1123,
@@ -6015,9 +5977,9 @@
    "note": "KiCad 官方 QA 板：issue832.kicad_pcb",
    "loader": "kicadpcb",
    "bytes": 1019298,
-   "parseMs": 49,
-   "connMs": 403,
-   "sweepMs": 246,
+   "parseMs": 40,
+   "connMs": 331,
+   "sweepMs": 231,
    "sweepSkip": null,
    "copperLayers": 2,
    "prims": 2420,
@@ -6114,9 +6076,9 @@
    "note": "KiCad 官方 QA 板：issue7325.kicad_pcb",
    "loader": "kicadpcb",
    "bytes": 1836436,
-   "parseMs": 74,
-   "connMs": 366,
-   "sweepMs": 247,
+   "parseMs": 73,
+   "connMs": 402,
+   "sweepMs": 369,
    "sweepSkip": null,
    "copperLayers": 2,
    "prims": 1662,
@@ -6213,9 +6175,9 @@
    "note": "KiCad 官方 QA 板：issue6284.kicad_pcb",
    "loader": "kicadpcb",
    "bytes": 3355770,
-   "parseMs": 134,
-   "connMs": 1265,
-   "sweepMs": 959,
+   "parseMs": 167,
+   "connMs": 1633,
+   "sweepMs": 1437,
    "sweepSkip": null,
    "copperLayers": 2,
    "prims": 3376,
@@ -6313,17 +6275,17 @@
    "loader": "epro2",
    "docUuid": "35086b7d90787675",
    "bytes": 15881581,
-   "parseMs": 2763,
-   "connMs": 4618,
-   "sweepMs": 3605,
+   "parseMs": 4037,
+   "connMs": 6192,
+   "sweepMs": 5986,
    "sweepSkip": null,
    "copperLayers": 10,
-   "prims": 31169,
+   "prims": 31596,
    "kinds": {
     "track": 24778,
     "via": 2052,
     "pad": 3778,
-    "pour": 561
+    "pour": 988
    },
    "import": {
     "padsUnsupported": 0,
@@ -6331,6 +6293,8 @@
     "pourSemanticsUnresolved": 1,
     "arcSagittaMaxMm": 0.0019999801694440197,
     "teardropsSkipped": 0,
+    "pourStrokes": 427,
+    "pourStrokePaths": 427,
     "padsDeclared": 3800,
     "padsInIr": 3778,
     "padCoverage": 0.9942,
@@ -6339,18 +6303,17 @@
    },
    "boardAreaMm2": 4837.19,
    "connectivity": {
-    "components": 913,
+    "components": 899,
     "shorts": 0,
-    "openNets": 2,
+    "openNets": 1,
     "floating": 4,
     "unrealized": 0,
-    "contactPairs": 60750,
+    "contactPairs": 62145,
     "openMechanisms": {
-     "pad-to-pad": 1,
-     "pour-antipad": 1
+     "pour-split": 1
     },
     "openFixes": {
-     "actionable": 1,
+     "actionable": 0,
      "micro": 0
     }
    },
@@ -6358,8 +6321,8 @@
     "netsWithPads": 667,
     "pourDependentNets": 60,
     "netsSplit": 0,
-    "netsWithDanglingCopper": 0,
-    "netsSplitPourDependent": 2,
+    "netsWithDanglingCopper": 1,
+    "netsSplitPourDependent": 0,
     "agreement": 1,
     "agreementRouted": 1,
     "pourFreeNets": 607,
@@ -6374,55 +6337,15 @@
     "orphanRate": 0.0845,
     "routed": "routed",
     "splits": [],
-    "splitsPourDependent": [
-     {
-      "net": "GND",
-      "pads": 1099,
-      "groups": 13,
-      "primGroups": 16,
-      "pourDependent": true,
-      "sample": [
-       {
-        "x": 77.99,
-        "y": 47.14,
-        "n": 1087
-       },
-       {
-        "x": 1.7,
-        "y": 34.03,
-        "n": 1
-       }
-      ]
-     },
-     {
-      "net": "VCC5V0_USB3.0_HOST",
-      "pads": 6,
-      "groups": 3,
-      "primGroups": 3,
-      "pourDependent": true,
-      "sample": [
-       {
-        "x": 80.19,
-        "y": 8.53,
-        "n": 4
-       },
-       {
-        "x": 76.31,
-        "y": 5.9,
-        "n": 1
-       }
-      ]
-     }
-    ]
+    "splitsPourDependent": []
    },
    "geometryContacts": {
     "contact": 0,
-    "unresolvedNoRule": 23707,
+    "unresolvedNoRule": 23711,
     "unresolvedPrims": 0
    },
    "warnings": [
     "覆铜 BOTTOM-VDD_DDR_S0 没有计算结果（POURED），该块铜按\"未建模\"跳过",
-    "427 条 POURED 描边或开放路径的铜形没进 IR，不是没有。须核实描边宽度和最终制造层。",
     "13 个焊盘绑定在封装文档里找不到对应 PAD（封装文档版本不符或 uuid 重复）——受影响的焊盘**没有进 IR**，不要把焊盘数当\"这块板就是这么多\"",
     "5 个器件没有 Footprint 属性（封装未绑定或未随包导出），它们的 9 个焊盘一个都没进 IR——不是\"这些器件没有焊盘\"",
     "焊盘覆盖率 99.4%：PAD_NET 声明 3800 个焊盘，实际进 IR 3778 个（缺 22 个）——连通/短路/一致率只覆盖已进 IR 的这部分，缺的焊盘不会以\"未连接\"的形式报出来"
@@ -6435,17 +6358,17 @@
    "loader": "epro2",
    "docUuid": "ec385364f37c4c14b31eaa17f7bc5452",
    "bytes": 5217420,
-   "parseMs": 179,
-   "connMs": 382,
-   "sweepMs": 261,
+   "parseMs": 263,
+   "connMs": 443,
+   "sweepMs": 287,
    "sweepSkip": null,
    "copperLayers": 2,
-   "prims": 4088,
+   "prims": 4279,
    "kinds": {
     "track": 3311,
     "via": 429,
     "pad": 303,
-    "pour": 45
+    "pour": 236
    },
    "import": {
     "padsUnsupported": 0,
@@ -6453,6 +6376,8 @@
     "pourSemanticsUnresolved": 0,
     "arcSagittaMaxMm": 0.001997676633087702,
     "teardropsSkipped": 1138,
+    "pourStrokes": 191,
+    "pourStrokePaths": 191,
     "padsDeclared": 593,
     "padsInIr": 303,
     "padCoverage": 0.511,
@@ -6461,21 +6386,20 @@
    },
    "boardAreaMm2": 3137.17,
    "connectivity": {
-    "components": 214,
+    "components": 195,
     "shorts": 0,
     "openNets": 5,
-    "floating": 5,
+    "floating": 2,
     "unrealized": 0,
-    "contactPairs": 7805,
+    "contactPairs": 8631,
     "openMechanisms": {
-     "pour-split": 1,
-     "route-break": 1,
+     "pad-to-pad": 1,
+     "via-standoff": 2,
      "track-interior": 1,
-     "pour-unreached:pad": 1,
-     "via-standoff": 1
+     "pour-unreached:via": 1
     },
     "openFixes": {
-     "actionable": 3,
+     "actionable": 4,
      "micro": 0
     }
    },
@@ -6523,14 +6447,14 @@
      {
       "net": "GND",
       "pads": 61,
-      "groups": 25,
-      "primGroups": 31,
+      "groups": 17,
+      "primGroups": 20,
       "pourDependent": true,
       "sample": [
        {
         "x": 99.62,
         "y": 8.22,
-        "n": 29
+        "n": 39
        },
        {
         "x": 110.3,
@@ -6542,14 +6466,14 @@
      {
       "net": "3V3",
       "pads": 46,
-      "groups": 34,
-      "primGroups": 36,
+      "groups": 30,
+      "primGroups": 32,
       "pourDependent": true,
       "sample": [
        {
         "x": 99.62,
         "y": 9.62,
-        "n": 2
+        "n": 6
        },
        {
         "x": 97.41,
@@ -6562,7 +6486,7 @@
       "net": "5V",
       "pads": 3,
       "groups": 3,
-      "primGroups": 5,
+      "primGroups": 3,
       "pourDependent": true,
       "sample": [
        {
@@ -6580,14 +6504,14 @@
      {
       "net": "5V_DAP",
       "pads": 6,
-      "groups": 3,
-      "primGroups": 5,
+      "groups": 2,
+      "primGroups": 3,
       "pourDependent": true,
       "sample": [
        {
         "x": 109.56,
         "y": 12.5,
-        "n": 4
+        "n": 5
        },
        {
         "x": 101.96,
@@ -6600,11 +6524,10 @@
    },
    "geometryContacts": {
     "contact": 0,
-    "unresolvedNoRule": 4,
+    "unresolvedNoRule": 5,
     "unresolvedPrims": 0
    },
    "warnings": [
-    "191 条 POURED 描边或开放路径的铜形没进 IR，不是没有。须核实描边宽度和最终制造层。",
     "23 个器件没有 Footprint 属性（封装未绑定或未随包导出），它们的 290 个焊盘一个都没进 IR——不是\"这些器件没有焊盘\"",
     "焊盘覆盖率 51.1%：PAD_NET 声明 593 个焊盘，实际进 IR 303 个（缺 290 个）——连通/短路/一致率只覆盖已进 IR 的这部分，缺的焊盘不会以\"未连接\"的形式报出来"
    ]
@@ -6616,17 +6539,17 @@
    "loader": "epro2",
    "docUuid": "8bf562b0aa26021a",
    "bytes": 3103178,
-   "parseMs": 94,
-   "connMs": 76,
-   "sweepMs": 42,
+   "parseMs": 101,
+   "connMs": 91,
+   "sweepMs": 54,
    "sweepSkip": null,
    "copperLayers": 2,
-   "prims": 1675,
+   "prims": 2012,
    "kinds": {
     "track": 983,
     "via": 388,
     "pad": 266,
-    "pour": 38
+    "pour": 375
    },
    "import": {
     "padsUnsupported": 0,
@@ -6634,6 +6557,8 @@
     "pourSemanticsUnresolved": 0,
     "arcSagittaMaxMm": 0.00199736552725593,
     "teardropsSkipped": 231,
+    "pourStrokes": 337,
+    "pourStrokePaths": 337,
     "padsDeclared": 351,
     "padsInIr": 264,
     "padCoverage": 0.7521,
@@ -6642,14 +6567,13 @@
    },
    "boardAreaMm2": 4610.79,
    "connectivity": {
-    "components": 135,
+    "components": 58,
     "shorts": 3,
-    "openNets": 4,
-    "floating": 3,
+    "openNets": 3,
+    "floating": 0,
     "unrealized": 0,
-    "contactPairs": 3054,
+    "contactPairs": 4171,
     "openMechanisms": {
-     "pour-unreached:pad": 1,
      "route-break": 2,
      "track-interior": 1
     },
@@ -6663,7 +6587,7 @@
     "pourDependentNets": 14,
     "netsSplit": 3,
     "netsWithDanglingCopper": 0,
-    "netsSplitPourDependent": 1,
+    "netsSplitPourDependent": 0,
     "agreement": 0.9167,
     "agreementRouted": 1,
     "pourFreeNets": 36,
@@ -6736,27 +6660,7 @@
       ]
      }
     ],
-    "splitsPourDependent": [
-     {
-      "net": "GND",
-      "pads": 97,
-      "groups": 75,
-      "primGroups": 78,
-      "pourDependent": true,
-      "sample": [
-       {
-        "x": 30.55,
-        "y": 30.15,
-        "n": 10
-       },
-       {
-        "x": 76.08,
-        "y": 37.5,
-        "n": 6
-       }
-      ]
-     }
-    ]
+    "splitsPourDependent": []
    },
    "geometryContacts": {
     "contact": 22,
@@ -6764,8 +6668,6 @@
     "unresolvedPrims": 0
    },
    "warnings": [
-    "337 条 POURED 描边或开放路径的铜形没进 IR，不是没有。须核实描边宽度和最终制造层。",
-    "器件变换判别力不足：打分领先不足或焊盘未落在板框内，连通结论需按\"未裁定\"处理",
     "85 个焊盘绑定在封装文档里找不到对应 PAD（封装文档版本不符或 uuid 重复）——受影响的焊盘**没有进 IR**，不要把焊盘数当\"这块板就是这么多\"",
     "2 个器件没有 Footprint 属性（封装未绑定或未随包导出），它们的 2 个焊盘一个都没进 IR——不是\"这些器件没有焊盘\"",
     "焊盘覆盖率 75.2%：PAD_NET 声明 351 个焊盘，实际进 IR 264 个（缺 87 个）——连通/短路/一致率只覆盖已进 IR 的这部分，缺的焊盘不会以\"未连接\"的形式报出来"
@@ -6778,9 +6680,9 @@
    "loader": "epro2",
    "docUuid": "d672864cbfd3b7eb",
    "bytes": 1579053,
-   "parseMs": 78,
-   "connMs": 22,
-   "sweepMs": 17,
+   "parseMs": 99,
+   "connMs": 41,
+   "sweepMs": 45,
    "sweepSkip": null,
    "copperLayers": 2,
    "prims": 686,
@@ -6856,17 +6758,17 @@
    "loader": "epro2",
    "docUuid": "89b901dc07fd43f1bb9cf763dbf1996d",
    "bytes": 2143857,
-   "parseMs": 72,
-   "connMs": 167,
-   "sweepMs": 99,
+   "parseMs": 96,
+   "connMs": 193,
+   "sweepMs": 109,
    "sweepSkip": null,
    "copperLayers": 2,
-   "prims": 1230,
+   "prims": 1260,
    "kinds": {
     "track": 771,
     "via": 144,
     "pad": 284,
-    "pour": 31
+    "pour": 61
    },
    "import": {
     "padsUnsupported": 0,
@@ -6874,6 +6776,8 @@
     "pourSemanticsUnresolved": 0,
     "arcSagittaMaxMm": 0.0019986986301127165,
     "teardropsSkipped": 0,
+    "pourStrokes": 30,
+    "pourStrokePaths": 30,
     "nonCopperFills": 5,
     "padsDeclared": 284,
     "padsInIr": 284,
@@ -6883,17 +6787,15 @@
    },
    "boardAreaMm2": 623.4,
    "connectivity": {
-    "components": 76,
+    "components": 70,
     "shorts": 0,
-    "openNets": 1,
-    "floating": 3,
+    "openNets": 0,
+    "floating": 0,
     "unrealized": 0,
-    "contactPairs": 1786,
-    "openMechanisms": {
-     "pad-to-pad": 1
-    },
+    "contactPairs": 1850,
+    "openMechanisms": {},
     "openFixes": {
-     "actionable": 1,
+     "actionable": 0,
      "micro": 0
     }
    },
@@ -6902,7 +6804,7 @@
     "pourDependentNets": 6,
     "netsSplit": 0,
     "netsWithDanglingCopper": 0,
-    "netsSplitPourDependent": 1,
+    "netsSplitPourDependent": 0,
     "agreement": 1,
     "agreementRouted": 1,
     "pourFreeNets": 58,
@@ -6917,27 +6819,7 @@
     "orphanRate": 0.2122,
     "routed": "partial",
     "splits": [],
-    "splitsPourDependent": [
-     {
-      "net": "GND",
-      "pads": 83,
-      "groups": 4,
-      "primGroups": 7,
-      "pourDependent": true,
-      "sample": [
-       {
-        "x": -1.4,
-        "y": -7.96,
-        "n": 61
-       },
-       {
-        "x": 5.08,
-        "y": 12.53,
-        "n": 20
-       }
-      ]
-     }
-    ]
+    "splitsPourDependent": []
    },
    "geometryContacts": {
     "contact": 0,
@@ -6945,7 +6827,6 @@
     "unresolvedPrims": 0
    },
    "warnings": [
-    "30 条 POURED 描边或开放路径的铜形没进 IR，不是没有。须核实描边宽度和最终制造层。",
     "1 个焊盘落在板框外（板级焊盘 0 / 器件焊盘 1，涉及 1 个位号）"
    ]
   },
@@ -6956,9 +6837,9 @@
    "loader": "epro2",
    "docUuid": "8fdf89ba802948ecac98ac0eb4f88c15",
    "bytes": 1215919,
-   "parseMs": 57,
-   "connMs": 83,
-   "sweepMs": 88,
+   "parseMs": 60,
+   "connMs": 101,
+   "sweepMs": 98,
    "sweepSkip": null,
    "copperLayers": 4,
    "prims": 2210,
@@ -7045,9 +6926,9 @@
    "loader": "epro2",
    "docUuid": "e5f084ecc7bae6f6",
    "bytes": 1639798,
-   "parseMs": 105,
-   "connMs": 122,
-   "sweepMs": 107,
+   "parseMs": 124,
+   "connMs": 188,
+   "sweepMs": 123,
    "sweepSkip": null,
    "copperLayers": 4,
    "prims": 2473,
@@ -7122,9 +7003,9 @@
    "loader": "epro2",
    "docUuid": "0eb912d9f77e480d946c9681ccae1fc1",
    "bytes": 3126059,
-   "parseMs": 122,
-   "connMs": 113,
-   "sweepMs": 98,
+   "parseMs": 164,
+   "connMs": 162,
+   "sweepMs": 144,
    "sweepSkip": null,
    "copperLayers": 4,
    "prims": 7596,
@@ -7222,17 +7103,17 @@
    "loader": "epro2",
    "docUuid": "c074bb6aa155b4ed",
    "bytes": 3386929,
-   "parseMs": 128,
-   "connMs": 122,
-   "sweepMs": 61,
+   "parseMs": 174,
+   "connMs": 158,
+   "sweepMs": 99,
    "sweepSkip": null,
    "copperLayers": 4,
-   "prims": 1805,
+   "prims": 1969,
    "kinds": {
     "track": 1124,
     "via": 145,
     "pad": 454,
-    "pour": 82
+    "pour": 246
    },
    "import": {
     "padsUnsupported": 0,
@@ -7240,6 +7121,8 @@
     "pourSemanticsUnresolved": 0,
     "arcSagittaMaxMm": 0.0019976505440897955,
     "teardropsSkipped": 602,
+    "pourStrokes": 164,
+    "pourStrokePaths": 164,
     "padsDeclared": 454,
     "padsInIr": 454,
     "padCoverage": 1,
@@ -7248,14 +7131,14 @@
    },
    "boardAreaMm2": 0,
    "connectivity": {
-    "components": 149,
+    "components": 127,
     "shorts": 0,
     "openNets": 1,
-    "floating": 15,
+    "floating": 2,
     "unrealized": 0,
-    "contactPairs": 2465,
+    "contactPairs": 3147,
     "openMechanisms": {
-     "pour-unreached:pad": 1
+     "pour-unreached:track": 1
     },
     "openFixes": {
      "actionable": 0,
@@ -7266,8 +7149,8 @@
     "netsWithPads": 81,
     "pourDependentNets": 2,
     "netsSplit": 0,
-    "netsWithDanglingCopper": 0,
-    "netsSplitPourDependent": 1,
+    "netsWithDanglingCopper": 1,
+    "netsSplitPourDependent": 0,
     "agreement": 1,
     "agreementRouted": 1,
     "pourFreeNets": 79,
@@ -7282,27 +7165,7 @@
     "orphanRate": 0.0268,
     "routed": "routed",
     "splits": [],
-    "splitsPourDependent": [
-     {
-      "net": "GND",
-      "pads": 115,
-      "groups": 10,
-      "primGroups": 25,
-      "pourDependent": true,
-      "sample": [
-       {
-        "x": -15.37,
-        "y": 14.35,
-        "n": 103
-       },
-       {
-        "x": 3.68,
-        "y": 3.86,
-        "n": 3
-       }
-      ]
-     }
-    ]
+    "splitsPourDependent": []
    },
    "geometryContacts": {
     "contact": 0,
@@ -7311,7 +7174,6 @@
    },
    "warnings": [
     "没有可用的 BOARD_OUTLINE：共 37 条、其中 37 条是开口段，接续后仍未闭合（最大缝隙 42.4003mm @-20.087,9.911）；板框相关结论（含\"板框外\"统计）全部不成立",
-    "164 条 POURED 描边或开放路径的铜形没进 IR，不是没有。须核实描边宽度和最终制造层。",
     "器件变换判别力不足：打分领先不足或焊盘未落在板框内，连通结论需按\"未裁定\"处理"
    ]
   },
@@ -7322,9 +7184,9 @@
    "loader": "epro2",
    "docUuid": "6564dc61f5314c04a3bbea4c31a0d68e",
    "bytes": 2759036,
-   "parseMs": 115,
-   "connMs": 116,
-   "sweepMs": 116,
+   "parseMs": 174,
+   "connMs": 191,
+   "sweepMs": 144,
    "sweepSkip": null,
    "copperLayers": 4,
    "prims": 1754,
@@ -7397,17 +7259,17 @@
    "loader": "epro2",
    "docUuid": "4021b9e545806a0a",
    "bytes": 9148967,
-   "parseMs": 241,
-   "connMs": 83,
-   "sweepMs": 42,
+   "parseMs": 313,
+   "connMs": 99,
+   "sweepMs": 74,
    "sweepSkip": null,
    "copperLayers": 3,
-   "prims": 1206,
+   "prims": 1530,
    "kinds": {
     "track": 543,
     "via": 249,
     "pad": 381,
-    "pour": 33
+    "pour": 357
    },
    "import": {
     "padsUnsupported": 0,
@@ -7415,6 +7277,8 @@
     "pourSemanticsUnresolved": 0,
     "arcSagittaMaxMm": 0.0019983306589238968,
     "teardropsSkipped": 321,
+    "pourStrokes": 324,
+    "pourStrokePaths": 324,
     "nonCopperFills": 17,
     "padsDeclared": 375,
     "padsInIr": 375,
@@ -7424,18 +7288,17 @@
    },
    "boardAreaMm2": 0,
    "connectivity": {
-    "components": 111,
+    "components": 86,
     "shorts": 2,
-    "openNets": 2,
+    "openNets": 1,
     "floating": 1,
     "unrealized": 0,
-    "contactPairs": 1780,
+    "contactPairs": 2459,
     "openMechanisms": {
-     "pour-unreached:pad": 1,
-     "via-standoff": 1
+     "pour-unreached:pad": 1
     },
     "openFixes": {
-     "actionable": 1,
+     "actionable": 0,
      "micro": 0
     }
    },
@@ -7444,7 +7307,7 @@
     "pourDependentNets": 24,
     "netsSplit": 0,
     "netsWithDanglingCopper": 0,
-    "netsSplitPourDependent": 2,
+    "netsSplitPourDependent": 1,
     "agreement": 1,
     "agreementRouted": 1,
     "pourFreeNets": 36,
@@ -7460,25 +7323,6 @@
     "routed": "partial",
     "splits": [],
     "splitsPourDependent": [
-     {
-      "net": "GND",
-      "pads": 106,
-      "groups": 26,
-      "primGroups": 26,
-      "pourDependent": true,
-      "sample": [
-       {
-        "x": -10.33,
-        "y": -32.36,
-        "n": 81
-       },
-       {
-        "x": 10.46,
-        "y": -34.57,
-        "n": 1
-       }
-      ]
-     },
      {
       "net": "DPC2",
       "pads": 3,
@@ -7506,8 +7350,7 @@
     "unresolvedPrims": 0
    },
    "warnings": [
-    "没有可用的 BOARD_OUTLINE：共 9 条、其中 9 条是开口段，接续后仍未闭合（最大缝隙 13.6254mm @-65,-27.767）；板框相关结论（含\"板框外\"统计）全部不成立",
-    "324 条 POURED 描边或开放路径的铜形没进 IR，不是没有。须核实描边宽度和最终制造层。"
+    "没有可用的 BOARD_OUTLINE：共 9 条、其中 9 条是开口段，接续后仍未闭合（最大缝隙 13.6254mm @-65,-27.767）；板框相关结论（含\"板框外\"统计）全部不成立"
    ]
   },
   {
@@ -7517,17 +7360,17 @@
    "loader": "epro2",
    "docUuid": "eb429c87987bd667",
    "bytes": 1687132,
-   "parseMs": 97,
-   "connMs": 134,
-   "sweepMs": 62,
+   "parseMs": 124,
+   "connMs": 156,
+   "sweepMs": 80,
    "sweepSkip": null,
    "copperLayers": 4,
-   "prims": 1746,
+   "prims": 1900,
    "kinds": {
     "track": 1105,
     "via": 160,
     "pad": 385,
-    "pour": 96
+    "pour": 250
    },
    "import": {
     "padsUnsupported": 0,
@@ -7535,6 +7378,8 @@
     "pourSemanticsUnresolved": 0,
     "arcSagittaMaxMm": 0.001999368842230847,
     "teardropsSkipped": 469,
+    "pourStrokes": 154,
+    "pourStrokePaths": 154,
     "padsDeclared": 378,
     "padsInIr": 378,
     "padCoverage": 1,
@@ -7543,12 +7388,12 @@
    },
    "boardAreaMm2": 897.26,
    "connectivity": {
-    "components": 125,
+    "components": 91,
     "shorts": 0,
     "openNets": 1,
-    "floating": 27,
+    "floating": 3,
     "unrealized": 0,
-    "contactPairs": 2407,
+    "contactPairs": 2973,
     "openMechanisms": {
      "pour-unreached:track": 1
     },
@@ -7561,8 +7406,8 @@
     "netsWithPads": 71,
     "pourDependentNets": 1,
     "netsSplit": 0,
-    "netsWithDanglingCopper": 0,
-    "netsSplitPourDependent": 1,
+    "netsWithDanglingCopper": 1,
+    "netsSplitPourDependent": 0,
     "agreement": 1,
     "agreementRouted": 1,
     "pourFreeNets": 70,
@@ -7577,36 +7422,14 @@
     "orphanRate": 0.019,
     "routed": "routed",
     "splits": [],
-    "splitsPourDependent": [
-     {
-      "net": "GND",
-      "pads": 105,
-      "groups": 11,
-      "primGroups": 38,
-      "pourDependent": true,
-      "sample": [
-       {
-        "x": -14,
-        "y": 3,
-        "n": 93
-       },
-       {
-        "x": -3.2,
-        "y": 7.07,
-        "n": 2
-       }
-      ]
-     }
-    ]
+    "splitsPourDependent": []
    },
    "geometryContacts": {
     "contact": 0,
     "unresolvedNoRule": 312,
     "unresolvedPrims": 0
    },
-   "warnings": [
-    "154 条 POURED 描边或开放路径的铜形没进 IR，不是没有。须核实描边宽度和最终制造层。"
-   ]
+   "warnings": []
   },
   {
    "id": "oshwhub-sample5",
@@ -7615,17 +7438,17 @@
    "loader": "epro2",
    "docUuid": "bd5ce99d473441ed875c237544255e79",
    "bytes": 549578,
-   "parseMs": 50,
-   "connMs": 49,
-   "sweepMs": 20,
+   "parseMs": 81,
+   "connMs": 64,
+   "sweepMs": 34,
    "sweepSkip": null,
    "copperLayers": 2,
-   "prims": 995,
+   "prims": 1093,
    "kinds": {
     "track": 693,
     "via": 41,
     "pad": 229,
-    "pour": 32
+    "pour": 130
    },
    "import": {
     "padsUnsupported": 0,
@@ -7633,6 +7456,8 @@
     "pourSemanticsUnresolved": 0,
     "arcSagittaMaxMm": 0.001997132295968731,
     "teardropsSkipped": 0,
+    "pourStrokes": 98,
+    "pourStrokePaths": 98,
     "padsDeclared": 229,
     "padsInIr": 229,
     "padCoverage": 1,
@@ -7641,12 +7466,12 @@
    },
    "boardAreaMm2": 1251.29,
    "connectivity": {
-    "components": 94,
+    "components": 87,
     "shorts": 0,
     "openNets": 1,
-    "floating": 11,
+    "floating": 4,
     "unrealized": 0,
-    "contactPairs": 1278,
+    "contactPairs": 1581,
     "openMechanisms": {
      "pour-unreached:track": 1
     },
@@ -7683,7 +7508,6 @@
     "unresolvedPrims": 0
    },
    "warnings": [
-    "98 条 POURED 描边或开放路径的铜形没进 IR，不是没有。须核实描边宽度和最终制造层。",
     "器件变换：两种旋向给出完全相同的焊盘落点（器件角度对称），变换选择不影响结果"
    ]
   },
@@ -7694,9 +7518,9 @@
    "loader": "epro2",
    "docUuid": "60bd3c5408ad4d339f3b7f5038472bf0",
    "bytes": 3335069,
-   "parseMs": 232,
-   "connMs": 158,
-   "sweepMs": 130,
+   "parseMs": 296,
+   "connMs": 230,
+   "sweepMs": 178,
    "sweepSkip": null,
    "copperLayers": 3,
    "prims": 3617,
@@ -7772,9 +7596,9 @@
    "loader": "epro2",
    "docUuid": "83fd793402ac43258ddf58fab1441572",
    "bytes": 631870,
-   "parseMs": 30,
-   "connMs": 74,
-   "sweepMs": 55,
+   "parseMs": 40,
+   "connMs": 122,
+   "sweepMs": 73,
    "sweepSkip": null,
    "copperLayers": 2,
    "prims": 1175,
@@ -7849,17 +7673,17 @@
    "loader": "epro2",
    "docUuid": "422d3b3d9a304faeadc181f039b1e613",
    "bytes": 1511711,
-   "parseMs": 66,
-   "connMs": 267,
-   "sweepMs": 54,
+   "parseMs": 79,
+   "connMs": 151,
+   "sweepMs": 75,
    "sweepSkip": null,
    "copperLayers": 2,
-   "prims": 734,
+   "prims": 889,
    "kinds": {
     "track": 384,
     "via": 96,
     "pad": 220,
-    "pour": 34
+    "pour": 189
    },
    "import": {
     "padsUnsupported": 0,
@@ -7867,6 +7691,8 @@
     "pourSemanticsUnresolved": 0,
     "arcSagittaMaxMm": 0.001998327177942172,
     "teardropsSkipped": 249,
+    "pourStrokes": 155,
+    "pourStrokePaths": 155,
     "padsDeclared": 216,
     "padsInIr": 216,
     "padCoverage": 1,
@@ -7875,15 +7701,13 @@
    },
    "boardAreaMm2": 1742.07,
    "connectivity": {
-    "components": 131,
+    "components": 66,
     "shorts": 0,
-    "openNets": 1,
-    "floating": 10,
+    "openNets": 0,
+    "floating": 0,
     "unrealized": 0,
-    "contactPairs": 884,
-    "openMechanisms": {
-     "pour-split": 1
-    },
+    "contactPairs": 1202,
+    "openMechanisms": {},
     "openFixes": {
      "actionable": 0,
      "micro": 0
@@ -7894,7 +7718,7 @@
     "pourDependentNets": 2,
     "netsSplit": 0,
     "netsWithDanglingCopper": 0,
-    "netsSplitPourDependent": 1,
+    "netsSplitPourDependent": 0,
     "agreement": 1,
     "agreementRouted": 1,
     "pourFreeNets": 41,
@@ -7909,36 +7733,14 @@
     "orphanRate": 0.2741,
     "routed": "partial",
     "splits": [],
-    "splitsPourDependent": [
-     {
-      "net": "GND",
-      "pads": 55,
-      "groups": 55,
-      "primGroups": 66,
-      "pourDependent": true,
-      "sample": [
-       {
-        "x": 33.5,
-        "y": 1.5,
-        "n": 1
-       },
-       {
-        "x": 1.5,
-        "y": 1.5,
-        "n": 1
-       }
-      ]
-     }
-    ]
+    "splitsPourDependent": []
    },
    "geometryContacts": {
     "contact": 0,
     "unresolvedNoRule": 30,
     "unresolvedPrims": 0
    },
-   "warnings": [
-    "155 条 POURED 描边或开放路径的铜形没进 IR，不是没有。须核实描边宽度和最终制造层。"
-   ]
+   "warnings": []
   },
   {
    "id": "oshwhub-sample9",
@@ -7947,9 +7749,9 @@
    "loader": "epro2",
    "docUuid": "1f7c8f24dd7a497b949a3ba99981f299",
    "bytes": 6824260,
-   "parseMs": 610,
-   "connMs": 499,
-   "sweepMs": 342,
+   "parseMs": 728,
+   "connMs": 621,
+   "sweepMs": 463,
    "sweepSkip": null,
    "copperLayers": 6,
    "prims": 6464,
@@ -8024,17 +7826,17 @@
    "loader": "epro2",
    "docUuid": "8ef18954225641e99be4d821aaa7fad2",
    "bytes": 3353698,
-   "parseMs": 159,
-   "connMs": 725,
-   "sweepMs": 614,
+   "parseMs": 228,
+   "connMs": 953,
+   "sweepMs": 910,
    "sweepSkip": null,
    "copperLayers": 4,
-   "prims": 2996,
+   "prims": 3180,
    "kinds": {
     "track": 2054,
     "via": 414,
     "pad": 476,
-    "pour": 52
+    "pour": 236
    },
    "import": {
     "padsUnsupported": 0,
@@ -8042,6 +7844,8 @@
     "pourSemanticsUnresolved": 0,
     "arcSagittaMaxMm": 0.0019996063849988953,
     "teardropsSkipped": 717,
+    "pourStrokes": 184,
+    "pourStrokePaths": 184,
     "padsDeclared": 474,
     "padsInIr": 474,
     "padCoverage": 1,
@@ -8050,18 +7854,17 @@
    },
    "boardAreaMm2": 6529.49,
    "connectivity": {
-    "components": 213,
+    "components": 149,
     "shorts": 0,
-    "openNets": 2,
-    "floating": 8,
+    "openNets": 1,
+    "floating": 3,
     "unrealized": 0,
-    "contactPairs": 3737,
+    "contactPairs": 4363,
     "openMechanisms": {
-     "pour-split": 1,
-     "via-standoff": 1
+     "pour-split": 1
     },
     "openFixes": {
-     "actionable": 1,
+     "actionable": 0,
      "micro": 0
     }
    },
@@ -8069,8 +7872,8 @@
     "netsWithPads": 109,
     "pourDependentNets": 5,
     "netsSplit": 0,
-    "netsWithDanglingCopper": 0,
-    "netsSplitPourDependent": 2,
+    "netsWithDanglingCopper": 1,
+    "netsSplitPourDependent": 0,
     "agreement": 1,
     "agreementRouted": 1,
     "pourFreeNets": 104,
@@ -8085,46 +7888,7 @@
     "orphanRate": 0.1321,
     "routed": "routed",
     "splits": [],
-    "splitsPourDependent": [
-     {
-      "net": "PGND",
-      "pads": 14,
-      "groups": 7,
-      "primGroups": 7,
-      "pourDependent": true,
-      "sample": [
-       {
-        "x": 14,
-        "y": -31,
-        "n": 8
-       },
-       {
-        "x": -12.73,
-        "y": 40.73,
-        "n": 1
-       }
-      ]
-     },
-     {
-      "net": "GND",
-      "pads": 72,
-      "groups": 54,
-      "primGroups": 62,
-      "pourDependent": true,
-      "sample": [
-       {
-        "x": -5.71,
-        "y": -21.77,
-        "n": 19
-       },
-       {
-        "x": -35.23,
-        "y": -4.22,
-        "n": 1
-       }
-      ]
-     }
-    ]
+    "splitsPourDependent": []
    },
    "geometryContacts": {
     "contact": 0,
@@ -8133,7 +7897,6 @@
    },
    "warnings": [
     "板框由 2 个互不相连的轮廓组成（多板文档）：面积 6529.5 mm²，板框判定按\"落在任一轮廓内\"，尺寸/面积请按轮廓分别看",
-    "184 条 POURED 描边或开放路径的铜形没进 IR，不是没有。须核实描边宽度和最终制造层。",
     "器件变换判别力不足：打分领先不足或焊盘未落在板框内，连通结论需按\"未裁定\"处理"
    ]
   },
@@ -8144,17 +7907,17 @@
    "loader": "epro2",
    "docUuid": "8d2d2fc77d61e129",
    "bytes": 1398866,
-   "parseMs": 70,
-   "connMs": 98,
-   "sweepMs": 42,
+   "parseMs": 95,
+   "connMs": 106,
+   "sweepMs": 59,
    "sweepSkip": null,
    "copperLayers": 2,
-   "prims": 1467,
+   "prims": 1759,
    "kinds": {
     "track": 751,
     "via": 309,
     "pad": 385,
-    "pour": 22
+    "pour": 314
    },
    "import": {
     "padsUnsupported": 0,
@@ -8162,6 +7925,8 @@
     "pourSemanticsUnresolved": 0,
     "arcSagittaMaxMm": 0.001995767171462802,
     "teardropsSkipped": 589,
+    "pourStrokes": 292,
+    "pourStrokePaths": 292,
     "padsDeclared": 383,
     "padsInIr": 383,
     "padCoverage": 1,
@@ -8170,17 +7935,17 @@
    },
    "boardAreaMm2": 2052.8,
    "connectivity": {
-    "components": 152,
+    "components": 120,
     "shorts": 0,
     "openNets": 1,
-    "floating": 2,
+    "floating": 0,
     "unrealized": 0,
-    "contactPairs": 2043,
+    "contactPairs": 2767,
     "openMechanisms": {
-     "pour-unreached:track": 1
+     "via-standoff": 1
     },
     "openFixes": {
-     "actionable": 0,
+     "actionable": 1,
      "micro": 0
     }
    },
@@ -8208,14 +7973,14 @@
      {
       "net": "GND",
       "pads": 97,
-      "groups": 34,
-      "primGroups": 36,
+      "groups": 4,
+      "primGroups": 4,
       "pourDependent": true,
       "sample": [
        {
         "x": 34.54,
         "y": -35.97,
-        "n": 63
+        "n": 93
        },
        {
         "x": 42.45,
@@ -8228,12 +7993,10 @@
    },
    "geometryContacts": {
     "contact": 0,
-    "unresolvedNoRule": 40,
+    "unresolvedNoRule": 41,
     "unresolvedPrims": 0
    },
-   "warnings": [
-    "292 条 POURED 描边或开放路径的铜形没进 IR，不是没有。须核实描边宽度和最终制造层。"
-   ]
+   "warnings": []
   },
   {
    "id": "oshwhub-b3",
@@ -8242,9 +8005,9 @@
    "loader": "epro2",
    "docUuid": "7b7fac8556ca45acbb1f5179a4bce793",
    "bytes": 2798530,
-   "parseMs": 256,
-   "connMs": 210,
-   "sweepMs": 190,
+   "parseMs": 312,
+   "connMs": 278,
+   "sweepMs": 229,
    "sweepSkip": null,
    "copperLayers": 4,
    "prims": 2397,
@@ -8322,17 +8085,17 @@
    "loader": "epro2",
    "docUuid": "a6dd56640ad746eca77217b97240ab2c",
    "bytes": 2852264,
-   "parseMs": 119,
-   "connMs": 226,
-   "sweepMs": 70,
+   "parseMs": 148,
+   "connMs": 261,
+   "sweepMs": 94,
    "sweepSkip": null,
    "copperLayers": 2,
-   "prims": 1092,
+   "prims": 1297,
    "kinds": {
     "track": 645,
     "via": 194,
     "pad": 231,
-    "pour": 22
+    "pour": 227
    },
    "import": {
     "padsUnsupported": 0,
@@ -8340,6 +8103,8 @@
     "pourSemanticsUnresolved": 0,
     "arcSagittaMaxMm": 0.001998683672030337,
     "teardropsSkipped": 0,
+    "pourStrokes": 205,
+    "pourStrokePaths": 205,
     "padsDeclared": 286,
     "padsInIr": 223,
     "padCoverage": 0.7797,
@@ -8348,12 +8113,12 @@
    },
    "boardAreaMm2": 4621.16,
    "connectivity": {
-    "components": 149,
+    "components": 104,
     "shorts": 0,
     "openNets": 1,
-    "floating": 5,
+    "floating": 1,
     "unrealized": 0,
-    "contactPairs": 1228,
+    "contactPairs": 1606,
     "openMechanisms": {
      "pour-split": 1
     },
@@ -8366,8 +8131,8 @@
     "netsWithPads": 54,
     "pourDependentNets": 1,
     "netsSplit": 0,
-    "netsWithDanglingCopper": 0,
-    "netsSplitPourDependent": 1,
+    "netsWithDanglingCopper": 1,
+    "netsSplitPourDependent": 0,
     "agreement": 1,
     "agreementRouted": 1,
     "pourFreeNets": 53,
@@ -8382,27 +8147,7 @@
     "orphanRate": 0.2811,
     "routed": "partial",
     "splits": [],
-    "splitsPourDependent": [
-     {
-      "net": "GND",
-      "pads": 55,
-      "groups": 44,
-      "primGroups": 49,
-      "pourDependent": true,
-      "sample": [
-       {
-        "x": -3.01,
-        "y": -15.06,
-        "n": 12
-       },
-       {
-        "x": -28.73,
-        "y": 23.6,
-        "n": 1
-       }
-      ]
-     }
-    ]
+    "splitsPourDependent": []
    },
    "geometryContacts": {
     "contact": 0,
@@ -8410,7 +8155,6 @@
     "unresolvedPrims": 0
    },
    "warnings": [
-    "205 条 POURED 描边或开放路径的铜形没进 IR，不是没有。须核实描边宽度和最终制造层。",
     "17 个器件没有 Footprint 属性（封装未绑定或未随包导出），它们的 63 个焊盘一个都没进 IR——不是\"这些器件没有焊盘\"",
     "焊盘覆盖率 78.0%：PAD_NET 声明 286 个焊盘，实际进 IR 223 个（缺 63 个）——连通/短路/一致率只覆盖已进 IR 的这部分，缺的焊盘不会以\"未连接\"的形式报出来"
    ]
@@ -8422,17 +8166,17 @@
    "loader": "epro2",
    "docUuid": "6bf86ad55ed74b8f9b213f5596c64919",
    "bytes": 1785572,
-   "parseMs": 64,
-   "connMs": 268,
-   "sweepMs": 181,
+   "parseMs": 75,
+   "connMs": 469,
+   "sweepMs": 239,
    "sweepSkip": null,
    "copperLayers": 2,
-   "prims": 1585,
+   "prims": 1743,
    "kinds": {
     "track": 899,
     "via": 358,
     "pad": 309,
-    "pour": 19
+    "pour": 177
    },
    "import": {
     "padsUnsupported": 0,
@@ -8440,6 +8184,8 @@
     "pourSemanticsUnresolved": 0,
     "arcSagittaMaxMm": 0.0019987818222789396,
     "teardropsSkipped": 454,
+    "pourStrokes": 158,
+    "pourStrokePaths": 158,
     "nonCopperFills": 3,
     "padsDeclared": 296,
     "padsInIr": 296,
@@ -8449,15 +8195,13 @@
    },
    "boardAreaMm2": 7968.77,
    "connectivity": {
-    "components": 146,
+    "components": 130,
     "shorts": 0,
-    "openNets": 1,
-    "floating": 1,
+    "openNets": 0,
+    "floating": 0,
     "unrealized": 0,
-    "contactPairs": 2150,
-    "openMechanisms": {
-     "pour-unreached:track": 1
-    },
+    "contactPairs": 2496,
+    "openMechanisms": {},
     "openFixes": {
      "actionable": 0,
      "micro": 0
@@ -8468,7 +8212,7 @@
     "pourDependentNets": 1,
     "netsSplit": 0,
     "netsWithDanglingCopper": 0,
-    "netsSplitPourDependent": 1,
+    "netsSplitPourDependent": 0,
     "agreement": 1,
     "agreementRouted": 1,
     "pourFreeNets": 103,
@@ -8483,36 +8227,14 @@
     "orphanRate": 0.212,
     "routed": "partial",
     "splits": [],
-    "splitsPourDependent": [
-     {
-      "net": "GND",
-      "pads": 52,
-      "groups": 16,
-      "primGroups": 17,
-      "pourDependent": true,
-      "sample": [
-       {
-        "x": 42.08,
-        "y": -36.12,
-        "n": 35
-       },
-       {
-        "x": 53.2,
-        "y": -6.11,
-        "n": 2
-       }
-      ]
-     }
-    ]
+    "splitsPourDependent": []
    },
    "geometryContacts": {
     "contact": 0,
     "unresolvedNoRule": 62,
     "unresolvedPrims": 0
    },
-   "warnings": [
-    "158 条 POURED 描边或开放路径的铜形没进 IR，不是没有。须核实描边宽度和最终制造层。"
-   ]
+   "warnings": []
   },
   {
    "id": "oshwhub-b6",
@@ -8521,17 +8243,17 @@
    "loader": "epro2",
    "docUuid": "603c593a006f4ee289dee53fb32a2681",
    "bytes": 898887,
-   "parseMs": 38,
-   "connMs": 120,
-   "sweepMs": 78,
+   "parseMs": 54,
+   "connMs": 178,
+   "sweepMs": 109,
    "sweepSkip": null,
    "copperLayers": 2,
-   "prims": 1663,
+   "prims": 2056,
    "kinds": {
     "track": 906,
     "via": 283,
     "pad": 442,
-    "pour": 32
+    "pour": 425
    },
    "import": {
     "padsUnsupported": 0,
@@ -8539,6 +8261,8 @@
     "pourSemanticsUnresolved": 0,
     "arcSagittaMaxMm": 0.0019998584361130742,
     "teardropsSkipped": 525,
+    "pourStrokes": 393,
+    "pourStrokePaths": 393,
     "nonCopperFills": 3,
     "padsDeclared": 448,
     "padsInIr": 438,
@@ -8548,12 +8272,12 @@
    },
    "boardAreaMm2": 6418.19,
    "connectivity": {
-    "components": 252,
+    "components": 165,
     "shorts": 0,
     "openNets": 1,
-    "floating": 7,
+    "floating": 1,
     "unrealized": 0,
-    "contactPairs": 1949,
+    "contactPairs": 2798,
     "openMechanisms": {
      "pour-unreached:via": 1
     },
@@ -8566,8 +8290,8 @@
     "netsWithPads": 90,
     "pourDependentNets": 7,
     "netsSplit": 0,
-    "netsWithDanglingCopper": 0,
-    "netsSplitPourDependent": 1,
+    "netsWithDanglingCopper": 1,
+    "netsSplitPourDependent": 0,
     "agreement": 1,
     "agreementRouted": 1,
     "pourFreeNets": 83,
@@ -8582,27 +8306,7 @@
     "orphanRate": 0.2364,
     "routed": "partial",
     "splits": [],
-    "splitsPourDependent": [
-     {
-      "net": "GND",
-      "pads": 116,
-      "groups": 82,
-      "primGroups": 89,
-      "pourDependent": true,
-      "sample": [
-       {
-        "x": 37.07,
-        "y": -102.64,
-        "n": 35
-       },
-       {
-        "x": 25.85,
-        "y": -178.12,
-        "n": 1
-       }
-      ]
-     }
-    ]
+    "splitsPourDependent": []
    },
    "geometryContacts": {
     "contact": 0,
@@ -8610,7 +8314,6 @@
     "unresolvedPrims": 0
    },
    "warnings": [
-    "393 条 POURED 描边或开放路径的铜形没进 IR，不是没有。须核实描边宽度和最终制造层。",
     "4 个焊盘绑定在封装文档里找不到对应 PAD（封装文档版本不符或 uuid 重复）——受影响的焊盘**没有进 IR**，不要把焊盘数当\"这块板就是这么多\"",
     "3 个器件没有 Footprint 属性（封装未绑定或未随包导出），它们的 6 个焊盘一个都没进 IR——不是\"这些器件没有焊盘\"",
     "焊盘覆盖率 97.8%：PAD_NET 声明 448 个焊盘，实际进 IR 438 个（缺 10 个）——连通/短路/一致率只覆盖已进 IR 的这部分，缺的焊盘不会以\"未连接\"的形式报出来"
@@ -8623,17 +8326,17 @@
    "loader": "epro2",
    "docUuid": "68b7c78d133d4288a4a7190440daa990",
    "bytes": 1868431,
-   "parseMs": 128,
-   "connMs": 513,
-   "sweepMs": 363,
+   "parseMs": 166,
+   "connMs": 729,
+   "sweepMs": 447,
    "sweepSkip": null,
    "copperLayers": 4,
-   "prims": 4329,
+   "prims": 4343,
    "kinds": {
     "track": 2773,
     "via": 890,
     "pad": 540,
-    "pour": 126
+    "pour": 140
    },
    "import": {
     "padsUnsupported": 0,
@@ -8641,6 +8344,8 @@
     "pourSemanticsUnresolved": 0,
     "arcSagittaMaxMm": 0.001999590703798617,
     "teardropsSkipped": 660,
+    "pourStrokes": 14,
+    "pourStrokePaths": 14,
     "padsDeclared": 723,
     "padsInIr": 536,
     "padCoverage": 0.7414,
@@ -8652,9 +8357,9 @@
     "components": 170,
     "shorts": 1,
     "openNets": 4,
-    "floating": 3,
+    "floating": 1,
     "unrealized": 0,
-    "contactPairs": 8367,
+    "contactPairs": 8399,
     "openMechanisms": {
      "route-break": 2,
      "missing-via": 2
@@ -8692,7 +8397,6 @@
     "unresolvedPrims": 0
    },
    "warnings": [
-    "14 条 POURED 描边或开放路径的铜形没进 IR，不是没有。须核实描边宽度和最终制造层。",
     "4 个焊盘绑定在封装文档里找不到对应 PAD（封装文档版本不符或 uuid 重复）——受影响的焊盘**没有进 IR**，不要把焊盘数当\"这块板就是这么多\"",
     "34 个器件没有 Footprint 属性（封装未绑定或未随包导出），它们的 183 个焊盘一个都没进 IR——不是\"这些器件没有焊盘\"",
     "焊盘覆盖率 74.1%：PAD_NET 声明 723 个焊盘，实际进 IR 536 个（缺 187 个）——连通/短路/一致率只覆盖已进 IR 的这部分，缺的焊盘不会以\"未连接\"的形式报出来"
@@ -8705,9 +8409,9 @@
    "loader": "epro2",
    "docUuid": "5b495382f9a34dc5bf8d85c0bb9f2eb1",
    "bytes": 520007,
-   "parseMs": 33,
-   "connMs": 110,
-   "sweepMs": 62,
+   "parseMs": 37,
+   "connMs": 151,
+   "sweepMs": 79,
    "sweepSkip": null,
    "copperLayers": 4,
    "prims": 883,
@@ -8783,9 +8487,9 @@
    "loader": "epro2",
    "docUuid": "3975df59c2cc4f099fda3afd834f3efe",
    "bytes": 1819649,
-   "parseMs": 58,
-   "connMs": 68,
-   "sweepMs": 44,
+   "parseMs": 65,
+   "connMs": 61,
+   "sweepMs": 45,
    "sweepSkip": null,
    "copperLayers": 2,
    "prims": 1202,
@@ -8862,17 +8566,17 @@
    "loader": "epro2",
    "docUuid": "f99de79250b44df99dd94acfc91de742",
    "bytes": 1371413,
-   "parseMs": 106,
-   "connMs": 144,
-   "sweepMs": 93,
+   "parseMs": 120,
+   "connMs": 190,
+   "sweepMs": 117,
    "sweepSkip": null,
    "copperLayers": 4,
-   "prims": 2550,
+   "prims": 3017,
    "kinds": {
     "track": 1474,
     "via": 406,
     "pad": 580,
-    "pour": 90
+    "pour": 557
    },
    "import": {
     "padsUnsupported": 0,
@@ -8880,6 +8584,8 @@
     "pourSemanticsUnresolved": 0,
     "arcSagittaMaxMm": 0.0019985747582017275,
     "teardropsSkipped": 466,
+    "pourStrokes": 467,
+    "pourStrokePaths": 467,
     "padsDeclared": 689,
     "padsInIr": 580,
     "padCoverage": 0.8418,
@@ -8888,15 +8594,13 @@
    },
    "boardAreaMm2": 6262.5,
    "connectivity": {
-    "components": 335,
+    "components": 212,
     "shorts": 0,
-    "openNets": 1,
-    "floating": 6,
+    "openNets": 0,
+    "floating": 0,
     "unrealized": 0,
-    "contactPairs": 3051,
-    "openMechanisms": {
-     "pour-unreached:track": 1
-    },
+    "contactPairs": 3981,
+    "openMechanisms": {},
     "openFixes": {
      "actionable": 0,
      "micro": 0
@@ -8907,7 +8611,7 @@
     "pourDependentNets": 20,
     "netsSplit": 0,
     "netsWithDanglingCopper": 0,
-    "netsSplitPourDependent": 1,
+    "netsSplitPourDependent": 0,
     "agreement": 1,
     "agreementRouted": 1,
     "pourFreeNets": 120,
@@ -8922,27 +8626,7 @@
     "orphanRate": 0.3564,
     "routed": "partial",
     "splits": [],
-    "splitsPourDependent": [
-     {
-      "net": "GND",
-      "pads": 164,
-      "groups": 118,
-      "primGroups": 124,
-      "pourDependent": true,
-      "sample": [
-       {
-        "x": 51.94,
-        "y": -59.5,
-        "n": 46
-       },
-       {
-        "x": 42.44,
-        "y": -3.52,
-        "n": 2
-       }
-      ]
-     }
-    ]
+    "splitsPourDependent": []
    },
    "geometryContacts": {
     "contact": 0,
@@ -8950,7 +8634,6 @@
     "unresolvedPrims": 0
    },
    "warnings": [
-    "467 条 POURED 描边或开放路径的铜形没进 IR，不是没有。须核实描边宽度和最终制造层。",
     "11 个器件没有 Footprint 属性（封装未绑定或未随包导出），它们的 109 个焊盘一个都没进 IR——不是\"这些器件没有焊盘\"",
     "焊盘覆盖率 84.2%：PAD_NET 声明 689 个焊盘，实际进 IR 580 个（缺 109 个）——连通/短路/一致率只覆盖已进 IR 的这部分，缺的焊盘不会以\"未连接\"的形式报出来"
    ]
@@ -8962,17 +8645,17 @@
    "loader": "epro2",
    "docUuid": "0f2df82f3f1342a2851ffdb8162ec194",
    "bytes": 441519,
-   "parseMs": 27,
-   "connMs": 131,
-   "sweepMs": 72,
+   "parseMs": 35,
+   "connMs": 154,
+   "sweepMs": 109,
    "sweepSkip": null,
    "copperLayers": 4,
-   "prims": 877,
+   "prims": 1110,
    "kinds": {
     "track": 529,
     "via": 118,
     "pad": 205,
-    "pour": 25
+    "pour": 258
    },
    "import": {
     "padsUnsupported": 0,
@@ -8980,6 +8663,8 @@
     "pourSemanticsUnresolved": 0,
     "arcSagittaMaxMm": 0.001999197035543515,
     "teardropsSkipped": 0,
+    "pourStrokes": 233,
+    "pourStrokePaths": 233,
     "nonCopperFills": 3,
     "padsDeclared": 239,
     "padsInIr": 201,
@@ -8989,12 +8674,12 @@
    },
    "boardAreaMm2": 1816.49,
    "connectivity": {
-    "components": 115,
+    "components": 70,
     "shorts": 0,
     "openNets": 1,
-    "floating": 11,
+    "floating": 4,
     "unrealized": 0,
-    "contactPairs": 1271,
+    "contactPairs": 2015,
     "openMechanisms": {
      "pour-split": 1
     },
@@ -9007,8 +8692,8 @@
     "netsWithPads": 57,
     "pourDependentNets": 1,
     "netsSplit": 0,
-    "netsWithDanglingCopper": 0,
-    "netsSplitPourDependent": 1,
+    "netsWithDanglingCopper": 1,
+    "netsSplitPourDependent": 0,
     "agreement": 1,
     "agreementRouted": 1,
     "pourFreeNets": 56,
@@ -9023,27 +8708,7 @@
     "orphanRate": 0.2347,
     "routed": "partial",
     "splits": [],
-    "splitsPourDependent": [
-     {
-      "net": "GND",
-      "pads": 58,
-      "groups": 39,
-      "primGroups": 50,
-      "pourDependent": true,
-      "sample": [
-       {
-        "x": 33.32,
-        "y": -23.24,
-        "n": 10
-       },
-       {
-        "x": 75.96,
-        "y": -35.13,
-        "n": 9
-       }
-      ]
-     }
-    ]
+    "splitsPourDependent": []
    },
    "geometryContacts": {
     "contact": 0,
@@ -9051,7 +8716,6 @@
     "unresolvedPrims": 0
    },
    "warnings": [
-    "233 条 POURED 描边或开放路径的铜形没进 IR，不是没有。须核实描边宽度和最终制造层。",
     "10 个器件没有 Footprint 属性（封装未绑定或未随包导出），它们的 38 个焊盘一个都没进 IR——不是\"这些器件没有焊盘\"",
     "焊盘覆盖率 84.1%：PAD_NET 声明 239 个焊盘，实际进 IR 201 个（缺 38 个）——连通/短路/一致率只覆盖已进 IR 的这部分，缺的焊盘不会以\"未连接\"的形式报出来"
    ]
@@ -9063,17 +8727,17 @@
    "loader": "epro2",
    "docUuid": "6ff394b6685b4586a8fd2d23be7dae38",
    "bytes": 1404237,
-   "parseMs": 70,
-   "connMs": 262,
-   "sweepMs": 147,
+   "parseMs": 109,
+   "connMs": 306,
+   "sweepMs": 262,
    "sweepSkip": null,
    "copperLayers": 2,
-   "prims": 906,
+   "prims": 1035,
    "kinds": {
     "track": 571,
     "via": 94,
     "pad": 224,
-    "pour": 17
+    "pour": 146
    },
    "import": {
     "padsUnsupported": 0,
@@ -9081,6 +8745,8 @@
     "pourSemanticsUnresolved": 0,
     "arcSagittaMaxMm": 0.00199783842344158,
     "teardropsSkipped": 334,
+    "pourStrokes": 129,
+    "pourStrokePaths": 129,
     "padsDeclared": 268,
     "padsInIr": 223,
     "padCoverage": 0.8321,
@@ -9089,15 +8755,13 @@
    },
    "boardAreaMm2": 1516.55,
    "connectivity": {
-    "components": 125,
+    "components": 85,
     "shorts": 0,
-    "openNets": 1,
-    "floating": 5,
+    "openNets": 0,
+    "floating": 0,
     "unrealized": 0,
-    "contactPairs": 977,
-    "openMechanisms": {
-     "pour-split": 1
-    },
+    "contactPairs": 1357,
+    "openMechanisms": {},
     "openFixes": {
      "actionable": 0,
      "micro": 0
@@ -9108,7 +8772,7 @@
     "pourDependentNets": 2,
     "netsSplit": 0,
     "netsWithDanglingCopper": 0,
-    "netsSplitPourDependent": 1,
+    "netsSplitPourDependent": 0,
     "agreement": 1,
     "agreementRouted": 1,
     "pourFreeNets": 68,
@@ -9123,27 +8787,7 @@
     "orphanRate": 0.1675,
     "routed": "routed",
     "splits": [],
-    "splitsPourDependent": [
-     {
-      "net": "GND",
-      "pads": 45,
-      "groups": 36,
-      "primGroups": 41,
-      "pourDependent": true,
-      "sample": [
-       {
-        "x": 24.15,
-        "y": 27.96,
-        "n": 7
-       },
-       {
-        "x": 10.61,
-        "y": 30.96,
-        "n": 3
-       }
-      ]
-     }
-    ]
+    "splitsPourDependent": []
    },
    "geometryContacts": {
     "contact": 0,
@@ -9151,7 +8795,6 @@
     "unresolvedPrims": 0
    },
    "warnings": [
-    "129 条 POURED 描边或开放路径的铜形没进 IR，不是没有。须核实描边宽度和最终制造层。",
     "器件变换：两种旋向给出完全相同的焊盘落点（器件角度对称），变换选择不影响结果",
     "3 个器件没有 Footprint 属性（封装未绑定或未随包导出），它们的 45 个焊盘一个都没进 IR——不是\"这些器件没有焊盘\"",
     "焊盘覆盖率 83.2%：PAD_NET 声明 268 个焊盘，实际进 IR 223 个（缺 45 个）——连通/短路/一致率只覆盖已进 IR 的这部分，缺的焊盘不会以\"未连接\"的形式报出来"
@@ -9164,9 +8807,9 @@
    "loader": "epro2",
    "docUuid": "644ba8574f2447b398472f55de465678",
    "bytes": 583996,
-   "parseMs": 16,
-   "connMs": 25,
-   "sweepMs": 20,
+   "parseMs": 26,
+   "connMs": 33,
+   "sweepMs": 26,
    "sweepSkip": null,
    "copperLayers": 4,
    "prims": 362,

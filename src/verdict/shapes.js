@@ -500,8 +500,9 @@ export function realizePrim(prim, copperLayers) {
         prim.width<0 || (!prim.filled && !prim.width)) return {shapes:[],layers,unrealized:'铜矩形缺少几何或线宽'};
     return {shapes:closedGraphicShapes(prim),layers};
   }
-  if (prim.kind === 'track') {
-    if (!prim.points || prim.points.length < 2 || !(prim.width > 0)) return { shapes: [], layers, unrealized: 'track 缺几何' };
+  if (prim.kind === 'track' || (prim.kind === 'pour' && prim.stroke === true)) {
+    if (!Array.isArray(prim.points) || prim.points.length < 2 || !Number.isFinite(prim.width) || !(prim.width > 0))
+      return { shapes: [], layers, unrealized: prim.kind === 'pour' ? '覆铜描边缺几何' : 'track 缺几何' };
     // R08：多点走线必须**每对相邻点**都实化，不能只取首尾弦线。
     // 首尾弦线会把 L 形走线的拐点抹掉：拐点处接的焊盘判成不连通（假断路），
     // 而弦线两侧凭空多出来的铜又可能造成假短路。

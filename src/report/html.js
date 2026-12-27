@@ -62,7 +62,7 @@ function boardBBox(ir) {
   }
   let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
   for (const p of ir.prims ?? []) {
-    const pts = p.kind === 'track' || p.kind==='copperRect' ? p.points : p.kind === 'pad' || p.kind === 'via' ? [{ x: p.x, y: p.y }] : [];
+    const pts = p.kind === 'track' || p.kind==='copperRect' || (p.kind==='pour' && p.stroke) ? p.points : p.kind === 'pad' || p.kind === 'via' ? [{ x: p.x, y: p.y }] : [];
     for (const q of pts) {
       minX = Math.min(minX, q.x); maxX = Math.max(maxX, q.x);
       minY = Math.min(minY, q.y); maxY = Math.max(maxY, q.y);
@@ -139,7 +139,14 @@ export function boardSvg(ir, verdict, conn, opts = {}) {
 
   // 覆铜：外壳 + 洞用 evenodd 一起画，洞里不能填色（洞是反焊盘，那里没有铜）
   for (const p of ir.prims ?? []) {
-    if (p.kind !== 'pour' || !p.poly || p.poly.length < 3) continue;
+    if (p.kind !== 'pour') continue;
+    if (p.stroke && p.points?.length >= 2) {
+      const d=p.points.map((q,i)=>(i?'L':'M')+P(q).x.toFixed(3)+','+P(q).y.toFixed(3)).join(' ');
+      const w=Math.abs(P({x:p.width,y:0}).x-P({x:0,y:0}).x);
+      layers.push(`<path class="pour-stroke" d="${d}" fill="none" stroke="#16a34a" stroke-width="${w.toFixed(4)}" stroke-linecap="round" stroke-linejoin="round" opacity="0.65" />`);
+      continue;
+    }
+    if (!p.poly || p.poly.length < 3) continue;
     const rings = [p.poly, ...(Array.isArray(p.holes) ? p.holes : [])];
     const d = rings
       .map((ring) => ring.map((q, i) => `${i ? 'L' : 'M'}${P(q).x.toFixed(1)},${P(q).y.toFixed(1)}`).join(' ') + ' Z')

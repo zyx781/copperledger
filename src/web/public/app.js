@@ -434,7 +434,7 @@ class BoardCanvas {
 
     // 覆铜：先画（在最底层），洞用 evenodd 留空
     for (const p of m.prims) {
-      if (p.t !== 'pour' || !this.primVisible(p)) continue;
+      if (p.t !== 'pour' || !p.rings || !this.primVisible(p)) continue;
       const color = this.colorOf(p);
       ctx.beginPath();
       for (const ring of p.rings) {
@@ -458,7 +458,7 @@ class BoardCanvas {
     // Canvas 一次 stroke 只能有一种线宽，按颜色和实际宽度分桶。
     const byColor = new Map();
     for (const p of m.prims) {
-      if (p.t !== 'track' || !this.primVisible(p)) continue;
+      if (!p.pts || !this.primVisible(p)) continue;
       const c = this.colorOf(p);
       const key = c + ':' + p.w;
       if (!byColor.has(key)) byColor.set(key, []);
@@ -626,7 +626,7 @@ class BoardCanvas {
       ctx.strokeStyle = '#0f172a';
       ctx.lineWidth = 2;
       ctx.globalAlpha = 0.95;
-      if (p.t === 'track') {
+      if (p.pts) {
         ctx.beginPath();
         p.pts.forEach(([x, y], i) => {
           const [sx, sy] = this.toScreen(x, y);
@@ -686,7 +686,7 @@ class BoardCanvas {
     for (const ref of [it.primA, it.primB]) {
       const p = ref && this.primByUid.get(ref.uid);
       if (!p) continue;
-      if (p.t === 'track') p.pts.forEach(([x, y]) => add(x, y));
+      if (p.pts) p.pts.forEach(([x, y]) => add(x, y));
       else if (p.t === 'pad' && p.g) {
         if (p.g.s === 'poly' && p.g.ring) p.g.ring.forEach(([x, y]) => add(x, y));
         else {
