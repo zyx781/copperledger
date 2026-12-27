@@ -39,6 +39,8 @@ CL review "ir.json" --drc "drc.json"
 
 KiCad 10.0.9 的有效间距记录达到 499 条时先复核报告完整性。不要把单方记录直接计为误报。`repeatedAfterMatch` 记录和已配对原始判词完全一致的额外条目。查 `cmp.unmatchedContactDetails` 时，区分声明的网络桥、碰到桥焊盘的外部铜、同封装同脚号异网，均不自动豁免。去环后仍需单独检查孔壁间距。
 
+同脚号 NC 只有在用户逐端子确认后才使用 `--nc-review 端子.json`，可用于 `review`、`conn` 和 `kicad-drc`。在同版板的 `conn.json` 中将 `ncReview.template` 单独另存，仅给已核对脚位、孔环和制造铜的组填入 `"decision":"same-terminal"`。不从其他位号或其他版本移植决定。报告分别列出原始短路、已确认端子与未解释的短路连通体，原始门禁仍保留。
+
 如有 KiCad 制造输出，先用 `CL kicad "板.kicad_pcb" --out "ir.json"`，对每个版本单独运行 `CL reconcile`。保留板层、原点和文件属性。读取 `gerberPads.rows`，分别列出网名不同、无网名和无法定位的焊盘。查看 `crossCheck.join.unmatchedItems`、未确认填充与 `crossCheck.coverage.lowCoveragePrims`。分开核对网名、中心和铜形。查看 `gerberFiles[].stats.macroFlashes` 和 `crossCheck.gerber.skipped`。仅支持四种模板的宏闪绘，查看采样范围和 `interiorSamples.missing`，避免把采样全部命中当作制造通过。同一 UUID 也可能跨版移动。
 
 若 `cmp.pendingPour` 非空，按 UUID 对检查相关间距原文。原始几何对账仍保留接触记录，连通和间距检查将未确认的填充列为待核。需要重填时只操作副本，保留原板、规则和旧报告，并同时核对最终 Gerber。重填后重新跑连通，注意 `opens[].isolatedFills` 和 `cmp.isolatedCopper`。区域级警告可能不指定层，独立填充只是候选，保留断网和悬空计数。

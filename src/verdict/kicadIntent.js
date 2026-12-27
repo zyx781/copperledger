@@ -161,3 +161,41 @@ export function connectedPairReview(ir,entries,contacts,graphics) {
   }
   return {counts:summarizeContactReview(rows),rows};
 }
+
+// 按完整连通体找候选，不从截断的 shorts 或单对接触推断整组。
+// 接入其他铜、分离锚点、跨网待核填充均需另查。
+export function ncTerminalGroups(ir, report, components, graphics, splitPads) {
+  const rows=report.contactReview.rows.filter(p=>p.kind==='ncPad');
+  if (!rows.length) return [];
+  const blocked=new Set(splitPads.map(p=>p.uid));
+  for (const g of graphics) for (const c of g.contacts) blocked.add(c.uid);
+  for (const p of report.pourInteraction.pendingPairs) {
+    blocked.add(p.aUid);
+    blocked.add(p.bUid);
+  }
+  const prims=new Map(ir.prims.map(p=>[p.uid,p]));
+  const byUid=new Map();
+  for (const c of components) for (const uid of c.uids) {
+    byUid.set(uid,byUid.has(uid) ? null : c);
+  }
+  const candidates=new Map();
+  for (const row of rows) {
+    const c=byUid.get(row.aUid);
+    if (!c || c.size!==row.padUids.length || c.nets.length!==c.size ||
+        !row.padUids.every(uid=>byUid.get(uid)===c && !blocked.has(uid))) continue;
+    if (!candidates.has(c)) candidates.set(c,[]);
+    candidates.get(c).push(row);
+  }
+  const result=[];
+  for (const [c,contacts] of candidates) {
+    if (!contacts.every(r=>r.relations.every(t=>t.geometry==='overlap'))) continue;
+    const pads=c.uids.map(uid=>prims.get(uid));
+    if (pads.some(p=>p?.raw?.from!=='kicad:pad' || !['smd','thru_hole'].includes(p.padType))) continue;
+    const ids=new Set(contacts.flatMap(p=>[p.aUid,p.bUid]));
+    if (ids.size!==c.size) continue;
+    const {ref,pad,pinFunction}=contacts[0];
+    result.push({component:c.id,ref,pin:pad,pinFunction,uuids:pads.map(idOf).sort(),
+      uids:c.uids,pairs:contacts.length});
+  }
+  return result;
+}

@@ -7,6 +7,7 @@
 
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
+import { applyNcReview, ncReviewNote } from './ncReview.js';
 import { contactWarnings } from '../verdict/contactRisks.js';
 import { buildConnectivity } from '../verdict/connect.js';
 import { validateIR } from '../ir/schema.js';
@@ -16,9 +17,9 @@ import { canWriteOutputs } from './output.js';
 
 const SPEC = {
   bool: ['--json', '--full'],
-  value: ['--in', '--top', '--out'],
+  value: ['--in', '--top', '--out', '--nc-review'],
 };
-const USAGE = 'copperledger conn <ir.json> [--out conn.json] [--full] [--top N] [--json]';
+const USAGE = 'copperledger conn <ir.json> [--out conn.json] [--full] [--top N] [--json] [--nc-review file.json]';
 
 /**
  * @param {string[]} argv
@@ -30,7 +31,7 @@ export function cmdConn(argv) {
   const a = p.a;
 
   const inPath = String(a._[0] ?? a.in ?? 'ir.json');
-  if (!canWriteOutputs([inPath], a.out)) return 2;
+  if (!canWriteOutputs([inPath, a['nc-review']], a.out)) return 2;
   if (!/\.json$/i.test(inPath)) {
     console.error('用法: copperledger conn <ir.json> [--out conn.json] [--full] [--top N]');
     return 2;
@@ -58,6 +59,12 @@ export function cmdConn(argv) {
   });
   const ms = Date.now() - t0;
   report.inputs = { ir: irSource(ir) };
+  try {
+    applyNcReview(ir,report,a['nc-review']);
+  } catch (e) {
+    console.error(e.message);
+    return 2;
+  }
 
   const outPath = a.out ? resolve(String(a.out)) : null;
   if (outPath) {
@@ -77,6 +84,7 @@ export function cmdConn(argv) {
     console.log('');
     for (const note of risks) console.log('  需复核    '+note);
     console.log(`  短路      ${s.shorts}`);
+    if (report.ncReview) console.log('  '+ncReviewNote(report.ncReview));
     const review=report.contactReview?.counts;
     if (review?.total) console.log(`  异网直接接触 ${review.total} 对，桥内 ${review.netTie}，桥外 ${review.tieNeighbor}，同脚号 NC ${review.ncPad}，无充分线索 ${review.unknown}。均未豁免。`);
     console.log(`  未连接网络 ${s.openNets}`);

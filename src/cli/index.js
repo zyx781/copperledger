@@ -51,7 +51,7 @@ const COMMANDS = [
   { name: 'ir', status: 'ready', args: '[--session ID] [--open PATH] [--out F] [--project-wait MS]', desc: '导出规范化 IR（图元 + 网络 + 叠层 + 规则）' },
   { name: 'import', status: 'ready', args: '<工程.epro2> [--list] [--out F]', desc: '离线读工程导出包生成 IR（不装编辑器、CI 可跑）' },
   { name: 'drc', status: 'ready', args: '[--session ID] [--open PATH] [--out F] [--project-wait MS]', desc: '采集 DRC 原始判词与规则表（不解释）' },
-  { name: 'conn', status: 'ready', args: '<ir.json> [--out F] [--full]', desc: '从铜几何独立重建连通性，与声明网表比对' },
+  { name: 'conn', status: 'ready', args: '<ir.json> [--out F] [--full] [--nc-review F]', desc: '从铜几何独立重建连通性，与声明网表比对' },
   { name: 'keepout', status: 'ready', args: '<ir.json> [--step 0.05] [--out F]', desc: '禁布区检查：铜有没有落在"禁止铺铜"区域里' },
   { name: 'verdict', status: 'ready', args: '<ir.json> --drc drc.json [--fail-on real]', desc: '判词归因与豁免，可作 CI 门禁' },
   { name: 'drcstats', status: 'ready', args: '<ir.json> --drc drc.json [--grid 10] [--top 10]', desc: 'DRC 判词的量化画像：构成 / 余量分档 / 空间热点' },

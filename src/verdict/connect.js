@@ -22,7 +22,7 @@
  */
 
 import { footprintContacts, footprintSummary, unnamedPadContact } from './kicadContacts.js';
-import { connectedPairReview } from './kicadIntent.js';
+import { connectedPairReview, ncTerminalGroups } from './kicadIntent.js';
 import { UniformGrid, suggestCellSize } from '../geom/grid.js';
 import { realizePrim, regionContainsPoint, shapeDist, pourGeometrySource, boardPourSource, CONTACT_TOL, MICROGAP_MM, NEAR_MISS_MM, MISSING_VIA_TOL_MM } from './shapes.js';
 import { pointInPolygon } from '../geom/poly.js';
@@ -766,6 +766,9 @@ export function buildConnectivity(ir, opts = {}) {
     report.pourInteraction.pendingPairs=pendingFills;
     const {graphics}=footprintSummary(footprintContacts(ir),ir);
     report.contactReview=connectedPairReview(ir,entries,physicalContacts,graphics);
+    if (report.contactReview.counts.ncPad) {
+      report.contactReview.terminals=ncTerminalGroups(ir,report,components,graphics,splitPads);
+    }
     report.multiNetGraphics=graphics.filter(g=>g.multiNetRisk).map(g=>({
       uid:g.uid,ref:g.ref,value:g.value,layer:g.layer,nets:g.nets,contactUids:g.contacts.map(c=>c.uid),
     }));

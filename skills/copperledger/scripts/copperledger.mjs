@@ -14,7 +14,7 @@ const root = !existsSync(bundle) && join(source, 'skills', 'copperledger', 'scri
 const cli = join(root, 'bin', 'copperledger.js');
 const cases = join(root, 'cases');
 const read = file => JSON.parse(readFileSync(file, 'utf8'));
-const usage = 'review <板.epro2|板.epru|板.kicad_pcb|ir.json> [--doc UUID] [--drc 嘉立创判词.json] [--out 新目录]，或 review --demo [--out 新目录]';
+const usage = 'review <板.epro2|板.epru|板.kicad_pcb|ir.json> [--doc UUID] [--drc 嘉立创判词.json] [--nc-review 端子.json] [--out 新目录]，或 review --demo [--out 新目录]';
 
 function run(args, allowed = [0]) {
   const p = spawnSync(process.execPath, [cli, ...args], { encoding: 'utf8', maxBuffer: 16 * 1024 * 1024 });
@@ -28,12 +28,12 @@ function review(args) {
   const { values: opt, positionals } = parseArgs({
     args, allowPositionals: true, options: {
       demo: { type: 'boolean' }, help: { type: 'boolean' },
-      drc: { type: 'string' }, doc: { type: 'string' }, out: { type: 'string' },
+      drc: { type: 'string' }, 'nc-review': { type: 'string' }, doc: { type: 'string' }, out: { type: 'string' },
     },
   });
   if (opt.help) return console.log(usage);
   if (Object.values(opt).includes('') ||
-      (opt.demo ? positionals.length || opt.doc || opt.drc : positionals.length !== 1)) {
+      (opt.demo ? positionals.length || opt.doc || opt.drc || opt['nc-review'] : positionals.length !== 1)) {
     throw new Error(usage);
   }
   const demo = join(cases, 'case3-seeded');
@@ -85,8 +85,8 @@ function review(args) {
   const verdict = file('verdict.json');
   const html = file('report.html');
   // conn 退出 1 表示有发现，报告仍须交付。其余异常在此停止。
-  run(['conn', ir, '--out', conn], [0, 1]);
-  const {summary,contactReview,pourInteraction} = read(conn);
+  run(['conn', ir, '--out', conn, ...(opt['nc-review'] ? ['--nc-review',resolve(opt['nc-review'])] : [])], [0, 1]);
+  const {summary,contactReview,pourInteraction,ncReview} = read(conn);
   const outsideGraphic=contactReview?.rows?.filter(r=>r.outsideGraphic).length ?? 0;
   if (!summary.realized) throw new Error('没有可用于重建连通性的图元。没进 IR，不是没有。');
   if (drc) run(['verdict', ir, '--drc', drc, '--out', verdict]);
@@ -95,13 +95,16 @@ function review(args) {
   const result = {
     demo: !!opt.demo, project: board.project, uuid: uuid ?? null, input, ir, drc: drc ?? null,
     report: html, conn, verdict: v ? verdict : null, connectivity: summary,
+    ...(ncReview ? {ncReview} : {}),
     ...(contactReview ? {
       contactReview:contactReview.counts,pendingPourPairs:pourInteraction.pendingPairs.length,
       footprintPairs:board.footprintContacts?.pairs ?? 0,
-      outsideGraphic, copperReviewRequired:!!(summary.pendingPourContacts || summary.multiNetGraphics || summary.unnamedPadContacts || summary.splitPads || outsideGraphic),
+      outsideGraphic, copperReviewRequired:!!(summary.pendingPourContacts || summary.multiNetGraphics || summary.unnamedPadContacts || summary.splitPads || outsideGraphic ||
+        contactReview.counts.ncPad>(ncReview?.confirmedPairs??0)),
     } : {}),
     judgement: v ? { total: v.items.length, real: v.realCount, counts: v.counts } : null,
     warnings: [
+      ...(contactReview?.counts.ncPad ? [`同脚号 NC 共 ${contactReview.counts.ncPad} 对，人工确认同一端子 ${ncReview?.confirmedPairs??0} 对。原始短路及门禁不变。`] : []),
       ...(summary.splitPads ? [`自定义焊盘内有分离铜块 ${summary.splitPads} 个，查看 conn.json 的 splitPads 并核对最终 Gerber。`] : []),
       ...(summary.pendingPourContacts ? [`待核覆铜接触 ${summary.pendingPourContacts} 对，副本重填后请核对最终 Gerber。`] : []),
       ...(summary.unnamedPadContacts ? [`有 ${summary.unnamedPadContacts} 对封装铜与有脚号的无网名焊盘接触，请核对网表和实际铜层。`] : []),

@@ -833,3 +833,24 @@ test('F193 新增分离焊盘时回归失败，旧报告未覆盖时不可据零
   after.summary.splitPads=0;
   assert.throws(diff,/splitPads/);
 });
+
+test('F196 同号端子只接受完整、独立、相交的本组铜形，保留原短路和每对证据',()=>{
+  const pad=nc.replace('(pad 4 smd',`(pad 4 thru_hole circle (at 0 1) (size 0.45 0.45) (drill 0.2) (layers *.Cu)
+    (net "unconnected-(J301-R2-Pad4)_2") (pinfunction R2) (pintype passive+no_connect) (uuid second))
+  (pad 4 smd`);
+  const calc=s=>buildConnectivity(parse(s).ir,{topN:0});
+  const c=calc(pad);
+  assert.equal(c.summary.shorts,1);
+  assert.deepEqual(c.shorts,[]);
+  assert.equal(c.contactReview.counts.ncPad,2);
+  const [t]=c.contactReview.terminals;
+  assert.deepEqual([t.ref,t.pin,t.pinFunction,t.pairs,t.uuids,t.decision],
+    ['J301','4','R2',2,['ring','second','smd'],undefined]);
+  for (const s of [
+    pad.replace('at 0 1','at 0 5'),
+    pad+'(segment (start 0 0) (end 3 0) (width 0.15) (net 2) (layer F.Cu) (uuid extra))',
+    pad+'(segment (start 0 0) (end 3 0) (width 0.15) (layer F.Cu) (uuid extra))',
+    pad.replace('(pad 4 smd','(fp_line (start 0 0) (end 0 1) (layer F.Cu) (width 0.1) (uuid extra)) (pad 4 smd'),
+    nc.replace('at 0.775 0.5','at 1.25 0'),
+  ]) assert.deepEqual(calc(s).contactReview.terminals??[],[]);
+});

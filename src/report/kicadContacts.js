@@ -119,12 +119,16 @@ export function contactPanels(ir,conn,esc) {
     <div style="overflow-x:auto"><table><thead><tr><th>原始铜形</th><th>焊盘</th><th>层</th><th>焊盘内部</th><th>整板铜连接</th></tr></thead>
     <tbody>${pieces}</tbody></table></div></details></section>`:'';
 
+  const confirmed=new Set((conn?.contactReview?.terminals??[])
+    .filter(t=>t.decision==='same-terminal').flatMap(t=>t.uids));
   const ordered=[...rows].sort((a,b)=>Number(!!b.outsideGraphic)-Number(!!a.outsideGraphic));
   const detail=ordered.slice(0,60).map(r=>{
     const a=prims.get(r.aUid),b=prims.get(r.bUid);
     const common=r.layers??(ir.copperLayers??[]).filter(l=>[a,b].every(p=>p?.layerIds?.includes(l)||p?.layerIds?.includes(12)));
     const witness=r.outsideGraphic;
     const note=witness ? `${r.ref} 桥接图形外仍有公共铜，取样点 (${point(witness)}) mm。请核对许可范围。` :
+      r.kind==='ncPad' && confirmed.has(r.aUid) && confirmed.has(r.bUid) ?
+        r.ref+'.'+r.pad+' 已人工确认同一端子，仅限本组铜形。原始接触保留。':
       r.kind==='ncPad'?'核对 '+r.ref+'.'+r.pad+' 功能 '+r.pinFunction+' 及网表':
       r.kind==='netTie'||r.kind==='tieNeighbor'?'核对 '+r.ref+' 桥脚 '+r.members.join('、')+' 和接触区域':'核对异网相接原因';
     return render(a,b,LABELS[r.kind]??'待核',common,note,(r.graphicUids??[]).map(uid=>prims.get(uid)).filter(Boolean),undefined,witness);

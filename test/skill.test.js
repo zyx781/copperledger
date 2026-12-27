@@ -267,3 +267,57 @@ test('F193 技能复核外部已接通的分离焊盘，空报告也不能放行
   assert.equal(JSON.parse(read(join(cwd,'cmp.json'))).cmp.padstack.unlocated.length,1);
   assert.equal(strict([{...alert,excluded:true}]).status,0);
 });
+
+test('F196 同一端子的决定只适用同板完整 UUID 组，技能、HTML、原生回放保留原始计数',t=>{
+  const {cwd,run}=workspace(t);
+  const input='nc.kicad_pcb',doc=join(cwd,'端子.json');
+  const pcb=`(kicad_pcb (layers (0 F.Cu signal) (31 B.Cu signal))
+    (footprint Jack (at 0 0) (layer F.Cu) (property Reference J301)
+      (pad 4 thru_hole circle (at 0 0) (size 0.45 0.45) (drill 0.2) (layers *.Cu)
+        (net "unconnected-(J301-R2-Pad4)") (pinfunction R2) (pintype passive+no_connect) (uuid ring))
+      (pad 4 smd rect (at 0.775 0.5) (size 2.05 2) (layers F.Cu)
+        (net "unconnected-(J301-R2-Pad4)_1") (pinfunction R2) (pintype passive+no_connect) (uuid smd))))`;
+  writeFileSync(join(cwd,input),pcb);
+  const a=run('review',input,'--out','raw');
+  assert.equal(a.status,0,a.stderr);
+  const first=JSON.parse(a.stdout);
+  assert.equal(first.copperReviewRequired,true);
+  assert.equal(first.ncReview.confirmedTerminals,0);
+  const sheet=first.ncReview.template;
+  assert.equal(sheet.terminals[0].decision,null);
+  sheet.terminals[0].decision='same-terminal';
+  writeFileSync(doc,JSON.stringify(sheet));
+  const args=['--nc-review',doc];
+  const b=run('review',input,...args,'--out','reviewed');
+  assert.equal(b.status,0,b.stderr);
+  const done=JSON.parse(b.stdout), x=done.ncReview;
+  assert.deepEqual([done.connectivity.shorts,done.contactReview.ncPad,x.confirmedTerminals,x.confirmedPairs,
+    x.remainingShorts,done.copperReviewRequired],[1,1,1,1,0,false]);
+  assert.match(read(done.report),/J301\.4 已人工确认同一端子/);
+  assert.equal(run('conn',first.ir,...args,'--top','0').status,1);
+  const native={source:input,type:'drc',kicad_version:'10.0.9',coordinate_units:'mm',
+    included_severities:['error','warning'],violations:[],unconnected_items:[]};
+  writeFileSync(join(cwd,'native.json'),JSON.stringify(native));
+  const replay=run('kicad-drc',input,...args,'--report','native.json','--json','cmp.json','--fail-on-mismatch');
+  assert.equal(replay.status,1,replay.stderr);
+  const report=JSON.parse(read(join(cwd,'cmp.json')));
+  assert.deepEqual(report.conn.ncReview,x);
+  assert.deepEqual(report.cmp.contact.onlyOurs,['ring|smd']);
+  assert.equal(report.cmp.contactReview.rows[0].decision,'same-terminal');
+  assert.equal(run('conn',first.ir,...args,'--out',doc).status,2);
+  assert.deepEqual(JSON.parse(read(doc)),sheet);
+  const edited=JSON.parse(read(first.ir));
+  edited.prims[0].x+=0.01;
+  writeFileSync(join(cwd,'edited.json'),JSON.stringify(edited));
+  assert.equal(run('conn','edited.json',...args).status,2);
+  writeFileSync(join(cwd,input),pcb.replace('drill 0.2','drill 0.22'));
+  const stale=run('review',input,...args,'--out','stale');
+  assert.equal(stale.status,2);
+  assert.match(stale.stderr,/指纹不符/);
+  const [item]=sheet.terminals;
+  for (const terminals of [[{...item,uuids:['smd']}],[{...item,ref:'J401'}],[item,item],
+    [{...item,decision:'accept-all'}],[],[null]]) {
+    writeFileSync(doc,JSON.stringify({...sheet,terminals}));
+    assert.equal(run('conn',first.ir,...args).status,2);
+  }
+});

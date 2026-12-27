@@ -15,12 +15,13 @@ import { footprintWarning } from '../src/verdict/kicadContacts.js';
 import { canWriteOutputs } from '../src/cli/output.js';
 import { kicadPcbToIr } from '../src/ir/kicadpcb.js';
 import { sweepClearance } from '../src/verdict/sweep.js';
+import { applyNcReview, ncReviewNote } from '../src/cli/ncReview.js';
 import { buildConnectivity } from '../src/verdict/connect.js';
 import { compareWithKiCadDrc, summarizeComparison, DEFAULT_ASSUMED_CLEARANCE_MM } from '../src/evidence/drcCompare.js';
 import { checkSchematic, exportSchematic, schematicTree } from './lib/kicad-schematic.mjs';
 import { checkProjectSnapshot, contactSettings, drcArgs, projectInputs, projectSnapshot, resolveKicadCli, validateDrcReport } from './lib/kicad-cli.mjs';
 
-const usage = '用法: node tools/kicad-drc.mjs <board.kicad_pcb> [--required 0.2] [--json out.json]\n'
+const usage = '用法: node tools/kicad-drc.mjs <board.kicad_pcb> [--required 0.2] [--json out.json] [--nc-review 端子.json]\n'
   + '      [--all-track-errors] [--schematic-parity] [--keep-report] [--severity all|error] [--fail-on-mismatch]\n'
   + '      回放改用 --report drc.json [--receipt receipt.json]，不能事后增报走线。\n'
   + '      --all-track-errors 要求 KiCad 报告更多走线问题，仍须留意报告条数限制。\n'
@@ -130,7 +131,7 @@ function main() {
     allowPositionals: true, tokens: true,
     options: {
       required: { type: 'string' }, json: { type: 'string' }, report: { type: 'string' }, severity: { type: 'string' },
-      receipt: { type: 'string' }, 'all-track-errors': { type: 'boolean' }, 'schematic-parity': { type: 'boolean' },
+      'nc-review': { type: 'string' }, receipt: { type: 'string' }, 'all-track-errors': { type: 'boolean' }, 'schematic-parity': { type: 'boolean' },
       'keep-report': { type: 'boolean' }, 'fail-on-mismatch': { type: 'boolean' }, help: { type: 'boolean', short: 'h' },
     },
   });
@@ -156,7 +157,7 @@ function main() {
     const inputs = projectInputs(board).flatMap(f => f.ext === '.kicad_pro'
       ? [f.path, ...['.kicad_sch','.sch','.net'].map(ext => f.path.slice(0, -f.ext.length) + ext)] : [f.path]);
     if (a.report) inputs.push(join(dirname(resolve(a.report)), 'netlist.net'));
-    if (!canWriteOutputs([board, a.report, a.receipt, ...inputs], a.json)) return 2;
+    if (!canWriteOutputs([board, a.report, a.receipt, a['nc-review'], ...inputs], a.json)) return 2;
   }
 
   const bytes = readFileSync(board), boardHash = sha256(bytes);
@@ -200,10 +201,23 @@ function main() {
     }
     warnings.push('回放报告未包含 warning，无法检查警告级别的分歧。');
   }
+  ir.import.boardSha256 = boardHash;
   const conn = buildConnectivity(ir, { topN: 999 });
+  applyNcReview(ir,conn,a['nc-review']);
   const settings = contactSettings(board, capture);
   capture.exclusionSource = settings.state;
   const cmp = compareWithKiCadDrc(parsed, { sweep, conn, ir, assumedRequiredMm: requiredMm, contactSettings: settings });
+  if (conn.ncReview) {
+    warnings.push(ncReviewNote(conn.ncReview));
+    const confirmed=new Map();
+    for (const g of conn.contactReview.terminals) {
+      if (g.decision==='same-terminal') for (const uid of g.uids) confirmed.set(uid,g);
+    }
+    for (const row of cmp.contactReview.rows) {
+      const group=confirmed.get(row.aUid);
+      if (row.kind==='ncPad' && group && confirmed.get(row.bUid)===group) row.decision=group.decision;
+    }
+  }
   const parity = cmp.schematicParity;
   if (cmp.padstack.rows.length || cmp.padstack.reported) {
     for (const r of cmp.padstack.rows.slice(0,12)) {
@@ -267,7 +281,11 @@ function main() {
   const pinCount = cmp.unmatchedContactDetails.filter(p=>p.samePin).length;
   if (tieCount) warnings.push(`单方接触中有 ${tieCount} 对位于同一封装声明的网络桥内。保留分歧，未自动豁免。`);
   if (relatedCount) warnings.push(`${relatedCount} 对接触涉及网络桥焊盘，外部铜与同组其他脚同网。需核对接触范围，未自动豁免。`);
-  if (pinCount) warnings.push(`${pinCount} 对同封装同脚号焊盘标有不同网络。请核对脚号和网表，未自动合并。`);
+  if (pinCount) {
+    const known=cmp.contactReview.rows.filter(r=>r.decision==='same-terminal').length;
+    warnings.push(`${pinCount} 对同封装同脚号焊盘标有不同网络。`+
+      (known ? `其中 ${known} 对已按同一端子复核，保留原始分歧。` : '请核对脚号和网表，未自动合并。'));
+  }
   if (cmp.bridgePadChecks.length) {
     const n=cmp.bridgePadChecks.filter(p=>p.matched).length;
     warnings.push(`桥外焊盘接触 ${cmp.bridgePadChecks.length} 对，含严格匹配 ${n} 对。样板实验中曾仅交换两端 UUID 就改变原生告警。请按板上铜形与桥接意图复核，见 cmp.bridgePadChecks。`);
@@ -324,7 +342,7 @@ function main() {
     mkdirSync(dirname(resolve(a.json)), { recursive: true });
     writeFileSync(a.json, JSON.stringify({
       board, cli, capture, requiredMm, stats, warnings, sweep: { counts: sweep.counts, stats: sweep.stats },
-      conn: { summary: conn.summary }, cmp,
+      conn: { summary: conn.summary, ncReview: conn.ncReview }, cmp,
     }, null, 1), 'utf8');
     console.log(`  对账明细已写出：${a.json}`);
   }

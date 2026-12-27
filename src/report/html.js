@@ -194,6 +194,9 @@ export function statsRow(verdict, conn) {
       if (n) stats.push(stat(contactLabels[key],esc(n),CLASS_COLOR.unexplained));
     }
     stats.push(stat('连通重建短路', conn.summary.shorts, CLASS_COLOR['real-short']));
+    if (conn.ncReview?.confirmedTerminals) {
+      stats.push(stat('同号端子复核后待查短路', conn.ncReview.remainingShorts, CLASS_COLOR['real-short']));
+    }
     stats.push(stat('未连接网络', conn.summary.openNets, CLASS_COLOR.connectivity));
     if (conn.summary.floating != null) stats.push(stat('悬空图元', conn.summary.floating, CLASS_COLOR.connectivity));
   }

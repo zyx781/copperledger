@@ -1,6 +1,6 @@
 # KiCad 原生 DRC 独立验证
 
-2026-12-27 · F195。68 份固定样本中取得 67 份原生报告，63 份可对照接触和间距，29 份有单方或未配对记录。余下 4 份缺少可比铜图元，另 1 份为空文件。两边都没有报出某类违规，仍须检查图元覆盖、规则和网络身份。
+2026-12-27 · F196。68 份固定样本中取得 67 份原生报告，63 份可对照接触和间距，29 份有单方或未配对记录。余下 4 份缺少可比铜图元，另 1 份为空文件。两边都没有报出某类违规，仍须检查图元覆盖、规则和网络身份。
 
 ## 如何运行
 
@@ -46,6 +46,20 @@ if ($retry.Count) {
   node tools/kicad-batch.mjs --main --out out/native/preview --all-track-errors @retry
 }
 ```
+
+## F196 逐个端子记录同脚号 NC 的人工判断
+
+同一连接器内，同一引脚可能同时包含贴片和多个孔环。KiCad 为未引出的每块焊盘分配不同的未连接网名。第 31–36 对对应 `pad_backdrill` 上 J301 和 J401 各自的 4 脚与 10 脚。四组相互独立，不能把两个插座或不同脚号并网。
+
+1. 用 `copperledger kicad board.kicad_pcb --out ir.json` 导入，再跑 `copperledger conn ir.json --out conn.json`。发现原始短路时退出 1，仍有报告。
+2. 检查 `contactReview.terminals`、脚位图、实际铜层和钻孔。在 `conn.json` 中取出 **`ncReview.template` 这个对象**另存为 `terminals.json`。仅把已核对端子的 `decision` 从 `null` 改为 `"same-terminal"`。未核实的保留空值或移除整条。
+3. 显式使用 `copperledger conn ir.json --nc-review terminals.json --out reviewed.json` 或 `node tools/kicad-drc.mjs board.kicad_pcb --nc-review terminals.json --json comparison.json`。没有模板时先检查板文件版本与候选条件。旧 IR 缺少原文件指纹时需要重新导入。
+
+候选必须有同一封装、脚号、功能、独占网名及 `passive+no_connect`。全部同号铜形须完整组成一个独立连通体，直接接触要有重叠。单纯相切、分离铜块、接入其他铜、接触待核填充或封装铜图形都不能据此确认。按完整连通体检查，不受 `--top` 截断影响。这一步不扣除钻孔，人工判断仍需独立的制造证据。
+
+复核文件同时绑定板文件字节、导入的铜层数据、位号、脚号、功能和完整焊盘 UUID 组。板文件、铜层或选择不匹配时退出 2，不采用部分结果。只统计 `ncReview.confirmedTerminals`、`confirmedPairs` 及 `remainingShorts`，其中最后一项是未由已确认端子解释的短路连通体数。原始短路、网名、原生判词、严格分歧与退出码不变。
+
+使用 KiCad 11.0.0 在该测试板上另行采集。四个端子全部确认时，仍保留 6 对直接接触和 4 个原始短路连通体，未解释的短路连通体从 4 个变为 0。原生另报的 `+VLINK` 未连接不属于这四个端子。moteus C1 的 6 处桥外公共铜也都保留，其中 3 处属于原 51 对，其余 3 处双方都报告了接触。
 
 ## F195 丝印空位号与铜层证据分开
 

@@ -12,6 +12,7 @@
  */
 
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
+import { createHash } from 'node:crypto';
 import { dirname, resolve, basename } from 'node:path';
 import { validateIR } from '../ir/schema.js';
 import { kicadPcbToIr } from '../ir/kicadpcb.js';
@@ -36,9 +37,10 @@ export function cmdKicad(argv) {
     console.error('用法：copperledger kicad <board.kicad_pcb> [--out ir.json] [--json]');
     return 2;
   }
-  let text;
+  let text, bytes;
   try {
-    text = readFileSync(resolve(inPath), 'utf8');
+    bytes = readFileSync(resolve(inPath));
+    text = bytes.toString('utf8');
   } catch (e) {
     console.error(`读不到文件：${inPath}（${e.message}）`);
     return 2;
@@ -50,6 +52,7 @@ export function cmdKicad(argv) {
 
   const imported = kicadPcbToIr(text, { project: basename(inPath).replace(/\.kicad_pcb$/i, ''), withReferences:true, reviewCopper:true });
   const ir = annotateKicadBoard(imported);
+  ir.import.boardSha256 = createHash('sha256').update(bytes).digest('hex');
   const { stats } = imported;
   const { warnings } = ir.exportMeta;
   const issues = validateIR(ir);
