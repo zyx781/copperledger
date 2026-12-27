@@ -489,8 +489,7 @@ export function docToBoard(doc, docsByUuid, opts = {}) {
     else parseFail.droppedRings++;
   };
   /**
-   * 把一条已解析的铜环登记成 `pour` 图元。FILL 与 POLY 是同一件事，只差溯源字段
-   * （以前两处各写 14 行几乎一样的对象字面量，改一处就会漏一处）。
+   * 把一条已解析的实心填充环登记成 `pour` 图元。普通 POLY 另按线宽建模。
    *
    * @param {{x:number,y:number}[]} ring
    * @param {{id:string, net:string, layerId:number, locked:boolean, approxErrMm:number, raw:any}} o
@@ -680,31 +679,44 @@ export function docToBoard(doc, docsByUuid, opts = {}) {
   if (planes.meta?.pendingLayers.length) {
     warnings.push('内电层 '+planes.meta.pendingLayers.join('、')+' 的保存填充缺失或无法可靠还原，整层平面待核。焊盘与过孔仍保留。');
   }
-  // 多边形（POLY）：信号铜层上的 POLY 是一块带网络的铜。
-  //
-  // 2026-12-09 由嘉立创官方"全类型测试工程"（full-objects.epro2）暴露：
-  //   POLY { layerId: 1, netName: "SIG1", polyType: "NORMAL", path: [200,2100,'L',400,2100,400,2000,200,2000] }
-  //   POLY { layerId: 2, netName: "SIG2", ... }
-  // 之前完全没建模，于是那两块板报出来的"0 短路 / 100% 网表一致"只覆盖了被建模的那部分铜。
-  // 板框层（11）与丝印/机械层的 POLY 不参与铜几何：板框由 assembleOutline 单独收。
+  // F221 信号铜层上的普通 POLY 为光圈描边。只有 R / CIRCLE 自带闭合边，
+  // 其余路径忠实保留最后一个端点。两点直线也有铜，圆弧不补弦，圆心不填实。
+  let pendingPolys = 0, defaultPolyWidths = 0;
   for (const r of picks(doc, 'POLY')) {
     const b = r.body;
     const layerId = Number(b.layerId ?? 0);
-    if (!copperLayers.includes(layerId) || layers.some(l=>l.id===layerId && l.type==='PLANE')) continue;
-    const parsed = parsePath(b.path, { scale: MIL, arcSense });
-    notePath(parsed, 'POLY');
-    for (const ring of parsed.rings) {
-      pushCopperPoly(ring, {
-        id: String(r.hdr.id),
-        net: String(b.netName ?? ''),
-        layerId,
-        locked: !!b.locked,
-        approxErrMm: parsed.approxErrMm ?? 0,
-        raw: { from: 'POLY', polyType: b.polyType, unit: 'mil' },
+    if (!copperLayers.includes(layerId) || layers.some(l => l.id === layerId && l.type === 'PLANE')) continue;
+    const paths = Array.isArray(b.path?.[0]) ? b.path : [b.path];
+    const valid = b.polyType === 'NORMAL' && Number.isFinite(b.width) && b.width >= 0;
+    for (const path of paths) {
+      const parsed = parsePath(path, { scale: MIL, arcSense, tolMm: 0.0001 });
+      const points = parsed.rings[0] ?? parsed.open[0];
+      if (!valid || !points || parsed.unparsed.length) {
+        const unparsed = [...parsed.unparsed];
+        if (!valid) unparsed.push('type-or-width');
+        if (!unparsed.length) unparsed.push('empty-path');
+        notePath({unparsed, rings:[]}, 'POLY');
+        pendingPolys++;
+        continue;
+      }
+      if (parsed.form === 'rect' || parsed.form === 'circle') points.push({...points[0]});
+      // 4.1.123 实测显式零宽在 PolygonModel、Circle、Rect 三组均导出 D=0.254 mm。
+      const w = b.width === 0 ? 10 : b.width;
+      if (b.width === 0) defaultPolyWidths++;
+      copper.push({
+        uid: uid++, id: String(r.hdr.id), kind: 'track', net: String(b.netName ?? ''),
+        layerIds: [layerId], locked: !!b.locked, points, width: w * MIL,
+        approxErrMm: parsed.approxErrMm,
+        raw: {from:'POLY', polyType:b.polyType, wMil:b.width, unit:'mil',
+          ...(b.width === 0 ? {defaultWidthMil: w} : {})},
       });
       copperPolys++;
     }
   }
+  if (defaultPolyWidths) warnings.push(defaultPolyWidths +
+    ' 条铜层 POLY 的线宽显式为零，按专业版 4.1.123 原生导出的 10 mil 计算，其他版本请核对制板文件。');
+  if (pendingPolys) warnings.push(pendingPolys +
+    ' 条铜层 POLY 的类型、宽度或路径无法确认，没进 IR，不是没有。');
 
   // 覆铜：用**计算结果**（POURED）而不是边框（POUR）。
   //
@@ -1184,6 +1196,7 @@ export function docToBoard(doc, docsByUuid, opts = {}) {
     offBoard,
     pours: pourMeta,
     copperPolys,
+    ...(pendingPolys ? {pendingPolys} : {}),
     arcTrackSegments,
     teardropsModeled,
     teardropsSkipped: teardrops,

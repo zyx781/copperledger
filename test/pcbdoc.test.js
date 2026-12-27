@@ -278,7 +278,14 @@ test('铜几何：铜层上的 POLY 是一块带网络的铜，必须建模（�
   assert.deepEqual(polys.map((p) => p.net).sort(), ['SIG1', 'SIG2']);
   assert.deepEqual(polys.map((p) => p.layerIds[0]).sort(), [1, 2]);
   assert.equal(board.exportMeta.copperPolys, 2);
-  for (const p of polys) assert.ok(p.poly.length >= 3, '多边形至少 3 点');
+  for (const p of polys) {
+    assert.equal(p.kind, 'track');
+    assert.ok(p.points.length >= 3, '多段折线至少 3 点');
+    assert.notDeepEqual(p.points[0], p.points.at(-1), '开口折线不可补上闭合边');
+    assert.equal(p.width, 0.254);
+    assert.equal(p.raw.defaultWidthMil, 10);
+  }
+  assert.equal(polys[0].points.length, 4);
   const g2 = board.prims.find((p) => p.raw?.from === 'POLY' && p.net === 'SIG2');
   assert.ok(g2.approxErrMm > 0, '含圆弧的 POLY 必须带近似误差上界，而不是 0');
 });
@@ -337,14 +344,19 @@ test('铜几何：`CIRCLE` 写法的圆铜必须建模，且带近似误差上�
   assert.deepEqual(board.exportMeta.unparsedTokens, [], '不能再有未识别记号');
   assert.equal(board.exportMeta.parseFail.paths, 0);
   for (const c of circles) {
-    assert.ok(c.poly.length >= 8, '圆必须被离散成多点环');
+    const ring = c.raw.from === 'POLY' ? c.points.slice(0,-1) : c.poly;
+    assert.ok(ring.length >= 8, '圆必须被离散成多点环');
     assert.ok(c.approxErrMm > 0 && c.approxErrMm < 0.01, `近似误差必须如实带上界，实际 ${c.approxErrMm}`);
   }
   // 半径换算：r=100 mil → 2.54 mm
   const poly = circles.find((c) => c.raw.from === 'POLY');
-  const cx = poly.poly.reduce((n, q) => n + q.x, 0) / poly.poly.length;
-  const cy = poly.poly.reduce((n, q) => n + q.y, 0) / poly.poly.length;
-  for (const q of poly.poly) {
+  assert.equal(poly.kind, 'track');
+  assert.equal(poly.width, 15 * .0254);
+  assert.deepEqual(poly.points.at(-1), poly.points[0]);
+  const ring = poly.points.slice(0, -1);
+  const cx = ring.reduce((n, q) => n + q.x, 0) / ring.length;
+  const cy = ring.reduce((n, q) => n + q.y, 0) / ring.length;
+  for (const q of ring) {
     assert.ok(Math.abs(Math.hypot(q.x - cx, q.y - cy) - 2.54) < 2e-3, '半径应为 2.54 mm');
   }
 });
@@ -803,4 +815,62 @@ test('F216 平面允许在避空中重新加铜，后续孔不得误擦先前的
   assert.equal(b.exportMeta.planes.modeled,2);
   assert.equal(buildConnectivity(b).summary.shorts,0);
   assert.equal(plane216([[add,zone216([shell216,void216])]]).exportMeta.planes.modeled,0);
+});
+
+function stroke221(path, width, extra = {}) {
+  const doc = { uuid:'J', records:[
+    {hdr:{type:'LAYER', id:'["LAYER",1]'}, body:{layerType:'TOP', use:true}},
+    {hdr:{type:'POLY', id:'stroke'}, body:{layerId:1, netName:'A', polyType:'NORMAL', width, path, ...extra}},
+  ]};
+  return docToBoard(doc, new Map()).board;
+}
+function touches221(prim, x, y) {
+  const point = circle({x:x*.0254, y:y*.0254}, .000001);
+  return realizePrim(prim, [1]).shapes.some(s => shapeDist(s, point) <= 0);
+}
+
+test('F221 · 信号层两点线、未封口折线与弧都按实际线宽，不增加首尾弦', () => {
+  const b = stroke221([0,0,'L',100,0], 6);
+  const [l] = b.prims;
+  assert.deepEqual(validateIR(b), []);
+  assert.equal(l.points.length, 2);
+  assert.ok(touches221(l, 50, 2.99));
+  assert.ok(!touches221(l, 50, 3.01));
+  const [u] = stroke221([0,0,'L',100,0,100,100,0,100], 6).prims;
+  assert.ok(!touches221(u, 0, 50));
+  assert.ok(!touches221(u, 50, 50));
+  assert.ok(touches221(u, 100, 50));
+  for (const token of ['ARC','CARC']) {
+    const [arc] = stroke221([0,50,token,-180,0,-50], 8).prims;
+    assert.ok(touches221(arc, 50, 0));
+    assert.ok(!touches221(arc, -50, 0));
+    assert.ok(!touches221(arc, 0, 0));
+    assert.ok(arc.approxErrMm > 0 && arc.approxErrMm <= .0001);
+  }
+});
+
+test('F221 · 铜层矩形及圆保留闭合线，内部走线不短路，压到边线仍检出', () => {
+  for (const path of [['CIRCLE',0,0,100], ['R',-100,100,200,200,0,0]]) {
+    const b = stroke221(path,10);
+    const [p] = b.prims;
+    assert.ok(!touches221(p,0,0));
+    assert.ok(touches221(p,-100,0));
+    assert.ok(touches221(p,0,-100));
+    b.prims.push({kind:'track',uid:2,id:'line',net:'B',layerIds:[1],width:.1,
+      points:[{x:0,y:0},{x:2,y:0}]});
+    assert.equal(buildConnectivity(b).summary.shorts,0);
+    b.prims[1].points[1].x = 3;
+    assert.equal(buildConnectivity(b).summary.shorts,1);
+    assert.equal(summarizeIr(b).get(1).pours,0);
+  }
+});
+
+test('F221 · 未知命令、宽度缺失及未确认的类型不能生成虚构的闭合实铜', () => {
+  const path = [0,0,'L',100,0,100,100,0,100];
+  for (const b of [stroke221(path, undefined), stroke221(path, -1),
+    stroke221(path, 10, {polyType:'OTHER'}), stroke221([...path, 'UNKNOWN', 20,20],10)]) {
+    assert.equal(b.prims.length,0);
+    assert.equal(b.exportMeta.pendingPolys,1);
+    assert.ok(b.exportMeta.warnings.some(w=>w.includes('没进 IR，不是没有')));
+  }
 });

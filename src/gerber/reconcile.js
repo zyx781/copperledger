@@ -240,6 +240,10 @@ function compareLayers(ir,gerberLayers,opts){
   const prepared = eda ? eda.layers : kicadGerberLayers(ir,gerberLayers,checks,opts.layerMap);
   const layersVerified=kicad && !checks.length;
   const gerberPads = kicad ? kicadPadLabels(ir,prepared,checks) : null;
+  if (ir.exportMeta?.pendingPolys) checks.push({
+    name:'铜层 POLY 描边', ok:null,
+    detail:'存在未读通的铜层折线，不能用已建模部分代表整层。',
+  });
   if (ir.exportMeta?.viaRings?.pending) checks.push({
     name:'过孔内层焊环', ok:null,
     detail:'存在无法确认的隐藏层声明，不能按全层过孔作出通过结论。',
