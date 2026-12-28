@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { bridgeReview, manufacturingDigest } from '../src/cli/bridgeReview.js';
 import { readGerberSource, readReconcileSource } from '../src/cli/reconcile.js';
 import { docToBoard } from '../src/ir/pcbdoc.js';
 import { kicadPcbToIr } from '../src/ir/kicadpcb.js';
@@ -1639,4 +1640,47 @@ test('F230 贯通孔、跨焊盘槽、缺钻孔、错误分组或焊盘不符都
   assert.equal(run(plate,rect.replaceAll('Pad ','Other ')).join.multiNetCount,1);
   ir.prims.at(-1).raw.hole={};
   assert.equal(run().join.multiNetCount,1);
+});
+
+function bridgeFixture() {
+  const ir = {...tinyIr(), exportMeta:{channel:'epro2-offline',docUuid:'abc',sourceSha256:'a'.repeat(64)}};
+  const groups = [1,2].map(uid=>({uid,ref:'U1',pin:'',nets:['A','B'],
+    neighbors:[{uid:3,net:'A',layer:1},{uid:4,net:'B',layer:1}]}));
+  const fab = 'b'.repeat(64);
+  return {ir,groups,fab,review:bridgeReview(ir,groups,fab).template};
+}
+
+test('跨网复核只统计显式确认的焊盘，保留原始接触',()=>{
+  const {ir,groups,fab,review}=bridgeFixture();
+  const raw=structuredClone(groups);
+  assert.equal(bridgeReview(ir,groups,fab,review).confirmedPads,0);
+  review.bridges.reverse()[0].decision='intended';
+  const r=bridgeReview(ir,groups,fab,review);
+  assert.deepEqual([r.candidatePads,r.confirmedPads,r.pendingPads,r.candidateContacts,r.confirmedContacts],[2,1,1,4,2]);
+  assert.deepEqual(groups,raw);
+});
+
+test('跨网复核拒绝换版、增删接触、重复焊盘和无效决定',()=>{
+  for(const change of [
+    v=>v.ir.exportMeta.docUuid='def',v=>delete v.ir.exportMeta.sourceSha256,
+    v=>v.ir.exportMeta.sourceSha256='d'.repeat(64),v=>v.ir.prims[0].x=999,
+    v=>v.fab='c'.repeat(64),v=>v.groups[0].neighbors.push({uid:7}),
+    v=>v.groups[0].neighbors[0].layer=2,v=>v.review.bridges.pop(),
+    v=>v.review.bridges[1]=v.review.bridges[0],v=>v.review.bridges[0].decision=true,
+  ]) {
+    const v=bridgeFixture();
+    v.review=structuredClone(v.review);
+    v.review.bridges[0].decision='intended';
+    change(v);
+    assert.throws(()=>bridgeReview(v.ir,v.groups,v.fab,v.review),/跨网/);
+  }
+  assert.equal(bridgeReview(tinyIr(),[],null),undefined);
+});
+
+test('制造输入指纹忽略顺序，区分目录、重复文件和钻孔内容',()=>{
+  const a={name:'top.gtl',text:'top'}, b={name:'via.drl',text:'via'};
+  const hash=manufacturingDigest([a,b]);
+  assert.equal(hash,manufacturingDigest([b,a]));
+  for(const files of [[a,b,b],[a,{...b,folder:'alt'}],[a,{...b,text:'changed'}]])
+    assert.notEqual(hash,manufacturingDigest(files));
 });

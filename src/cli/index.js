@@ -70,7 +70,7 @@ const COMMANDS = [
   { name: 'cases', status: 'ready', args: '[--dir cases] [-v]', desc: '跑全部案例并对照期望值（不需要 EDA）' },
   { name: 'selftest', status: 'ready', args: '', desc: '几何与单位核心自检（不需要工程文件）' },
   { name: 'regress', status: 'ready', args: '--before A --after B', desc: '两版工程判词对照，证明修复未引入回归' },
-  { name: 'reconcile', status: 'ready', args: '<ir.json> --gerber <zip|目录> [--nc-review F]', desc: '三源对账：声明意图 / 版图实物 / 制造输出' },
+  { name: 'reconcile', status: 'ready', args: '<ir.json> --gerber <zip|目录> [--nc-review F] [--bridge-review F]', desc: '三源对账：声明意图 / 版图实物 / 制造输出' },
 ];
 
 function pad(s, n) {

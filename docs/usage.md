@@ -713,6 +713,8 @@ node bin/copperledger.js keepout ir.json --out keepout.json --step 0.02
 
 ## 5. 工作流 C：制造对账（版图 ↔ Gerber）
 
+嘉立创工程离线导入后，运行 `copperledger reconcile board.json --gerber fab.zip --out raw.json`。如存在无网焊盘跨网接触，将 `raw.json` 中的 `crossCheck.bridgeReview.template` 单独另存为 `decisions.json`。仅在用户确认该焊盘的所有相邻接触符合设计意图后，将该行 `decision` 改为 `"intended"`，其余保留 `null`。运行 `copperledger reconcile board.json --gerber fab.zip --bridge-review decisions.json --out reviewed.json`，查看 `crossCheck.bridgeReview` 的确认数。旧版导入缺少工程指纹时需重新导入。清单或输入不符时退出 2。确认只解释接触，原始告警与退出码保留。
+
 **第 0 步：从客户端导出 Gerber**
 
 在 PCB 编辑器里打开「制造 / 导出」菜单，导出 Gerber（zip 打包），得到一个 `Gerber_*.zip`。
@@ -915,7 +917,7 @@ GET  /api/export/:id/report.html|verdict.json|model.json|opens.csv
 最小门禁（离线，无客户端）：
 
 ```yaml
-- run: node --test                                                   # 984 条单测（71 个文件）
+- run: node --test                                                   # 987 条单测（71 个文件）
 - run: node bin/copperledger.js selftest
 - run: node bin/copperledger.js cases
 - run: node bin/copperledger.js site --out site                # 静态站点能生成（页数/零外链在 CI 里另查）

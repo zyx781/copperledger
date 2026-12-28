@@ -17,6 +17,7 @@ import { summarizeGerber } from '../gerber/measure.js';
 import { reconcile } from '../gerber/reconcile.js';
 import { readArgs } from './args.js';
 import { canWriteOutputs } from './output.js';
+import { bridgeReview, manufacturingDigest } from './bridgeReview.js';
 import { ncReviewNote, reviewNcGroups } from './ncReview.js';
 
 /** 常见铜层与板框扩展名 */
@@ -27,10 +28,10 @@ const PTH = /^Drill_PTH_Through\.DRL$/i;
 const NPTH = /^Drill_NPTH_Through\.DRL$/i;
 const SPEC = {
   bool: ['--json'],
-  value: ['--gerber', '--out', '--tol', '--area-tol', '--coverage-min', '--unsupported', '--nc-review'],
+  value: ['--gerber', '--out', '--tol', '--area-tol', '--coverage-min', '--unsupported', '--nc-review', '--bridge-review'],
 };
 const USAGE = 'copperledger reconcile <ir.json> --gerber <Gerber.zip|目录|单文件> [--json] [--out F] ' +
-  '[--tol mm] [--area-tol ratio] [--coverage-min ratio] [--unsupported policy] [--nc-review F]';
+  '[--tol mm] [--area-tol ratio] [--coverage-min ratio] [--unsupported policy] [--nc-review F] [--bridge-review F]';
 
 /**
  * 把 --gerber 指向的东西读成 [{name, text}]。
@@ -74,7 +75,7 @@ export function readReconcileSource(p) {
     const g=parseGerber(f.text);
     return {name:f.name,summary:summarizeGerber(g),parsed:g};
   });
-  return {parsed,viaDrills:drills(VIA_DRILL),npth:drills(NPTH),pth:drills(PTH)};
+  return {parsed,manufacturingSha256:manufacturingDigest(sources),viaDrills:drills(VIA_DRILL),npth:drills(NPTH),pth:drills(PTH)};
 }
 
 /**
@@ -91,12 +92,12 @@ export function cmdReconcile(argv) {
     return 2;
   }
   const asJson = !!a.json;
-  if (!canWriteOutputs([irPath, a.gerber, a['nc-review']], a.out)) return 2;
+  if (!canWriteOutputs([irPath, a.gerber, a['nc-review'], a['bridge-review']], a.out)) return 2;
   const ir = JSON.parse(readFileSync(resolve(String(irPath)), 'utf8'));
 
-  let parsed, viaDrills, npth, pth;
+  let parsed, viaDrills, npth, pth, manufacturingSha256;
   try {
-    ({parsed,viaDrills,npth,pth} = readReconcileSource(String(a.gerber)));
+    ({parsed,viaDrills,npth,pth,manufacturingSha256} = readReconcileSource(String(a.gerber)));
     if (a.out && statSync(a.gerber).isDirectory() &&
         !canWriteOutputs([...parsed,...viaDrills,...npth,...pth].map(f => join(a.gerber, f.name)), a.out)) return 2;
   } catch (e) {
@@ -116,6 +117,15 @@ export function cmdReconcile(argv) {
     unsupportedPolicy: typeof a['unsupported'] === 'string' ? a['unsupported'] : undefined,
   });
 
+  try {
+    const file=a['bridge-review'];
+    const data=file===undefined ? undefined : JSON.parse(readFileSync(file,'utf8').replace(/^\uFEFF/,''));
+    const review=bridgeReview(ir,report.crossCheck?.ir.padBridges,manufacturingSha256,data);
+    if(review)report.crossCheck.bridgeReview=review;
+  } catch(e) {
+    console.error('跨网焊盘复核失败：'+e.message);
+    return 2;
+  }
   const terminals=report.crossCheck?.padCopper?.terminals??[];
   if (a['nc-review']) {
     try {
@@ -209,6 +219,10 @@ export function cmdReconcile(argv) {
       (c.join.outlinesSkipped ? `（跳过覆铜轮廓或未确认填充 ${c.join.outlinesSkipped} 个）` : ''));
     for (const p of c.join.unmatchedItems.slice(0,8)) {
       console.log(`  未贴合       ${p.ref && p.pin ? p.ref + '.' + p.pin : p.kind + '#' + p.uid}，${p.net}，层 ${p.layers.join('/')}`);
+    }
+    if(c.bridgeReview) {
+      const r=c.bridgeReview;
+      console.log(`  设计意图  已确认 ${r.confirmedPads}/${r.candidatePads} 个无网焊盘，${r.confirmedContacts}/${r.candidateContacts} 对接触。保留原始跨网告警和检查结论。`);
     }
     console.log(`  制造输出里同时含多个网络的连通体：${c.join.multiNetCount}`);
     for (const m of c.join.multiNet) {

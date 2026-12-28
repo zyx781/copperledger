@@ -10,7 +10,6 @@
  */
 
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { createHash } from 'node:crypto';
 import { linkedBoard, associateBoard } from '../ir/associate.js';
 import { dirname, resolve } from 'node:path';
 
@@ -188,12 +187,13 @@ export function cmdImport(argv) {
   try {
     if(a.netlist) {
       opts.proof=JSON.parse(readFileSync(a.netlist,'utf8'));
-      opts.sourceSha256=createHash('sha256').update(readFileSync(file)).digest('hex');
+      opts.sourceSha256=proj.sourceSha256;
       if(!opts.proof) throw new Error('缺少网表凭据');
     }
     board=(a['raw-bindings'] ? docToBoard(doc,docsByUuid,opts)
       : linkedBoard(doc,proj.docs,docsByUuid,opts)).board;
   } catch(e) { console.error('关联失败：'+e.message); return 3; }
+  board.exportMeta.sourceSha256=proj.sourceSha256;
   annotateProjectBoard(board, proj);
   board.exportMeta.pcbOnlyComponents = pcbOnlyComponents(board, proj.docs);
   board.exportMeta.componentFootprints = componentFootprintNames(board, docsByUuid);

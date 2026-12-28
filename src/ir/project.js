@@ -7,6 +7,7 @@
  * 要离线判定，请用编辑器"导出工程"得到 `.epro2`。
  */
 
+import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { basename, extname } from 'node:path';
 
@@ -17,7 +18,7 @@ import { parseRecordStream, splitDocuments } from './epru.js';
  * 读一个工程文件。
  *
  * @param {string} filePath
- * @returns {{title:string, container:'zip'|'stream', entry:string, docs:import('./epru.js').Doc[], badLines:number[], sizeBytes:number}}
+ * @returns {{title:string, container:'zip'|'stream', entry:string, docs:import('./epru.js').Doc[], badLines:number[], sizeBytes:number, sourceSha256:string}}
  */
 export function readProjectFile(filePath) {
   const buf = readFileSync(filePath);
@@ -46,7 +47,7 @@ export function readProjectFile(filePath) {
     docs.find((d) => d.docType === 'SCH_PAGE')?.meta?.title ??
     basename(filePath, ext);
 
-  return { title, container, entry, docs, badLines, sizeBytes: buf.length };
+  return { title, container, entry, docs, badLines, sizeBytes: buf.length, sourceSha256:createHash('sha256').update(buf).digest('hex') };
 }
 
 /**

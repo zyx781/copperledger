@@ -25,6 +25,10 @@ CL review "ir.json" --drc "drc.json"
 
 `review` 接受 .epro2、.epru、.kicad_pcb 和铜账 IR JSON。没有同版嘉立创判词就省略 `--drc`，只做连通检查。命令输出与 `summary.json` 相同，含板号、源路径、警告、各类计数和结果路径。读 `conn.json`、可用时读 `verdict.json` 的逐条证据。导入工程还要看 `import.json` 中未建模项与覆盖情况。检查板号、版本和采集时间。若证据不足，写清受影响的结论。
 
+## 嘉立创无网焊盘复核
+
+嘉立创工程离线导入后，运行 `CL reconcile board.json --gerber fab.zip --out raw.json`。如存在无网焊盘跨网接触，将 `raw.json` 中的 `crossCheck.bridgeReview.template` 单独另存为 `decisions.json`。仅在用户确认该焊盘的所有相邻接触符合设计意图后，将该行 `decision` 改为 `"intended"`，其余保留 `null`。运行 `CL reconcile board.json --gerber fab.zip --bridge-review decisions.json --out reviewed.json`，查看 `crossCheck.bridgeReview` 的确认数。旧版导入缺少工程指纹时需重新导入。清单或输入不符时退出 2。确认只解释接触，原始告警与退出码保留。
+
 ## KiCad 原生 DRC 对账
 
 有同版报告时，用 `CL kicad-drc "板.kicad_pcb" --report "板.drc.json" --json "对账.json"` 离线回放。省略 `--report` 会调用本机 `kicad-cli` 重新采集。用 `--required` 指定铜账假设的统一间距（默认 0.2 mm），注明该值未从工程规则读取。
