@@ -732,6 +732,8 @@ node bin/copperledger.js reconcile cases/case4-pfc/ir.json --gerber cases/case4-
 
 `viaDrills` 记录嘉立创专业版 4.1.123、生成器 0.3 的过孔表核对结果。请保留同目录的 `Drill_PTH_Through_Via.DRL`，选公制 4:5、绝对坐标。读取器逐孔检查孔心、孔径和重复次数，单独报告等径安装孔的闪绘。没有这份文件时，普通铜层核对不提供钻孔结论。仅凭钻孔表不能确认孔壁电气连接。焊盘孔、非金属化孔和其他钻孔格式不在此项内。
 
+铜层上的文字和图片需复核实际铜形。已声明的原生 Text、Image 组可在 `layers[].gerber.graphics` 查看。它们单独统计，能读取的正片仍参与制造侧连通分析。未确认的负片擦除不推断连接。没有保存填充结果的覆铜也列为待核，先保留原始文件，再用独立副本核对重铺影响。
+
 `trackLines` 单列嘉立创直线与制造走线的核对。查看 `missing`、`widthDifferences` 和 `ambiguous`。即使采样点落在铜上，独立走线记录也可能缺失。请按原板对象 ID 核对实际载入情况，不能按某个线长阈值删去原始线段。
 
 `cutouts` 对照多层 FILL 槽孔。请保留 `Gerber_BoardOutlineLayer.GKO` 与 `Drill_NPTH_Through.DRL`。板框文件中的已核实槽孔路径只在计算外框尺寸时分离。圆槽也可以在同目录的非金属化钻孔表中定位，不据此确认整张 NPTH 表。旧 IR 只有槽孔总数时请重新导入。版图只闭合了部分外框时，即使尺寸相合也记为待核。
@@ -913,7 +915,7 @@ GET  /api/export/:id/report.html|verdict.json|model.json|opens.csv
 最小门禁（离线，无客户端）：
 
 ```yaml
-- run: node --test                                                   # 969 条单测（71 个文件）
+- run: node --test                                                   # 972 条单测（71 个文件）
 - run: node bin/copperledger.js selftest
 - run: node bin/copperledger.js cases
 - run: node bin/copperledger.js site --out site                # 静态站点能生成（页数/零外链在 CI 里另查）

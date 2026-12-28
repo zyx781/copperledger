@@ -1514,3 +1514,28 @@ test('F225 混入其他图元、嵌套和未知导出配置不得用作走线证
   }
   assert.equal(run(short225,'Track',0.02,'G04 Gerber Generator version 0.3*G04 Object Configs: Pad*').trackLines.confirmed,false);
 });
+test('F226 原生文字区域只在有相同源声明时分开计数，制造铜仍进连通',()=>{
+  const ir=epro215({x:0,y:0}),g=plots215();
+  const art='G04 Gerber Generator version 0.3*';
+  const plot='G04 Text Start*G36*G01X400000Y400000D02*X500000Y400000D01*X500000Y500000D01*X400000Y500000D01*X400000Y400000D01*G37*G04 Text End*';
+  const run=t=>reconcile(ir,[native215('a.GTL',art+g.top.replace('M02*',t+'M02*')),
+    native215('b.GBL',art+g.bottom),native215('c.GKO',art+g.outline)]);
+  assert.equal(run(plot).verdict,'mismatch');
+  ir.exportMeta.copperGraphics=[{id:'t',group:'Text',layer:1}];
+  const r=run(plot);
+  assert.equal(r.verdict,'incomplete');
+  assert.equal(r.layers[0].gerber.graphics.regions,1);
+  assert.equal(r.layers[0].gerber.bbox.maxX,5);
+  assert.equal(r.layers[0].gerber.copperBox.maxX,1);
+  assert.equal(r.crossCheck.gerber.prims,5);
+  assert.equal(run(plot.replace('G04 Text End*','')).verdict,'mismatch');
+  assert.equal(run(plot.replaceAll('Text','Image')).verdict,'mismatch');
+  assert.equal(run('').verdict,'incomplete');
+});
+test('F226 缺少已保存的填充时其余面积一致仍须复核',()=>{
+  const ir=epro215({x:0,y:0}),g=plots215();
+  ir.exportMeta.pours={empty:1};
+  const r=reconcile(ir,[native215('a.GTL',g.top),native215('b.GBL',g.bottom),native215('c.GKO',g.outline)]);
+  assert.equal(r.verdict,'incomplete');
+  assert.ok(r.checks.some(t=>t.ok===null&&t.name.includes('未保存填充')));
+});

@@ -1195,7 +1195,12 @@ export function docToBoard(doc, docsByUuid, opts = {}) {
   const canvas = canvases.length===1 && canvases[0].body;
   const hasOrigin = canvas && [canvas.originX,canvas.originY].every(Number.isFinite);
   if (canvases.length && !hasOrigin) warnings.push('画布原点无效或不唯一，不能据此换算 Gerber 坐标。');
+  const copperGraphics=['STRING','IMAGE'].flatMap(type=>picks(doc,type)
+    .filter(t=>copperLayers.includes(t.body.layerId))
+    .map(t=>({id:String(t.hdr.id),layer:t.body.layerId,group:type==='STRING'?'Text':'Image'})));
+  if(copperGraphics.length)warnings.push(copperGraphics.length+' 个铜层文字或图片的实际铜形没进 IR，不是没有。请复核同版制造文件。');
   board.exportMeta = {
+    ...(copperGraphics.length ? {copperGraphics} : {}),
     channel: 'epro2-offline',
     ...(hasOrigin ? {canvasOriginMm:{x:canvas.originX*MIL,y:canvas.originY*MIL}} : canvases.length ? {canvasOriginInvalid:true} : {}),
     docUuid: doc.uuid,

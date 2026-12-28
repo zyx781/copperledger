@@ -102,6 +102,8 @@ export function parseGerber(text) {
   let jlc = false, dropStart = -1, dropError = false;
   let padStart = -1, padError = false, arcApprox = false;
   let circleStart = -1, circleError = false;
+  const graphics=[];
+  let graphic=null,graphicError=false;
   let profileStarts = null;
   let inTracks=false, trackSeen=false, trackError=false;
   let viaGroup = null, viaError = false, viaSeen = false;
@@ -228,6 +230,15 @@ export function parseGerber(text) {
         if (/^EasyEDA Pro v\d+\.\d+\.\d+(?:,|$)/.test(comment)) jlc = true;
         if (jlc && / (Start|End)$/.test(comment)) {
           plane.comment(comment,!regions.length && !draws.length && !flashes.length,regionMode);
+          // 只保存完整的原生图形区段。不得把任意注释后的铜归为图形。
+          const art=/^(Text|Image) (Start|End)$/.exec(comment);
+          if(art?.[2]==='Start' && !graphic && !regionMode && !plane.active && !plane.clear){
+            graphic={group:art[1],draw:draws.length,region:regions.length,flash:flashes.length};
+          }else if(art?.[2]==='End' && graphic?.group===art[1] && !regionMode && !plane.clear &&
+            graphic.flash===flashes.length && (graphic.draw<draws.length || graphic.region<regions.length)){
+            graphics.push({...graphic,drawEnd:draws.length,regionEnd:regions.length});
+            graphic=null;
+          }else if(art || graphic)graphicError=true;
           if(comment==='Track Start' && !trackSeen && !regionMode)inTracks=trackSeen=true;
           else if(comment==='Track End' && inTracks && !regionMode)inTracks=false;
           else if(inTracks || comment.startsWith('Track '))trackError=true;
@@ -376,6 +387,10 @@ export function parseGerber(text) {
   stats.emptyComponents=attributes.emptyComponents();
   const bbox=gerberBounds({flashes,draws,regions});
 
+  if(graphic || graphicError){
+    graphics.length=0;
+    unsupported.push('嘉立创铜层图形分组不完整，文字或图片的归属没进 IR，不是没有。');
+  }
   if (inTracks || trackError) {
     trackError=true;
     for (const d of draws)delete d.trackLine;
@@ -431,6 +446,7 @@ export function parseGerber(text) {
     standardFrame: standardFrame && formatSeen && unitSeen && !stats.lpcPolarityBlocks,
     ...(jlc ? {easyEdaFrame} : {}),
     ...(jlc && profileStarts ? {profileStarts} : {}),
+    ...(graphics.length ? {graphics} : {}),
     ...(trackSeen ? {hasTrackGroup:true} : {}),
     ...(trackError ? {trackError:true} : {}),
     ...(unconfirmedErasures ? {unconfirmedErasures} : {}),

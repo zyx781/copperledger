@@ -34,6 +34,7 @@ import { kicadGerberLayers, kicadPadLabels, attachGerberLabels, padCopperEvidenc
 import { kicadFootprintCopper } from './footprint.js';
 import { irCopperCoverage } from './coverage.js';
 import { gerberBounds } from './parse.js';
+import { nativePlot } from './easyeda-drill.js';
 import { checkTrackLines } from './easyeda-lines.js';
 import { checkViaDrills } from './easyeda-drill.js';
 import { easyEdaLayers, checkCutouts, easyEdaRegionPads, easyEdaCircleFills, checkPlaneZones } from './easyeda.js';
@@ -254,6 +255,10 @@ function compareLayers(ir,gerberLayers,opts){
     name:'过孔内层焊环', ok:null,
     detail:'存在无法确认的隐藏层声明，不能按全层过孔作出通过结论。',
   });
+  if(ir.exportMeta?.channel==='epro2-offline' && ir.exportMeta.pours?.empty>0)checks.push({
+    name:'未保存填充结果的覆铜',ok:null,
+    detail:ir.exportMeta.pours.empty+' 块覆铜没有可用的 POURED 结果。仅核对已保存的铜，不能代替重铺后的检查。'
+  });
   const strokes=ir.exportMeta?.pours?.pendingStrokes;
   if (strokes!==undefined && strokes!==0) {
     checks.push({name:'覆铜描边覆盖范围',ok:null,
@@ -306,6 +311,22 @@ function compareLayers(ir,gerberLayers,opts){
     if (layerId === null || layerId === 'outline') continue;
     const box = irByLayer.get(layerId) ?? { pads: 0, vias: 0, tracks: 0, pours: 0, areaPadMm2: 0, areaViaMm2: 0, areaTrackMm2: 0, areaPourMm2: 0, bbox: null };
     const s = g.summary;
+    // 图形仍参加制造侧的连通检查。只将有源声明且分组完整的图形单列核算，
+    // 缺少独立的字形或像素模型时，不能把整层判为通过。
+    const declared=(ir.exportMeta?.copperGraphics??[]).filter(t=>t.layer===layerId);
+    const groups=eda?.origin && nativePlot(g) ? g.parsed.graphics??[] : [];
+    const arts=groups.filter(t=>declared.some(d=>d.group===t.group));
+    const graphicRegions=new Set(),graphicDraws=new Set();
+    for(const t of arts){
+      for(let i=t.region;i<t.regionEnd;i++)graphicRegions.add(g.parsed.regions[i]);
+      for(let i=t.draw;i<t.drawEnd;i++)graphicDraws.add(g.parsed.draws[i]);
+    }
+    const artCount=graphicRegions.size;
+    const artArea=[...graphicRegions].reduce((a,r)=>a+polyArea(r.pts),0);
+    const graphics=declared.length || groups.length ? {declared,groups,regions:artCount,draws:graphicDraws.size,areaMm2:artArea} : null;
+    if(graphics)checks.push({name:'层 '+layerId+'：铜层文字与图片',ok:null,
+      detail:'源文件声明 '+declared.length+' 个，按制造分组单列 '+artCount+' 块正片区域、'+graphicDraws.size+
+        ' 道描边。字形和图像铜未独立重建，需复核实际铜形和避空。'});
 
     // R12：解析器明确点名"不支持"的语义，几何上就是"少了一部分铜"。
     // 旧版把它写进 unsupported 列表后照样 pass；现在进入门禁：
@@ -359,8 +380,10 @@ function compareLayers(ir,gerberLayers,opts){
 
     // 与 Gerber 比"板内铜"：板外焊盘（F89）编辑器不画，混进来会把差值算成缺铜（F108）。
     const irBoxForCmp = box.bboxInBoard ?? box.bbox;
-    const copperBox=mounts.length ? gerberBounds({...g.parsed,
-      flashes:g.parsed.flashes.filter(f=>!drill.excluded.has(f))}) : s.bbox;
+    const copperBox=mounts.length || arts.length ? gerberBounds({
+      flashes:g.parsed.flashes.filter(f=>!drill?.excluded?.has(f)),
+      draws:g.parsed.draws.filter(d=>!graphicDraws.has(d)),
+      regions:g.parsed.regions.filter(r=>!graphicRegions.has(r))}) : s.bbox;
     const cmp = bboxCompare(copperBox, irBoxForCmp, tolMm);
     // 同尺寸 + 只是平移 = 坐标系原点不同，不是"Gerber 多画了铜"（F108）。
     const alignedByTranslation = !kicad && !eda?.origin && cmp.contained === false && cmp.sameExtent === true;
@@ -387,7 +410,7 @@ function compareLayers(ir,gerberLayers,opts){
       detail:`IR ${planes.expected} 块 / ${planes.irHoles} 孔，Gerber ${planes.found} 块 / ${planes.plotHoles} 孔，外形和所属孔均对应 ${planes.matched} 块。`});
     const tdCount = s.teardrops ?? 0, tdIr = box.teardrops ?? 0;
     const tdArea = s.areaTeardropMm2 ?? 0, tdWant = box.areaTeardropMm2 ?? 0;
-    const otherArea = s.areaRegionMm2 - tdArea - (padRegions?.areaMm2??0);
+    const otherArea = s.areaRegionMm2 - tdArea - (padRegions?.areaMm2??0) - artArea;
     if (offlineFills && (tdCount || tdIr)) {
       const paired = tdIr === tdCount && tdWant > 0 && Math.abs(tdArea/tdWant-1) <= areaTol;
       checks.push({
@@ -402,13 +425,13 @@ function compareLayers(ir,gerberLayers,opts){
     const irFillNote = inFlashes ? `，扣除 ${inFlashes} 个单独核实的圆形闪绘后 ${regionWant.toFixed(2)} mm²` : '';
     if (offlineFills && box.pours > 0) {
       const ratio = regionWant > 0 ? otherArea / regionWant : null;
-      const ok = !remaining ? s.regions === tdCount + inRegions :
+      const ok = !remaining ? s.regions === tdCount + inRegions + artCount :
         ratio === null ? null : Math.abs(ratio - 1) <= areaTol;
       pourCheck = { ratio, ok };
       checks.push({
         name: `层 ${layerId}：覆铜填充面积 ↔ Gerber region`,
-        ok: ok !== false,
-        detail: `IR ${box.areaPourMm2.toFixed(2)} mm²（${box.pours} 块填充${irFillNote}）vs Gerber ${otherArea.toFixed(2)} mm²（${s.regions-tdCount-inRegions} 块剩余区域），比 ${ratio === null ? 'n/a' : ratio.toFixed(4)}`,
+        ok,
+        detail: `IR ${box.areaPourMm2.toFixed(2)} mm²（${box.pours} 块填充${irFillNote}）vs Gerber ${otherArea.toFixed(2)} mm²（${s.regions-tdCount-inRegions-artCount} 块剩余区域），比 ${ratio === null ? 'n/a' : ratio.toFixed(4)}`,
       });
     }
 
@@ -421,6 +444,7 @@ function compareLayers(ir,gerberLayers,opts){
         areaTotalMm2: s.areaTotalMm2,
         ...(tdCount ? {teardrops:tdCount,areaTeardropMm2:tdArea} : {}),
         ...(padRegions ? {padRegions} : {}),
+        ...(graphics ? {graphics,copperBox} : {}),
         ...(circles ? {circleFills:circles} : {}),
         ...(mounts.length ? {mechanicalFlashes:mounts.length,copperBox} : {}),
         ...(planes ? {planes,rawRegions:s.rawRegions} : {}),
@@ -448,7 +472,7 @@ function compareLayers(ir,gerberLayers,opts){
       pourCheck,
       // 覆铜：编辑器通道的 IR 只有轮廓、Gerber 是真实填充 —— 口径不同，只报数不判定
       pourNote: box.pours
-        ? `IR 覆铜 ${box.pours} 块、面积 ${box.areaPourMm2.toFixed(2)} mm²（${offlineFills ? '填充结果' : kicad ? '板文件保存的填充，部分可能待核，不按面积判定' : '只有轮廓，与 Gerber 的填充不可比'}${irFillNote}）。Gerber 剩余区域 ${s.regions-tdCount-inRegions} 块、面积 ${otherArea.toFixed(2)} mm²`
+        ? `IR 覆铜 ${box.pours} 块、面积 ${box.areaPourMm2.toFixed(2)} mm²（${offlineFills ? '填充结果' : kicad ? '板文件保存的填充，部分可能待核，不按面积判定' : '只有轮廓，与 Gerber 的填充不可比'}${irFillNote}）。Gerber 剩余区域 ${s.regions-tdCount-inRegions-artCount} 块、面积 ${otherArea.toFixed(2)} mm²`
         : box.pourStrokePaths ? `本层有 ${box.pourStrokePaths} 条覆铜描边路径，无填充区域` : 'IR 里这一层没有覆铜',
     });
   }

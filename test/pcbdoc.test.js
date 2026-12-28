@@ -890,3 +890,13 @@ test('F224 槽孔保留独立几何，大圆角按指定弦高细分，嵌套开
   assert.ok(Math.abs(meta.cutouts[1].circle.diameter-1.524)<1e-9);
   assert.ok(meta.warnings.some(t=>t.includes('槽孔 s2')&&t.includes('没进 IR')));
 });
+test('F226 只登记铜层的文字与图片，不把丝印或图片边框当铜',()=>{
+  const data=[rec('DOCHEAD',undefined,{docType:'PCB',uuid:'graphics'}),
+    rec('LAYER','["LAYER",1]',{layerType:'TOP',use:true}),
+    rec('LAYER','["LAYER",3]',{layerType:'TOP_SILK',use:true}),
+    rec('STRING','a',{layerId:1}),rec('IMAGE','b',{layerId:1}),rec('STRING','s',{layerId:3})];
+  const [doc]=splitDocuments(parseRecordStream(data.join('\n')).records);
+  const {board,meta}=docToBoard(doc,new Map());
+  assert.deepEqual(meta.copperGraphics,[{id:'a',layer:1,group:'Text'},{id:'b',layer:1,group:'Image'}]);
+  assert.equal(board.prims.length,0);
+});
