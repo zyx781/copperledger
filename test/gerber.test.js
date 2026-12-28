@@ -1585,3 +1585,28 @@ test('F228 两个同网接点不算跨网，只有直接接触异网的无网焊
   pad.layerIds=[2];
   assert.equal(run().crossCheck.ir.padBridges,undefined);
 });
+
+const text229=(prior='',hole=box216(1,1,1))=>'G04 Gerber Generator version 0.3*G04 Layer: TopLayer*'+
+  '%FSLAX45Y45*%%MOMM*%%ADD10C,0.2*%D10*'+prior+'G04 Text Start*'+box216(0,0,3)+
+  '%LPC*%'+hole+'%LPD*%G04 Text End*M02*';
+test('F229 原生文字负片只在本字形里挖孔，面积和连通均扣掉字孔',()=>{
+  const {parsed,summary}=native215('a.GTL',text229('X-100000Y0D02*X-100000Y300000D01*'));
+  assert.equal(summary.textHoles,1);
+  assert.equal(summary.areaRegionMm2,8);
+  const {prims}=gerberToPrims(parsed,1);
+  assert.equal(prims.find(p=>p.kind==='pour').holes.length,1);
+  assert.equal(parsed.graphics[0].regionEnd,1);
+  assert.equal(parsed.stats.regions,2);
+});
+test('F229 文字镂空越界、早先的铜、组不完整、非原生输出和混合极性均不能放行',()=>{
+  const t=text229();
+  for(const code of [text229('',box216(2.5,2.5,1)),text229(box216(1,1,1)),
+    text229('X95000Y0D02*X95000Y300000D01*'),text229('X120000Y120000D03*'),
+    t.replace('G04 Text End*',''),t.replace('version 0.3','version 0.4'),
+    t.replace('TopLayer','InnerLayer1'),t.replace('%LPD*%',''),
+    t.replace('%LPC*%','%LPC*%X0Y0D02*'),t.replace('%LPD*%',box216(1,1,1)+'%LPD*%')]){
+    const {parsed}=native215('a.GTL',code);
+    assert.equal(parsed.unconfirmedErasures,true,code);
+    assert.equal(gerberToPrims(parsed,1).prims.length,0);
+  }
+});

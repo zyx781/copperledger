@@ -332,7 +332,8 @@ function compareLayers(ir,gerberLayers,opts){
       for(let i=t.draw;i<t.drawEnd;i++)graphicDraws.add(g.parsed.draws[i]);
     }
     const artCount=graphicRegions.size;
-    const artArea=[...graphicRegions].reduce((a,r)=>a+polyArea(r.pts),0);
+    const artArea=[...graphicRegions].reduce((a,r)=>a+polyArea(r.pts)-
+      (r.holes??[]).reduce((n,h)=>n+polyArea(h),0),0);
     const graphics=declared.length || groups.length ? {declared,groups,regions:artCount,draws:graphicDraws.size,areaMm2:artArea} : null;
     if(graphics)checks.push({name:'层 '+layerId+'：铜层文字与图片',ok:null,
       detail:'源文件声明 '+declared.length+' 个，按制造分组单列 '+artCount+' 块正片区域、'+graphicDraws.size+
@@ -652,7 +653,7 @@ function compareLayers(ir,gerberLayers,opts){
       '三源指：PCB 网络声明（PAD_NET/net 字段）／版图铜几何／制造输出。原理图网表与 PCB 的完整一致性是独立能力，不在本对账里',
       '面积按图元面积之和统计，未扣除重叠，绝对值不等于实际铜面积',
       '矩形/长圆光圈沿线段扫过的面积是近似（见 approximated.draws）',
-      '已核对 KiCad 与嘉立创各四类宏闪绘。嘉立创内电层仅接受经包含性检查的 PlaneZone 局部避空。其他宏、擦除极性和步进重复默认 incomplete，policy=fail 时 mismatch。',
+      '已核对 KiCad 与嘉立创各四类宏闪绘。嘉立创局部避空限经过验证的内电层 PlaneZone 和外层文字镂空。其他宏、擦除极性和步进重复默认 incomplete，policy=fail 时 mismatch。',
       '总面积按图元求和，仅作参考。嘉立创离线覆铜区域及明确分组的泪滴分别核对，D01 描边不重复加入 G36 区域面积。',
       '仅 epro2-offline 比较覆铜面积。KiCad 实填区域按图元参与贴合，未确认的填充另列。',
       kicad ? '按 KiCad 文件用途和板层顺序对齐，Gerber 的 Y 取反到板坐标。未拟合平移或旋转。焊盘标注按位号、脚号、层和中心点核对，位置容差 0.001 mm。'

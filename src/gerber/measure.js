@@ -121,6 +121,7 @@ export function summarizeGerber(g) {
     flashes: g.flashes.length,
     draws: g.draws.length,
     regions: g.regions.length,
+    ...(g.stats?.textHoles?{textHoles:g.stats.textHoles,rawRegions:g.stats.regions}:{}),
     ...(g.stats?.planeZones?{planeZones:g.stats.planeZones,planeHoles:g.stats.planeHoles,rawRegions:g.stats.regions}:{}),
     areaFlashMm2: +areaFlash.toFixed(4),
     areaDrawMm2: +areaDraw.toFixed(4),

@@ -10,7 +10,7 @@
  *  - `G01` 直线、`G02/G03` 圆弧（离散成折线）、`G36/G37` 区域填充、
  *    `G70/G71` 单位、`G75` 多象限、`D01/D02/D03`、`Dnn` 选光圈、`M02`
  *  - TF、TO.P、TO.N、TD 属性含 KiCad 的 G04 #@! 写法。只记录闪绘焊盘标注。
- *  - `%LPD*%` / `%LPC*%` 仅支持嘉立创内电层 PlaneZone 经过包含性检查的局部擦除。其他 LPC 降级。
+ *  - `%LPD*%` / `%LPC*%` 仅支持嘉立创内电层 PlaneZone 和外层文字经过包含性检查的局部擦除。其他 LPC 降级。
  *  - `%AM…%` 光圈宏：识别 KiCad 和嘉立创各四类模板的闪绘，其余宏明确列出。
  *
  * ## 为什么只做子集
@@ -98,6 +98,8 @@ export function parseGerber(text) {
   let singleQuadrant = false;
   let regionMode = false;
   const plane=planeExposure();
+  const plot={regions,draws,flashes,apertures};
+  let textSafe=true;
   // F214 只有嘉立创导出头和完整的同名分组可以提供泪滴来源，注释不改变实际几何。
   let jlc = false, dropStart = -1, dropError = false;
   let padStart = -1, padError = false, arcApprox = false;
@@ -198,7 +200,7 @@ export function parseGerber(text) {
         } else if (c.startsWith('AM')) {
           unsupported.push('光圈宏未独立成块。没进 IR，不是没有。');
         } else if (c === 'LPD' || c === 'LPC') {
-          plane.polarity(c==='LPC',regionMode);
+          plane.polarity(c==='LPC',regionMode,graphic,plot);
           if(c==='LPC')stats.lpcPolarityBlocks++;
         } else if (c.startsWith('TF') || c.startsWith('TA') || c.startsWith('TO') || c.startsWith('TD')) {
           attributes.read(c);
@@ -280,6 +282,7 @@ export function parseGerber(text) {
         else if (g === 3) interpolate = 3;
         else if (g === 36) {
           if (plane.active && regionMode) plane.fail();
+          if (regionMode) textSafe=false;
           if (padStart>=0 && regionMode) padError=true;
           arcApprox = false;
           regionMode = true;
@@ -288,6 +291,8 @@ export function parseGerber(text) {
           regionNet = attributes.net();
         }
         else if (g === 37) {
+          if (!regionMode || contour.length<4 || contour[0].x!==contour.at(-1).x ||
+              contour[0].y!==contour.at(-1).y || (graphic && arcApprox)) textSafe=false;
           if (padStart>=0 && (!regionMode || contour.length<4 || contour[0].x!==contour.at(-1).x ||
               contour[0].y!==contour.at(-1).y)) padError=true;
           if (plane.active && (!regionMode || contour.length<4 ||
@@ -344,6 +349,7 @@ export function parseGerber(text) {
 
       if (plane.active && (!regionMode || !(op===2 && !contour.length || op===1 && contour.length))) plane.fail();
       if (regionMode) {
+        if (!((op===2 && !contour.length) || (op===1 && contour.length))) textSafe=false;
         if (padStart>=0 && ((op===2 && contour.length) || op===3 || (op===1 && !contour.length))) padError=true;
         if (op===1 && interpolate!==1) arcApprox=true;
         if ((op===2 && contour.length) || (op===1 && interpolate!==1) ||
@@ -429,7 +435,9 @@ export function parseGerber(text) {
     intDigits===4 && decDigits===5 && comments.filter(s=>s.startsWith('Scale:')).join('')===
       'Scale: 100 percent, Rotated: No, Reflected: No';
   const inner=comments.filter(s=>s.startsWith('Layer:')).join('');
-  const unconfirmedErasures=plane.finish(easyEdaFrame && /^Layer: InnerLayer(?:[1-9]|[12]\d|30)$/.test(inner),unsupported,stats);
+  const unconfirmedErasures=plane.finish(easyEdaFrame && /^Layer: InnerLayer(?:[1-9]|[12]\d|30)$/.test(inner),unsupported,stats,
+    easyEdaFrame && textSafe && !regionMode && /^Layer: (Top|Bottom)Layer$/.test(inner) &&
+    comments.filter(c=>c.startsWith('Gerber Generator version')).join('')==='Gerber Generator version 0.3',plot);
   return {
     unit: 'mm',
     format: { intDigits, decDigits, absolute },

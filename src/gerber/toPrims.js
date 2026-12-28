@@ -131,7 +131,7 @@ export function gerberToPrims(g, layerId) {
       layerIds: [layerId], locked: false,
       name: '', priority: 0,
       poly: r.pts,
-      ...(r.planeZone ? {holes:r.holes??[],geometrySource:'filled'} : {}),
+      ...(r.planeZone || r.holes?.length ? {holes:r.holes??[],geometrySource:'filled'} : {}),
       ...(r.component || r.netName ? {raw:{component:r.component,netName:r.netName,regionIndex:index}} : {}),
     });
     meta.regions++;
