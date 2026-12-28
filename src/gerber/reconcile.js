@@ -36,7 +36,7 @@ import { irCopperCoverage } from './coverage.js';
 import { gerberBounds } from './parse.js';
 import { nativePlot } from './easyeda-drill.js';
 import { checkTrackLines } from './easyeda-lines.js';
-import { checkViaDrills } from './easyeda-drill.js';
+import { checkViaDrills, separateSurfacePads } from './easyeda-drill.js';
 import { easyEdaLayers, checkCutouts, easyEdaRegionPads, easyEdaCircleFills, checkPlaneZones } from './easyeda.js';
 
 /**
@@ -216,7 +216,7 @@ export function bboxCompare(inner, outer, tolMm) {
  * @param {any} ir
  * @param {{name:string, summary:any, parsed?:any}[]} gerberLayers 已解析并汇总的 Gerber 层
  * @param {{tolMm?:number, areaTolRatio?:number, coverageMin?:number,
- *          viaDrills?:{name:string,text:string}[], npth?:{name:string,text:string}[],
+ *          viaDrills?:{name:string,text:string}[], pth?:{name:string,text:string}[], npth?:{name:string,text:string}[],
  *          unsupportedPolicy?:'unknown'|'fail'|'ignore', layerMap?:Record<string,number>}} [opts]
  */
 export function reconcile(ir, gerberLayers, opts = {}) {
@@ -506,7 +506,8 @@ function compareLayers(ir,gerberLayers,opts){
     // 原图、面积汇总及原始闪绘总数保留，只有铜连通与采样跳过已核实的等径孔圆盘。
     const exposed=drill?.excluded?.size ? prepared.map(g=>!Number.isInteger(g.layer) ? g :
       {...g,parsed:{...g.parsed,flashes:g.parsed.flashes.filter(f=>!drill.excluded.has(f))}}) : prepared;
-    const gconn = gerberConnectivity(exposed);
+    const separate=eda && drill?.report?.confirmed ? separateSurfacePads(ir,eda,opts.pth,opts.viaDrills) : null;
+    const gconn = gerberConnectivity(exposed,separate?.flashes);
     const missingLines=new Set(trackLines?.missing?.map(t=>t.uid));
     const join = joinNetsOntoGerber(ir, gconn, {missingLines});
     const irConn = buildConnectivity(ir, {collectPadBridges:!!eda});
@@ -517,6 +518,7 @@ function compareLayers(ir,gerberLayers,opts){
         prims: gconn.meta.prims,
         components: gconn.meta.components,
         throughConnections: gconn.meta.throughConnections,
+        ...(separate?.pairs.length ? {separateSurfacePads:separate.pairs} : {}),
         partialThroughConnections: gconn.meta.partialThroughConnections,
         approximated: gconn.meta.approximated,
         skipped: gconn.meta.skipped,

@@ -46,7 +46,7 @@ export function gerberBounds({flashes,draws,regions}) {
 /**
  * @typedef {{shape:string, params:number[], diameter?:number, name?:string, points?:Pt[], radius?:number, viaPad?:boolean, smdPad?:boolean, washerPad?:boolean} } Aperture
  * @typedef {{x:number,y:number}} Pt
- * @typedef {{kind:'flash', x:number,y:number, ap:number, circleFill?:boolean, viaGroup?:boolean, pad?:{ref:string,pin:string,net:string|null}, netName?:string, component?:string}} Flash
+ * @typedef {{kind:'flash', x:number,y:number, ap:number, circleFill?:boolean, viaGroup?:boolean, padGroup?:boolean, pad?:{ref:string,pin:string,net:string|null}, netName?:string, component?:string}} Flash
  * @typedef {{kind:'draw', a:Pt, b:Pt, ap:number, profileArc?:boolean, trackLine?:boolean, component?:string, netName?:string}} Draw
  * @typedef {{kind:'region', pts:Pt[], component?:string, netName?:string, teardrop?:boolean, padRegion?:boolean, arcApprox?:boolean, planeZone?:boolean, holes?:Pt[][]}} Region
  * @typedef {Flash|Draw|Region} GerberPrim
@@ -367,7 +367,7 @@ export function parseGerber(text) {
         const pad = attributes.pad();
         // 内层的通孔闪绘可能只有 .C 和 .N。不能凭位号补猜脚号，也不能丢失网络。
         const component=attributes.graphic(), netName=attributes.net();
-        flashes.push({ kind: 'flash', x: nx, y: ny, ap: curAp, ...(pad ? {pad} : {}),
+        flashes.push({ kind: 'flash', ...(padStart>=0 ? {padGroup:true} : {}), x: nx, y: ny, ap: curAp, ...(pad ? {pad} : {}),
           ...(component ? {component} : {}), ...(netName ? {netName} : {}) });
         stats.flashes++;
       } else if (op === 1) {
@@ -412,6 +412,7 @@ export function parseGerber(text) {
   }
   if (padError || padStart >= 0) {
     for (const r of regions) delete r.padRegion;
+    for (const f of flashes) delete f.padGroup;
     unsupported.push('嘉立创焊盘分组或区域轮廓不完整，不能作为焊盘核数。');
   }
   if (dropError || dropStart >= 0) {

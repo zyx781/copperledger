@@ -120,12 +120,43 @@ function alignPinNumbers(part,pads,byUuid,knownNets,pins,replace,omit,audit) {
   return pads;
 }
 
+// 嘉立创板内封装换过编号后，旧 PAD_NET 的 ID 可能仍指向一个存在但编号不同的焊盘。
+// 仅接受封装内完整的一一置换。空网名随编号保留，不从周围铜反推。
+function alignLocalNumbers(part,pads,byUuid,knownNets,pins,replace,audit) {
+  const {id,ref,explicit,comp}=part;
+  if(pads.length<3 || ![1,2].includes(comp.layerId) ||
+     new Set(pads.map(p=>p.num)).size!==pads.length ||
+     new Set(pads.map(p=>p.id)).size!==pads.length ||
+     pads.some(p=>p.id===p.num || !/^[1-9]\d*$/.test(p.num) || (p.net && !knownNets.has(p.net))))return;
+  const defs=(byUuid.get(explicit)??[]).filter(d=>d.docType==='FOOTPRINT');
+  if(defs.length!==1 || picks(defs[0],'VIA').length)return;
+  const actual=picks(defs[0],'PAD');
+  if(actual.length!==pads.length || actual.some(({body:b,hdr:h})=>
+    !h.id || b.hole || ![1,2].includes(b.layerId) || b.layerId!==actual[0].body.layerId ||
+    b.defaultPad?.padType!=='RECT' || b.specialPad?.length ||
+    ![b.centerX,b.centerY,b.defaultPad.width,b.defaultPad.height].every(Number.isFinite) ||
+    b.defaultPad.width<=0 || b.defaultPad.height<=0))return;
+  const ids=new Map(actual.map(t=>[String(t.body.num),String(t.hdr.id)]));
+  const values=new Set(ids.values());
+  if(ids.size!==pads.length || values.size!==pads.length ||
+     pads.some(p=>!ids.has(p.num) || !values.has(p.id) ||
+       (pins?.get(ref+'-'+p.num)??[]).some(net=>p.net && net!==p.net)))return;
+  for(const p of pads){
+    const to=ids.get(p.num);
+    if(p.id===to)continue;
+    const key=keyedId(p.r.hdr.id).slice();
+    audit.permuted.push({id,ref,footprint:explicit,num:p.num,net:p.net,from:p.id,to});
+    p.id=key[3]=to;
+    replace.set(p.r,{...p.r,hdr:{...p.r.hdr,id:JSON.stringify(key)}});
+  }
+}
+
 // 同一 UUID 的空壳可跳过。非空副本的封装引用或焊盘几何冲突则保持缺失。
 export function associateBoard(doc, docs, {proof,sourceSha256}={}) {
   const pins=proof ? readBindings(proof,doc.uuid,sourceSha256) : null;
   const byUuid=new Map(), attrs=new Map(), bindings=new Map(), refs=new Map(), blankFp=new Map();
   const knownNets=new Set(picks(doc,'NET').map(r=>keyedId(r.hdr.id)?.[1]).filter(Boolean));
-  const audit={byNumber:[],redundant:[],remapped:[],unresolved:[],vias:[],recovered:[],blocked:[],confirmed:0,filled:[],conflicts:[],unbound:[],duplicatePads:[],netlistSha256:proof?.bindings.sha256};
+  const audit={byNumber:[],permuted:[],redundant:[],remapped:[],unresolved:[],vias:[],recovered:[],blocked:[],confirmed:0,filled:[],conflicts:[],unbound:[],duplicatePads:[],netlistSha256:proof?.bindings.sha256};
   for (const d of docs) if (d.uuid && ['DEVICE','FOOTPRINT'].includes(d.docType)) group(byUuid,d.uuid,d);
   for (const r of picks(doc,'ATTR')) {
     const id=String(r.body.parentId);
@@ -150,6 +181,9 @@ export function associateBoard(doc, docs, {proof,sourceSha256}={}) {
   for(const {id,ref,device,hasFp,explicit,comp} of parts) {
     let pads=bindings.get(id)??[];
     if(!pads.length)continue;
+    if(ref && refs.get(ref)?.length===1 && !invalid.has(id) && explicit===doc.uuid+'_'+id &&
+       attrs.get(id).filter(a=>a.key==='Footprint').length===1)
+      alignLocalNumbers({id,ref,explicit,comp},pads,byUuid,knownNets,pins,replace,audit);
     if(explicit && ref && refs.get(ref)?.length===1 && !invalid.has(id) && explicit!==doc.uuid+'_'+id &&
        ['Footprint','Device'].every(k=>attrs.get(id).filter(a=>a.key===k).length===1))
       pads=alignPinNumbers({id,ref,explicit,device,comp},pads,byUuid,knownNets,pins,replace,omit,audit);
@@ -206,7 +240,7 @@ export function associateBoard(doc, docs, {proof,sourceSha256}={}) {
     // 同一器件出现冲突时，其他空引脚也不自动补。
     if(!conflict)for(const {p,net} of pending) {
       if(p.net) { audit.confirmed++; continue; }
-      replace.set(p.r,{...p.r,body:{...p.r.body,padNet:net}});
+      replace.set(p.r,{...(replace.get(p.r)??p.r),body:{...p.r.body,padNet:net}});
       audit.filled.push({id,ref,pad:p.num,padId:p.id,net});
     }
     const empty=pads.filter(p=>!p.net&&!replace.has(p.r));
@@ -223,7 +257,7 @@ export function linkedBoard(doc, docs, map, opts={}) {
   meta.associations=a;
   const recovered=new Set(a.recovered.map(r=>r.id));
   const remapped=new Map(a.remapped.map(r=>[r.id+'/'+r.to,r]));
-  const byNumber=new Map(a.byNumber.map(r=>[r.id+'/'+r.to,r]));
+  const byNumber=new Map([...a.byNumber,...a.permuted].map(r=>[r.id+'/'+r.to,r]));
   const filled=new Set(a.filled.map(r=>r.id+'/'+r.padId));
   for(const p of board.prims) if(p.kind==='pad' && p.raw?.component) {
     if(recovered.has(p.raw.component)) p.raw.footprintSource='DEVICE';
@@ -239,6 +273,7 @@ export function linkedBoard(doc, docs, map, opts={}) {
   }
   if(board.prims.filter(p=>p.raw?.footprintSource==='DEVICE').length!==expected)
     throw Error('关联后的焊盘数量与封装声明不符，未解析的焊盘没进 IR，不是没有');
+  if(a.permuted.length)meta.warnings.push(a.permuted.length+' 条板内封装焊盘 ID 与编号错位，已按完整编号一一对应恢复，详见 associations.permuted。');
   if(a.byNumber.length)meta.warnings.push(a.byNumber.length+' 条焊盘引用指向丝印，已按唯一编号和封装定义恢复，详见 associations.byNumber。');
   if(a.redundant.length)meta.warnings.push('已在导入副本中去掉 '+a.redundant.length+' 条成对反向的重复绑定，详见 associations.redundant。');
   if(a.remapped.length)meta.warnings.push('板上已有 '+a.remapped.length+' 个焊盘更换了 ID，已用器件库原编号及板上实际几何复核。');

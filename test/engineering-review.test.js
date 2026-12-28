@@ -321,3 +321,32 @@ test('F219 · 实际填充抵达孔壁才参与连通，避空、孤岛和待核
     assert.equal(c.summary.components, wanted);
   }
 });
+
+function local230(){
+  const {doc,docs}=sample();
+  doc.records[0].body={layerId:2,x:0,y:0,angle:0};
+  doc.records.push(rec('ATTR','f',{parentId:'x',key:'Footprint',value:'board_x'}),pad('3','VIN'));
+  const fp=docs[1];fp.uuid='board_x';
+  fp.records.push(rec('PAD','p3',structuredClone(fp.records[0].body)));
+  fp.records.forEach((p,i)=>Object.assign(p.body,{layerId:1,num:String(3-i),centerX:100*i}));
+  return {doc,docs,fp};
+}
+test('F230 板内封装编号完整置换，保留空网、旧 ID 和原始记录',()=>{
+  const {doc,docs,fp}=local230(),original=structuredClone(doc);
+  const {board,meta}=linkedBoard(doc,docs,new Map([[fp.uuid,fp]]));
+  const pins=board.prims.filter(p=>p.kind==='pad');
+  assert.equal(meta.associations.permuted.length,2);
+  assert.deepEqual(pins.map(p=>[p.padNumber,p.net,p.id,p.raw.previousPadId]),[
+    ['1','','x/p3','p1'],['2','GND','x/p2',undefined],['3','VIN','x/p1','p3']]);
+  assert.deepEqual(doc,original);
+});
+test('F230 缺号、重复、通孔、外部封装、库定义冲突或网名未知均不能覆盖原绑定',()=>{
+  for(const change of [
+    ({doc})=>doc.records.pop(),({fp})=>fp.records[0].body.num='2',
+    ({fp})=>fp.records[0].body.hole={diameter:1},({doc})=>doc.uuid='other',
+    ({fp,docs})=>docs.push(structuredClone(fp)),({doc})=>doc.records.at(-1).body.padNet='unknown',
+    ({doc})=>doc.records.at(-1).hdr.id='["PAD_NET","x","3","p2"]']){
+    const v=local230();change(v);
+    assert.equal(associateBoard(v.doc,v.docs).audit.permuted.length,0);
+  }
+});

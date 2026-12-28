@@ -1610,3 +1610,33 @@ test('F229 文字镂空越界、早先的铜、组不完整、非原生输出和
     assert.equal(gerberToPrims(parsed,1).prims.length,0);
   }
 });
+
+function opposed230(){
+  const ir=epro215({x:0,y:0}),g=plots215();
+  const rect='%ADD12R,0.3X0.4*%D12*G04 Pad Start*X800000Y800000D03*G04 Pad End*';
+  for(const l of [1,2])ir.prims.push({uid:l+3,id:'c'+l+'/p',kind:'pad',layerIds:[l],net:l===1?'A':'B',
+    x:8,y:8,rotation:90,shapeMm:['RECT',.4,.3,0],raw:{from:'COMPONENT',hole:null}});
+  const header='G04 Gerber Generator version 0.3*';
+  const via=drill223.split('\n').filter(l=>!l.includes('3.20000') && !['T02','X4Y3'].includes(l)).join('\n');
+  const plate=via.replace('Through_Via','Through');
+  const run=(text=plate,group=rect)=>reconcile(ir,[
+    native215('a.GTL',header+g.top.replace('M02*',group+'M02*')),
+    native215('b.GBL',header+g.bottom.replace('M02*',group+'M02*')),native215('c.GKO',g.outline)],
+    {viaDrills:[{name:file223,text:via}],pth:[{name:'Drill_PTH_Through.DRL',text}]}).crossCheck;
+  return {ir,plate,rect,run};
+}
+test('F230 双面同位同尺寸矩形贴片，独立焊盘声明和钻孔表一致才分离',()=>{
+  const {run}=opposed230(),r=run();
+  assert.equal(r.gerber.separateSurfacePads.length,1);
+  assert.equal(r.gerber.throughConnections,1);
+  assert.equal(r.join.multiNetCount,0);
+});
+test('F230 贯通孔、跨焊盘槽、缺钻孔、错误分组或焊盘不符都保留贯通候选',()=>{
+  const {ir,plate,rect,run}=opposed230();
+  for(const t of ['',plate.replace('M30','X8Y8\nM30'),plate.replace('M30','X6Y8G85X9Y8\nM30'),
+     plate.replace('X0Y2','X0Y3'),plate.replace('M30','X3Y2G85bad\nM30')])
+    assert.equal(run(t).join.multiNetCount,1);
+  assert.equal(run(plate,rect.replaceAll('Pad ','Other ')).join.multiNetCount,1);
+  ir.prims.at(-1).raw.hole={};
+  assert.equal(run().join.multiNetCount,1);
+});

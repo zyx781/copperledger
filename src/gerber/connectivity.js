@@ -30,7 +30,7 @@ import { layerOfFile } from './reconcile.js';
  * @param {{name:string, parsed:any, layer?:number|string|null}[]} layers 每份 Gerber 的解析结果
  * @returns {{board:any, conn:any, meta:any}}
  */
-export function gerberConnectivity(layers) {
+export function gerberConnectivity(layers, separateFlashes=new Set()) {
   /** @type {any[]} */
   const prims = [];
   const copperLayerIds = [];
@@ -53,7 +53,7 @@ export function gerberConnectivity(layers) {
       if (p.kind !== 'pad' || p.raw?.macro) continue;
       const flash = parsed.flashes[p.raw.flashIndex];
       // 独立圆形填充重复在多个层上也不能证明有钻孔。
-      if (parsed.easyEdaFrame && flash.circleFill) continue;
+      if (parsed.easyEdaFrame && (flash.circleFill || separateFlashes.has(flash))) continue;
       const ap = parsed.apertures.get(flash.ap);
       if (ap.smdPad || ap.washerPad || !ap.params?.length || !(ap.params[0] > 0)) continue;
       // 不把近邻坐标四舍五入成同一孔。保留光圈类型、多边形边数、转角和孔参数。

@@ -1,10 +1,10 @@
-// 只读取嘉立创专业版 4.1.123 / 生成器 0.3 导出的两种公制钻孔表。
+// 只读取嘉立创专业版 4.1.123 / 生成器 0.3 导出的公制钻孔表。
 // 按文件名和文件头双重区分，PTH 焊盘、盲埋孔及其他指令均不混入。
-function drillTable(text,npth=false) {
+function drillTable(text,npth=false,plated=false) {
   const lines=text.replace(/\r\n/g,'\n').replace(/\n$/,'').split('\n');
   let i=0;
   if(lines[i++]!==(npth?';TYPE=NON_PLATED':';TYPE=PLATED') ||
-     lines[i++]!==(npth?';Layer: NPTH_Through':';Layer: PTH_Through_Via') ||
+     lines[i++]!==(npth?';Layer: NPTH_Through':plated?';Layer: PTH_Through':';Layer: PTH_Through_Via') ||
      !/^;EasyEDA Pro Client v4\.1\.123, \d{4}-\d\d-\d\d \d\d:\d\d:\d\d$/.test(lines[i++]) ||
      lines[i++]!==';Gerber Generator version 0.3' || lines[i++]!=='M48' ||
      lines[i++]!=='METRIC,LZ,0000.00000')return null;
@@ -22,9 +22,11 @@ function drillTable(text,npth=false) {
     if(!diameter || !lines[i]?.startsWith('X'))return null;
     tools.delete(t);
     while(lines[i]?.startsWith('X')){
-      const xy=/^X(-?\d{1,4}(?:\.\d{1,5})?)Y(-?\d{1,4}(?:\.\d{1,5})?)$/.exec(lines[i++]);
-      if(!xy)return null;
-      holes.push({x:+xy[1],y:+xy[2],diameter,line:i});
+      const parts=lines[i++].split('G85');
+      if(parts.length>1 && (!plated || parts.length!==2))return null;
+      const xy=parts.map(t=>/^X(-?\d{1,4}(?:\.\d{1,5})?)Y(-?\d{1,4}(?:\.\d{1,5})?)$/.exec(t));
+      if(xy.some(p=>!p))return null;
+      holes.push({x:+xy[0][1],y:+xy[0][2],diameter,line:i,...(xy[1]?{end:{x:+xy[1][1],y:+xy[1][2]}}:{})});
     }
   }
   return !tools.size && lines[i]==='M30' && holes.length ? holes : null;
@@ -125,4 +127,58 @@ export function checkViaDrills(ir,eda,copperLayers,files,checks){
       detail:mounts.length+' 个等径孔，已核对 '+excluded.size+' 次闪绘。仅将有同位同径钻孔且逐层唯一的曝光排除出实心铜，不推断孔壁导通。'});
   }
   return {report:{...r,confirmed:ok,excludedFlashes:excluded.size},excluded};
+}
+
+// 同位、同尺寸的两面贴片电容不能仅因复用光圈被当成通孔。
+// 只在整张金属化钻孔表包含全部已核验过孔，且候选两面均有独立贴片证据时分开。
+export function separateSurfacePads(ir,eda,files,viaFiles){
+  const layers=eda.layers.filter(g=>Number.isInteger(g.layer));
+  if(files?.length!==1 || !/^Drill_PTH_Through\.DRL$/i.test(files[0]?.name) ||
+     typeof files[0].text!=='string' || !eda.origin || !layers.every(nativePlot) ||
+     new Set(layers.map(g=>g.layer)).size!==layers.length || viaFiles?.length!==1 ||
+     typeof viaFiles[0]?.text!=='string')return null;
+  const holes=drillTable(files[0].text,false,true), vias=drillTable(viaFiles[0].text);
+  if(!holes || !vias)return null;
+  const key=h=>[h.x,h.y,h.diameter].join('/');
+  const count=new Map();
+  for(const h of holes)if(!h.end)count.set(key(h),(count.get(key(h))??0)+1);
+  for(const v of vias){
+    const n=count.get(key(v));
+    if(!n)return null;
+    count.set(key(v),n-1);
+  }
+  const at=new Map();
+  for(const g of layers){
+    for(const f of g.parsed.flashes){
+      const k=f.x+'/'+f.y;
+      if(!at.has(k))at.set(k,[]);
+      at.get(k).push({f,layer:g.layer,ap:g.parsed.apertures.get(f.ap)});
+    }
+  }
+  const flashes=new Set(),pairs=[];
+  for(const group of at.values()){
+    if(group.length!==2 || ![1,2].every(id=>group.some(t=>t.layer===id)) ||
+       !group.every(t=>t.f.padGroup && !t.f.viaGroup && t.ap?.shape==='R' &&
+         t.ap.params.length===2 && t.ap.params.every(v=>v>0 && Number.isFinite(v))))continue;
+    const [{f,ap},other]=group, [w,h]=ap.params;
+    if(w!==other.ap.params[0] || h!==other.ap.params[1])continue;
+    const x=f.x-eda.origin.x,y=f.y-eda.origin.y;
+    // 槽孔用整个走刀包围盒，宁可放弃分离也不漏掉可能落在焊盘内的孔。
+    if(holes.some(t=>{
+      const b=t.end??t,r=t.diameter/2+0.00002;
+      return Math.min(t.x,b.x)<=x+w/2+r && Math.max(t.x,b.x)>=x-w/2-r &&
+             Math.min(t.y,b.y)<=y+h/2+r && Math.max(t.y,b.y)>=y-h/2-r;
+    }))continue;
+    const pads=ir.prims.filter(p=>p.kind==='pad' && close(p.x,f.x) && close(p.y,f.y));
+    if(pads.length!==2 || ![1,2].every(l=>pads.some(p=>p.layerIds?.length===1 && p.layerIds[0]===l)) ||
+       !pads.every(p=>{
+         const s=p.shapeMm;
+         if(p.raw?.from!=='COMPONENT' || p.raw.hole!==null || s?.[0]!=='RECT' ||
+            !Number.isFinite(p.rotation) || p.rotation%90!==0 || p.polyAbsoluteMm)return false;
+         return p.rotation%180===0 ? close(s[1],w)&&close(s[2],h) : close(s[2],w)&&close(s[1],h);
+       }))continue;
+    for(const t of group)flashes.add(t.f);
+    pairs.push({x:f.x,y:f.y,pads:pads.map(p=>({id:p.id,layer:p.layerIds[0],ref:p.raw.designator,pin:p.padNumber}))});
+  }
+  return {flashes,pairs};
 }
