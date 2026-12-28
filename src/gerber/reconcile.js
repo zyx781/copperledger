@@ -257,10 +257,15 @@ function compareLayers(ir,gerberLayers,opts){
     name:'过孔内层焊环', ok:null,
     detail:'存在无法确认的隐藏层声明，不能按全层过孔作出通过结论。',
   });
-  if(ir.exportMeta?.channel==='epro2-offline' && ir.exportMeta.pours?.empty>0)checks.push({
-    name:'未保存填充结果的覆铜',ok:null,
-    detail:ir.exportMeta.pours.empty+' 块覆铜没有可用的 POURED 结果。仅核对已保存的铜，不能代替重铺后的检查。'
-  });
+  const pours=ir.exportMeta?.channel==='epro2-offline' && ir.exportMeta.pours;
+  if(pours?.empty>0){
+    const rows=pours.unfilled;
+    const note=Array.isArray(rows) && rows.length===pours.empty ?
+      '其中单线折返 '+rows.filter(t=>t.retraced).length+' 块，已保存空数组 '+rows.filter(t=>t.state==='empty').length+
+      ' 块。'+rows.slice(0,6).map(t=>t.id+'@L'+t.layer+' '+(t.net||'无网名')).join('、')+'。' : '';
+    checks.push({name:'未保存填充结果的覆铜',ok:null,
+      detail:pours.empty+' 块覆铜没有可用的 POURED 结果。'+note+'仅核对已保存的铜，不能代替重铺后的检查。'});
+  }
   const strokes=ir.exportMeta?.pours?.pendingStrokes;
   if (strokes!==undefined && strokes!==0) {
     checks.push({name:'覆铜描边覆盖范围',ok:null,
@@ -501,8 +506,9 @@ function compareLayers(ir,gerberLayers,opts){
     const exposed=drill?.excluded?.size ? prepared.map(g=>!Number.isInteger(g.layer) ? g :
       {...g,parsed:{...g.parsed,flashes:g.parsed.flashes.filter(f=>!drill.excluded.has(f))}}) : prepared;
     const gconn = gerberConnectivity(exposed);
-    const join = joinNetsOntoGerber(ir, gconn);
-    const irConn = buildConnectivity(ir, {});
+    const missingLines=new Set(trackLines?.missing?.map(t=>t.uid));
+    const join = joinNetsOntoGerber(ir, gconn, {missingLines});
+    const irConn = buildConnectivity(ir, {collectPadBridges:!!eda});
     const shorts = compareShorts(irConn, join);
 
     crossCheck = {
@@ -516,12 +522,14 @@ function compareLayers(ir,gerberLayers,opts){
         copperLayers: gconn.meta.copperLayerIds,
         perLayer: gconn.meta.perLayer,
       },
-      ir: { components: irConn.summary.components, shorts: irConn.summary.shorts },
+      ir: { components: irConn.summary.components, shorts: irConn.summary.shorts,
+        ...(irConn.padBridges?.length ? {padBridges:irConn.padBridges} : {}) },
       join: {
         irPrimsWithNet: join.irPrimsWithNet,
         matched: join.matched,
         unmatched: join.unmatched,
         unmatchedItems: join.unmatchedItems,
+        ...(join.withheld ? {withheld:join.withheld} : {}),
         fillsChecked: join.fillsChecked,
         outlinesSkipped: join.outlinesSkipped,
         pourGeometryUsable: join.pourGeometryUsable,
@@ -565,18 +573,24 @@ function compareLayers(ir,gerberLayers,opts){
     if (kicad && join.outlinesSkipped) {
       checks.push({ name:'KiCad 待核填充',ok:null,detail:`有 ${join.outlinesSkipped} 个未确认的覆铜图元不能贴合，请核对导出时的填充版本。` });
     }
+    if (join.withheld) {
+      const count=new Set(join.withheld.map(t=>t.uid)).size;
+      checks.push({name:'缺少独立走线的网名归属',ok:null,
+        detail:count+' 条未定位的直线碰到其他制造铜，保留几何命中，不据此贴网名。逐项见 crossCheck.join.withheld。'});
+    }
     const rate = join.irPrimsWithNet ? join.matched / join.irPrimsWithNet : 1;
     checks.push({
       name: '对账：版图铜都能在 Gerber 里找到对应',
-      ok: kicad ? join.unmatched === 0 : rate >= 0.999,
+      ok: kicad ? join.unmatched === 0 : rate < 0.999 ? false : join.withheld ? null : true,
       detail: `有网络的版图图元 ${join.irPrimsWithNet}，配上 ${join.matched}（${(rate * 100).toFixed(2)}%），配不上 ${join.unmatched}` +
         (join.outlinesSkipped ? `，跳过覆铜轮廓或未确认填充 ${join.outlinesSkipped} 个` : ''),
     });
     checks.push({
       name: '对账：制造输出里没有多余的跨网连接',
-      ok: join.multiNet.length === 0,
+      ok: join.multiNet.length ? false : join.withheld ? null : true,
       detail: join.multiNet.length === 0
-        ? `Gerber 侧 ${gconn.meta.components} 个连通体，贴到网络的 ${join.componentsWithNets} 个，没有一个同时含两个网络`
+        ? (join.withheld ? '存在未定位的独立直线，不能确认跨网情况。' :
+           `Gerber 侧 ${gconn.meta.components} 个连通体，贴到网络的 ${join.componentsWithNets} 个，没有一个同时含两个网络`)
         : `${join.multiNet.length} 个连通体同时含多个网络：` +
           join.multiNet.slice(0, 5).map((m) => `${m.nets.join('×')} 包围盒中心@${m.position?.x},${m.position?.y}`).join('  '),
     });
@@ -624,6 +638,7 @@ function compareLayers(ir,gerberLayers,opts){
     ...(drill ? {viaDrills:drill.report} : {}),
     ...(cutouts ? {cutouts} : {}),
     ...(trackLines ? {trackLines} : {}),
+    ...(pours?.unfilled?.length ? {unfilled:pours.unfilled} : {}),
     layers,
     crossCheck,
     unsupportedSemantics,

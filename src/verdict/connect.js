@@ -370,6 +370,7 @@ function standaloneFills(net, comps, entryByUid, entries, pourSrcByUid, unrealiz
 /**
  * @typedef {Object} ConnOptions
  * @property {number} [topN] 报告中每类最多列多少条（默认 40）
+ * @property {boolean} [collectPadBridges] 列出直接碰到多个网络的无网焊盘
  * @property {boolean} [full] 是否输出完整连通体清单
  * @property {boolean} [keepUnrealized] 是否保留无法实化的图元（默认保留但不参与连通）
  */
@@ -479,6 +480,7 @@ function connectBoard(ir,opts) {
   const pourStats = { insideAntipad: 0, crossing: 0, uncertain: 0, bridged: 0, byPair: {} };
   const intrusions = [];
   const countedPourPairs=new Set();
+  const padTouches = opts.collectPadBridges ? new Map() : null;
   const viaWallContacts = [];
 
   for (let i = 0; i < entries.length; i++) {
@@ -539,6 +541,16 @@ function connectBoard(ir,opts) {
           });
         }
         continue;
+      }
+
+      // 以实化后的单个焊盘分片为键。分片或未镀通孔两面不能合并成假桥。
+      if (padTouches && shared && !!a.net!==!!b.net) {
+        const [pad,other]=a.net ? [b,a] : [a,b];
+        if (pad.kind==='pad' && (other.kind!=='pour' || pourSrcByUid.get(other.uid)==='filled')) {
+          if (!padTouches.has(pad)) padTouches.set(pad,[]);
+          padTouches.get(pad).push({uid:other.uid,id:other.id,net:other.net,kind:other.kind,
+            layers:pad.layers.filter(l=>other.layers.includes(l))});
+        }
       }
 
       // 覆铜 × 异网：只有"填充结果"才按真实铜合并（R07）
@@ -807,6 +819,17 @@ function connectBoard(ir,opts) {
       .sort((x, y) => x.gapMm - y.gapMm)
       .slice(0, topN),
   };
+  if (padTouches?.size) {
+    const byUid=new Map(prims.map(p=>[p.uid,p]));
+    report.padBridges=[];
+    for (const [pad,neighbors] of padTouches) {
+      const nets=[...new Set(neighbors.map(n=>n.net))].sort();
+      if (nets.length<2) continue;
+      const p=byUid.get(pad.uid);
+      report.padBridges.push({uid:pad.uid,id:pad.id,ref:p?.raw?.designator,pin:p?.padNumber,
+        x:p?.x,y:p?.y,nets,neighbors});
+    }
+  }
   if (viaWallContacts.length) {
     report.viaWallContacts = viaWallContacts;
     report.assumptions.push('显式隐去焊环的普通通孔按金属化孔壁复算。只连接孔外仍有铜且到达孔壁的图元，制板成孔和电镀质量需另核。');

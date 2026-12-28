@@ -928,3 +928,12 @@ test('F227 仅封装有加工线，按原点、镜像和旋转还原范围，不
   assert.deepEqual(t.gapsMm,[2.54]);
   assert.deepEqual(validateIR(board),[]);
 });
+
+test('F228 精确折返、空结果与无效填充分别记录，窄三角和弧不归入折返',()=>{
+  const inspect=(parts,path)=>boardWithPoured(parts,{path}).exportMeta.pours.unfilled[0];
+  const line=[0,0,'L',1,0,0,0];
+  assert.deepEqual(inspect([],[line]),{id:'z',name:'',layer:1,net:'A',state:'empty',retraced:true});
+  assert.equal(inspect(null,[line]).state,'invalid');
+  for(const path of [[[0,0,'L',1,0,0,1e-8,0,0]],[[0,0,'ARC',90,1,0,0]],[line,line],[[0,0,'L',1,0,0,1e-8]]])
+    assert.equal(inspect([],path).retraced,false);
+});

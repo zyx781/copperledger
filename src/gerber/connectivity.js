@@ -136,7 +136,7 @@ export function irPoursAreRealCopper(ir) {
  *
  * @param {any} ir 版图 IR（有 net）
  * @param {ReturnType<typeof gerberConnectivity>} g
- * @param {{tolMm?:number, queryMarginMm?:number, includeOutlines?:boolean}} [opts]
+ * @param {{tolMm?:number, queryMarginMm?:number, includeOutlines?:boolean, missingLines?:Set<number>}} [opts]
  */
 export function joinNetsOntoGerber(ir, g, opts = {}) {
   // ⚠️ 阈值必须是"真正接触/重叠"而不是"邻近"。
@@ -178,6 +178,7 @@ export function joinNetsOntoGerber(ir, g, opts = {}) {
 
   /** comp → Set(net) */
   const compNets = new Map();
+  const withheld = [];
   let matched = 0;
   let unmatched = 0;
   for (const p of ir.prims ?? []) {
@@ -207,6 +208,12 @@ export function joinNetsOntoGerber(ir, g, opts = {}) {
         if (d <= contact) {
           seen.add(it.comp);
           hit = true;
+          // 几何覆盖和网名来源分开。没有独立记录的 LINE 可能碰到邻网铜，
+          // 仍计入覆盖和版图分析，但不能把自己的网名赋给这块制造铜。
+          if (p.kind==='track' && p.raw?.from==='LINE' && opts.missingLines?.has(p.uid)) {
+            withheld.push({uid:p.uid,id:p.id,net,comp:it.comp});
+            continue;
+          }
           const set = compNets.get(it.comp);
           if (set) set.add(net); else compNets.set(it.comp, new Set([net]));
         }
@@ -244,6 +251,7 @@ export function joinNetsOntoGerber(ir, g, opts = {}) {
     fillsChecked,
     outlinesSkipped,
     pourGeometryUsable: !skipOutlines,
+    ...(withheld.length ? {withheld} : {}),
     componentsWithNets: compNets.size,
     multiNet,
     assumptions: [

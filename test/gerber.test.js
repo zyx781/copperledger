@@ -1553,3 +1553,35 @@ test('F227 不以局部闭环代替整板。开口加工线范围相符仍待核
   ir.exportMeta.outlineTrace.unparsed=true;
   assert.equal(check().ok,null);
 });
+
+test('F228 没有制造记录的线碰到邻网焊盘时，版图报接触，不能据此给焊盘贴上邻网名',()=>{
+  const {run,trace}=sample225();
+  trace.net='B';
+  const r=run('');
+  assert.equal(r.crossCheck.join.multiNetCount,0);
+  assert.equal(r.crossCheck.join.withheld[0].uid,trace.uid);
+  assert.equal(r.crossCheck.shorts.irShortPairs,1);
+  assert.equal(r.crossCheck.shorts.confirmedByGerber.length,0);
+  assert.equal(r.crossCheck.coverage.coverage,1);
+  assert.notEqual(r.verdict,'pass');
+  const drawn=run();
+  assert.equal(drawn.crossCheck.join.multiNetCount,1);
+  assert.equal(drawn.crossCheck.shorts.confirmedByGerber.length,1);
+  assert.equal(drawn.verdict,'mismatch');
+});
+
+test('F228 两个同网接点不算跨网，只有直接接触异网的无网焊盘才列为线索',()=>{
+  const {run,ir,trace}=sample225();
+  const pad={uid:5,kind:'pad',id:'c/p',layerIds:[1],net:'',padNumber:'3',raw:{designator:'PR1'},
+    x:.5,y:0,rotation:0,shapeMm:['RECT',.96,.1,0]};
+  ir.prims.push(pad);
+  const [bridge]=run().crossCheck.ir.padBridges;
+  assert.deepEqual(bridge.nets,['A','B']);
+  assert.equal(bridge.ref,'PR1');
+  assert.deepEqual(bridge.neighbors.map(t=>t.uid).sort(),[1,2]);
+  ir.prims[1].net=trace.net;
+  assert.equal(run().crossCheck.ir.padBridges,undefined);
+  ir.prims[1].net='B';
+  pad.layerIds=[2];
+  assert.equal(run().crossCheck.ir.padBridges,undefined);
+});

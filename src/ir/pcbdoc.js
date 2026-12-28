@@ -756,7 +756,15 @@ export function docToBoard(doc, docsByUuid, opts = {}) {
     const priority = Number(b.order ?? 0);
     if (!filled || !Array.isArray(filled.pourFill) || !filled.pourFill.length) {
       pourMeta.empty++;
-      warnings.push(`覆铜 ${name || r.hdr.id} 没有计算结果（POURED），该块铜按"未建模"跳过`);
+      // 只识别单段直线精确原路返回。不能按面积小或起终点重合排除圆弧、窄三角或多环。
+      const path=Array.isArray(b.path) && b.path.length===1 ? b.path[0] : null;
+      const retraced=Array.isArray(path) && path.length===7 && path[2]==='L' &&
+        [0,1,3,4,5,6].every(i=>Number.isFinite(path[i])) && path[0]===path[5] && path[1]===path[6];
+      const state=!filled ? 'absent' : Array.isArray(filled.pourFill) ? 'empty' : 'invalid';
+      (pourMeta.unfilled ??= []).push({id:String(r.hdr.id),name,net,layer:layerIds[0],state,retraced});
+      const reason=retraced ? '单线原路折返，边框面积为零' :
+        state==='absent' ? '无对应记录' : state==='empty' ? '已保存空数组' : '结果格式无效';
+      warnings.push(`覆铜 ${name || r.hdr.id} 没有可用的计算结果（POURED，${reason}），该块铜没进 IR，不是没有`);
       continue;
     }
     // F207 不同 pourFill 记录各有独立的铜和避空，不能打散后跨记录扣洞。
