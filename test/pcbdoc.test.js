@@ -900,3 +900,31 @@ test('F226 只登记铜层的文字与图片，不把丝印或图片边框当铜
   assert.deepEqual(meta.copperGraphics,[{id:'a',layer:1,group:'Text'},{id:'b',layer:1,group:'Image'}]);
   assert.equal(board.prims.length,0);
 });
+
+test('F227 开链从自由端接续，不因文件从中间一段开始就拆链，也不扩大接缝容差',()=>{
+  const [a,b,c,d]=[[0,0],[5,0],[5,5],[0,0.0648]].map(([x,y])=>({x,y}));
+  const t=stitchLoops([[b,c],[b,a],[d,c]]);
+  assert.equal(t.loops.length,0);
+  assert.deepEqual(t.openChains.map(x=>x.gapMm),[0.0648]);
+  const line={hdr:{type:'POLY'},body:{layerId:11,path:[0,0,'L',100,0]}};
+  const q=assembleOutline({records:[line]});
+  assert.equal(q.complete,false);
+  assert.deepEqual(q.openChains.map(x=>x.gapMm),[2.54]);
+  assert.equal(q.polys.length,0);
+});
+
+test('F227 仅封装有加工线，按原点、镜像和旋转还原范围，不虚构板面积',()=>{
+  const {docs,map}=makeProject({layerId:2});
+  const pcb=docs.find(d=>d.docType==='PCB'),fp=map.get('fp1');
+  pcb.records=pcb.records.filter(r=>r.hdr.type!=='POLY');
+  fp.records.find(r=>r.hdr.type==='CANVAS').body.originX=20;
+  fp.records.push({hdr:{type:'POLY',id:'edge'},body:{layerId:11,path:[20,0,'L',120,0]}});
+  const {board}=docToBoard(pcb,map,{transform:{rotSign:1,mirror:'x'}});
+  assert.equal(board.outline,null);
+  const t=board.exportMeta.outlineTrace;
+  assert.equal(t.partial,true);
+  assert.equal(t.footprintEdges[0].component,'c1');
+  assert.equal(t.bounds.minY,-2.54);
+  assert.deepEqual(t.gapsMm,[2.54]);
+  assert.deepEqual(validateIR(board),[]);
+});

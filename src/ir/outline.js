@@ -108,13 +108,20 @@ export function stitchLoops(segs, opts = {}) {
   const startClusterOf = (i) => assign[i * 2];
   const endClusterOf = (i) => assign[i * 2 + 1];
 
-  for (let i0 = 0; i0 < usable.length; i0++) {
+  // 先从自由端走。若输入从链中间开始，顺序遍历会把一条开链误拆成多条。
+  const free = c => adj.get(c)?.length === 1;
+  const starts = usable.map((_, i) => i);
+  const outer = i => free(startClusterOf(i)) || free(endClusterOf(i));
+  starts.sort((a,b) => Number(outer(b)) - Number(outer(a)));
+  for (const i0 of starts) {
     if (visited[i0]) continue;
-    const startC = startClusterOf(i0);
+    const reverse = !free(startClusterOf(i0)) && free(endClusterOf(i0));
+    const startC = reverse ? endClusterOf(i0) : startClusterOf(i0);
     /** @type {{x:number,y:number}[]} */
     let pts = usable[i0].map((p) => ({ ...p }));
     visited[i0] = true;
-    let curC = endClusterOf(i0);
+    if (reverse) pts.reverse();
+    let curC = reverse ? startClusterOf(i0) : endClusterOf(i0);
     let used = 1;
 
     for (;;) {
@@ -179,10 +186,13 @@ export function assembleOutline(doc, arcSense = 1) {
     rings.push(...p.rings);
     open.push(...p.open);
   }
-  if (open.length >= 2) {
+  // 制造层也会输出开口段。这里只记中心线范围，不能拿它算板面积或剔除铜。
+  const traceBox = outlineBBox({polys:rings.concat(open)});
+  if (open.length) {
     const st = stitchLoops(open);
     const stitched = st.loops.map((l) => l.pts);
     return {
+      traceBox, open,
       polys: rings.concat(stitched),
       pieces: recs.length,
       rings: rings.length + stitched.length,
@@ -199,6 +209,7 @@ export function assembleOutline(doc, arcSense = 1) {
     };
   }
   return {
+    traceBox, open,
     polys: rings,
     pieces: recs.length,
     rings: rings.length,

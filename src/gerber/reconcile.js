@@ -229,7 +229,9 @@ function compareLayers(ir,gerberLayers,opts){
   const coverageMin = opts.coverageMin ?? 0.98;
   const unsupportedPolicy = opts.unsupportedPolicy ?? 'unknown';
   const irOutlineBox = outlineBBox(ir.outline);
-  const irByLayer = summarizeIr(ir, { outlineBox: irOutlineBox });
+  const trace = ir.exportMeta?.channel==='epro2-offline' && ir.exportMeta.outlineTrace;
+  const partial = !!trace?.partial || ir.outline?.raw?.complete===false && ir.exportMeta?.channel==='epro2-offline';
+  const irByLayer = summarizeIr(ir, { outlineBox: partial ? null : irOutlineBox });
 
   const copperLayers = (ir.layers ?? []).filter((l) => l.kind === 'copper').map((l) => l.id);
 
@@ -270,7 +272,7 @@ function compareLayers(ir,gerberLayers,opts){
   if(pending?.length)checks.push({name:'内电层填充覆盖范围',ok:null,detail:`层 ${pending.join('、')} 缺少可验证的 LAYER_FILL，平面铜待核。`});
   const outlineGerber = prepared.find(g => g.layer === 'outline');
   // KiCad 原始坐标已验证才比较位置。编辑器导出可以另设原点，保留原有尺寸口径。
-  const outlineBox = kicad ? ir.kicadProfile?.bbox ?? irOutlineBox : irOutlineBox;
+  const outlineBox = kicad ? ir.kicadProfile?.bbox ?? irOutlineBox : trace?.bounds ?? irOutlineBox;
   const cutouts=eda && checkCutouts(ir,eda,outlineGerber,opts.npth,checks);
   const plot = outlineGerber?.parsed;
   const unsupportedProfile = outlineGerber?.summary.unsupported ?? [];
@@ -293,14 +295,17 @@ function compareLayers(ir,gerberLayers,opts){
     // 宽高及位置使用原值比较，仅展示时舍入。
     const sizeOk=bg && ['X','Y'].every(k=>Math.abs((bg['max'+k]-bg['min'+k])-(bi['max'+k]-bi['min'+k]))<=tolMm);
     const sizeMatches=!!sizeOk && ((!kicad && !eda?.origin) || offsetMm<=tolMm);
-    const partial=!kicad && ir.outline?.raw?.complete===false;
-    const ok=sizeMatches && (partial || cutouts?.confirmed===false) ? null : sizeMatches;
+    const incomplete = partial || (!kicad && ir.outline?.raw?.complete===false);
+    const ok=trace?.unparsed || (sizeMatches && (incomplete || cutouts?.confirmed===false)) ? null : sizeMatches;
     const note=profile ? `；Gerber 按 ${profile.tolMm} mm 拼接，非零接缝 ${profile.seams} 处，最大 ${profile.maxGapMm.toFixed(7)} mm。仅比较外接尺寸与位置。` : '';
     checks.push({
       name: '板框尺寸（Gerber ↔ IR outline，双向）',
       ok,
       detail: `Gerber ${fmtBox(bg)} vs IR ${fmtBox(bi)}；Δ宽 ${cmp.dw} Δ高 ${cmp.dh} mm，四边最大偏移 ${offsetMm===null ? 'n/a' : offsetMm.toFixed(6)} mm（容差 ±${tolMm}）`+note+
-        (partial ? '。版图只有部分轮廓闭合，局部尺寸相符仍须复核。' : ''),
+        (trace ? '。加工范围含板级路径 '+trace.pieces+' 条、封装路径 '+trace.footprintEdges.length+' 条'+
+          (trace.gapsMm.length ? '，开链首尾距离 '+trace.gapsMm.join(' / ')+' mm' : '')+
+          (trace.ambiguous ? '，存在端点歧义' : '')+(trace.degenerate ? '，存在退化路径' : '')+(trace.unparsed ? '，有路径没进 IR，不是没有' : '') : '')+
+        (incomplete ? '。未确认完整闭合外框，仅比较加工范围，仍须复核。' : ''),
     });
   } else {
     checks.push({ name: '板框尺寸', ok: false, detail: 'Gerber 里没有可识别的板框文件' });
@@ -643,6 +648,7 @@ function compareLayers(ir,gerberLayers,opts){
         : eda?.origin ? `嘉立创板坐标 = Gerber 坐标 + CANVAS 原点 (${eda.origin.x}, ${eda.origin.y}) mm。光圈内的相对坐标不变，未按图形拟合偏移。`
         : 'Gerber 按导出原点落坐标、IR 用板内坐标：两者常差一个常数平移；「铜落在范围内」在"同尺寸 + 平移"时判通过并报出平移量，'
         + 'IR 侧只用与板框相交的铜（板外图元编辑器不画，F89/F108）',
+      ...(partial ? ['板框不完整，不按局部轮廓过滤铜。板框尺寸包含开口路径，不能据此认定闭合。'] : []),
       '覆盖率为采样点命中率，走线步长不超过 0.2 mm，容差 0.02 mm，不保证整段连续',
       'Gerber 仅在同坐标、同标准光圈的实际闪绘层间推定连接，排除宏闪绘、SMDPad 表贴焊盘和 WasherPad 非金属化孔垫环，未核对钻孔和镀层',
       '连通体数量的两边差异不作判据，只比较跨网连接',

@@ -1539,3 +1539,17 @@ test('F226 缺少已保存的填充时其余面积一致仍须复核',()=>{
   assert.equal(r.verdict,'incomplete');
   assert.ok(r.checks.some(t=>t.ok===null&&t.name.includes('未保存填充')));
 });
+
+test('F227 不以局部闭环代替整板。开口加工线范围相符仍待核，确有尺寸差时仍报错',()=>{
+  const {ir,run}=fixture224();
+  const whole=run().cutouts.box;
+  ir.outline=null;
+  ir.exportMeta.outlineTrace={bounds:{...whole},partial:true,footprintEdges:[],pieces:1,gapsMm:[0.06]};
+  const check=()=>run().checks.find(q=>q.name.startsWith('板框尺寸'));
+  assert.equal(check().ok,null);
+  assert.match(check().detail,/0.06 mm/);
+  ir.exportMeta.outlineTrace.bounds.maxX+=1;
+  assert.equal(check().ok,false);
+  ir.exportMeta.outlineTrace.unparsed=true;
+  assert.equal(check().ok,null);
+});

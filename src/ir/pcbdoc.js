@@ -26,7 +26,7 @@
  */
 
 import { ARC_SAGITTA_MM, arcPointsWithSag, keyedId, parsePath, picks } from './epru.js';
-import { assembleOutline, outlineArea, outlineBBox, outlinePolys, pointInOutline } from './outline.js';
+import { assembleOutline, stitchLoops, outlineArea, outlineBBox, outlinePolys, pointInOutline } from './outline.js';
 import { area, pointInPolygon, polyBBox, ptPolySignedDist } from '../geom/poly.js';
 import { ptSegDist } from '../geom/dist.js';
 import { createBoard } from './schema.js';
@@ -1074,6 +1074,38 @@ export function docToBoard(doc, docsByUuid, opts = {}) {
     }
     warnings.push(componentVias.length+' 条 PAD_NET 对应封装过孔，已按通孔建模并从焊盘计数中分离。');
   }
+  // 封装层 11 的加工线随实例旋转、镜像。不能把封装内的槽或缺口当成板材。
+  const footprintEdges = [], edgeSegments = [];
+  for (const it of instances) {
+    const fp = docsByUuid.get(it.fpUuid);
+    for (const edge of picks(fp, 'POLY')) {
+      if (Number(edge.body.layerId) !== 11) continue;
+      const path = parsePath(edge.body.path, {scale:1, arcSense, openPaths:'endpoint'});
+      const lines = [...path.open, ...path.rings].map(line => line.map(p => {
+        const at = place(p, it.comp, transform);
+        return {x:at.x*MIL,y:at.y*MIL};
+      }));
+      edgeSegments.push(...lines.slice(0,path.open.length));
+      footprintEdges.push({component:it.cid, id:String(edge.hdr.id), lines,
+        incomplete:!!path.unparsed.length || !lines.length});
+    }
+  }
+  let outlineTrace;
+  if ((!outlineAsm.complete && outlineAsm.pieces) || footprintEdges.length) {
+    const box = outlineAsm.traceBox;
+    const points = box ? [{x:box.minX,y:box.minY},{x:box.maxX,y:box.maxY}] : [];
+    const bounds = outlineBBox({polys:[...(points.length ? [points] : []), ...footprintEdges.flatMap(e=>e.lines)]});
+    const unparsed = !!outlineAsm.unparsed.length || footprintEdges.some(e=>e.incomplete);
+    const outside = bounds && box && ['minX','minY','maxX','maxY'].some(k=>Math.abs(bounds[k]-box[k])>1e-7);
+    const graph = stitchLoops([...outlineAsm.open,...edgeSegments]);
+    outlineTrace = {bounds, footprintEdges, pieces:outlineAsm.pieces, unparsed,
+      partial:!outlineAsm.complete || !!outside || unparsed,
+      gapsMm:graph.openChains.slice(0,3).map(c=>c.gapMm), ambiguous:graph.ambiguous.length,
+      degenerate:graph.degenerate.length};
+    if (footprintEdges.length) warnings.push(footprintEdges.length+' 条封装板框路径单列，只核对加工范围，不计入板面积。'+
+      (unparsed ? '部分路径没进 IR，不是没有。' : ''));
+  }
+
   const padPrims = padsFor(instances, transform);
   for (const p of padPrims) if (!p.net) instMeta.padInstanceNoNet++;
   instMeta.padInstances = padPrims.length;
@@ -1200,6 +1232,7 @@ export function docToBoard(doc, docsByUuid, opts = {}) {
     .map(t=>({id:String(t.hdr.id),layer:t.body.layerId,group:type==='STRING'?'Text':'Image'})));
   if(copperGraphics.length)warnings.push(copperGraphics.length+' 个铜层文字或图片的实际铜形没进 IR，不是没有。请复核同版制造文件。');
   board.exportMeta = {
+    ...(outlineTrace ? {outlineTrace} : {}),
     ...(copperGraphics.length ? {copperGraphics} : {}),
     channel: 'epro2-offline',
     ...(hasOrigin ? {canvasOriginMm:{x:canvas.originX*MIL,y:canvas.originY*MIL}} : canvases.length ? {canvasOriginInvalid:true} : {}),
