@@ -713,6 +713,19 @@ node bin/copperledger.js keepout ir.json --out keepout.json --step 0.02
 
 ## 5. 工作流 C：制造对账（版图 ↔ Gerber）
 
+### 设计者复核单
+
+```bash
+node bin/copperledger.js reconcile board.json --gerber fab.zip --out raw.json --handoff handoff.html
+node bin/copperledger.js reconcile board.json --gerber fab.zip --responses reply.json --out reviewed.json --handoff resumed.html
+```
+
+技能的 `review` 也会生成 `handoff.html`，可加 `--responses reply.json` 读回。制造对账列出未裁定项、原始差异和具体跨网焊盘。技能复核列出待核铜层、未裁定的 DRC 和网表、约束问题。明确违规仍看主报告。没有生成问题不表示整板通过。
+
+只把对应板的单页交给提交人。页面包含板形、部分位置、网络名与检查证据，离线运行。填写人可选符合设计意图、需要修改、资料不足，或保持待确认。导出 JSON 后回传，关闭前请保存。回执格式为 `copperledger-handoff-v1`，与旧版固定语料复核和 `--bridge-review` 文件分开。仅在同版输入、问题编号、顺序和证据一致时读取，失败退出 2。报告的 `handoff.receipt` 保留填写人自述与逐项备注，不验证身份。原始告警和检查退出码保留，资料不足仍须补证。公开样本没有原作者依据时保持待确认。
+
+### 单独记录跨网焊盘意图
+
 嘉立创工程离线导入后，运行 `copperledger reconcile board.json --gerber fab.zip --out raw.json`。如存在无网焊盘跨网接触，将 `raw.json` 中的 `crossCheck.bridgeReview.template` 单独另存为 `decisions.json`。仅在用户确认该焊盘的所有相邻接触符合设计意图后，将该行 `decision` 改为 `"intended"`，其余保留 `null`。运行 `copperledger reconcile board.json --gerber fab.zip --bridge-review decisions.json --out reviewed.json`，查看 `crossCheck.bridgeReview` 的确认数。旧版导入缺少工程指纹时需重新导入。清单或输入不符时退出 2。确认只解释接触，原始告警与退出码保留。
 
 **第 0 步：从客户端导出 Gerber**
@@ -917,7 +930,7 @@ GET  /api/export/:id/report.html|verdict.json|model.json|opens.csv
 最小门禁（离线，无客户端）：
 
 ```yaml
-- run: node --test                                                   # 987 条单测（71 个文件）
+- run: node --test                                                   # 992 条单测（71 个文件）
 - run: node bin/copperledger.js selftest
 - run: node bin/copperledger.js cases
 - run: node bin/copperledger.js site --out site                # 静态站点能生成（页数/零外链在 CI 里另查）

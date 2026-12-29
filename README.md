@@ -50,6 +50,8 @@ node tools/batch-engine-drc.mjs --check
 如已备齐待复核板的原始工程，运行 `node tools/drc-quant.mjs --projects datasets/cache --md out/drc-quant.md`。
 工具会按语料清单校验哈希，重建同板几何，并给空网焊盘附上[原理图引脚证据](docs/drc-quant.md#同板工程复核)。
 
+**把不确定的问题交还提交人**。技能 `review` 会随报告生成 `handoff.html`。制造对账用 `node bin/copperledger.js reconcile board.json --gerber fab.zip --handoff handoff.html --out raw.json`。每块板单独交付，提交人可以看定位图、核对依据、填写备注并导出回执。用 `--responses reply.json` 在同版输入上读取意见。铜账保留原始差异，不会把未知或人工意见当作检查通过。见[使用说明](docs/usage.md#设计者复核单)。
+
 查看[设计者复核问题](docs/drc-quant.md#需要设计者确认的-4-个问题)。在有完整语料的机器上生成可填写的离线复核单：
 
 ```bash
@@ -88,7 +90,7 @@ node bin/copperledger.js cases        # 全部案例与断言，全部离线
 <!-- 本块由 tools/facts.mjs 生成，请勿手改 -->
 - 版本 v0.1.0
 - 命令 23/23 已实现
-- 单元测试 **987** 项（71 个文件；通过与否由 CI 的 node --test 保证）
+- 单元测试 **992** 项（71 个文件；通过与否由 CI 的 node --test 保证）
 - 自检 **22/22** 通过
 - 案例 **10** 个、断言 **179/179** 通过
 - DRC 基准单位 0.254000365 mm（残差 0.000001437）

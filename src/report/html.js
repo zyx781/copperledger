@@ -35,7 +35,7 @@ const GEOMETRIC_ON_BOARD = new Set(CLASSES);
  * @param {number} h
  * @param {number} pad
  */
-function makeProjector(bbox, w, h, pad = 24, yDown = false) {
+export function makeProjector(bbox, w, h, pad = 24, yDown = false) {
   const bw = bbox.maxX - bbox.minX || 1;
   const bh = bbox.maxY - bbox.minY || 1;
   const s = Math.min((w - pad * 2) / bw, (h - pad * 2) / bh);
@@ -46,7 +46,7 @@ function makeProjector(bbox, w, h, pad = 24, yDown = false) {
 }
 
 /** 板框包围盒（没有板框就退化到图元范围） */
-function boardBBox(ir) {
+export function boardBBox(ir) {
   const outlinePolys = ir.outline?.polys?.length
     ? ir.outline.polys
     : (ir.outline?.poly ? [ir.outline.poly] : []);

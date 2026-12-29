@@ -1,3 +1,4 @@
+import { makeHandoff } from '../src/report/handoff.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
@@ -26,6 +27,16 @@ test('技能：演示生成可查证的报告，不覆盖同名目录，保留�
   assert.equal(demo.status, 0, demo.stderr);
   const result = JSON.parse(demo.stdout);
   assert.equal(result.judgement.real, 4);
+  assert.equal(result.handoff.pending,3);
+  assert.match(read(result.handoff.sheet), /设计者复核单/);
+  const receipt=result.handoff.receipt;
+  receipt.answers[0].decision='intended';
+  writeFileSync(join(cwd,'回复.json'),JSON.stringify(receipt));
+  const replay=run('review','--demo','--responses','回复.json');
+  assert.equal(replay.status,0,replay.stderr);
+  const again=JSON.parse(replay.stdout);
+  assert.equal(again.handoff.intended,1);
+  assert.deepEqual(again.judgement,result.judgement);
   assert.equal(result.judgement.counts.unexplained, 2);
   assert.equal(result.connectivity.openNets, 91);
   assert.equal(result.connectivity.shorts, 2);
@@ -388,4 +399,77 @@ test('F209 原始清单可追溯删除板，技能和批量盘点只选择有效
   writeFileSync(file, old.join('\n'));
   assert.equal(run('review', file).status, 2);
   assert.equal(run('import', file).status, 3);
+});
+
+function handoffInput() {
+  const pad={uid:1,id:'P1',x:0,y:0,nets:['A','B'],neighbors:[{id:'N1',net:'A',layers:[1]}]};
+  return {ir:{project:'板一',prims:[{kind:'pad',...pad}],exportMeta:{docUuid:'abc'}},
+    manufacturingSha256:'f'.repeat(64),report:{checks:[
+      {ok:true,name:'通过'}, {ok:null,name:'板框尺寸',detail:'开口'},
+      {ok:false,name:'走线',detail:'缺失'}],crossCheck:{ir:{padBridges:[pad]}}}};
+}
+
+test('设计者复核单：未裁定、原始差异和跨网逐项交回，不预选也不豁免',()=>{
+  const input=handoffInput(),copy=structuredClone(input);
+  const {summary,html}=makeHandoff(input);
+  assert.equal(summary.pending,3);
+  assert.match(html,/开口/);
+  const r=summary.receipt;
+  ['intended','change','unsure'].forEach((d,i)=>r.answers[i].decision=d);
+  const result=makeHandoff(input,r).summary;
+  assert.deepEqual([result.pending,result.intended,result.change,result.unsure],[0,1,1,1]);
+  assert.deepEqual(input,copy);
+});
+
+test('设计者复核单：换板、换制造输入、证据变化或回执错误均拒绝',()=>{
+  const input=handoffInput(),receipt=makeHandoff(input).summary.receipt;
+  for (const edit of [
+    a=>a.ir.exportMeta.docUuid='other',a=>a.ir.prims[0].x=3,a=>a.manufacturingSha256='changed',
+    a=>a.report.checks[1].detail='changed',(_,b)=>b.answers.pop(),
+    (_,b)=>b.answers[1]=b.answers[0],(_,b)=>b.answers[0].decision=true,
+    (_,b)=>b.answers[0].note='a'.repeat(2001),(_,b)=>b.kind='unknown',
+  ]) {
+    const a=structuredClone(input),b=structuredClone(receipt);
+    edit(a,b);
+    assert.throws(()=>makeHandoff(a,b),/不符|无效/);
+  }
+  input.ir.exportedAt='later';
+  assert.equal(makeHandoff(input,receipt).summary.pending,3);
+});
+
+test('设计者复核单：只嵌入所需证据，意见和工程名作为纯文本',()=>{
+  const input=handoffInput();
+  input.ir.project='</script><img src=x>';
+  input.ir.source='SECRET_FILE_PATH';
+  const r=makeHandoff(input).summary.receipt;
+  r.answers[0].note='</script><b>note</b>';
+  const {html}=makeHandoff(input,r);
+  assert.equal(html.match(/<\/script>/g).length,1);
+  assert.doesNotMatch(html,/SECRET_FILE_PATH|<img src=x>|<b>note/);
+});
+
+test('设计者复核单：无 DRC 保留待核铜层，非几何判词不标原点',()=>{
+  const ir={prims:[]},conn={summary:{pendingPlaneLayers:1,splitPads:2}};
+  assert.equal(makeHandoff({ir,conn}).summary.pending,2);
+  const verdict={items:[{cls:'netlist-mismatch',positionMm:{x:0,y:0}},{cls:'engine-noise'}]};
+  const {html,summary}=makeHandoff({ir,conn,verdict});
+  assert.equal(summary.pending,3);
+  assert.doesNotMatch(html,/"points":\[\[0,0\]\]/);
+  assert.equal(makeHandoff({ir,conn:{summary:{}}}).summary.total,0);
+});
+
+test('制造对账 CLI：设计者复核输出防覆盖，回执不改变检查或退出码',t=>{
+  const {cwd,run}=workspace(t);
+  const args=['reconcile',join(cases,'case4-pfc','ir.json'),'--gerber',join(cases,'case4-pfc','gerber.zip')];
+  assert.equal(run(...args,'--out','a.json','--handoff','a.json').status,2);
+  assert.ok(!existsSync(join(cwd,'a.json')));
+  const a=run(...args,'--out','a.json','--handoff','复核.html');
+  assert.ok([0,1].includes(a.status),a.stderr);
+  const raw=JSON.parse(read(join(cwd,'a.json')));
+  writeFileSync(join(cwd,'reply.json'),JSON.stringify(raw.handoff.receipt));
+  const b=run(...args,'--responses','reply.json','--out','b.json');
+  assert.equal(b.status,a.status,b.stderr);
+  assert.deepEqual(JSON.parse(read(join(cwd,'b.json'))).checks,raw.checks);
+  assert.equal(run(...args,'--responses','a.json','--out','bad.json').status,2);
+  assert.ok(!existsSync(join(cwd,'bad.json')));
 });

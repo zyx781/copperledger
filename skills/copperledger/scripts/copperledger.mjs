@@ -14,7 +14,7 @@ const root = !existsSync(bundle) && join(source, 'skills', 'copperledger', 'scri
 const cli = join(root, 'bin', 'copperledger.js');
 const cases = join(root, 'cases');
 const read = file => JSON.parse(readFileSync(file, 'utf8'));
-const usage = 'review <板.epro2|板.epru|板.kicad_pcb|ir.json> [--doc UUID] [--drc 嘉立创判词.json] [--nc-review 端子.json] [--out 新目录]，或 review --demo [--out 新目录]';
+const usage = 'review <板.epro2|板.epru|板.kicad_pcb|ir.json> [--doc UUID] [--drc 嘉立创判词.json] [--nc-review 端子.json] [--responses 回执.json] [--out 新目录]，或 review --demo [--out 新目录]';
 
 function run(args, allowed = [0]) {
   const p = spawnSync(process.execPath, [cli, ...args], { encoding: 'utf8', maxBuffer: 16 * 1024 * 1024 });
@@ -24,11 +24,11 @@ function run(args, allowed = [0]) {
   return p.stdout;
 }
 
-function review(args) {
+async function review(args) {
   const { values: opt, positionals } = parseArgs({
     args, allowPositionals: true, options: {
       demo: { type: 'boolean' }, help: { type: 'boolean' },
-      drc: { type: 'string' }, 'nc-review': { type: 'string' }, doc: { type: 'string' }, out: { type: 'string' },
+      drc: { type: 'string' }, responses: { type: 'string' }, 'nc-review': { type: 'string' }, doc: { type: 'string' }, out: { type: 'string' },
     },
   });
   if (opt.help) return console.log(usage);
@@ -86,13 +86,23 @@ function review(args) {
   const html = file('report.html');
   // conn 退出 1 表示有发现，报告仍须交付。其余异常在此停止。
   run(['conn', ir, '--out', conn, ...(opt['nc-review'] ? ['--nc-review',resolve(opt['nc-review'])] : [])], [0, 1]);
-  const {summary,contactReview,pourInteraction,ncReview} = read(conn);
+  const connectivity=read(conn);
+  const {summary,contactReview,pourInteraction,ncReview} = connectivity;
   const outsideGraphic=contactReview?.rows?.filter(r=>r.outsideGraphic).length ?? 0;
   if (!summary.realized) throw new Error('没有可用于重建连通性的图元。没进 IR，不是没有。');
   if (drc) run(['verdict', ir, '--drc', drc, '--out', verdict]);
   const v = drc ? read(verdict) : null;
   run(['report', ir, '--conn', conn, ...(drc ? ['--verdict', verdict] : []), '--out', html]);
+  const {writeHandoff}=await import(pathToFileURL(join(root,'src/report/handoff.js')));
+  const sheet=file('handoff.html');
+  const handoff=writeHandoff({ir:board,conn:connectivity,verdict:v,drc:report},sheet,opt.responses);
+  if (handoff.total) {
+    const link='<p><a href="handoff.html">打开设计者复核单</a>　待确认 '+handoff.pending+
+      ' 项，资料不足 '+handoff.unsure+' 项。填写意见不改变原始检查。</p>';
+    writeFileSync(html,readFileSync(html,'utf8').replace('</header>','</header>'+link));
+  }
   const result = {
+    handoff:{sheet,...handoff},
     demo: !!opt.demo, project: board.project, uuid: uuid ?? null, input, ir, drc: drc ?? null,
     report: html, conn, verdict: v ? verdict : null, connectivity: summary,
     ...(ncReview ? {ncReview} : {}),
@@ -125,7 +135,7 @@ function review(args) {
 try {
   if (!existsSync(cli)) throw new Error('缺少铜账运行文件，请解压完整技能包或从仓库内运行。');
   const [cmd, ...args] = process.argv.slice(2);
-  if (cmd === 'review') review(args);
+  if (cmd === 'review') await review(args);
   else if (cmd === 'examples') console.log(cases);
   else if (cmd === 'kicad-drc') {
     const tool = join(root, 'tools', 'kicad-drc.mjs');

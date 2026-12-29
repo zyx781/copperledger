@@ -18,6 +18,7 @@ import { reconcile } from '../gerber/reconcile.js';
 import { readArgs } from './args.js';
 import { canWriteOutputs } from './output.js';
 import { bridgeReview, manufacturingDigest } from './bridgeReview.js';
+import { writeHandoff } from '../report/handoff.js';
 import { ncReviewNote, reviewNcGroups } from './ncReview.js';
 
 /** 常见铜层与板框扩展名 */
@@ -28,10 +29,10 @@ const PTH = /^Drill_PTH_Through\.DRL$/i;
 const NPTH = /^Drill_NPTH_Through\.DRL$/i;
 const SPEC = {
   bool: ['--json'],
-  value: ['--gerber', '--out', '--tol', '--area-tol', '--coverage-min', '--unsupported', '--nc-review', '--bridge-review'],
+  value: ['--gerber', '--out', '--tol', '--area-tol', '--coverage-min', '--unsupported', '--nc-review', '--bridge-review', '--handoff', '--responses'],
 };
 const USAGE = 'copperledger reconcile <ir.json> --gerber <Gerber.zip|目录|单文件> [--json] [--out F] ' +
-  '[--tol mm] [--area-tol ratio] [--coverage-min ratio] [--unsupported policy] [--nc-review F] [--bridge-review F]';
+  '[--tol mm] [--area-tol ratio] [--coverage-min ratio] [--unsupported policy] [--nc-review F] [--bridge-review F] [--handoff 单.html] [--responses 回执.json]';
 
 /**
  * 把 --gerber 指向的东西读成 [{name, text}]。
@@ -92,14 +93,14 @@ export function cmdReconcile(argv) {
     return 2;
   }
   const asJson = !!a.json;
-  if (!canWriteOutputs([irPath, a.gerber, a['nc-review'], a['bridge-review']], a.out)) return 2;
+  if (!canWriteOutputs([irPath, a.gerber, a['nc-review'], a['bridge-review'], a.responses], a.out, a.handoff)) return 2;
   const ir = JSON.parse(readFileSync(resolve(String(irPath)), 'utf8'));
 
   let parsed, viaDrills, npth, pth, manufacturingSha256;
   try {
     ({parsed,viaDrills,npth,pth,manufacturingSha256} = readReconcileSource(String(a.gerber)));
-    if (a.out && statSync(a.gerber).isDirectory() &&
-        !canWriteOutputs([...parsed,...viaDrills,...npth,...pth].map(f => join(a.gerber, f.name)), a.out)) return 2;
+    if ((a.out || a.handoff) && statSync(a.gerber).isDirectory() &&
+        !canWriteOutputs([...parsed,...viaDrills,...npth,...pth].map(f => join(a.gerber, f.name)), a.out, a.handoff)) return 2;
   } catch (e) {
     console.error(`读取 Gerber 失败: ${e?.message ?? e}`);
     return 2;
@@ -134,6 +135,17 @@ export function cmdReconcile(argv) {
       report.crossCheck.ncReview={...nc,matchedPlots:matched.length};
     } catch (e) {
       console.error(e.message);
+      return 2;
+    }
+  }
+
+  if (a.handoff || a.responses) {
+    try {
+      const h=writeHandoff({ir,report,manufacturingSha256},a.handoff,a.responses);
+      report.handoff=h;
+      if (!asJson) console.log('设计者复核单 '+(a.handoff ?? '')+'　待确认 '+h.pending+'，符合 '+h.intended+'，需改 '+h.change+'，资料不足 '+h.unsure+'。意见不改变原始检查。');
+    } catch (e) {
+      console.error('设计者复核失败：'+e.message);
       return 2;
     }
   }
